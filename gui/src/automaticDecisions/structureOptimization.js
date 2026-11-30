@@ -126,19 +126,20 @@ export function dynamicStructure(raw,unit){
     proposal.last=row.time;if(proposal.first===null)proposal.first=row.time;
    }
   }
-  let charge=0;
+  let charge=0,acceptedNow=false;
   if(sequential&&proposal){
    const N=proposal.differences.length;
    if(N>=2&&N!==proposal.checked&&(N%c.structCheck===0||N===c.structEvidenceMax)){
     const gate=sequentialPayback(proposal.differences,Math.max(c.b,c.f,c.d,c.c),c.alpha,looks,c.structCheck,c.structEvidenceMax,proposal.charge,Math.min(c.structPaybackHorizon,c.steps-t));
     proposal.checked=N;proposal.record.checks.push({...gate,t,first:proposal.first,last:proposal.last});
     if(gate.accepted){
-     active=proposal.next;charge=proposal.charge;cost+=charge;changes++;lastChange=t;
+     active=proposal.next;acceptedNow=true;charge=proposal.charge;cost+=charge;changes++;lastChange=t;
      proposal.record.status="accepted";proposal.record.finished=t;proposal=null;
     }else if(N===c.structEvidenceMax){proposal.record.status="rejected";proposal.record.finished=t;proposal=null;}
    }
   }
-  if(t>0&&t%c.structPeriod===0&&(!sequential||!proposal)&&charge===0){
+  if(sequential&&t>0&&t%c.structPeriod===0){const block=split(history,n)[1];if([0,1].every(x=>block.filter(r=>r.x===x).length>=2))staticRefit=fit(c,fixed.p,block);}
+  if(t>0&&t%c.structPeriod===0&&(!sequential||!proposal&&!acceptedNow)&&charge===0){
    const parts=split(history,n);
    if(parts.every(a=>[0,1].every(x=>a.filter(r=>r.x===x).length>=2))){
     const S=chooseStructure(c,...parts,original,active.p),current=S.rows[S.active],Lmax=Math.max(c.b,c.f,c.d,c.c),penalty=v=>c.structRiskWeight*c.structReconf*v.dist/(c.structPeriod*Lmax);
