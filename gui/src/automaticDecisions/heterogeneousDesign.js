@@ -39,14 +39,14 @@ export function heterogeneousDesignSummary(c,records){
  for(const r of records){const id=r.unit.candidate;if(!map.has(id))map.set(id,[]);map.get(id).push(r);}
  const rows=[];
  for(const a of map.values()){
-  const unit=a[0].unit,v=a[0].summary[0],all=a.map(r=>r.summary[0]),valid=all.filter(r=>r.N>0),mean=k=>valid.length?sum(valid.map(r=>r[k]))/valid.length:null;
+  const unit=a[0].unit,v=a[0].summary[0],all=a.map(r=>r.summary[0]),valid=all.filter(r=>r.N>0),mean=k=>{const values=valid.map(r=>r[k]).filter(Number.isFinite);return values.length?sum(values)/values.length:null;};
   const complete=a.length===c.queueReps&&new Set(a.map(r=>r.unit.rep)).size===c.queueReps&&valid.length===a.length;
   const h=complete?Math.sqrt(Math.log(3*K/c.alpha)/(2*a.length)):null;
   // Staff cost is integrated only over the measured time window. N>=1.
   const L=Math.max(c.b,c.f,c.d),Lmax=Math.max(L,L+Math.max(...unit.staff.map(o=>o.cost))+c.queueWaitCost*c.deadline,c.b+c.failureCost+c.queueWaitCost*c.deadline)+(c.queueHorizon-c.queueWarmup)*v.capacityCost;
   const coverage=mean("coverage"),loss=mean("loss"),failed=mean("failed"),cost=mean("staffCost"),lower=complete?Math.max(0,coverage-h):null,upperRisk=complete?Math.min(Lmax,loss+Lmax*h):null,upperFailure=complete?Math.min(1,failed+h):null,unsafe=sum(all.map(r=>r.unsafe));
   const status=!complete?"incomplete":unsafe?"not_certified":lower>=c.requiredCoverage&&upperRisk<=c.riskLimit&&upperFailure<=c.failureLimit?"simulation_bound":coverage>=c.requiredCoverage&&loss<=c.riskLimit&&failed<=c.failureLimit?"empirical":"not_certified";
-  rows.push({candidate:v.candidate,roster:v.roster,operators:v.operators,permanent:v.permanent,reserve:v.reserve,gain:v.gain,on:v.on,capacityCost:v.capacityCost,reps:a.length,validReps:valid.length,coverage,loss,failed,cost,meanStaff:mean("meanStaff"),Wq:mean("Wq"),lower,upperRisk,upperFailure,Lmax,status,unsafe,pareto:false});
+  rows.push({candidate:v.candidate,roster:v.roster,operators:v.operators,permanent:v.permanent,reserve:v.reserve,gain:v.gain,on:v.on,capacityCost:v.capacityCost,reps:a.length,validReps:valid.length,coverage,loss,failed,cost,meanStaff:mean("meanStaff"),meanAvailableStaff:mean("meanAvailableStaff"),interruptions:mean("interruptions"),Wq:mean("Wq"),lower,upperRisk,upperFailure,Lmax,status,unsafe,pareto:false});
  }
  const eligible=rows.filter(r=>["simulation_bound","empirical"].includes(r.status));
  for(const r of eligible)r.pareto=!eligible.some(s=>s!==r&&s.cost<=r.cost&&s.loss<=r.loss&&s.failed<=r.failed&&s.coverage>=r.coverage&&(s.cost<r.cost||s.loss<r.loss||s.failed<r.failed||s.coverage>r.coverage));
