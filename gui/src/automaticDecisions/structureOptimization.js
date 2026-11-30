@@ -3,6 +3,7 @@
 import {validateExt,lawsExt,draw,tables,point,select,loss,seedFor} from "./extendedModel.js";
 import {conditionalGraph,partitionGraph,originalPartition} from "./groupDiscovery.js";
 import {random} from "./kernel.js";
+import {pairedRisk} from "./pairedRisk.js";
 const sum=a=>a.reduce((s,v)=>s+v,0),seq=n=>Array.from({length:n},(_,i)=>i),mean=a=>sum(a)/a.length,real=(v,a,b)=>Number.isFinite(v)&&v>=a&&v<=b,int=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b;
 const canonical=p=>p.map(g=>g.slice().sort((a,b)=>a-b)).sort((a,b)=>a[0]-b[0]),key=p=>JSON.stringify(canonical(p));
 export function partitionDistance(a,b){
@@ -26,7 +27,7 @@ export function validateStructure(c,dynamic=false){
  if(c.family!=="l1"||!int(N,2,12)||!int(c.structMax,Math.max(...c.groups),N)||!["exact","graph"].includes(c.structSearch)||c.structSearch==="exact"&&N>6||!int(c.structBlock,80,4000)||!int(c.structTest,100,10000)||!int(c.structReps,1,30)||![c.structRiskWeight,c.structCoverageWeight,c.structDependenceWeight,c.structCostWeight].every(v=>real(v,0,100))||c.structRiskWeight+c.structCoverageWeight+c.structDependenceWeight+c.structCostWeight<=0)throw Error("Структура: L1, 2–12 агентов; точный перебор до 6; допустимый размер группы и ненулевые веса");
  const K=c.structSearch==="exact"?enumeratePartitions(N,c.structMax).length:11;
  if(dynamic&&(!int(c.structPeriod,50,2000)||!int(c.structDwell,0,20000)||!real(c.structReconf,0,1000)||!real(c.structHysteresis,0,100)||c.groups.length<2))throw Error("Некорректные параметры реконфигурации");
- if(dynamic&&(!["legacy","holdout"].includes(c.structGate??"legacy")||c.structGate==="holdout"&&c.structPeriod<c.structBlock))throw Error("Для независимого контрольного блока период пересмотра должен быть не меньше размера блока");
+ if(dynamic&&(!["legacy","holdout","variance"].includes(c.structGate??"legacy")||["holdout","variance"].includes(c.structGate)&&c.structPeriod<c.structBlock))throw Error("Для независимого контрольного блока период пересмотра должен быть не меньше размера блока");
  const updates=dynamic?1+Math.ceil(c.steps/c.structPeriod):1;
  if(K*c.structBlock*updates*c.structReps*N*(dynamic?2:1)>50000000||c.structTest*K*c.structReps>5000000)throw Error("Превышен бюджет сравнения разбиений; уменьшите число повторов или блоки");
  return c;
@@ -103,8 +104,8 @@ export function structureStudy(raw,unit){
  return {unit,summary,trace:S.rows,candidates:S.rows,chosen:ids,seed,testSeed,split:{discovery:n,calibration:n,validation:n,test:c.structTest},counts:ids.map(i=>S.models[i].counts),warning:"Сравнение на общих агентных наблюдениях. Группировка по CMI не доказывает независимость или обменность. Валидационные границы условны при iid, не являются сертификатом M6. Тест не использован при выборе."};
 }
 export function dynamicStructure(raw,unit){
- const c=validateStructure(validateExt({...raw,stress:"none",eta:0}),true),n=c.structBlock,seed=seedFor(c.seed,102000+unit.rep*2),testSeed=seedFor(c.seed,102001+unit.rep*2),gen=source(c,seed),stream=source(c,testSeed),original=originalPartition(c.groups),history=seq((c.structGate==="holdout"?4:3)*n).map(i=>gen(i-(c.structGate==="holdout"?4:3)*n)),pending=[],events=[],trace=[],updates=[],switchAt=Math.floor(c.steps*c.changeAt);
- const gated=c.structGate==="holdout",historyLength=(gated?4:3)*n,looks=Math.max(1,Math.floor((c.steps-1)/c.structPeriod)),initial=chooseStructure(c,...split(history,n),original),fixed=initial.models[initial.best];let active=fixed,staticRefit=fixed,released=0,lastChange=0,changes=0,cost=0;
+ const c=validateStructure(validateExt({...raw,stress:"none",eta:0}),true),n=c.structBlock,seed=seedFor(c.seed,102000+unit.rep*2),testSeed=seedFor(c.seed,102001+unit.rep*2),gen=source(c,seed),stream=source(c,testSeed),original=originalPartition(c.groups),history=seq((["holdout","variance"].includes(c.structGate)?4:3)*n).map(i=>gen(i-(["holdout","variance"].includes(c.structGate)?4:3)*n)),pending=[],events=[],trace=[],updates=[],switchAt=Math.floor(c.steps*c.changeAt);
+ const gated=["holdout","variance"].includes(c.structGate),historyLength=(gated?4:3)*n,looks=Math.max(1,Math.floor((c.steps-1)/c.structPeriod)),initial=chooseStructure(c,...split(history,n),original),fixed=initial.models[initial.best];let active=fixed,staticRefit=fixed,released=0,lastChange=0,changes=0,cost=0;
  const acc=seq(3).map(()=>({L:0,cov:0,miss:0,fp:0}));let block=seq(3).map(()=>({L:0,cov:0})),blockN=0;
  for(let t=0;t<c.steps;t++){
   while(released<pending.length&&pending[released].reveal<=t){history.push(pending[released++].row);if(history.length>historyLength)history.shift();}
@@ -118,7 +119,7 @@ export function dynamicStructure(raw,unit){
     // Last block was never used by discovery, fitting or candidate selection.
     // Period >= block ensures it is fresh relative to all previous looks.
     let gate=null;
-    if(gated&&candidate){const hold=history.slice(3*n),differences=hold.map(r=>loss(c,action(S.models[current.id],r),r.x)-loss(c,action(S.models[best.id],r),r.x));gate={...paybackGate(differences,Lmax,c.alpha,looks,c.structReconf*best.dist,Math.min(c.structPeriod,c.steps-t)),first:hold[0].time,last:hold.at(-1).time};}
+    if(gated&&candidate){const hold=history.slice(3*n),differences=hold.map(r=>loss(c,action(S.models[current.id],r),r.x)-loss(c,action(S.models[best.id],r),r.x));gate={...(c.structGate==="variance"?pairedRisk:paybackGate)(differences,Lmax,c.alpha,looks,c.structReconf*best.dist,Math.min(c.structPeriod,c.steps-t)),first:hold[0].time,last:hold.at(-1).time};}
     const changed=candidate&&(!gated||gate.accepted);
     if(changed){charge=c.structReconf*best.dist;cost+=charge;changes++;lastChange=t;}
     active=S.models[changed?best.id:current.id];staticRefit=fit(c,fixed.p,parts[1]);
