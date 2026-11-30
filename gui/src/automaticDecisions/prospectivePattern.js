@@ -4,20 +4,21 @@
 import {batchAxes,batchPlan} from "./batchStudy.js";
 import {pairedCases,discoverRules,evaluateRules,matches} from "./patternAnalysis.js";
 import {fitSymbolic,predictSymbolic,symbolicMetrics} from "./symbolicPattern.js";
-import {seedFor} from "./extendedModel.js";
+// Phase seeds must not be adjacent offsets of the batch seed stream.
 import {STUDY_VERSION} from "./extendedStudies.js";
 const int=(v,l,h)=>Number.isInteger(v)&&v>=l&&v<=h;
 const mean=a=>a.reduce((s,v)=>s+v,0)/a.length;
 const unique=a=>new Set(a).size===a.length;
+function phaseSeed(seed,tag){let x=(seed^tag)>>>0;x=Math.imul(x^(x>>>16),0x7feb352d);x=Math.imul(x^(x>>>15),0x846ca68b);return ((x^(x>>>16))>>>0)||1;}
 export function freezeProspective(config,records,settings,{confirmationN=64,challengeN=16,poolN=128,seed,alpha=.05}={}){
  if(!int(confirmationN,16,256)||!int(challengeN,4,64)||!int(poolN,challengeN,512)||!int(seed,1,4294967295)||!(alpha>0&&alpha<1))throw Error("Некорректный объём или зерно проспективного плана");
  const axes=batchAxes(config);
  // A discrete or rounded design is not silently described as continuous iid.
  if(axes.some(a=>a.values||a.integer||a.factor==="m")||config.batchTarget==="study")throw Error("Проспективный режим: специализированная модель и непрерывные числовые факторы без округления");
  const original=batchPlan(config),rows=pairedCases(records,original,settings),names=axes.map(a=>a.factor),frozen=discoverRules(rows,names,settings),symbolic=fitSymbolic(rows,names);
- const freshConfig={...config,batchAxes:axes,batchDesign:"random",batchN:confirmationN,seed:seedFor(seed,11)};
+ const freshConfig={...config,batchAxes:axes,batchDesign:"random",batchN:confirmationN,seed:phaseSeed(seed,0x243f6a88)};
  const freshPlan=batchPlan(freshConfig);
- const poolConfig={...freshConfig,batchN:poolN,seed:seedFor(seed,29)},pool=batchPlan(poolConfig);
+ const poolConfig={...freshConfig,batchN:poolN,seed:phaseSeed(seed,0x85a308d3)},pool=batchPlan(poolConfig);
  const points=pool.filter(u=>u.rep===0).map(u=>({case:u.case,factors:u.values,predicted:symbolic?predictSymbolic(symbolic.model,{factors:u.values}):null}));
  const selected=new Map();
  const choose=(row,why)=>{if(!row||selected.size>=challengeN)return;const existing=selected.get(row.case);if(existing){existing.reasons.push(why);return;}selected.set(row.case,{...row,reasons:[why]});};
