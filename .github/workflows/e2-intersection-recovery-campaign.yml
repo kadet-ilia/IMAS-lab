@@ -1,0 +1,26 @@
+name: E2 intersection and KL recovery pilot (256 configurations)
+on:
+  push:
+    branches: [IMAS_Lab_test]
+    paths:
+      - 'gui/scripts/e2-intersection-recovery-campaign.mjs'
+      - '.github/workflows/e2-intersection-recovery-campaign.yml'
+  workflow_dispatch:
+jobs:
+  campaign:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run paired synthetic experiments
+        working-directory: gui
+        run: node scripts/e2-intersection-recovery-campaign.mjs intersection-recovery-campaign
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2-intersection-recovery-evidence
+          path: gui/intersection-recovery-campaign/
+          retention-days: 90
