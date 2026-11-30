@@ -29,7 +29,7 @@ export function splitCases(rows,seed){
 }
 function validate(rows,axes){
  const ids=new Set(),keys=new Set();
- if(!Array.isArray(rows)||!Array.isArray(axes)||axes.length!==2||axes[0]===axes[1])throw Error("Требуются два различных фактора");
+ if(!Array.isArray(rows)||!Array.isArray(axes)||axes.length<2||axes.length>5||new Set(axes).size!==axes.length)throw Error("Требуются 2–5 различных факторов");
  for(const r of rows){
   const k=JSON.stringify(axes.map(a=>r.factors?.[a]));
   if(ids.has(r.id)||keys.has(k)||!finite(r.gain)||axes.some(a=>!finite(r.factors?.[a])))throw Error("Дубликат или некорректная конфигурация");
@@ -45,7 +45,8 @@ export function discoverRules(rows,axes,{margin=0,minN=12,target=.75,maxRules=5}
  validate(rows,axes);
  if(!finite(margin)||margin<0||!Number.isInteger(minN)||minN<2||!finite(target)||target<=.5||target>=1||!Number.isInteger(maxRules)||maxRules<1||maxRules>20)throw Error("Некорректные критерии поиска");
  const cuts=axes.map(a=>{const v=rows.map(r=>r.factors[a]).sort((a,b)=>a-b);return [...new Set([.25,.5,.75].map(q=>v[Math.floor(q*(v.length-1))]))].filter(t=>finite(t)&&t<v.at(-1)).flatMap(cut=>["low","high"].map(side=>({factor:a,cut,side})));});
- const pool=[[],...cuts.flatMap(a=>a.map(c=>[c])),...cuts[0].flatMap(a=>cuts[1].map(b=>[a,b]))];
+ const pool=[[],...cuts.flatMap(a=>a.map(c=>[c]))];
+ for(let i=0;i<cuts.length;i++)for(let j=i+1;j<cuts.length;j++)for(const a of cuts[i])for(const b of cuts[j]){pool.push([a,b]);for(let k=j+1;k<cuts.length;k++)for(const c of cuts[k])pool.push([a,b,c]);}
  const tested=pool.map((conditions,i)=>{const rule={id:i+1,conditions};return {...rule,discovery:summarize(rows,rule,margin)};});
  const chosen=tested.filter(r=>r.discovery.n>=minN&&r.discovery.mean>margin&&r.discovery.fraction>=target).sort((a,b)=>b.discovery.fraction-a.discovery.fraction||b.discovery.mean-a.discovery.mean||b.discovery.n-a.discovery.n||a.conditions.length-b.conditions.length||a.id-b.id).slice(0,maxRules);
  return {axes,margin,minN,target,maxRules,examined:tested.length,discoveryN:rows.length,rules:chosen};

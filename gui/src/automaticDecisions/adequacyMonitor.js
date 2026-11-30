@@ -101,6 +101,6 @@ export function monitorStudy(raw,unit){
 export function monitorSummary(records){
  const groups=new Map();
  for(const r of records)for(const v of r.summary){const k=JSON.stringify([v.policy,v.shift]);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(v);}
- const rows=[...groups.values()].map(a=>{const v=a[0],avg=k=>mean(a.map(r=>r[k])),det=a.filter(r=>r.detected);return {policy:v.policy,shift:v.shift,reps:a.length,coverage:avg("coverage"),loss:avg("loss"),miss:avg("miss"),false:avg("false"),revoked:avg("revoked"),falseAlarm:avg("preAlarm"),detectionRate:v.shift>0?avg("detected"):null,alarmDelay:det.length?mean(det.map(r=>r.alarmDelay)):null,updates:avg("updates"),...(v.recoveryAccepted!==undefined?{recoveryAccepted:avg("recoveryAccepted"),recoveryDelay:mean(a.filter(r=>r.recoveryDelay!==null).map(r=>r.recoveryDelay))}: {})};});
+ const rows=[...groups.values()].map(a=>{const v=a[0],avg=k=>mean(a.map(r=>r[k])),det=a.filter(r=>r.detected);return {policy:v.policy,shift:v.shift,reps:a.length,coverage:avg("coverage"),loss:avg("loss"),miss:avg("miss"),false:avg("false"),revoked:avg("revoked"),falseAlarm:avg("preAlarm"),detectionRate:v.shift>0?avg("detected"):null,alarmDelay:det.length?mean(det.map(r=>r.alarmDelay)):null,updates:avg("updates"),...(v.recoveryAccepted!==undefined?{recoveryAccepted:avg("recoveryAccepted"),recoveryDelay:a.some(r=>r.recoveryDelay!==null)?mean(a.filter(r=>r.recoveryDelay!==null).map(r=>r.recoveryDelay)):null}: {})};});
  return {rows,aux:(records.find(r=>r.unit.shift>0)||records[0]).trace};
 }

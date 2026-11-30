@@ -18,7 +18,7 @@ test("Strict post-alarm, joint observed counts, disjoint fit and validation",()=
 test("Latent recovery has identical chronology and preserves missing evidence",()=>{
  const R=createRecovery({...c,monitorRecovery:"latent"});
  for(let t=0;t<2001;t++){const x=t%2;R.push({time:t,x,ix:[1+x,1+x],full:[x,x]},t+1,-1);}
- assert.equal(R.evidence().phase,"admitted");assert.equal(R.action([0,0]),2);
+ assert.equal(R.evidence().phase,"admitted");assert.equal(R.action([0,0]),1); // prior=.5, fixed protective action is admissible at c=1.5
 });
 test("Integrated optional recovery preserves first four policies and delayed labels",()=>{
  const z={...c,m:2000,monitorRef:4000,monitorStress:"cross",monitorMin:20,steps:800,window:100,shortWindow:20,delay:5,updateEvery:10,changeAt:.25,shift:1,recoveryTrain:100,recoveryValidation:100};

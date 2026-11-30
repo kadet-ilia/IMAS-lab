@@ -1,7 +1,7 @@
 import React,{useState} from "react";
 import {ExperimentPanel} from "../ExperimentLayout.jsx";
 import {analyzeBatch} from "./patternAnalysis.js";
-import {batchPlan} from "./batchStudy.js";
+import {batchPlan,batchAxes} from "./batchStudy.js";
 const fmt=v=>v===null||v===undefined?"—":typeof v==="number"?v.toLocaleString("ru-RU",{maximumFractionDigits:6}):String(v);
 const condition=r=>r.conditions.length?r.conditions.map(c=>c.factor+" "+(c.side==="low"?"≤":">")+" "+fmt(c.cut)).join(" ∧ "):"Вся область";
 function save(r){const u=URL.createObjectURL(new Blob([JSON.stringify(r,null,2)],{type:"application/json"})),a=document.createElement("a");a.href=u;a.download="imas_e2_patterns.json";a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);}
@@ -13,7 +13,7 @@ export default function PatternPanel({records,config,complete}){
   if(!complete)throw Error("Завершите серию");
   if(![threshold,margin,minN,target,seed].every(v=>v.trim()!==""&&Number.isFinite(Number(v)))||!Number.isInteger(+seed)||+seed<1||+seed>4294967295)throw Error("Проверьте числовые параметры");
   const direction=["coverage","tight"].includes(metric)?"higher":"lower";
-  setReport(analyzeBatch(records,batchPlan(config),[config.factor,config.factor2],{metric,candidate:cand,baseline:base==="__threshold"?null:base,threshold:+threshold,direction,margin:+margin,minN:+minN,target:+target,seed:+seed,maxRules:5}));setError("");
+  setReport(analyzeBatch(records,batchPlan(config),batchAxes(config).map(a=>a.factor),{metric,candidate:cand,baseline:base==="__threshold"?null:base,threshold:+threshold,direction,margin:+margin,minN:+minN,target:+target,seed:+seed,maxRules:5}));setError("");
  }catch(e){setReport(null);setError(e.message||String(e));}}
  const change=(setter,v)=>{setter(v);setReport(null);setError("");};
  return <ExperimentPanel title="Выявление закономерностей и контрпримеров" subtitle="Поиск правил на одной половине конфигураций, оценка фиксированных правил на другой">

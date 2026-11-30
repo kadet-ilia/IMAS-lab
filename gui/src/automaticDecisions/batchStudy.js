@@ -5,13 +5,51 @@ import {random} from "./kernel.js";
 import {advancedMC,validateAdvancedMC} from "./advancedMC.js";
 import {optimalStopping,validateStopping} from "./optimalStopping.js";
 import {closedQueue,validateClosedQueue} from "./closedLoopQueue.js";
+import {rareStudy,validateRare} from "./rareEvents.js";
+import {dependenceStudy,validateDependence} from "./dependenceRobust.js";
+import {monitorStudy,validateMonitor} from "./adequacyMonitor.js";
+import {dynamicPomdp,validateDynamicPomdp} from "./dynamicPomdp.js";
+import {structureStudy,dynamicStructure,validateStructure} from "./structureOptimization.js";
+import {adaptiveNext,validateAdaptiveNext} from "./adaptiveNext.js";
+import {heterogeneousQueue,validateHeterogeneousQueue} from "./heterogeneousQueue.js";
+import {alternatives,validateAlternatives} from "./alternativeRisk.js";
 const seq=n=>Array.from({length:n},(_,i)=>i),sum=a=>a.reduce((s,v)=>s+v,0),int=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b,real=(v,a,b)=>Number.isFinite(v)&&v>=a&&v<=b;
 const bounds={prior:[.01,.8],c:[0,3],m:[100,100000],rhoScale:[0,1],drop:[0,.9]};
-export const BATCH_TARGETS={exact:"Точная M6",mc:"Расширенный Монте-Карло M6/M7",cross:"Межгрупповая зависимость",optimal:"Активный запрос DP",queue:"Замкнутая СМО"};
+export const BATCH_TARGETS={exact:"Точная M6",mc:"Расширенный Монте-Карло M6/M7",cross:"Межгрупповая зависимость",optimal:"Активный запрос DP",queue:"Замкнутая СМО",rare:"Редкие ошибки",dependence:"Робастная зависимость",monitor:"Контроль и восстановление",structure:"Структурная оптимизация",regroup:"Динамическая перегруппировка",weighted:"Взвешенная калибровка",pomdp:"Динамическая POMDP",operators:"Неоднородная СМО",pac:"Альтернативные политики риска"};
 function axis(c,k,lo,hi){if(!bounds[k]||!real(lo,...bounds[k])||!real(hi,lo,bounds[k][1])||hi===lo||(k==="m"&&(!Number.isInteger(lo)||!Number.isInteger(hi))))throw Error("Некорректный диапазон "+k);}
+export function batchAxes(c){
+ const a=c.batchAxes??[{factor:c.factor,lo:c.from,hi:c.to,levels:c.levels},{factor:c.factor2,lo:c.from2,hi:c.to2,levels:c.levels2}];
+ if(!Array.isArray(a)||a.length<2||a.length>5||new Set(a.map(v=>v?.factor)).size!==a.length)throw Error("Нужно 2–5 различных факторов");
+ for(const v of a){axis(c,v.factor,v.lo,v.hi);if(c.batchDesign==="grid"&&!int(v.levels,2,15))throw Error("Уровни сетки: 2–15");}
+ return a;
+}
+// Sobol direction numbers for dimensions 1–5, 32 bits; digital shift by seed.
+export function sobolPoints(N,D,seed){
+ if(!int(N,2,1000)||!int(D,2,5))throw Error("Размер плана Соболя");
+ const specs=[[0,0,[]],[1,0,[1]],[2,1,[1,3]],[3,1,[1,3,1]],[3,2,[1,1,1]]],V=specs.slice(0,D).map(([s,a,m],d)=>{
+  const v=Array(32).fill(0);if(d===0){for(let j=0;j<32;j++)v[j]=(1<<(31-j))>>>0;return v;}
+  for(let j=0;j<s;j++)v[j]=(m[j]<<(31-j))>>>0;
+  for(let j=s;j<32;j++){let z=v[j-s]^(v[j-s]>>>s);for(let k=1;k<s;k++)if((a>>>(s-1-k))&1)z^=v[j-k];v[j]=z>>>0;}
+  return v;
+ }),r=random(seed),shift=V.map(()=>Math.floor(r()*4294967296)>>>0),x=V.map(()=>0),out=[];
+ for(let i=0;i<N;i++){if(i){let j=0,k=i-1;while(k&1){j++;k>>>=1;}for(let d=0;d<D;d++)x[d]=(x[d]^V[d][j])>>>0;}out.push(x.map((v,d)=>((v^shift[d])>>>0)/4294967296));}return out;
+}
 function value(k,lo,hi,u){const v=lo+(hi-lo)*u;return k==="m"?Math.round(v):v;}
 export function batchDesign(c){
- const r=random(seedFor(c.seed,190000)),a=c.factor,b=c.factor2,points=[];
+ const axes=batchAxes(c),r=random(seedFor(c.seed,190000)),a=c.factor,b=c.factor2,points=[];
+ if(c.batchAxes!=null||c.batchDesign==="sobol"){
+  if(c.batchDesign==="grid"){
+   if(axes.reduce((n,a)=>n*a.levels,1)>1000)throw Error("Сетка: не более 1000 конфигураций");
+   const walk=(j,p)=>{if(j===axes.length){points.push(p);return;}const a=axes[j];for(let i=0;i<a.levels;i++)walk(j+1,{...p,[a.factor]:value(a.factor,a.lo,a.hi,i/(a.levels-1))});};walk(0,{});
+  }else{
+   const N=c.batchN,D=axes.length;
+   let u;if(c.batchDesign==="sobol")u=sobolPoints(N,D,seedFor(c.seed,190000));
+   else if(c.batchDesign==="lhs"){const orders=axes.map(()=>{const a=seq(N);for(let i=N-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;});u=seq(N).map(i=>orders.map(a=>(a[i]+r())/N));}
+   else u=seq(N).map(()=>axes.map(()=>r()));
+   for(const row of u)points.push(Object.fromEntries(axes.map((a,j)=>[a.factor,value(a.factor,a.lo,a.hi,row[j])])));
+  }
+  if(new Set(points.map(v=>JSON.stringify(v))).size!==points.length)throw Error("Дубликаты конфигураций после округления");return points;
+ }
  if(c.batchDesign==="grid"){
   for(const i of seq(c.levels))for(const j of seq(c.levels2))points.push({[a]:value(a,c.from,c.to,i/(c.levels-1)),[b]:value(b,c.from2,c.to2,j/(c.levels2-1))});
  }else{
@@ -22,11 +60,44 @@ export function batchDesign(c){
  if(new Set(points.map(v=>JSON.stringify(v))).size!==points.length)throw Error("Повторяющиеся конфигурации после округления: увеличьте диапазон M или уменьшите число уровней");
  return points;
 }
+const extraOptions={
+ rare:["mcN","mcAlpha","mcProposal","rareTilt","rareDefensive","mcExact"],
+ dependence:["depBound","depN","depCalibration"],
+ monitor:["steps","window","delay","updateEvery","changeAt","shortWindow","monitorStress","monitorRef","monitorMin","alarmAlpha","monitorDependence","monitorRecovery","recoveryTrain","recoveryValidation"],
+ structure:["structSearch","structMax","structBlock","structTest","structRiskWeight","structCoverageWeight","structDependenceWeight","structCostWeight","agentCost","groupCost"],
+ regroup:["steps","delay","changeAt","structSearch","structMax","structBlock","structTest","structRiskWeight","structCoverageWeight","structDependenceWeight","structCostWeight","agentCost","groupCost","structPeriod","structDwell","structReconf","structHysteresis","structGate"],
+ weighted:["steps","window","delay","updateEvery","changeAt","shortWindow","forgetting","alarmAlpha"],
+ pomdp:["pomdpHorizon","pomdpAmbiguity","p01","p10","transitionRadius","pomdpAgents","waitCost","safetyRisk"],
+ operators:["arrival","service","operators","operatorSpec","reserveOn","reserveOff","queueHorizon","queueWarmup","peakMultiplier","peakStart","peakEnd","queueCapacity","queuePriority","priorityThreshold","feedbackGain","queueWaitCost","failureCost","safetyRisk","deadline"],
+ pac:["mcN","riskCalN","riskLevels","riskAlpha","autoRiskTarget","dirichletMass"]
+};
+export const BATCH_OPTIONS=extraOptions;
+function configured(c){
+ const o=c.batchOptions??{},keys=extraOptions[c.batchTarget]||[];
+ if(!o||typeof o!=="object"||Array.isArray(o)||Object.keys(o).some(k=>!keys.includes(k)))throw Error("Недопустимый параметр выбранной модели в JSON");
+ return {...c,...o,reps:1,monitorReps:1,structReps:1,adaptiveReps:1,queueReps:1};
+}
+function validateExtra(c,total,axes){
+ const k=c.batchTarget,d=configured(c);
+ if(!Object.hasOwn(extraOptions,k))return;
+ if(k==="pomdp"&&(axes.some(a=>!["prior","c"].includes(a.factor))||c.reps!==1))throw Error("POMDP: только π и c; точный расчёт без повторностей");
+ if(["structure","regroup","weighted"].includes(k)&&axes.some(a=>a.factor==="m"))throw Error("M не используется выбранной моделью");
+ if(["monitor","regroup","weighted"].includes(k)&&(!int(d.steps,100,20000)||!int(d.delay,0,2000)||!real(d.changeAt,.1,.9)))throw Error("Параметры динамического потока");
+ if(["monitor","weighted"].includes(k)&&(!int(d.window,20,2000)||!int(d.updateEvery,1,1000)))throw Error("Параметры калибровочных окон");
+ if(k==="rare"){validateRare(d);if(d.mcN*total>3000000)throw Error("Бюджет редких событий");}
+ if(k==="dependence"){validateDependence(d);if(Math.min(spaceSize(d),d.depN)*total>3000000)throw Error("Бюджет зависимости");}
+ if(k==="monitor"){validateMonitor(d);if((d.steps+d.monitorRef)*total>2000000)throw Error("Бюджет мониторинга");}
+ if(k==="structure"||k==="regroup"){validateStructure(d,k==="regroup");if((3*d.structBlock+(k==="regroup"?d.steps:d.structTest))*total>300000)throw Error("Бюджет структуры");}
+ if(k==="weighted"){validateAdaptiveNext(d);if(d.steps*total>1000000)throw Error("Бюджет адаптации");}
+ if(k==="pomdp"){validateDynamicPomdp(d);if(total>128)throw Error("POMDP: до 128 точек");}
+ if(k==="operators"){validateHeterogeneousQueue(d);if(d.arrival*d.queueHorizon*d.peakMultiplier*total>300000)throw Error("Бюджет СМО");}
+ if(k==="pac"){validateAlternatives(d);if((d.mcN+d.riskCalN)*total>3000000)throw Error("Бюджет PAC");}
+}
 export function batchPlan(raw){
  const c=validateExt({...raw,stress:"none",eta:0});
- if(!Object.hasOwn(BATCH_TARGETS,c.batchTarget)||!["grid","lhs","random"].includes(c.batchDesign)||c.factor===c.factor2||!int(c.levels,2,15)||!int(c.levels2,2,15)||!int(c.batchN,2,1000)||!int(c.batchWorkers,1,4)||!real(c.batchStress,0,1))throw Error("Некорректный план пакетной серии");
- axis(c,c.factor,c.from,c.to);axis(c,c.factor2,c.from2,c.to2);
- const points=batchDesign(c),total=points.length*c.reps;
+ if(!Object.hasOwn(BATCH_TARGETS,c.batchTarget)||!["grid","lhs","random","sobol"].includes(c.batchDesign)||!int(c.batchN,2,1000)||!int(c.batchWorkers,1,4)||!real(c.batchStress,0,1))throw Error("Некорректный план пакетной серии");
+ const axes=batchAxes(c),points=batchDesign(c),total=points.length*c.reps;
+ validateExtra(c,total,axes);
  if(total>2000)throw Error("Не более 2000 расчётных единиц на пакет");
  if(["exact","cross"].includes(c.batchTarget)&&(spaceSize(c)>300000||spaceSize(c)*total>50000000))throw Error("Точный пакет ограничен 300000 наблюдений на задачу и 50 млн суммарно");
  if(c.batchTarget==="mc"){validateAdvancedMC({...c,reps:1});if(c.mcN*total>10000000)throw Error("Пакет MC ограничен 10 млн тестовых запросов");}
@@ -46,6 +117,10 @@ export function batchEvaluate(raw,unit){
   const r=optimalStopping(c);summary=r.summary.map(compact);primary={counts:r.counts,seed:r.seed,querySeed:r.querySeed,states:r.states};
  }else if(c.batchTarget==="queue"){
   const r=closedQueue(c,{kind:"closedQueue",rep:0});summary=r.summary.map(compact);primary={counts:r.calibrationCounts,outcomes:r.outcomes.map(v=>v.counts),calSeed:r.calSeed,arrivalSeed:r.arrivalSeed,observationSeed:r.observationSeed,serviceSeed:r.serviceSeed};
+ }else if(Object.hasOwn(extraOptions,c.batchTarget)){
+  const d=configured(c),k=c.batchTarget,u={rep:0,shift:k==="regroup"?+(c.batchStress>0):c.batchStress,x:c.batchStress};
+  const r=k==="rare"?rareStudy(d,0):k==="dependence"?dependenceStudy(d,{...u,kind:"dependenceRobust"}):k==="monitor"?monitorStudy(d,{...u,kind:"monitor"}):k==="structure"?structureStudy(d,{...u,kind:"structure"}):k==="regroup"?dynamicStructure(d,{...u,kind:"regroup"}):k==="weighted"?adaptiveNext(d,{...u,kind:"weighted"}):k==="pomdp"?dynamicPomdp(d):k==="operators"?heterogeneousQueue(d,{...u,kind:"heterogeneousQueue"}):alternatives({...d,experiment:"riskBounds"},0);
+  summary=r.summary;primary=r; // preserve the full kernel evidence, not just averages
  }else throw Error("Неизвестная модель пакета");
  // Distinguish invalid nominal bounds from valid ones. No pooling across
  // configurations and no simultaneous claim for all independently calibrated policies.
