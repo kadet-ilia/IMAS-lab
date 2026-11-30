@@ -10,6 +10,7 @@ import {dependenceStudy,validateDependence} from "./dependenceRobust.js";
 import {batchPlan,batchEvaluate,batchSummary} from "./batchStudy.js";
 import {validateInteraction,interactionPlan,interactionPoint,interactionSummary} from "./interactionStudy.js";
 import {validateRegions,regionPlan,regionPoint,regionSummary} from "./interactionRegions.js";
+import {surfaceStudy} from "./interactionSurface.js";
 import {alternatives,validateAlternatives} from "./alternativeRisk.js";
 import {adaptiveNext,validateAdaptiveNext} from "./adaptiveNext.js";
 import {optimalStopping,validateStopping} from "./optimalStopping.js";
@@ -124,7 +125,7 @@ export function evaluateUnit(mode,raw,unit,total=1){
  }
  if(unit.kind==="advancedMC")return {unit,...advancedMC(c,unit.rep),ms:performance.now()-t0};
  if(unit.kind==="queue"){const r=queueStudy(c,unit.rep);return {unit,...r,ms:performance.now()-t0};}
- if(unit.kind==="interactionRegion")return {...regionPoint(base,unit),ms:performance.now()-t0};
+ if(unit.kind==="interactionRegion")return {...(c.interactionRegionMode==="surface"?surfaceStudy(base,unit):regionPoint(base,unit)),ms:performance.now()-t0};
  if(unit.kind==="interaction")return {...interactionPoint(base,unit),ms:performance.now()-t0};
  if(unit.kind==="alternatives")return {unit,...alternatives(base,unit.rep),ms:performance.now()-t0};
  if(unit.kind==="splittingMC")return {unit,...splittingStudy(base,unit.rep),ms:performance.now()-t0};

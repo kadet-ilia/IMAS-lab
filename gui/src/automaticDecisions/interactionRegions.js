@@ -62,9 +62,10 @@ export function conditionalRisk(raw,rho,seed,cross=0){
 }
 export function validateRegions(raw){
  const c=validateExt({...raw,stress:"none",eta:0}),mode=c.interactionRegionMode??"fixed";
- if(!["fixed","search"].includes(mode)||!["shock","beta"].includes(c.interactionLaw)||!real(c.rhoFrom,-1,1)||!real(c.rhoTo,c.rhoFrom,1)||c.rhoFrom===c.rhoTo||!real(c.dropFrom,0,1)||!real(c.dropTo,c.dropFrom,1)||c.dropFrom===c.dropTo||!int(c.interactionLevels,2,15)||!int(c.interactionDepth,0,10)||!real(c.interactionCross,0,1)||!int(c.interactionCases,16,128))throw Error("Некорректная область взаимодействия");
+ if(!["fixed","search","surface"].includes(mode)||!["shock","beta"].includes(c.interactionLaw)||!real(c.rhoFrom,-1,1)||!real(c.rhoTo,c.rhoFrom,1)||c.rhoFrom===c.rhoTo||!real(c.dropFrom,0,1)||!real(c.dropTo,c.dropFrom,1)||c.dropFrom===c.dropTo||!int(c.interactionLevels,2,15)||!int(c.interactionDepth,0,10)||!real(c.interactionCross,0,1)||!int(c.interactionCases,16,128))throw Error("Некорректная область взаимодействия");
  if(mode==="search"&&c.rhoFrom<0)throw Error("Глобальный поиск с изменяемыми маргиналями требует неотрицательной корреляции");
  lawAt(c,c.rhoFrom,c.interactionLaw);
+ if(mode==="surface"&&(c.interactionLaw!=="shock"||c.groups.length>5||sum(c.groups)>30||spaceSize(c)>20000))throw Error("Поверхность: общий шок, до 5 групп, 30 агентов и 20000 наблюдений");
  const cases=mode==="search"?c.interactionCases:c.interactionLevels-1,N=sum(c.groups),size=spaceSize(c);
  if(size>300000||N>100||cases*c.reps>512||2*cases*c.reps*size*(c.interactionCross>0?N+2:1)>5e7)throw Error("Бюджет классификации: до 512 единиц, 100 агентов, 300000 наблюдений и 50 млн операций условной проекции");
  return c;
@@ -78,7 +79,7 @@ export function regionPlan(raw){
    cases.push({rhoLo,rhoHi,values:{u:[u0,u1],prior:.05+.9*r(),b,f,d,c:.1+2.9*r(),interactionCross:c.interactionCross*r()}});
   }
  }else for(let i=0;i<c.interactionLevels-1;i++)cases.push({rhoLo:c.rhoFrom+(c.rhoTo-c.rhoFrom)*i/(c.interactionLevels-1),rhoHi:c.rhoFrom+(c.rhoTo-c.rhoFrom)*(i+1)/(c.interactionLevels-1),values:{}});
- return cases.flatMap((v,i)=>seq(c.reps).map(rep=>({kind:"interactionRegion",case:i+1,rep,...v,seed:seedFor(c.seed,281000+i*c.reps+rep)})));
+ return cases.flatMap((v,i)=>seq(c.interactionRegionMode==="surface"?1:c.reps).map(rep=>({kind:"interactionRegion",case:i+1,rep,...v,seed:seedFor(c.seed,281000+i*c.reps+rep)})));
 }
 export function regionPoint(raw,unit){
  const c=validateExt({...raw,...unit.values,stress:"none",eta:0}),cross=c.interactionCross??0;
