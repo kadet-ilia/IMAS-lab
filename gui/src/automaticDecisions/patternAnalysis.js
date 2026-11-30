@@ -1,6 +1,7 @@
 // E2.32: discovery-only rule selection, held-out evaluation and falsifiers.
 // No inferential claim for a retrospectively inspected or non-iid design.
 import {random} from "./kernel.js";
+import {polynomialPattern} from "./polynomialPattern.js";
 const finite=Number.isFinite,mean=a=>a.length?a.reduce((s,v)=>s+v,0)/a.length:null,seq=n=>Array.from({length:n},(_,i)=>i);
 export function pairedCases(records,plan,{metric,baseline,candidate,threshold=0,direction="lower"}){
  if(!["loss","coverage","miss","false","failed","upperRisk","tight"].includes(metric)||!["lower","higher"].includes(direction)||!finite(threshold)||typeof candidate!=="string"||!candidate||baseline===candidate)throw Error("Некорректный показатель или сравнение");
@@ -83,5 +84,5 @@ export function analyzeBatch(records,plan,axes,settings){
  validate(rows,axes);
  const {discovery,confirmation}=splitCases(rows,settings.seed);
  const frozen=discoverRules(discovery,axes,settings);
- return {...evaluateRules(frozen,confirmation),settings,split:{discovery:discovery.map(r=>r.id),confirmation:confirmation.map(r=>r.id)},cases:rows};
+ return {...evaluateRules(frozen,confirmation),polynomial:polynomialPattern(discovery,confirmation,axes),settings,split:{discovery:discovery.map(r=>r.id),confirmation:confirmation.map(r=>r.id)},cases:rows};
 }

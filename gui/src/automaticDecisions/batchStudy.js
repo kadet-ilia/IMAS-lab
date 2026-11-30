@@ -61,7 +61,7 @@ export function batchDesign(c){
  return points;
 }
 const extraOptions={
- rare:["mcN","mcAlpha","mcProposal","rareTilt","rareDefensive","mcExact"],
+ rare:["mcN","mcAlpha","mcProposal","rareTilt","rareOptimize","rarePilot","rareDefensive","mcExact"],
  dependence:["depBound","depN","depCalibration"],
  monitor:["steps","window","delay","updateEvery","changeAt","shortWindow","monitorStress","monitorRef","monitorMin","alarmAlpha","monitorDependence","monitorRecovery","recoveryTrain","recoveryValidation"],
  structure:["structSearch","structMax","structBlock","structTest","structRiskWeight","structCoverageWeight","structDependenceWeight","structCostWeight","agentCost","groupCost"],
