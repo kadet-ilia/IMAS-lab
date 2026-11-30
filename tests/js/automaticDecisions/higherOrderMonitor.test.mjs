@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {parityUniforms,fullCellFeatures,higherOrderSampler} from "../../../gui/src/automaticDecisions/higherOrderMonitor.js";
+import {parityUniforms,fullCellFeatures,higherOrderSampler,tripleParityFeatures} from "../../../gui/src/automaticDecisions/higherOrderMonitor.js";
 import {EXTRA_DEFAULTS} from "../../../gui/src/automaticDecisions/extendedStudies.js";
 import {random} from "../../../gui/src/automaticDecisions/kernel.js";
 import {monitorStudy} from "../../../gui/src/automaticDecisions/adequacyMonitor.js";
@@ -18,6 +18,19 @@ test("Joint monitoring consumes full cells only after label reveal and detects a
  const c={...EXTRA_DEFAULTS,groups:[1,1,1],u:[[.5,.5,.5],[.5,.5,.5]],rho:[0,0,0],prior:.5,drop:0,m:1000,monitorStress:"higherOrder",monitorDependence:"joint",monitorRef:12000,steps:12000,window:500,shortWindow:100,monitorMin:100,delay:5,changeAt:.2,updateEvery:50,monitorReps:1};
  const r=monitorStudy(c,{kind:"monitor",rep:0,shift:1});
  assert.ok(r.referenceStats.some(v=>v.feature==="x0:cell0"));
+ assert.ok(r.eAlarm!==null&&r.eAlarm>=r.switchAt);
+ for(const v of r.events)assert.equal(v.released,Math.max(0,v.t-c.delay+1));
+});
+
+test("Predetermined triple contrast aggregates parity mass without changing marginal cells",()=>{
+ for(let z=0;z<8;z++){const b=[z>>2&1,z>>1&1,z&1];assert.deepEqual(tripleParityFeatures([1,1,1],b),[["parity0_1_2",+(b.reduce((a,v)=>a^v,0)===0)]]);}
+ assert.equal(tripleParityFeatures([2,2,2,2],[0,2,1,2]).length,4);
+});
+test("Triple features are fed only on labelled complete audits and preserve test stream",()=>{
+ const c={...EXTRA_DEFAULTS,groups:[1,1,1],u:[[.5,.5,.5],[.5,.5,.5]],rho:[0,0,0],prior:.5,drop:0,m:1000,monitorStress:"higherOrder",monitorDependence:"contrast",monitorRef:4000,steps:4000,window:500,shortWindow:100,monitorMin:100,delay:5,changeAt:.2,updateEvery:50,monitorReps:1};
+ const r=monitorStudy(c,{kind:"monitor",rep:0,shift:1}),old=monitorStudy({...c,monitorDependence:"joint"},{kind:"monitor",rep:0,shift:1});
+ assert.ok(r.referenceStats.some(v=>v.feature==="x0:parity0_1_2"));
+ assert.deepEqual(r.events.map(v=>[v.x,v.ix]),old.events.map(v=>[v.x,v.ix]));
  assert.ok(r.eAlarm!==null&&r.eAlarm>=r.switchAt);
  for(const v of r.events)assert.equal(v.released,Math.max(0,v.t-c.delay+1));
 });

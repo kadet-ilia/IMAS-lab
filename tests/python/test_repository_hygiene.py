@@ -23,6 +23,9 @@ class RepositoryHygieneTest(unittest.TestCase):
         self.assertIn(".gitignore", tracked)
         self.assertIn("gui/package-lock.json", tracked)
         self.assertIn("config.json", tracked)
+        suites = [p for p in tracked if p.endswith(".test.mjs") or Path(p).name.startswith("test_") and p.endswith(".py") or Path(p).name == "verify.mjs" or Path(p).name.startswith("check-e2-") and p.endswith(".mjs")]
+        self.assertTrue(suites)
+        self.assertFalse([p for p in suites if not p.startswith("tests/")], "Test files must be kept in tests/")
 
     def test_ignore_rules(self):
         samples = (".venv/lib/site-packages/numpy/__init__.py", ".idea/modules.xml", "__pycache__/experiment.pyc", "gui/node_modules/react/index.js", "gui/dist/index.html", "gui/.verify-runtime/chromium", "gui/dashboard.png", "gui/research2027.png", "gui/verification.json", "cache/abc.checkpoint.json", "runs/run_example.json", "results/plot.png")
