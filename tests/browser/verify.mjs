@@ -8,7 +8,7 @@ import { createBrotliDecompress } from "node:zlib";
 import { pipeline } from "node:stream/promises";
 const resolveGui = createRequire(new URL("../../gui/package.json",import.meta.url));
 const {default: chromiumPackage} = await import(pathToFileURL(resolveGui.resolve("@sparticuz/chromium")).href);
-const {chromium: playwright} = await import(pathToFileURL(resolveGui.resolve("playwright-core")).href);
+const {chromium: playwright} = resolveGui("playwright-core");
 
 const here = fileURLToPath(new URL("../../gui/",import.meta.url));
 const runtime = path.join(here, ".verify-runtime");
