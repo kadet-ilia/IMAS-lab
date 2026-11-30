@@ -32,7 +32,7 @@ function range(a,b,n,f){if(!FACTORS[f]||!integer(n,2,15)||!real(a,FACTORS[f].min
 function baseFor(raw){return validateExt({...raw,stress:"none",eta:0});}
 function compact(r){return Object.fromEntries(["size","coverage","loss","miss","false","posteriorMass","width","violation","nomCoverage","nomLoss","lower","tight","upperRisk","assumptionsValid","identityGap","radii","counts"].filter(k=>r[k]!==undefined).map(k=>[k,r[k]]));}
 export function validateStudy(mode,raw){
- const c={...EXTRA_DEFAULTS,...(mode==="sensitivity"&&raw.experiment==="interactionRegions"?{interactionRegionMode:"fixed",interactionDepth:7,interactionCross:0,interactionCases:32}:{}),...(raw.depCalibration==="graph"?{depGraphTopology:"learned",depGraphStress:"quantile",depGraphResidual:.2}:{}),...raw},base=baseFor(c);
+ const c={...EXTRA_DEFAULTS,...(mode==="sensitivity"&&raw.experiment==="interactionRegions"?{interactionRegionMode:"fixed",interactionDepth:7,interactionCross:0,interactionCases:32}:{}),...(raw.depCalibration==="graph"?{depGraphTopology:"learned",depGraphStress:"quantile",depGraphResidual:.2}:{}),...(raw.depCalibration==="residualGlobal"?{depGlobalNodes:7}:{}),...raw},base=baseFor(c);
  if(!["sensitivity","robustness","optimization","dynamics","queue","data","mcExtended","batch"].includes(mode))fail();
  if(mode==="batch"){batchPlan(c);return {...c,...base};}
  if(mode==="mcExtended"&&c.mcVariant==="splitting")return validateSplitting({...c,...base,stress:c.stress});
