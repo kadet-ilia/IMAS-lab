@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {EXTRA_DEFAULTS,studyPlan,evaluateUnit,summarizeStudy} from "./extendedStudies.js";
-import {countLaw,interactionPoint,symmetricThreeRisk} from "./interactionStudy.js";
+import {countLaw,interactionPoint,symmetricThreeRisk,symmetricGroupRisk} from "./interactionStudy.js";
 import {exactExt} from "./extendedModel.js";
 const c={...EXTRA_DEFAULTS,groups:[3],u:[[.2],[.8]],rho:[.4],prior:.5,b:1,f:1,d:0,c:.5,m:2000,reps:2,experiment:"interaction",interactionLevels:3,rhoFrom:0,rhoTo:.9,dropFrom:0,dropTo:.9};
 const close=(a,b,t=1e-9)=>assert.ok(Math.abs(a-b)<=t,JSON.stringify([a,b,t]));
@@ -15,4 +15,12 @@ test("Positive oracle contrast disproves universal negative interaction",()=>{
  for(const rho of [.56,.67])for(const drop of [.25,.39])risks.push(interactionPoint(c0,{kind:"interaction",rho,drop,rep:0,i:0,j:0}).lossOracle);
  const expected=[.9508641982261425,.9628456825685004,.9740058945965674,.9861477747186447];risks.forEach((v,i)=>close(v,expected[i]));
  const I=risks[3]-risks[2]-risks[1]+risks[0];close(I,.00016039577971938002);assert.ok(I>0);
+});
+
+test("General symmetric group risk matches exact Bayes risk and nonpositive interaction",()=>{
+ for(const n of [1,2,3,4,5,8,11])for(const e of [.1,.3,.49])for(const rho of [0,.5,1])for(const drop of [0,.3,1]){
+ const r=symmetricGroupRisk(n,e,rho,drop),raw={...c,groups:[n],u:[[e],[1-e]],rho:[rho],interactionLaw:"shock",m:200};
+ close(r.risk,interactionPoint(raw,{kind:"interaction",rho,drop,rep:0,i:0,j:0}).lossOracle);assert.ok(r.mixed<=1e-10);
+ if(n===3)close(r.risk,symmetricThreeRisk(e,rho,drop));
+ }
 });

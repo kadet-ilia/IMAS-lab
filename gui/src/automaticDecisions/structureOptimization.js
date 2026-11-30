@@ -16,16 +16,33 @@ export function enumeratePartitions(N,maxSize){
  if(!int(N,2,6)||!int(maxSize,1,N))throw Error("Точное перечисление: 2–6 агентов");
  const result=[],visit=(i,p)=>{if(i===N){result.push(p.map(g=>g.slice()));return;}for(const g of p)if(g.length<maxSize){g.push(i);visit(i+1,p);g.pop();}p.push([i]);visit(i+1,p);p.pop();};visit(0,[]);return result;
 }
+// Bounded deterministic neighbourhood around graph-derived seeds. Only
+// discovery data choose the candidates; calibration/validation remain separate.
+export function partitionNeighbours(p,maxSize){
+ const out=[];
+ for(let a=0;a<p.length;a++){
+  for(let b=a+1;b<p.length;b++)if(p[a].length+p[b].length<=maxSize)out.push(canonical(p.filter((_,i)=>i!==a&&i!==b).concat([p[a].concat(p[b])])));
+  for(const id of p[a]){
+   if(p[a].length>1)out.push(canonical(p.map((g,i)=>i===a?g.filter(v=>v!==id):g).concat([[id]])));
+   for(let b=0;b<p.length;b++)if(b!==a&&p[b].length<maxSize)out.push(canonical(p.map((g,i)=>i===a?g.filter(v=>v!==id):i===b?g.concat(id):g).filter(g=>g.length)));
+  }
+ }
+ return [...new Map(out.map(v=>[key(v),v])).values()];
+}
 function candidates(graph,original,c,active=original){
  const N=graph.N,max=c.structMax,valid=p=>p.every(g=>g.length<=max),list=[original,active,seq(N).map(i=>[i])];
  if(c.structSearch==="exact")list.push(...enumeratePartitions(N,max));
  else for(const t of [.001,.005,.01,.025,.05,.1,.2,.4])list.push(partitionGraph(graph,t,"complete",max));
- return [...new Map(list.filter(valid).map(p=>[key(p),canonical(p)])).values()];
+ const seeds=[...new Map(list.filter(valid).map(p=>[key(p),canonical(p)])).values()];
+ if(c.structSearch!=="local")return seeds;
+ const pool=[...new Map(seeds.flatMap(p=>partitionNeighbours(p,max)).filter(valid).map(p=>[key(p),p])).values()].filter(p=>!seeds.some(q=>key(q)===key(p)));
+ pool.sort((a,b)=>residual(graph,a)-residual(graph,b)||key(a).localeCompare(key(b)));
+ return seeds.concat(pool.slice(0,Math.max(0,64-seeds.length)));
 }
 export function validateStructure(c,dynamic=false){
  const N=sum(c.groups);
- if(c.family!=="l1"||!int(N,2,12)||!int(c.structMax,Math.max(...c.groups),N)||!["exact","graph"].includes(c.structSearch)||c.structSearch==="exact"&&N>6||!int(c.structBlock,80,4000)||!int(c.structTest,100,10000)||!int(c.structReps,1,30)||![c.structRiskWeight,c.structCoverageWeight,c.structDependenceWeight,c.structCostWeight].every(v=>real(v,0,100))||c.structRiskWeight+c.structCoverageWeight+c.structDependenceWeight+c.structCostWeight<=0)throw Error("Структура: L1, 2–12 агентов; точный перебор до 6; допустимый размер группы и ненулевые веса");
- const K=c.structSearch==="exact"?enumeratePartitions(N,c.structMax).length:11;
+ if(c.family!=="l1"||!int(N,2,12)||!int(c.structMax,Math.max(...c.groups),N)||!["exact","graph","local"].includes(c.structSearch)||c.structSearch==="exact"&&N>6||!int(c.structBlock,80,4000)||!int(c.structTest,100,10000)||!int(c.structReps,1,30)||![c.structRiskWeight,c.structCoverageWeight,c.structDependenceWeight,c.structCostWeight].every(v=>real(v,0,100))||c.structRiskWeight+c.structCoverageWeight+c.structDependenceWeight+c.structCostWeight<=0)throw Error("Структура: L1, 2–12 агентов; точный перебор до 6; допустимый размер группы и ненулевые веса");
+ const K=c.structSearch==="exact"?enumeratePartitions(N,c.structMax).length:c.structSearch==="local"?64:11;
  if(dynamic&&(!int(c.structPeriod,50,2000)||!int(c.structDwell,0,20000)||!real(c.structReconf,0,1000)||!real(c.structHysteresis,0,100)||c.groups.length<2))throw Error("Некорректные параметры реконфигурации");
  if(dynamic&&(!["legacy","holdout","variance","sequential"].includes(c.structGate??"legacy")||["holdout","variance"].includes(c.structGate)&&c.structPeriod<c.structBlock))throw Error("Для независимого контрольного блока период пересмотра должен быть не меньше размера блока");
  if(dynamic&&c.structGate==="sequential"&&(!int(c.structCheck,20,1000)||!int(c.structEvidenceMax,c.structCheck,10000)||!int(c.structPaybackHorizon,1,20000)))throw Error("Некорректный последовательный контроль реконфигурации");

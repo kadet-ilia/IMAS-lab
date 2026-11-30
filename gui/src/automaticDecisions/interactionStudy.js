@@ -64,3 +64,18 @@ export function symmetricThreeRisk(e,rho,delta){
  if(!(e>=0&&e<=.5&&rho>=0&&rho<=1&&delta>=0&&delta<=1))throw Error("Неверные параметры аналитической модели");
  return e+(.5-e)*delta**3-(1-rho)*(e-3*e**2+2*e**3)*(1-delta)**3;
 }
+
+
+// General symmetric one-group case, common shock, equal unit error costs,
+// prior 1/2, d=0, escalation >=1/2. Majority with fair ties is Bayes.
+function binomial(n,p){
+ let q=[1];for(let i=0;i<n;i++){const a=Array(i+2).fill(0);q.forEach((v,j)=>{a[j]+=v*(1-p);a[j+1]+=v*p;});q=a;}return q;
+}
+export function symmetricGroupRisk(n,e,rho,delta){
+ if(!Number.isInteger(n)||n<1||n>50||![e,rho,delta].every(Number.isFinite)||e<0||e>.5||rho<0||rho>1||delta<0||delta>1)throw Error("Некорректная симметричная модель");
+ const independent=Array.from({length:n+1},(_,m)=>sum(binomial(m,e).map((v,j)=>v*(2*j>m?1:2*j===m?.5:0))));
+ const excess=independent.map((v,m)=>m?Math.max(0,e-v):0),delivery=binomial(n,1-delta);
+ const risk=sum(delivery.map((v,m)=>v*(independent[m]+rho*excess[m])));
+ const mixed=-n*sum(binomial(n-1,1-delta).map((v,m)=>v*(excess[m+1]-excess[m])));
+ return {risk,mixed,independent,excess,scope:"Одна симметричная группа, общий шок, одинаковая цена ошибок, π=1/2, d=0, c≥1/2."};
+}

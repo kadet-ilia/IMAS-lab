@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {EXTRA_DEFAULTS,studyPlan,evaluateUnit,summarizeStudy} from "./extendedStudies.js";
-import {enumeratePartitions,partitionDistance,paretoFlags,structureStudy,dynamicStructure,paybackGate,sequentialPayback} from "./structureOptimization.js";
+import {enumeratePartitions,partitionDistance,paretoFlags,structureStudy,dynamicStructure,paybackGate,sequentialPayback,partitionNeighbours} from "./structureOptimization.js";
 const c={...EXTRA_DEFAULTS,groups:[2,2],u:[[.15,.15],[.85,.85]],rho:[.8,.8],prior:.5,structMax:4,structBlock:80,structTest:200,structReps:1,structPeriod:50,structDwell:100,steps:300,delay:5,experiment:"structure",structSearch:"exact"};
 test("Bell numbers, no duplicate partitions, size constraint and label invariant distance",()=>{
  assert.equal(enumeratePartitions(4,4).length,15);assert.equal(enumeratePartitions(6,6).length,203);const p=enumeratePartitions(6,2);assert.equal(new Set(p.map(v=>JSON.stringify(v))).size,p.length);assert.ok(p.every(v=>v.every(g=>g.length<=2)));assert.equal(partitionDistance([[0,1],[2,3]],[[3,2],[1,0]]),0);assert.equal(partitionDistance([[0,1],[2,3]],[[0,2],[1,3]]),4/6);
@@ -31,4 +31,11 @@ test("Sequential candidates are frozen; audits follow proposal and precede decis
  const r=dynamicStructure(z,{kind:"regroup",rep:0,shift:1});
  for(const p of r.proposals){assert.ok(p.validationLast<p.at);for(const g of p.checks){assert.ok(g.first>=p.at&&g.last<=g.t-z.delay);assert.ok(g.N%z.structCheck===0||g.N===z.structEvidenceMax);}if(p.status==="accepted")assert.ok(p.checks.at(-1).accepted);}
  assert.ok(Math.abs(r.summary[2].loss-r.summary[2].decisionLoss-r.summary[2].reconfCost/z.steps)<1e-10);
+});
+
+test("Local candidates preserve identities, size constraints and old graph candidates",()=>{
+ const a=partitionNeighbours([[0,1],[2,3]],3);assert.ok(a.length>0&&a.every(p=>p.every(g=>g.length<=3)&&p.flat().sort().join(",")==="0,1,2,3"));
+ const z={...c,structSearch:"local"},r=structureStudy(z,{kind:"structure",rep:0}),g=structureStudy({...z,structSearch:"graph"},{kind:"structure",rep:0});
+ assert.ok(r.candidates.length<=64&&r.candidates.length>=g.candidates.length);
+ assert.ok(g.candidates.every(x=>r.candidates.some(y=>x.partition===y.partition)));
 });
