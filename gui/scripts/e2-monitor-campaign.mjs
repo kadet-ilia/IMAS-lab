@@ -15,7 +15,7 @@ function base(i,mode){
  return {c,u,n};
 }
 function monitor(i){
- const {c:b,u,n}=base(i,1),monitorStress=["driftAll","drift","cross","mnar"][i%4],c={...b,monitorStress,monitorRef:n(4000,8000),monitorReps:1,steps:n(2600,4200),window:n(300,600),shortWindow:n(50,150),monitorMin:n(40,100),delay:n(5,30),changeAt:u(.25,.5),shift:u(.75,1),updateEvery:50,alarmAlpha:.05};
+ const {c:b,u,n}=base(i,1),monitorStress=["driftAll","drift","cross","mnar"][i%4],c={...b,monitorDependence:"legacy",monitorStress,monitorRef:n(4000,8000),monitorReps:1,steps:n(2600,4200),window:n(300,600),shortWindow:n(50,150),monitorMin:n(40,100),delay:n(5,30),changeAt:u(.25,.5),shift:u(.75,1),updateEvery:50,alarmAlpha:.05};
  const a=monitorStudy(c,{kind:"monitor",rep:0,shift:0}),d=monitorStudy(c,{kind:"monitor",rep:0,shift:c.shift});
  if(JSON.stringify(a.counts)!==JSON.stringify(d.counts)||a.refSeed!==d.refSeed)throw Error("Unpaired monitor reference");
  for(const r of [a,d])for(const v of r.events)if(v.eAlarm!==null&&(!v.revoked[2]||!v.revoked[3]||v.actions[2]!==2))throw Error("Invalid withdrawal");

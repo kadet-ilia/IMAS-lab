@@ -26,6 +26,7 @@ export function validateStructure(c,dynamic=false){
  if(c.family!=="l1"||!int(N,2,12)||!int(c.structMax,Math.max(...c.groups),N)||!["exact","graph"].includes(c.structSearch)||c.structSearch==="exact"&&N>6||!int(c.structBlock,80,4000)||!int(c.structTest,100,10000)||!int(c.structReps,1,30)||![c.structRiskWeight,c.structCoverageWeight,c.structDependenceWeight,c.structCostWeight].every(v=>real(v,0,100))||c.structRiskWeight+c.structCoverageWeight+c.structDependenceWeight+c.structCostWeight<=0)throw Error("Структура: L1, 2–12 агентов; точный перебор до 6; допустимый размер группы и ненулевые веса");
  const K=c.structSearch==="exact"?enumeratePartitions(N,c.structMax).length:11;
  if(dynamic&&(!int(c.structPeriod,50,2000)||!int(c.structDwell,0,20000)||!real(c.structReconf,0,1000)||!real(c.structHysteresis,0,100)||c.groups.length<2))throw Error("Некорректные параметры реконфигурации");
+ if(dynamic&&(!["legacy","holdout"].includes(c.structGate??"legacy")||c.structGate==="holdout"&&c.structPeriod<c.structBlock))throw Error("Для независимого контрольного блока период пересмотра должен быть не меньше размера блока");
  const updates=dynamic?1+Math.ceil(c.steps/c.structPeriod):1;
  if(K*c.structBlock*updates*c.structReps*N*(dynamic?2:1)>50000000||c.structTest*K*c.structReps>5000000)throw Error("Превышен бюджет сравнения разбиений; уменьшите число повторов или блоки");
  return c;
@@ -88,27 +89,40 @@ export function chooseStructure(c,discovery,calibration,validation,original,acti
  return {rows,models,best,cmi,original:ps.findIndex(p=>key(p)===key(original)),active:ps.findIndex(p=>key(p)===key(active)),graph,holdout,h,discoveryLast:discovery.at(-1).time,calibrationLast:calibration.at(-1).time,validationLast:validation.at(-1).time};
 }
 const split=(a,b)=>[a.slice(0,b),a.slice(b,2*b),a.slice(2*b,3*b)];
+// Fixed, fresh block and paired loss differences in [-Lmax,Lmax].
+// One-sided Hoeffding, union over prescheduled looks, conditional on training.
+// A future benefit is NOT certified across nonstationary regimes.
+export function paybackGate(differences,Lmax,alpha,looks,charge,horizon){
+ if(!differences.length||!Number.isFinite(Lmax)||Lmax<=0||differences.some(v=>!Number.isFinite(v)||Math.abs(v)>Lmax+1e-10)||!real(alpha,1e-12,1-1e-12)||!int(looks,1,1e9)||!real(charge,0,1e9)||!int(horizon,1,1e9))throw Error("Некорректный контрольный блок");
+ const average=mean(differences),radius=Lmax*Math.sqrt(2*Math.log(looks/alpha)/differences.length),lower=Math.max(-Lmax,average-radius),required=charge/horizon;
+ return {N:differences.length,mean:average,radius,lower,required,accepted:lower>required};
+}
 export function structureStudy(raw,unit){
  const c=validateStructure(validateExt({...raw,stress:"none",eta:0})),seed=seedFor(c.seed,101000+unit.rep*2),testSeed=seedFor(c.seed,101001+unit.rep*2),gen=source(c,seed),testGen=source(c,testSeed),n=c.structBlock,original=originalPartition(c.groups),history=seq(3*n).map(i=>gen(i)),test=seq(c.structTest).map(i=>testGen(3*n+i)),S=chooseStructure(c,...split(history,n),original);
  const ids=[S.original,S.cmi,S.best],names=["Исходная структура","Минимум остаточной CMI","Многокритериальный выбор"],summary=ids.map((id,i)=>({policy:names[i],candidate:id,partition:S.rows[id].partition,...score(c,S.models[id],test),validationObjective:S.rows[id].objective,dependence:S.rows[id].dependence,cost:S.rows[id].cost,certified:false}));
  return {unit,summary,trace:S.rows,candidates:S.rows,chosen:ids,seed,testSeed,split:{discovery:n,calibration:n,validation:n,test:c.structTest},counts:ids.map(i=>S.models[i].counts),warning:"Сравнение на общих агентных наблюдениях. Группировка по CMI не доказывает независимость или обменность. Валидационные границы условны при iid, не являются сертификатом M6. Тест не использован при выборе."};
 }
 export function dynamicStructure(raw,unit){
- const c=validateStructure(validateExt({...raw,stress:"none",eta:0}),true),n=c.structBlock,seed=seedFor(c.seed,102000+unit.rep*2),testSeed=seedFor(c.seed,102001+unit.rep*2),gen=source(c,seed),stream=source(c,testSeed),original=originalPartition(c.groups),history=seq(3*n).map(i=>gen(i-3*n)),pending=[],events=[],trace=[],updates=[],switchAt=Math.floor(c.steps*c.changeAt);
- const initial=chooseStructure(c,...split(history,n),original),fixed=initial.models[initial.best];let active=fixed,staticRefit=fixed,released=0,lastChange=0,changes=0,cost=0;
+ const c=validateStructure(validateExt({...raw,stress:"none",eta:0}),true),n=c.structBlock,seed=seedFor(c.seed,102000+unit.rep*2),testSeed=seedFor(c.seed,102001+unit.rep*2),gen=source(c,seed),stream=source(c,testSeed),original=originalPartition(c.groups),history=seq((c.structGate==="holdout"?4:3)*n).map(i=>gen(i-(c.structGate==="holdout"?4:3)*n)),pending=[],events=[],trace=[],updates=[],switchAt=Math.floor(c.steps*c.changeAt);
+ const gated=c.structGate==="holdout",historyLength=(gated?4:3)*n,looks=Math.max(1,Math.floor((c.steps-1)/c.structPeriod)),initial=chooseStructure(c,...split(history,n),original),fixed=initial.models[initial.best];let active=fixed,staticRefit=fixed,released=0,lastChange=0,changes=0,cost=0;
  const acc=seq(3).map(()=>({L:0,cov:0,miss:0,fp:0}));let block=seq(3).map(()=>({L:0,cov:0})),blockN=0;
  for(let t=0;t<c.steps;t++){
-  while(released<pending.length&&pending[released].reveal<=t){history.push(pending[released++].row);if(history.length>3*n)history.shift();}
+  while(released<pending.length&&pending[released].reveal<=t){history.push(pending[released++].row);if(history.length>historyLength)history.shift();}
   let charge=0;
   if(t>0&&t%c.structPeriod===0){
    const parts=split(history,n);
    if(parts.every(a=>[0,1].every(x=>a.filter(r=>r.x===x).length>=2))){
     const S=chooseStructure(c,...parts,original,active.p),current=S.rows[S.active],Lmax=Math.max(c.b,c.f,c.d,c.c),penalty=v=>c.structRiskWeight*c.structReconf*v.dist/(c.structPeriod*Lmax);
     const best=S.rows.reduce((a,b)=>b.objective+penalty(b)<a.objective+penalty(a)-1e-12?b:a);
-    const changed=best.id!==current.id&&t-lastChange>=c.structDwell&&current.objective-best.objective-penalty(best)>c.structHysteresis;
+    const candidate=best.id!==current.id&&t-lastChange>=c.structDwell&&current.objective-best.objective-penalty(best)>c.structHysteresis;
+    // Last block was never used by discovery, fitting or candidate selection.
+    // Period >= block ensures it is fresh relative to all previous looks.
+    let gate=null;
+    if(gated&&candidate){const hold=history.slice(3*n),differences=hold.map(r=>loss(c,action(S.models[current.id],r),r.x)-loss(c,action(S.models[best.id],r),r.x));gate={...paybackGate(differences,Lmax,c.alpha,looks,c.structReconf*best.dist,Math.min(c.structPeriod,c.steps-t)),first:hold[0].time,last:hold.at(-1).time};}
+    const changed=candidate&&(!gated||gate.accepted);
     if(changed){charge=c.structReconf*best.dist;cost+=charge;changes++;lastChange=t;}
     active=S.models[changed?best.id:current.id];staticRefit=fit(c,fixed.p,parts[1]);
-    updates.push({t,changed,charge,selected:key(active.p),previous:current.partition,chosen:S.rows[changed?best.id:current.id].partition,objective:S.rows[changed?best.id:current.id].objective,discoveryLast:S.discoveryLast,calibrationLast:S.calibrationLast,validationLast:S.validationLast,released});
+    updates.push({t,changed,charge,candidate,gate,selected:key(active.p),previous:current.partition,chosen:S.rows[changed?best.id:current.id].partition,objective:S.rows[changed?best.id:current.id].objective,discoveryLast:S.discoveryLast,calibrationLast:S.calibrationLast,validationLast:S.validationLast,released});
    }
   }
   const r=stream(t,unit.shift>0&&t>=switchAt),actions=[fixed,staticRefit,active].map(m=>action(m,r));
@@ -117,5 +131,5 @@ export function dynamicStructure(raw,unit){
   if((t+1)%c.structPeriod===0||t===c.steps-1){trace.push({t:t+1,fixedLoss:block[0].L/blockN,refitLoss:block[1].L/blockN,regroupLoss:block[2].L/blockN,regroupCoverage:block[2].cov/blockN,groups:active.p.length,changes,released});block=seq(3).map(()=>({L:0,cov:0}));blockN=0;}
  }
  const summary=["Фиксированная структура и модель","Фиксированная структура + калибровка","Динамическая перегруппировка"].map((policy,i)=>({policy,rep:unit.rep,shift:unit.shift,coverage:acc[i].cov/c.steps,loss:acc[i].L/c.steps,miss:acc[i].miss/c.steps,false:acc[i].fp/c.steps,changes:i===2?changes:0,reconfCost:i===2?cost:0,decisionLoss:(acc[i].L-(i===2?cost:0))/c.steps,certified:false}));
- return {unit,summary,trace,updates,events,seed,testSeed,switchAt,released,initialPartition:key(fixed.p),warning:"Смена зависимости моделируется циклической перестановкой идентичностей агентов. Все три политики видят одни наблюдения; аудиты восстанавливают полные счётчики после фиксированной задержки. Гистерезис и минимальное время между изменениями. При нестационарности границы валидации — эвристический критерий, не сертификат."};
+ return {unit,summary,trace,updates,events,seed,testSeed,switchAt,released,initialPartition:key(fixed.p),warning:"Смена зависимости моделируется циклической перестановкой идентичностей агентов. Все три политики видят одни наблюдения; аудиты восстанавливают полные счётчики после фиксированной задержки. Гистерезис и минимальное время между изменениями. Опциональный свежий четвёртый блок проверяет парную экономию после цены реконфигурации; при сдвиге не гарантирует будущей окупаемости. При нестационарности границы валидации — эвристический критерий, не сертификат."};
 }
