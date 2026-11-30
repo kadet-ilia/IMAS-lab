@@ -14,6 +14,7 @@ const band=(v,r)=>[clip(v-r),clip(v+r)];
 export function validateDynamicPomdp(c){
  if(!int(c.pomdpHorizon,1,5)||!real(c.p01,0,1)||!real(c.p10,0,1)||!real(c.transitionRadius,0,1)||!real(c.waitCost,0,1000)||!real(c.safetyRisk,0,1000)||!Array.isArray(c.pomdpAgents)||c.pomdpAgents.length<1||c.pomdpAgents.length>6)throw Error("POMDP: горизонт 1–5, от 1 до 6 источников, вероятности в [0,1]");
  if(!["rectangle","fixed"].includes(c.pomdpAmbiguity??"rectangle")||c.pomdpAmbiguity==="fixed"&&(c.pomdpHorizon>3||c.pomdpAgents.length>3))throw Error("Фиксированные сценарии: горизонт до 3, не более 3 источников");
+ if(c.pomdpRepeat!==undefined&&typeof c.pomdpRepeat!=="boolean")throw Error("Некорректный режим повторных запросов");
  const names=new Set();
  for(const a of c.pomdpAgents){
   if(!a||typeof a.name!=="string"||!a.name.trim()||a.name.length>80||names.has(a.name)||![a.u0,a.u1,a.availability,a.radius].every(v=>real(v,0,1))||!int(a.delay,1,5)||!real(a.cost,0,1000))throw Error("Источник: уникальное имя, u0,u1,availability,radius в [0,1], delay 1–5, cost 0–1000");
@@ -21,7 +22,7 @@ export function validateDynamicPomdp(c){
  }
  // Upper bound on number of distinct histories expanded by exhaustive DP.
  const A=c.pomdpAgents;
- function work(mask,t){let n=1;if(t<1)return n;n+=work(mask,t-1);for(let i=0;i<A.length;i++)if(!(mask&(1<<i))&&A[i].delay<=t)n+=3*work(mask|(1<<i),t-A[i].delay);return n;}
+ function work(mask,t){let n=1;if(t<1)return n;n+=work(mask,t-1);for(let i=0;i<A.length;i++)if((c.pomdpRepeat||!(mask&(1<<i)))&&A[i].delay<=t)n+=3*work(mask|(1<<i),t-A[i].delay);return n;}
  if(work(0,c.pomdpHorizon)>100000)throw Error("Более 100000 узлов дерева; уменьшите горизонт или число источников");
  return c;
 }
@@ -73,7 +74,7 @@ export function dynamicPomdp(raw,unit={kind:"pomdp"}){
   if(t===0)return {choices,stop};
   const options=[];
   for(const i of [null,...agents.map((_,j)=>j)]){
-   if(i!==null&&((mask&(1<<i))||agents[i].delay>t))continue;
+   if(i!==null&&((!c.pomdpRepeat&&(mask&(1<<i)))||agents[i].delay>t))continue;
    const a=i===null?null:agents[i],d=a?a.delay:1,cost=a?a.cost:0,ip=predictInterval(I,A,B,d),pn=predict(p,c.p01,c.p10,d),ps=predict(s,...stressTransition,d);
    let kids,wn,ws,lo1=0,hi1=0,av=null;
    if(a){
@@ -112,7 +113,7 @@ export function dynamicPomdp(raw,unit={kind:"pomdp"}){
  if(fixedScenario&&(fixedScenario.minimax>upperBound+1e-8||fixedScenario.minimax<lowerBound-1e-8))throw Error("Нарушена вложенность минимаксных границ");
  const agentStats=R.flatMap((v,i)=>agents.map((a,j)=>({policy:POLICIES[i],agent:a.name,nominalQueries:v.nom.agentCounts[j],stressQueries:v.stress.agentCounts[j]})));
  const plan=(v,t)=>({action:actionName(v),type:v.type,t,upper:v.upper,nominal:v.nom.loss,...(v.children?{children:v.children.map((w,j)=>({observation:v.type==="query"?["0","1","нет доставки"][j]:"без наблюдения",...plan(w,t+(v.delay??0))}))}:{})});
- return {unit,summary,trace:summary,agentStats,fixedScenario,states:nodes,lowerBound,upperBound,optimalityGap:upperBound-lowerBound,transition:{nominal:[c.p01,c.p10],bounds:[A,B],stress:stressTransition},agents,stressAgents,plans:{nominal:plan(R[4],0),robust:plan(R[5],0)},warning:"Точное перечисление конечного дерева для номинальной модели и прямоугольной интервальной оболочки. Робастная верхняя граница консервативна для фиксированного неизвестного закона в заданных интервалах; это не точный minimax исходной не-прямоугольной задачи. Интервалы заданы извне, не оценены статистически. Источники условно независимы при данном текущем состоянии; запрос одноразовый, сведения измеряются при доставке. Промежуточных решений во время ожидания нет. Все результаты — точные ожидания в двух синтетических законах, не полевой сертификат."};
+ return {unit,summary,trace:summary,agentStats,fixedScenario,states:nodes,lowerBound,upperBound,optimalityGap:upperBound-lowerBound,transition:{nominal:[c.p01,c.p10],bounds:[A,B],stress:stressTransition},agents,stressAgents,plans:{nominal:plan(R[4],0),robust:plan(R[5],0)},warning:"Точное перечисление конечного дерева для номинальной модели и прямоугольной интервальной оболочки. Робастная верхняя граница консервативна для фиксированного неизвестного закона в заданных интервалах; это не точный minimax исходной не-прямоугольной задачи. Интервалы заданы извне, не оценены статистически. Источники условно независимы при данном текущем состоянии; повторные запросы опциональны: независимые новые измерения условно по текущему состоянию и закону; сведения измеряются при доставке. Промежуточных решений во время ожидания нет. Все результаты — точные ожидания в двух синтетических законах, не полевой сертификат."};
 }
 
 
@@ -135,7 +136,7 @@ export function fixedScenarioMinimax(raw){
   for(const a of safeActions(c,I))add(F,{values:ps.map(p=>(1-p)*loss(c,a,0)+p*loss(c,a,1)),plan:{type:"stop",a}});
   if(!t)return F;
   for(const i of [null,...agents.map((_,j)=>j)]){
-   if(i!==null&&((mask&(1<<i))||agents[i].delay>t))continue;
+   if(i!==null&&((!c.pomdpRepeat&&(mask&(1<<i)))||agents[i].delay>t))continue;
    const a=i===null?null:agents[i],d=a?a.delay:1,cost=(a?a.cost:0)+c.waitCost*d,ip=predictInterval(I,A,B,d),pn=ps.map((p,j)=>predict(p,...scenarios[j].transition,d));
    let children,weights;
    if(a){

@@ -67,8 +67,8 @@ const extraOptions={
  structure:["structSearch","structMax","structBlock","structTest","structRiskWeight","structCoverageWeight","structDependenceWeight","structCostWeight","agentCost","groupCost"],
  regroup:["steps","delay","changeAt","structSearch","structMax","structBlock","structTest","structRiskWeight","structCoverageWeight","structDependenceWeight","structCostWeight","agentCost","groupCost","structPeriod","structDwell","structReconf","structHysteresis","structGate","structCheck","structEvidenceMax","structPaybackHorizon"],
  weighted:["steps","window","delay","updateEvery","changeAt","shortWindow","forgetting","alarmAlpha"],
- pomdp:["pomdpHorizon","pomdpAmbiguity","p01","p10","transitionRadius","pomdpAgents","waitCost","safetyRisk"],
- operators:["arrival","service","operators","operatorSpec","reserveOn","reserveOff","queueHorizon","queueWarmup","peakMultiplier","peakStart","peakEnd","queueCapacity","queuePriority","priorityThreshold","feedbackGain","queueWaitCost","failureCost","safetyRisk","deadline"],
+ pomdp:["pomdpHorizon","pomdpAmbiguity","pomdpRepeat","p01","p10","transitionRadius","pomdpAgents","waitCost","safetyRisk"],
+ operators:["arrival","service","operators","operatorSpec","reserveOn","reserveOff","reserveDelay","queueHorizon","queueWarmup","peakMultiplier","peakStart","peakEnd","queueCapacity","queuePriority","priorityThreshold","feedbackGain","queueWaitCost","failureCost","safetyRisk","deadline"],
  pac:["mcN","riskCalN","riskLevels","riskAlpha","autoRiskTarget","dirichletMass"]
 };
 export const BATCH_OPTIONS=extraOptions;

@@ -19,6 +19,7 @@ export const QUEUE_POLICIES=[
 export function validateHeterogeneousQueue(c){
  validateClosedQueue(c);
  if(!Array.isArray(c.operatorSpec)||c.operatorSpec.length<1||c.operatorSpec.length>12||!int(c.reserveOn,1,1000)||!int(c.reserveOff,0,c.reserveOn-1))throw Error("СМО: 1–12 операторов и порог отключения резерва строго ниже порога включения");
+ if(!real(c.reserveDelay??0,0,1000))throw Error("Некорректная задержка активации резерва");
  const names=new Set();
  for(const a of c.operatorSpec){
   if(!a||typeof a.name!=="string"||!a.name.trim()||a.name.length>80||names.has(a.name)||!real(a.rate,.01,100000)||![a.fp,a.fn].every(v=>real(v,0,1))||![a.cost,a.hourly].every(v=>real(v,0,1000))||typeof a.reserve!=="boolean")throw Error("Оператор: уникальное имя, rate>0, fp/fn в [0,1], cost/hourly>=0, reserve boolean");
@@ -35,7 +36,7 @@ export function operatorUpper(c,o,lo,hi){return Math.max(operatorRisk(c,o,lo),op
 // work ~ Exp(1) and error ~ U[0,1) independent of observations.
 // work and error are never used by scheduling decisions.
 export function processHeterogeneousQueue(c,stream,policy){
- const spec=c.operatorSpec,servers=spec.map(o=>({o,active:!policy.dynamic||!o.reserve,job:null,hours:0,busy:0,served:0,errors:0,loss:0,wait:0,activations:0}));
+ const spec=c.operatorSpec,servers=spec.map(o=>({o,active:!policy.dynamic||!o.reserve,job:null,readyAt:null,hours:0,busy:0,served:0,errors:0,loss:0,wait:0,activations:0}));
  const waiting=[],events=[],trace=[];
  const acc={N:0,auto:0,escalated:0,served:0,rejected:0,timeout:0,autoMiss:0,autoFalse:0,operatorMiss:0,operatorFalse:0,failedThreat:0,operatorErrors:0,decisionLoss:0,taskCost:0,waitLoss:0,failureLoss:0,wait:0,serviceTime:0,unsafe:0,price:0,staffCost:0};
  let last=0,areaQ=0,peakQ=0;
@@ -46,7 +47,7 @@ export function processHeterogeneousQueue(c,stream,policy){
   for(const s of servers)if(s.active){s.hours+=dt;if(s.job)s.busy+=dt;acc.staffCost+=dt*s.o.hourly;}
   last=t;
  }
- function activate(demand){if(policy.dynamic&&demand>=c.reserveOn)for(const s of servers)if(s.o.reserve&&!s.active){s.active=true;s.activations++;}}
+ function activate(demand,t){if(policy.dynamic&&demand>=c.reserveOn)for(const s of servers)if(s.o.reserve&&!s.active&&s.readyAt===null){if((c.reserveDelay??0)===0){s.active=true;s.activations++;}else s.readyAt=t+c.reserveDelay;}}
  function release(){if(policy.dynamic&&waiting.length<=c.reserveOff)for(const s of servers)if(s.o.reserve&&!s.job)s.active=false;}
  function log(v,outcome,t,extra={}){if(measured(v))events.push({id:v.id,t:v.t,x:v.x,lo:v.lo,hi:v.hi,price:v.price,outcome,finish:t,...extra});}
  function fail(v,kind,t){
@@ -62,7 +63,7 @@ export function processHeterogeneousQueue(c,stream,policy){
  function fill(t){
   // Reserve only covers demand left after allocating idle active servers.
   while(waiting.length){
-   if(!free().length)activate(waiting.length);
+   if(!free().length)activate(waiting.length,t);
    if(!free().length)break;
    const j=pickJob(),v=waiting.splice(j,1)[0],candidates=free();
    // An expected service-time penalty is a routing heuristic, not actual loss.
@@ -87,10 +88,11 @@ export function processHeterogeneousQueue(c,stream,policy){
  }
  function advance(to){
   for(;;){
-   const completion=Math.min(Infinity,...servers.filter(s=>s.job).map(s=>s.job.finish)),expiry=waiting.length?waiting[0].t+c.deadline:Infinity,t=Math.min(completion,expiry);
+   const completion=Math.min(Infinity,...servers.filter(s=>s.job).map(s=>s.job.finish)),expiry=waiting.length?waiting[0].t+c.deadline:Infinity,activation=Math.min(Infinity,...servers.filter(s=>s.readyAt!==null).map(s=>s.readyAt)),t=Math.min(completion,expiry,activation);
    if(!Number.isFinite(t)||t>to)break;
    integrate(t);
    for(const s of servers)if(s.job&&s.job.finish<=t)complete(s,t);
+   for(const s of servers)if(s.readyAt!==null&&s.readyAt<=t){s.readyAt=null;s.active=true;s.activations++;}
    // Exclusive deadline for starting service. Arrivals with immediate service
    // remain eligible when the waiting allowance is zero.
    while(waiting.length&&waiting[0].t+c.deadline<=t)fail(waiting.shift(),"timeout",t);
@@ -111,7 +113,7 @@ export function processHeterogeneousQueue(c,stream,policy){
    if(measured(v)){acc.auto++;acc.autoMiss+=+(a===0&&v.x===1);acc.autoFalse+=+(a===1&&v.x===0);acc.decisionLoss+=loss(c,a,v.x);acc.unsafe+=+(select({...c,c:c.safetyRisk},v.lo,v.hi)!==a);log(v,"automatic",v.t,{wait:0,action:a,operator:null});}
   }else{
    if(measured(v))acc.escalated++;
-   if(!free().length)activate(waiting.length+1);
+   if(!free().length)activate(waiting.length+1,v.t);
    if(free().length){waiting.push(v);fill(v.t);}
    else if(waiting.length>=c.queueCapacity)fail(v,"rejected",v.t);
    else if(c.deadline===0)fail(v,"timeout",v.t);
@@ -133,5 +135,5 @@ export function heterogeneousQueue(raw,unit){
  // stored service variate is dimensionless common workload.
  const {stream:rawStream,...seeds}=makeQueueStream({...c,service:1},unit.rep,T,q),errorSeed=seedFor(c.seed,112000+unit.rep),r=random(errorSeed),stream=rawStream.map(({service,...v})=>({...v,work:service,error:r()}));
  const results=QUEUE_POLICIES.map(p=>processHeterogeneousQueue(c,stream,p));
- return {unit,summary:results.map(v=>({...v.summary,rep:unit.rep})),trace:results.flatMap(v=>v.trace.map(r=>({...r,policy:v.summary.policy}))),operatorStats:results.flatMap(v=>v.operators.map(r=>({...r,policy:v.summary.policy}))),outcomes:results.map(v=>({policy:v.summary.policy,counts:v.counts,events:v.events})),calibrationCounts:counts,calSeed,errorSeed,...seeds,warning:"Условные ошибки операторов и цены заданы исследователем; очередность и маршрутизация используют только наблюдаемые интервалы. Дедлайн относится к началу обслуживания. Активация резерва мгновенная, отключение только после завершения работы. Затраты штата интегрируются в измеряемом окне, исходы всех поступивших в нём запросов учитываются до завершения. Сравнение эвристик, не глобальная оптимизация или полевой сертификат."};
+ return {unit,summary:results.map(v=>({...v.summary,rep:unit.rep})),trace:results.flatMap(v=>v.trace.map(r=>({...r,policy:v.summary.policy}))),operatorStats:results.flatMap(v=>v.operators.map(r=>({...r,policy:v.summary.policy}))),outcomes:results.map(v=>({policy:v.summary.policy,counts:v.counts,events:v.events})),calibrationCounts:counts,calSeed,errorSeed,...seeds,warning:"Условные ошибки операторов и цены заданы исследователем; очередность и маршрутизация используют только наблюдаемые интервалы. Дедлайн относится к началу обслуживания. Активация резерва с заданной задержкой; ожидающий активации оператор не обслуживает заявки и не включается в активный штат. Отключение только после завершения работы. Затраты штата интегрируются в измеряемом окне, исходы всех поступивших в нём запросов учитываются до завершения. Сравнение эвристик, не глобальная оптимизация или полевой сертификат."};
 }

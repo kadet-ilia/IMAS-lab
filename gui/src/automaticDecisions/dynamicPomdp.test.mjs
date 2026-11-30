@@ -14,3 +14,9 @@ test("Closed safety boundary 3*.2=.6 is not rejected by binary rounding",()=>{
  const r=dynamicPomdp({...c,prior:.2,b:3,f:2,d:.2,c:1,safetyRisk:.6,p01:.1,p10:.2,waitCost:.01,pomdpHorizon:3,pomdpAgents:[{name:"A0",u0:.2,u1:.8,availability:.7,delay:2,cost:.02,radius:0},{name:"A1",u0:.4,u1:.6,availability:.6,delay:1,cost:0,radius:0}]});
  eq(r.lowerBound,.6);eq(r.upperBound,.6);
 });
+
+test("Repeated requests add a genuine policy option without changing one-shot default",()=>{
+ const z={...c,pomdpHorizon:3,pomdpAgents:[{...c.pomdpAgents[0],cost:0}],pomdpRepeat:true},a=dynamicPomdp(z),b=dynamicPomdp({...z,pomdpRepeat:false});
+ eq(a.lowerBound,.028);eq(a.upperBound,.028);eq(b.upperBound,.1);assert.ok(a.summary[5].queries>1);
+ const r=dynamicPomdp({...z,pomdpAmbiguity:"fixed"});eq(r.fixedScenario.minimax,a.upperBound);
+});
