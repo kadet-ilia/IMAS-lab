@@ -14,7 +14,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Targeted E2.32 acceptance
+      - name: Targeted E2.32 acceptance (exact split)
         run: node --test tests/js/automaticDecisions/patternAnalysis.test.mjs tests/js/automaticDecisions/polynomialPattern.test.mjs tests/js/automaticDecisions/prospectivePattern.test.mjs
       - name: Compile interface and browser acceptance
         working-directory: gui

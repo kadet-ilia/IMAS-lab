@@ -59,7 +59,7 @@ export function symbolicMetrics(model,rows){
 }
 export function fitSymbolic(discovery,axes,{maxTerms=5}={}){
  if(discovery.length<20)return null;
- const n=Math.floor(.7*discovery.length),train=discovery.slice(0,n),valid=discovery.slice(n),ctx=context(train,axes),dict=dictionary(ctx);
+ const n=Math.floor(7*discovery.length/10),train=discovery.slice(0,n),valid=discovery.slice(n),ctx=context(train,axes),dict=dictionary(ctx);
  let terms=[{op:"constant"}],best=fit(train,ctx,terms),score=symbolicMetrics(best,valid).rmse,examined=1;
  const history=[{terms:1,rmse:score}],cap=Math.min(maxTerms,Math.floor(n/3));
  for(let k=1;k<cap;k++){
