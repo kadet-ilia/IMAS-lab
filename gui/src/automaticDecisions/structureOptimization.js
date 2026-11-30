@@ -4,6 +4,7 @@ import {validateExt,lawsExt,draw,tables,point,select,loss,seedFor} from "./exten
 import {conditionalGraph,partitionGraph,originalPartition} from "./groupDiscovery.js";
 import {random} from "./kernel.js";
 import {pairedRisk} from "./pairedRisk.js";
+import {evolvePartitions} from "./partitionEvolution.js";
 const sum=a=>a.reduce((s,v)=>s+v,0),seq=n=>Array.from({length:n},(_,i)=>i),mean=a=>sum(a)/a.length,real=(v,a,b)=>Number.isFinite(v)&&v>=a&&v<=b,int=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b;
 const canonical=p=>p.map(g=>g.slice().sort((a,b)=>a-b)).sort((a,b)=>a[0]-b[0]),key=p=>JSON.stringify(canonical(p));
 export function partitionDistance(a,b){
@@ -41,8 +42,9 @@ function candidates(graph,original,c,active=original){
 }
 export function validateStructure(c,dynamic=false){
  const N=sum(c.groups);
- if(c.family!=="l1"||!int(N,2,12)||!int(c.structMax,Math.max(...c.groups),N)||!["exact","graph","local"].includes(c.structSearch)||c.structSearch==="exact"&&N>6||!int(c.structBlock,80,4000)||!int(c.structTest,100,10000)||!int(c.structReps,1,30)||![c.structRiskWeight,c.structCoverageWeight,c.structDependenceWeight,c.structCostWeight].every(v=>real(v,0,100))||c.structRiskWeight+c.structCoverageWeight+c.structDependenceWeight+c.structCostWeight<=0)throw Error("Структура: L1, 2–12 агентов; точный перебор до 6; допустимый размер группы и ненулевые веса");
- const K=c.structSearch==="exact"?enumeratePartitions(N,c.structMax).length:c.structSearch==="local"?64:11;
+ if(c.family!=="l1"||!int(N,2,12)||!int(c.structMax,Math.max(...c.groups),N)||!["exact","graph","local","nsga2"].includes(c.structSearch)||c.structSearch==="exact"&&N>6||!int(c.structBlock,80,4000)||!int(c.structTest,100,10000)||!int(c.structReps,1,30)||![c.structRiskWeight,c.structCoverageWeight,c.structDependenceWeight,c.structCostWeight].every(v=>real(v,0,100))||c.structRiskWeight+c.structCoverageWeight+c.structDependenceWeight+c.structCostWeight<=0)throw Error("Структура: L1, 2–12 агентов; точный перебор до 6; допустимый размер группы и ненулевые веса");
+ if(c.structSearch==="nsga2"&&(!int(c.structPopulation,12,64)||!int(c.structGenerations,1,30)||!int(c.structEvolutionBudget,c.structPopulation,512)||!real(c.structMutation,0,1)))throw Error("Некорректные параметры NSGA-II");
+ const K=c.structSearch==="exact"?enumeratePartitions(N,c.structMax).length:c.structSearch==="local"?64:c.structSearch==="nsga2"?c.structEvolutionBudget:11;
  if(dynamic&&(!int(c.structPeriod,50,2000)||!int(c.structDwell,0,20000)||!real(c.structReconf,0,1000)||!real(c.structHysteresis,0,100)||c.groups.length<2))throw Error("Некорректные параметры реконфигурации");
  if(dynamic&&(!["legacy","holdout","variance","sequential","selective"].includes(c.structGate??"legacy")||["holdout","variance"].includes(c.structGate)&&c.structPeriod<c.structBlock))throw Error("Для независимого контрольного блока период пересмотра должен быть не меньше размера блока");
  if(dynamic&&["sequential","selective"].includes(c.structGate)&&(!int(c.structCheck,20,1000)||!int(c.structEvidenceMax,c.structCheck,10000)||!int(c.structPaybackHorizon,1,20000)))throw Error("Некорректный последовательный контроль реконфигурации");
@@ -91,7 +93,22 @@ export function paretoFlags(rows,fields){
  return rows.map(a=>!rows.some(b=>b!==a&&fields.every(k=>b[k]<=a[k]+1e-12)&&fields.some(k=>b[k]<a[k]-1e-12)));
 }
 export function chooseStructure(c,discovery,calibration,validation,original,active=original){
- const N=sum(c.groups),Lmax=Math.max(c.b,c.f,c.d,c.c),graph=graphOf(discovery,N),holdout=graphOf(calibration,N),ps=candidates(graph,original,c,active),K=ps.length;
+ const N=sum(c.groups),Lmax=Math.max(c.b,c.f,c.d,c.c),graph=graphOf(discovery,N),holdout=graphOf(calibration,N);
+ let ps=candidates(graph,original,c,active),evolution=null;
+ if(c.structSearch==="nsga2"){
+  const cut=Math.floor(discovery.length/2),train=discovery.slice(0,cut),check=discovery.slice(cut);
+  // Only discovery data influence evolution. Even the graph objective is
+  // computed on discovery, never on final calibration/validation.
+  if([0,1].every(x=>train.filter(r=>r.x===x).length>=2)){
+   const seed=seedFor(c.seed,105000+((discovery.at(-1).time+20000)>>>0));
+   evolution=evolvePartitions({N,max:c.structMax,seeds:ps,population:c.structPopulation,generations:c.structGenerations,budget:c.structEvolutionBudget,mutation:c.structMutation,rng:random(seed),neighbours:partitionNeighbours,objective:p=>{
+    const v=score(c,fit(c,p,train),check);
+    return [v.loss/Lmax,1-v.coverage,residual(graph,p),(c.agentCost*N+c.groupCost*p.length)/Math.max(1,c.agentCost*N+c.groupCost*N)];
+   }});
+   ps=evolution.partitions;evolution={seed,evaluated:evolution.evaluated,history:evolution.history,searchFitLast:train.at(-1).time,searchScoreLast:check.at(-1).time};
+  }else evolution={status:"insufficient_discovery_classes",evaluated:ps.length,history:[]};
+ }
+ const K=ps.length;
  // Only describes validation uncertainty under iid stationary validation
  // observations, conditional on discovery and calibration. No M6 field certificate.
  const h=Math.sqrt(Math.log(2*K/c.alpha)/(2*validation.length));
@@ -106,7 +123,7 @@ export function chooseStructure(c,discovery,calibration,validation,original,acti
  const fullFlags=paretoFlags(rows.map(r=>({...r,nonCoverage:1-r.coverageLower})),["riskUpper","nonCoverage","dependence","cost"]);
  rows.forEach((r,i)=>r.pareto=fullFlags[i]);
  const best=rows.reduce((a,b)=>b.objective<a.objective-1e-12?b:a).id,cmi=rows.reduce((a,b)=>b.dependence<a.dependence-1e-12?b:a).id;
- return {rows,models,best,cmi,original:ps.findIndex(p=>key(p)===key(original)),active:ps.findIndex(p=>key(p)===key(active)),graph,holdout,h,discoveryLast:discovery.at(-1).time,calibrationLast:calibration.at(-1).time,validationLast:validation.at(-1).time};
+ return {rows,models,best,cmi,evolution,original:ps.findIndex(p=>key(p)===key(original)),active:ps.findIndex(p=>key(p)===key(active)),graph,holdout,h,discoveryLast:discovery.at(-1).time,calibrationLast:calibration.at(-1).time,validationLast:validation.at(-1).time};
 }
 const split=(a,b)=>[a.slice(0,b),a.slice(b,2*b),a.slice(2*b,3*b)];
 // Fixed, fresh block and paired loss differences in [-Lmax,Lmax].
@@ -120,7 +137,7 @@ export function paybackGate(differences,Lmax,alpha,looks,charge,horizon){
 export function structureStudy(raw,unit){
  const c=validateStructure(validateExt({...raw,stress:"none",eta:0})),seed=seedFor(c.seed,101000+unit.rep*2),testSeed=seedFor(c.seed,101001+unit.rep*2),gen=source(c,seed),testGen=source(c,testSeed),n=c.structBlock,original=originalPartition(c.groups),history=seq(3*n).map(i=>gen(i)),test=seq(c.structTest).map(i=>testGen(3*n+i)),S=chooseStructure(c,...split(history,n),original);
  const ids=[S.original,S.cmi,S.best],names=["Исходная структура","Минимум остаточной CMI","Многокритериальный выбор"],summary=ids.map((id,i)=>({policy:names[i],candidate:id,partition:S.rows[id].partition,...score(c,S.models[id],test),validationObjective:S.rows[id].objective,dependence:S.rows[id].dependence,cost:S.rows[id].cost,certified:false}));
- return {unit,summary,trace:S.rows,candidates:S.rows,chosen:ids,seed,testSeed,split:{discovery:n,calibration:n,validation:n,test:c.structTest},counts:ids.map(i=>S.models[i].counts),warning:"Сравнение на общих агентных наблюдениях. Группировка по CMI не доказывает независимость или обменность. Валидационные границы условны при iid, не являются сертификатом M6. Тест не использован при выборе."};
+ return {unit,summary,trace:S.rows,candidates:S.rows,evolution:S.evolution,chosen:ids,seed,testSeed,split:{discovery:n,calibration:n,validation:n,test:c.structTest},counts:ids.map(i=>S.models[i].counts),warning:"Сравнение на общих агентных наблюдениях. Группировка по CMI не доказывает независимость или обменность. NSGA-II использует только поисковый блок; итоговая калибровка и валидация выполняются для замороженного архива. Оптимальность глобального фронта не гарантируется. Валидационные границы условны при iid, не являются сертификатом M6. Тест не использован при выборе."};
 }
 // Candidate and current policy frozen at proposal. Only genuinely later,
 // released audits enter the evidence sequence. Prescheduled checkpoints use
@@ -181,7 +198,7 @@ export function dynamicStructure(raw,unit){
      const record={at:t,status:"collecting",from:key(active.p),to:key(S.models[best.id].p),charge:c.structReconf*best.dist,fitLast:active.fitLast,validationLast:S.validationLast,checks:[],...(selective?{audits:0,knownZero:0,extraAuditCost:0}: {})};
      proposals.push(record);proposal={at:t,current:active,next:S.models[best.id],charge:record.charge,differences:[],checked:0,first:null,last:null,record};
     }
-    updates.push({t,changed,charge,candidate,gate,selected:key(active.p),previous:current.partition,chosen:S.rows[changed?best.id:current.id].partition,objective:S.rows[changed?best.id:current.id].objective,discoveryLast:S.discoveryLast,calibrationLast:S.calibrationLast,validationLast:S.validationLast,released});
+    updates.push({t,changed,charge,candidate,gate,evolution:S.evolution,selected:key(active.p),previous:current.partition,chosen:S.rows[changed?best.id:current.id].partition,objective:S.rows[changed?best.id:current.id].objective,discoveryLast:S.discoveryLast,calibrationLast:S.calibrationLast,validationLast:S.validationLast,released});
    }
   }
   const r=stream(t,unit.shift>0&&t>=switchAt),actions=[fixed,staticRefit,active].map(m=>action(m,r));
