@@ -3,6 +3,7 @@ import PatternPanel from "./PatternPanel.jsx";
 import {symmetricGroupRisk} from "./interactionStudy.js";
 import {BATCH_TARGETS,BATCH_OPTIONS} from "./batchStudy.js";
 import {runBatchPool} from "./batchPool.js";
+import {makeBatchArchive,openBatchArchive,mergeBatchArchive} from "./batchArchive.js";
 import React,{forwardRef,useEffect,useImperativeHandle,useRef,useState,useMemo} from "react";
 import {ResponsiveContainer,LineChart,Line,BarChart,Bar,ScatterChart,Scatter,XAxis,YAxis,CartesianGrid,Tooltip,Legend,ReferenceLine} from "recharts";
 import {ExperimentLayout,ExperimentPanel,ExperimentKpi,ExperimentProgress,ExperimentParameterTooltip} from "../ExperimentLayout.jsx";
@@ -64,6 +65,26 @@ export const ExtendedStudyPanel=forwardRef(function ExtendedStudyPanel({mode,nav
  const clear=async()=>{try{const c=configFor(mode,d);await deleteCheckpoint(await studyKey(mode,c));clearView();}catch(e){setError(e.message||String(e));}};
  const putDataset=async(raw)=>{try{const f=parseDataImport(raw),hash=await digest(JSON.stringify(f));setDataset(f);setDataHash(hash);clearView();}catch(e){setError(e.message||String(e));}};
  const importFile=async(file)=>{if(file.size>50*1024*1024){setError("Лимит файла — 50 МБ");return;}try{await putDataset(await file.text());}catch(e){setError(e.message||String(e));}};
+ const saveArchive=async()=>{
+  if(busy.current||!config)return;
+  busy.current=true;setRunning(true);const token=++generation.current;
+  try{const a=await makeBatchArchive(config,records,d);if(token===generation.current)download("imas_e2_batch_archive.json",JSON.stringify(a),"application/json");}
+  catch(e){if(token===generation.current)setError(e.message||String(e));}finally{if(token===generation.current){busy.current=false;setRunning(false);}}
+ };
+ const importArchive=async(file)=>{
+  if(!file||busy.current)return;busy.current=true;setRunning(true);const token=++generation.current;
+  try{
+   if(file.size>100*1024*1024)throw Error("Лимит переносимого архива — 100 МБ");
+   const a=await openBatchArchive(await file.text());
+   if(!a.draft||typeof a.draft!=="object")throw Error("В архиве отсутствуют настройки интерфейса");
+   const c=configFor("batch",a.draft);if(token!==generation.current)return;
+   const saved=await mergeBatchArchive(a,c);
+   if(token!==generation.current)return;
+   clearView();setD(a.draft);setConfig(c);setRecords(saved);setComplete(saved.length===a.plan.length);
+   setProgress({message:"Архив загружен; продолжение — кнопкой запуска",completed:saved.length,total:a.plan.length,percent:100*saved.length/a.plan.length});
+  }catch(e){if(token===generation.current)setError(e.message||String(e));}
+  finally{if(token===generation.current){busy.current=false;setRunning(false);}}
+ };
  const start=async()=>{
   if(busy.current)return;busy.current=true;const token=++generation.current,started=performance.now();clearView();setRunning(true);
   try{const c=configFor(mode,d);setConfig(c);const dataMode=mode==="data";if(dataMode&&!dataset)throw Error("Выберите размеченный набор данных");
@@ -107,6 +128,7 @@ export const ExtendedStudyPanel=forwardRef(function ExtendedStudyPanel({mode,nav
  {rows.length?<><ExperimentPanel title="Сводная таблица исследования" className="r27-summary-panel" subtitle={complete?"Завершённая серия":"Неполная серия — выводы предварительные"}><Table rows={rows} columns={columns}/></ExperimentPanel>
  {grid?<><ExperimentPanel title="Зависимость показателей" subtitle={ex==="two"?"Двухфакторная тепловая карта":"Расчётные точки и повторности"}><Choice label="Исследуемый показатель" value={metric} set={setMetric} options={["loss","coverage","tight","upperRisk","posteriorMass","violation","width","identityGap"].map(k=>[k,name(k)])}/>{ex==="two"?<Heatmap rows={rows} metric={metric} c={config}/>:mode==="robustness"?<Plot data={[...new Set(rows.map(r=>r.x))].sort((a,b)=>a-b).map(x=>({x,...Object.fromEntries([...new Set(rows.map(r=>r.stress))].map(s=>[s,rows.find(r=>r.x===x&&r.stress===s)?.[metric]??null]))}))} x="x" fields={[...new Set(rows.map(r=>r.stress))].map(s=>[s,stressNames[s]])}/>:ex==="families"?<Plot data={rows} x="family" fields={[[metric,name(metric)]]} bar/>:<Plot data={rows.map(r=>({...r,lo:r[metric+"Low"],hi:r[metric+"High"]}))} x="x" fields={[[metric,name(metric)],["lo","Нижняя (поточечная)"],["hi","Верхняя (поточечная)"]]}/>}</ExperimentPanel></>:null}
  {mode==="robustness"&&config?.stress==="dependenceRobust"?<><ExperimentPanel title="Робастность к остаточной зависимости" subtitle="Средние по завершённым повторам"><Choice label="Исследуемый показатель" value={["loss","coverage","posteriorMass","violation","unsafePreference","width"].includes(metric)?metric:"loss"} set={setMetric} options={["loss","coverage","posteriorMass","violation","unsafePreference","width"].map(k=>[k,name(k)])}/><Plot data={[...new Set(rows.map(r=>r.x))].sort((a,b)=>a-b).map(x=>({x,...Object.fromEntries([...new Set(rows.map(r=>r.policy))].map(k=>[k,average(rows.filter(r=>r.x===x&&r.policy===k).map(r=>r[metric]??r.loss))]))}))} x="x" fields={[...new Set(rows.map(r=>r.policy))].map(k=>[k,k])}/><p className="r27-note">{records[0]?.warning}</p></ExperimentPanel><ExperimentPanel title="Область применимости"><Table rows={aux}/></ExperimentPanel></>:null}
+ {mode==="batch"?<ExperimentPanel title="Переносимые архивы серий"><div className="r27-result-tools"><button type="button" disabled={running||!config} onClick={saveArchive}>Сохранить архив серии</button><label>Импорт архива <input type="file" accept=".json,application/json" aria-label="Импорт архива серии" disabled={running} onChange={e=>{const file=e.target.files?.[0];e.target.value="";if(file)importArchive(file);}}/></label></div><p className="r27-note">Архив содержит версию ядра, настройки, полный план и SHA-256 каждой завершённой единицы. Импорт дозаписывает только совместимый префикс; конфликтующие результаты не заменяются. Контрольные суммы не удостоверяют происхождение данных.</p></ExperimentPanel>:null}
  {mode==="batch"&&complete&&config?<PatternPanel key={JSON.stringify([config.seed,config.factor,config.factor2,config.batchTarget,config.reps,config.from,config.to,config.from2,config.to2,config.batchDesign,config.batchN,config.levels,config.levels2,config.batchAxes,config.batchOptions])} records={records} config={config} complete={complete}/>:null}
  {mode==="batch"?<><ExperimentPanel title="Агрегирование независимых повторностей" subtitle="Отдельно для каждой конфигурации и политики"><Table rows={aux}/></ExperimentPanel><ExperimentPanel title="Потери по конфигурациям"><Plot data={[...new Set(aux.map(r=>r.case))].map(i=>({i,...Object.fromEntries(aux.filter(r=>r.case===i).map(r=>[r.policy,r.loss]))}))} x="i" fields={[...new Set(aux.map(r=>r.policy))].map(k=>[k,k])}/></ExperimentPanel></>:null}
  {mode==="sensitivity"&&ex==="interaction"?<><ExperimentPanel title="Аналитическая симметричная модель" subtitle="Общий шок, равные цены ошибок, один кластер; сравнение не зависит от настроек асимметричной сетки"><Table rows={[3,4,5,8,12].map(n=>({n,...Object.fromEntries(["risk","mixed"].map(k=>[k,symmetricGroupRisk(n,.2,.5,.3)[k]]))}))}/><p className="r27-note">Иллюстрация для e=0,2, ρ=0,5, δ=0,3. В этой постановке смешанная производная неположительна для любого числа агентов. Для общей асимметричной задачи знак не гарантирован.</p></ExperimentPanel><ExperimentPanel title="Карта локального взаимодействия" subtitle="ρ по горизонтали, доля пропусков по вертикали. Белые клетки без четырёх завершённых точек."><InteractionMap rows={rows} metric="interactionM6"/><InteractionMap rows={rows} metric="interactionOracle"/></ExperimentPanel><ExperimentPanel title="Поверхность потерь — срезы по корреляции"><Plot data={[...new Set(rows.map(r=>r.x))].sort((a,b)=>a-b).map(x=>({x,...Object.fromEntries([...new Set(rows.map(r=>r.y))].map(y=>["d"+y,rows.find(r=>r.x===x&&r.y===y)?.lossM6??null]))}))} x="x" fields={[...new Set(rows.map(r=>r.y))].map(y=>["d"+y,"δ="+y.toFixed(2)])}/></ExperimentPanel><ExperimentPanel title="Положительные контрасты — возможные контрпримеры" subtitle="Отдельные повторы; полные первичные частоты в JSON"><Table rows={aux.filter(r=>r.lossM6>1e-10||r.lossOracle>1e-10)} columns={["rep","rho","drop","lossM6","lossOracle","coverageM6","coverageOracle","seed"]}/></ExperimentPanel></>:null}
