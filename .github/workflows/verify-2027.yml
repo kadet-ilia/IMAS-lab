@@ -113,6 +113,9 @@ jobs:
       - name: Independent E2 late reference (LP, rational DP, statistical tests)
         working-directory: gui
         run: node scripts/check-e2-late.mjs e2-late-verification.json
+      - name: Independent audited model reference (joint LP, observed LP, fixed policy enumeration)
+        working-directory: gui
+        run: node scripts/check-e2-audited.mjs e2-audited-verification.json
       - name: Measure isolated process memory
         working-directory: gui
         run: node scripts/measure-e2-memory.mjs e2-memory.json
@@ -125,6 +128,7 @@ jobs:
             research/automatic-decisions/reference/checks.txt
             gui/e2-next-verification.json
             gui/e2-late-verification.json
+            gui/e2-audited-verification.json
             gui/e2-memory.json
   existing-python:
     runs-on: ubuntu-latest
