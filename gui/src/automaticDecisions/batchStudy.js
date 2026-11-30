@@ -6,6 +6,7 @@ import {advancedMC,validateAdvancedMC} from "./advancedMC.js";
 import {optimalStopping,validateStopping} from "./optimalStopping.js";
 import {closedQueue,validateClosedQueue} from "./closedLoopQueue.js";
 import {rareStudy,validateRare} from "./rareEvents.js";
+import {splittingStudy,validateSplitting} from "./splittingMC.js";
 import {dependenceStudy,validateDependence} from "./dependenceRobust.js";
 import {monitorStudy,validateMonitor} from "./adequacyMonitor.js";
 import {dynamicPomdp,validateDynamicPomdp} from "./dynamicPomdp.js";
@@ -15,7 +16,7 @@ import {heterogeneousQueue,validateHeterogeneousQueue} from "./heterogeneousQueu
 import {alternatives,validateAlternatives} from "./alternativeRisk.js";
 const seq=n=>Array.from({length:n},(_,i)=>i),sum=a=>a.reduce((s,v)=>s+v,0),int=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b,real=(v,a,b)=>Number.isFinite(v)&&v>=a&&v<=b;
 const bounds={prior:[.01,.8],c:[0,3],m:[100,100000],rhoScale:[0,1],drop:[0,.9]};
-export const BATCH_TARGETS={exact:"Точная M6",mc:"Расширенный Монте-Карло M6/M7",cross:"Межгрупповая зависимость",optimal:"Активный запрос DP",queue:"Замкнутая СМО",rare:"Редкие ошибки",dependence:"Робастная зависимость",monitor:"Контроль и восстановление",structure:"Структурная оптимизация",regroup:"Динамическая перегруппировка",weighted:"Взвешенная калибровка",pomdp:"Динамическая POMDP",operators:"Неоднородная СМО",pac:"Альтернативные политики риска"};
+export const BATCH_TARGETS={exact:"Точная M6",mc:"Расширенный Монте-Карло M6/M7",cross:"Межгрупповая зависимость",optimal:"Активный запрос DP",queue:"Замкнутая СМО",rare:"Редкие ошибки",splitting:"Многоуровневое расщепление",dependence:"Робастная зависимость",monitor:"Контроль и восстановление",structure:"Структурная оптимизация",regroup:"Динамическая перегруппировка",weighted:"Взвешенная калибровка",pomdp:"Динамическая POMDP",operators:"Неоднородная СМО",pac:"Альтернативные политики риска"};
 function axis(c,k,lo,hi){if(!bounds[k]||!real(lo,...bounds[k])||!real(hi,lo,bounds[k][1])||hi===lo||(k==="m"&&(!Number.isInteger(lo)||!Number.isInteger(hi))))throw Error("Некорректный диапазон "+k);}
 export function batchAxes(c){
  const a=c.batchAxes??[{factor:c.factor,lo:c.from,hi:c.to,levels:c.levels},{factor:c.factor2,lo:c.from2,hi:c.to2,levels:c.levels2}];
@@ -62,6 +63,7 @@ export function batchDesign(c){
 }
 const extraOptions={
  rare:["mcN","mcAlpha","mcProposal","rareTilt","rareOptimize","rarePilot","rareDefensive","mcExact"],
+ splitting:["mcN","mcAlpha","mcProposal","splitFactor","splitLevels","splitThreshold","mcExact"],
  dependence:["depBound","depN","depCalibration","depLPTolerance"],
  monitor:["steps","window","delay","updateEvery","changeAt","shortWindow","monitorStress","monitorRef","monitorMin","alarmAlpha","monitorDependence","monitorRecovery","recoveryTrain","recoveryValidation"],
  structure:["structSearch","structPopulation","structGenerations","structEvolutionBudget","structMutation","structMax","structBlock","structTest","structRiskWeight","structCoverageWeight","structDependenceWeight","structCostWeight","agentCost","groupCost"],
@@ -84,6 +86,7 @@ function validateExtra(c,total,axes){
  if(["structure","regroup","weighted"].includes(k)&&axes.some(a=>a.factor==="m"))throw Error("M не используется выбранной моделью");
  if(["monitor","regroup","weighted"].includes(k)&&(!int(d.steps,100,20000)||!int(d.delay,0,2000)||!real(d.changeAt,.1,.9)))throw Error("Параметры динамического потока");
  if(["monitor","weighted"].includes(k)&&(!int(d.window,20,2000)||!int(d.updateEvery,1,1000)))throw Error("Параметры калибровочных окон");
+ if(k==="splitting"){validateSplitting(d);if(d.mcN*d.splitFactor**Math.min(d.splitLevels,d.groups.length-1)*total>3000000)throw Error("Бюджет пакетного расщепления");}
  if(k==="rare"){validateRare(d);if(d.mcN*total>3000000)throw Error("Бюджет редких событий");}
  if(k==="dependence"){validateDependence(d);if(Math.min(spaceSize(d),d.depN)*total>3000000)throw Error("Бюджет зависимости");}
  if(k==="monitor"){validateMonitor(d);if((d.steps+d.monitorRef)*total>2000000)throw Error("Бюджет мониторинга");}
@@ -105,7 +108,7 @@ export function batchPlan(raw){
  if(c.batchTarget==="queue"){if(!real(c.arrival,.01,100000)||!real(c.service,.01,100000)||!int(c.operators,1,100)||!real(c.deadline,0,10000))throw Error("Некорректные параметры потока или обслуживания");validateClosedQueue(c);if(c.arrival*c.queueHorizon*(1+(c.peakEnd-c.peakStart)*(c.peakMultiplier-1))*total>2000000)throw Error("Пакет СМО ограничен 2 млн ожидаемых запросов");}
  return points.flatMap((values,i)=>seq(c.reps).map(rep=>({kind:"batch",case:i+1,rep,values,seed:seedFor(c.seed,200000+i*c.reps+rep)})));
 }
-const compact=r=>Object.fromEntries(["coverage","loss","miss","false","tight","upperRisk","posteriorMass","violation","assumptionsValid","failed","Wq","Lq","unsafe","nominalValue","delay","n","achieved","method","policy","coverageLow","coverageHigh","lossLow","lossHigh","missLow","missHigh","falseLow","falseHigh","exactLoss","exactCoverage","missEvents","falseEvents","rejected","timeout","rho","N","escalation","served","meanPrice"].filter(k=>r[k]!==undefined).map(k=>[k,r[k]]));
+const compact=r=>Object.fromEntries(["coverage","loss","miss","false","tight","upperRisk","posteriorMass","violation","assumptionsValid","failed","Wq","Lq","unsafe","nominalValue","delay","n","achieved","method","policy","coverageLow","coverageHigh","lossLow","lossHigh","missLow","missHigh","falseLow","falseHigh","exactLoss","exactCoverage","missEvents","falseEvents","leaves","groupDraws","agentDraws","splits","lossSE","missSE","falseSE","lossWorkVariance","missWorkVariance","falseWorkVariance","rejected","timeout","rho","N","escalation","served","meanPrice"].filter(k=>r[k]!==undefined).map(k=>[k,r[k]]));
 export function batchEvaluate(raw,unit){
  const c=validateExt({...raw,...unit.values,seed:unit.seed,reps:1,stress:"none",eta:0}),start=performance.now();
  let summary,primary;
@@ -119,7 +122,7 @@ export function batchEvaluate(raw,unit){
   const r=closedQueue(c,{kind:"closedQueue",rep:0});summary=r.summary.map(compact);primary={counts:r.calibrationCounts,outcomes:r.outcomes.map(v=>v.counts),calSeed:r.calSeed,arrivalSeed:r.arrivalSeed,observationSeed:r.observationSeed,serviceSeed:r.serviceSeed};
  }else if(Object.hasOwn(extraOptions,c.batchTarget)){
   const d=configured(c),k=c.batchTarget,u={rep:0,shift:k==="regroup"?+(c.batchStress>0):c.batchStress,x:c.batchStress};
-  const r=k==="rare"?rareStudy(d,0):k==="dependence"?dependenceStudy(d,{...u,kind:"dependenceRobust"}):k==="monitor"?monitorStudy(d,{...u,kind:"monitor"}):k==="structure"?structureStudy(d,{...u,kind:"structure"}):k==="regroup"?dynamicStructure(d,{...u,kind:"regroup"}):k==="weighted"?adaptiveNext(d,{...u,kind:"weighted"}):k==="pomdp"?dynamicPomdp(d):k==="operators"?heterogeneousQueue(d,{...u,kind:"heterogeneousQueue"}):alternatives({...d,experiment:"riskBounds"},0);
+  const r=k==="splitting"?splittingStudy(d,0):k==="rare"?rareStudy(d,0):k==="dependence"?dependenceStudy(d,{...u,kind:"dependenceRobust"}):k==="monitor"?monitorStudy(d,{...u,kind:"monitor"}):k==="structure"?structureStudy(d,{...u,kind:"structure"}):k==="regroup"?dynamicStructure(d,{...u,kind:"regroup"}):k==="weighted"?adaptiveNext(d,{...u,kind:"weighted"}):k==="pomdp"?dynamicPomdp(d):k==="operators"?heterogeneousQueue(d,{...u,kind:"heterogeneousQueue"}):alternatives({...d,experiment:"riskBounds"},0);
   summary=r.summary;primary=r; // preserve the full kernel evidence, not just averages
  }else throw Error("Неизвестная модель пакета");
  // Distinguish invalid nominal bounds from valid ones. No pooling across
