@@ -1,0 +1,29 @@
+name: E2.20 interaction acceptance
+on:
+  push:
+    branches: [IMAS_Lab_test]
+    paths:
+      - '.github/workflows/e2-interaction-acceptance.yml'
+  workflow_dispatch:
+jobs:
+  acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Targeted E2.20 acceptance
+        run: node --test tests/js/automaticDecisions/interactionStudy.test.mjs tests/js/automaticDecisions/interactionRegions.test.mjs
+      - name: Build and verify new interaction interface
+        working-directory: gui
+        run: |
+          npm ci
+          npm run build
+          npm run preview > /tmp/imas-e2-interaction-preview.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173 >/dev/null && break || sleep 1; done
+          node ../tests/browser/interactionRegions.mjs
