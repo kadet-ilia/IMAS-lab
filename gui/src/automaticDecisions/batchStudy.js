@@ -15,9 +15,11 @@ import {adaptiveNext,validateAdaptiveNext} from "./adaptiveNext.js";
 import {heterogeneousQueue,validateHeterogeneousQueue} from "./heterogeneousQueue.js";
 import {validateQueueAcquisition} from "./queueAcquisition.js";
 import {alternatives,validateAlternatives} from "./alternativeRisk.js";
+import {validateStudy,studyPlan,evaluateUnit,summarizeStudy} from "./extendedStudies.js";
+import {parseDataImport,evaluateImportedDataset} from "./externalValidation.js";
 const seq=n=>Array.from({length:n},(_,i)=>i),sum=a=>a.reduce((s,v)=>s+v,0),int=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b,real=(v,a,b)=>Number.isFinite(v)&&v>=a&&v<=b;
 const bounds={prior:[.01,.8],c:[0,3],m:[100,100000],rhoScale:[0,1],drop:[0,.9]};
-export const BATCH_TARGETS={exact:"Точная M6",mc:"Расширенный Монте-Карло M6/M7",cross:"Межгрупповая зависимость",optimal:"Активный запрос DP",queue:"Замкнутая СМО",rare:"Редкие ошибки",splitting:"Многоуровневое расщепление",dependence:"Робастная зависимость",monitor:"Контроль и восстановление",structure:"Структурная оптимизация",regroup:"Динамическая перегруппировка",weighted:"Взвешенная калибровка",pomdp:"Динамическая POMDP",operators:"Неоднородная СМО",acquisitionQueue:"Совместная POMDP и СМО",pac:"Альтернативные политики риска"};
+export const BATCH_TARGETS={exact:"Точная M6",mc:"Расширенный Монте-Карло M6/M7",cross:"Межгрупповая зависимость",optimal:"Активный запрос DP",queue:"Замкнутая СМО",rare:"Редкие ошибки",splitting:"Многоуровневое расщепление",dependence:"Робастная зависимость",monitor:"Контроль и восстановление",structure:"Структурная оптимизация",regroup:"Динамическая перегруппировка",weighted:"Взвешенная калибровка",pomdp:"Динамическая POMDP",operators:"Неоднородная СМО",acquisitionQueue:"Совместная POMDP и СМО",pac:"Альтернативные политики риска",study:"Любой режим E2 (вложенный план)"};
 function axis(c,k,lo,hi){if(!bounds[k]||!real(lo,...bounds[k])||!real(hi,lo,bounds[k][1])||hi===lo||(k==="m"&&(!Number.isInteger(lo)||!Number.isInteger(hi))))throw Error("Некорректный диапазон "+k);}
 export function batchAxes(c){
  const a=c.batchAxes??[{factor:c.factor,lo:c.from,hi:c.to,levels:c.levels},{factor:c.factor2,lo:c.from2,hi:c.to2,levels:c.levels2}];
@@ -73,16 +75,49 @@ const extraOptions={
  pomdp:["pomdpHorizon","pomdpAmbiguity","pomdpRegimePrior","pomdpRegimeRadius","pomdpBoxes","pomdpRefinements","pomdpTolerance","pomdpRepeat","p01","p10","transitionRadius","pomdpAgents","waitCost","safetyRisk"],
  operators:["arrival","service","operators","operatorSpec","reserveOn","reserveOff","reserveDelay","queueHorizon","queueWarmup","peakMultiplier","peakStart","peakEnd","queueCapacity","queuePriority","priorityThreshold","feedbackGain","queueWaitCost","failureCost","safetyRisk","deadline"],
  acquisitionQueue:["arrival","operatorSpec","reserveOn","reserveOff","reserveDelay","queueHorizon","queueWarmup","peakMultiplier","peakStart","peakEnd","queueCapacity","queuePriority","priorityThreshold","feedbackGain","queueWaitCost","failureCost","safetyRisk","deadline","queueAcqHorizon","queueAcqTick","p01","p10","transitionRadius","pomdpAgents","pomdpRepeat","waitCost"],
- pac:["mcN","riskCalN","riskLevels","riskAlpha","autoRiskTarget","dirichletMass"]
+ pac:["mcN","riskCalN","riskLevels","riskAlpha","autoRiskTarget","dirichletMass"],
+ study:["mode","config","dataset"]
 };
 export const BATCH_OPTIONS=extraOptions;
+const nestedModes=["sensitivity","robustness","optimization","dynamics","queue","mcExtended","data"];
+function nestedConfig(c,unit,dataset){
+ const o=c.batchOptions??{},mode=o.mode;
+ if(!nestedModes.includes(mode)||!o.config||typeof o.config!=="object"||Array.isArray(o.config)||Object.keys(o).some(k=>!["mode","config","dataset"].includes(k)))throw Error("Вложенный план: задайте mode и объект config");
+ const denied=["batchTarget","batchOptions","batchAxes","batchWorkers","batchDesign","batchN","seed","__proto__","constructor","prototype"];
+ if(Object.keys(o.config).some(k=>denied.includes(k)||!Object.hasOwn(c,k)))throw Error("Недопустимый ключ вложенной конфигурации");
+ const inner=validateStudy(mode,{...c,reps:1,...o.config,...unit.values,seed:unit.seed});
+ if(mode==="data"){
+  if(!o.dataset)throw Error("Для данных требуется фиксированный dataset в JSON");
+  return {mode,inner,dataset:dataset??parseDataImport(o.dataset),plan:[{kind:"data"}]};
+ }
+ return {mode,inner,plan:studyPlan(mode,inner)};
+}
+function identifyRows(rows,mode){
+ const seen=new Map();
+ return rows.map(r=>{
+  const label=r.policy??r.candidate??mode;
+  const dims=Object.fromEntries(["shift","stress","family","x","y","B","n","metric","factor","candidate","rep","composition","infoMode","roster","gain","on"].filter(k=>r[k]!==undefined&&r[k]!==null).map(k=>[k,r[k]]));
+  const key=JSON.stringify([label,dims]),i=(seen.get(key)??0)+1;seen.set(key,i);
+  return {...r,innerRep:r.rep??null,innerPolicy:label,policy:label+(Object.keys(dims).length?" "+JSON.stringify(dims):"")+(i>1?" #"+i:"")};
+ });
+}
+function evaluateNested(c,unit){
+ const {mode,inner,dataset,plan}=nestedConfig(c,unit);
+ if(mode==="data"){
+  const result=evaluateImportedDataset(dataset,inner);
+  if(!Array.isArray(result.summary))throw Error("Нет таблицы валидации");
+  return {summary:identifyRows(result.summary,mode),primary:{mode,config:inner,plan,result}};
+ }
+ const records=plan.map(u=>evaluateUnit(mode,inner,u,plan.length)),tables=summarizeStudy(mode,inner,records);
+ return {summary:identifyRows(tables.rows,mode),primary:{mode,config:inner,plan,records,tables}};
+}
 function configured(c){
  const o=c.batchOptions??{},keys=extraOptions[c.batchTarget]||[];
  if(!o||typeof o!=="object"||Array.isArray(o)||Object.keys(o).some(k=>!keys.includes(k)))throw Error("Недопустимый параметр выбранной модели в JSON");
  return {...c,...o,reps:1,monitorReps:1,structReps:1,adaptiveReps:1,queueReps:1};
 }
 function validateExtra(c,total,axes){
- const k=c.batchTarget,d=configured(c);
+ const k=c.batchTarget;if(k==="study")return;const d=configured(c);
  if(!Object.hasOwn(extraOptions,k))return;
  if(k==="pomdp"&&(axes.some(a=>!["prior","c"].includes(a.factor))||c.reps!==1))throw Error("POMDP: только π и c; точный расчёт без повторностей");
  if(["structure","regroup","weighted"].includes(k)&&axes.some(a=>a.factor==="m"))throw Error("M не используется выбранной моделью");
@@ -109,13 +144,25 @@ export function batchPlan(raw){
  if(c.batchTarget==="mc"){validateAdvancedMC({...c,reps:1});if(c.mcN*total>10000000)throw Error("Пакет MC ограничен 10 млн тестовых запросов");}
  if(c.batchTarget==="optimal"){if(!int(c.steps,100,20000))throw Error("Некорректное число тестовых запросов DP");validateStopping(c);if(c.steps*total>2000000)throw Error("Пакет DP ограничен 2 млн тестовых запросов");}
  if(c.batchTarget==="queue"){if(!real(c.arrival,.01,100000)||!real(c.service,.01,100000)||!int(c.operators,1,100)||!real(c.deadline,0,10000))throw Error("Некорректные параметры потока или обслуживания");validateClosedQueue(c);if(c.arrival*c.queueHorizon*(1+(c.peakEnd-c.peakStart)*(c.peakMultiplier-1))*total>2000000)throw Error("Пакет СМО ограничен 2 млн ожидаемых запросов");}
- return points.flatMap((values,i)=>seq(c.reps).map(rep=>({kind:"batch",case:i+1,rep,values,seed:seedFor(c.seed,200000+i*c.reps+rep)})));
+ const plan=points.flatMap((values,i)=>seq(c.reps).map(rep=>({kind:"batch",case:i+1,rep,values,seed:seedFor(c.seed,200000+i*c.reps+rep)})));
+ if(c.batchTarget==="study"){
+  let innerUnits=0,work=0;
+  const dataset=c.batchOptions?.mode==="data"?parseDataImport(c.batchOptions.dataset):null;
+  for(const u of plan){
+   const v=nestedConfig(c,u,dataset),d=v.inner,n=v.plan.length;
+   innerUnits+=n;
+   work+=n*Math.max(1,Math.min(spaceSize(d),300000),d.mcN??0,d.steps??0,d.arrivals??0,v.dataset?.rows?.length??0,d.arrival*d.queueHorizon*d.peakMultiplier||0);
+   if(innerUnits>2000||work>1e8)throw Error("Вложенный план: не более 2000 внутренних единиц и 100 млн условных операций");
+  }
+ }
+ return plan;
 }
 const compact=r=>Object.fromEntries(["coverage","loss","miss","false","tight","upperRisk","posteriorMass","violation","assumptionsValid","failed","Wq","Lq","unsafe","nominalValue","delay","n","achieved","method","policy","coverageLow","coverageHigh","lossLow","lossHigh","missLow","missHigh","falseLow","falseHigh","exactLoss","exactCoverage","missEvents","falseEvents","leaves","groupDraws","agentDraws","splits","lossSE","missSE","falseSE","lossWorkVariance","missWorkVariance","falseWorkVariance","rejected","timeout","rho","N","escalation","served","meanPrice"].filter(k=>r[k]!==undefined).map(k=>[k,r[k]]));
 export function batchEvaluate(raw,unit){
  const c=validateExt({...raw,...unit.values,seed:unit.seed,reps:1,stress:"none",eta:0}),start=performance.now();
  let summary,primary;
- if(c.batchTarget==="exact"||c.batchTarget==="cross"){
+ if(c.batchTarget==="study"){const r=evaluateNested({...raw,...c},unit);summary=r.summary;primary=r.primary;}
+ else if(c.batchTarget==="exact"||c.batchTarget==="cross"){
   const conf={...c,stress:c.batchTarget==="cross"?"cross":"none",eta:c.batchTarget==="cross"?c.batchStress:0},r=exactExt(conf);summary=[{policy:"M6",...compact(r)}];primary={counts:r.counts,stress:conf.stress,eta:conf.eta};
  }else if(c.batchTarget==="mc"){
   const r=advancedMC(c,0);summary=r.summary.map(v=>({policy:"M"+v.method,...compact(v)}));primary={counts:r.counts,hist:r.hist,calSeed:r.calSeed,testSeed:r.testSeed,proposal:r.proposal,weights:r.weights,alphaPerLook:r.alphaPerLook,n:r.n};
@@ -133,7 +180,7 @@ export function batchEvaluate(raw,unit){
  return {unit,summary,primary,ms:performance.now()-start};
 }
 export function batchSummary(records){
- const rows=records.flatMap(r=>r.summary.map(v=>({case:r.unit.case,rep:r.unit.rep,seed:r.unit.seed,...r.unit.values,...v,ms:r.ms}))),groups=new Map();
+ const rows=records.flatMap(r=>r.summary.map(v=>({case:r.unit.case,rep:r.unit.rep,seed:r.unit.seed,...r.unit.values,...v,case:r.unit.case,rep:r.unit.rep,seed:r.unit.seed,ms:r.ms}))),groups=new Map();
  for(const r of rows){const key=JSON.stringify([r.case,r.policy]);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(r);}
  const stats=(a,k)=>{const v=a.map(r=>r[k]).filter(Number.isFinite);if(!v.length)return [null,null];const m=sum(v)/v.length;return [m,v.length>1?Math.sqrt(sum(v.map(x=>(x-m)**2))/(v.length-1)):null];};
  const aux=[...groups.values()].map(a=>{const [loss,lossSD]=stats(a,"loss"),[coverage,coverageSD]=stats(a,"coverage");return {case:a[0].case,policy:a[0].policy,reps:a.length,loss,lossSD,coverage,coverageSD};});
