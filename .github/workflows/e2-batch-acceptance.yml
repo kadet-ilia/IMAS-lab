@@ -21,3 +21,9 @@ jobs:
         run: |
           npm ci
           npm run build
+      - name: Browser archive round trip and resume
+        working-directory: gui
+        run: |
+          npm run preview > /tmp/imas-e2-batch-preview.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173 >/dev/null && break || sleep 1; done
+          node ../tests/browser/batchArchive.mjs
