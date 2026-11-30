@@ -9,7 +9,7 @@ import {pairedRisk} from "./pairedRisk.js";
 const prod=a=>a.reduce((s,v)=>s*v,1);
 export function createRecovery(c){
  const mode=c.monitorRecovery,trainN=c.recoveryTrain,validationN=c.recoveryValidation;
- if(!["latent","observed"].includes(mode)||!Number.isInteger(trainN)||trainN<100||trainN>20000||!Number.isInteger(validationN)||validationN<100||validationN>20000)throw Error("Некорректный план восстановления");
+ if(!["latent","observed","observedKL"].includes(mode)||!Number.isInteger(trainN)||trainN<100||trainN>20000||!Number.isInteger(validationN)||validationN<100||validationN>20000)throw Error("Некорректный план восстановления");
  const G=c.groups.map(groupGeometry),shape=mode==="latent"?c.groups.map(n=>n+1):G.map(g=>g.pairs.length),K=prod(shape);
  if(K>5000||mode==="latent"&&K*prod(G.map(g=>g.pairs.length))>3000000)throw Error("Восстановление: слишком большое совместное пространство");
  const counts=[Array(K).fill(0),Array(K).fill(0)],train=[],validation=[],differences=[],cache=new Map();
@@ -17,14 +17,14 @@ export function createRecovery(c){
  const L=Math.max(c.b,c.f,c.d,c.c),states=mode==="latent"?Array.from({length:K},(_,i)=>jointState(shape,i)):null;
  function fit(){
   if(counts.some(a=>a.every(v=>v===0))){phase="insufficient_classes";return;}
-  if(mode==="observed"){const T=observedTables(counts.map(a=>[a]),c.alpha/2);model={T,priorBounds:T.priorBounds};}
+  if(mode!=="latent"){const T=observedTables(counts.map(a=>[a]),c.alpha/2,mode==="observedKL"?"kl":"hoeffding");model={T,priorBounds:T.priorBounds};}
   else model={laws:jointCalibration(shape,counts,c.alpha/2)};
   phase="collect_validation";
  }
  function interval(ix){
   const key=ix.join(",");if(cache.has(key))return cache.get(key);
   let I;
-  if(mode==="observed")I=observedPoint(c,model.T,[jointIndex(shape,ix)]);
+  if(mode!=="latent")I=observedPoint(c,model.T,[jointIndex(shape,ix)]);
   else{
    const h=states.map(js=>prod(js.map((j,g)=>G[g].H[ix[g]][j]))),v=model.laws.map(q=>jointLikelihood(h,q));
    I=point(c,{low:v.map(a=>[[a[0]]]),high:v.map(a=>[[a[1]]])},[0]);

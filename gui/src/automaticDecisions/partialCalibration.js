@@ -41,8 +41,8 @@ export function fitPartial(c,train,config){
  if(identified)for(const row of fit)for(const v of row)v.identified=identifiedBounds(v,v.N,radius[fit.indexOf(row)],config.selectionGamma);
  const hat=fit.map(row=>row.map(v=>v.p)),lower=fit.map(row=>row.map(v=>v.lower)),upper=fit.map(row=>row.map(v=>v.upper)),robust=boundedTables(G,hat,lower,upper),predictive=predictiveTables(G,hat);
  const narrowed=identified?boundedTables(G,hat,fit.map(row=>row.map(v=>v.identified.lower)),fit.map(row=>row.map(v=>v.identified.upper))):null;
- const observed=["observed","jointObserved"].includes(config.calibrationMode)?observedTables(hist,c.alpha):null;
- const joint=config.calibrationMode==="jointObserved"?fitObservedJoint(c.groups,train,c.alpha,config.observedTV??0,config.observedPriorShift??0):null;
+ const observed=["observed","jointObserved"].includes(config.calibrationMode)?observedTables(hist,c.alpha,config.observedInterval??"hoeffding"):null;
+ const joint=config.calibrationMode==="jointObserved"?fitObservedJoint(c.groups,train,c.alpha,config.observedTV??0,config.observedPriorShift??0,config.observedInterval??"hoeffding"):null;
  return {hist,fit,radius,robust,predictive,narrowed,observed,joint,M,events};
 }
 export function evaluatePartial(c,train,test,config){

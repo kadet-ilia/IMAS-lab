@@ -48,7 +48,7 @@ export function validateMonitor(c){
  if(c.family!=="l1"||!["drift","driftAll","cross","mnar","biasedMask","higherOrder"].includes(c.monitorStress)||!int(c.monitorRef,200,20000)||!int(c.monitorReps,1,30)||!int(c.shortWindow,10,c.window)||!int(c.monitorMin,10,c.window)||!real(c.alarmAlpha,1e-6,.5)||c.groups.length>8||c.m>20000)throw Error("Мониторинг: L1, до 8 групп, M до 20000, проверьте окна и параметры");
  if(!["legacy","paired","joint","contrast"].includes(c.monitorDependence??"legacy")||c.monitorStress==="higherOrder"&&c.groups.length<3)throw Error("Контроль зависимости: некорректный режим или менее трёх групп");
  if((c.steps+c.monitorRef)*featureKeys(c).length*c.monitorReps>1e8||c.steps/c.updateEvery*c.groups.reduce((s,n)=>s+(n+1)*(n+2)/2,0)*c.monitorReps>2e7)throw Error("Превышен бюджет мониторинга");
- if(!["off","latent","observed"].includes(c.monitorRecovery??"off"))throw Error("Некорректный режим восстановления");
+ if(!["off","latent","observed","observedKL"].includes(c.monitorRecovery??"off"))throw Error("Некорректный режим восстановления");
  if(c.monitorRecovery&&c.monitorRecovery!=="off")createRecovery(c);
  return c;
 }
