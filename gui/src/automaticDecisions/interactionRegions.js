@@ -66,8 +66,8 @@ export function validateRegions(raw){
  if(mode==="search"&&c.rhoFrom<0)throw Error("Глобальный поиск с изменяемыми маргиналями требует неотрицательной корреляции");
  lawAt(c,c.rhoFrom,c.interactionLaw);
  if(mode==="surface"&&(c.interactionLaw!=="shock"||c.groups.length>5||sum(c.groups)>30||spaceSize(c)>20000))throw Error("Поверхность: общий шок, до 5 групп, 30 агентов и 20000 наблюдений");
- const cases=mode==="search"?c.interactionCases:c.interactionLevels-1,N=sum(c.groups),size=spaceSize(c);
- if(size>300000||N>100||cases*c.reps>512||2*cases*c.reps*size*(c.interactionCross>0?N+2:1)>5e7)throw Error("Бюджет классификации: до 512 единиц, 100 агентов, 300000 наблюдений и 50 млн операций условной проекции");
+ const cases=mode==="search"?c.interactionCases:c.interactionLevels-1,N=sum(c.groups),size=spaceSize(c),reps=mode==="surface"?1:c.reps;
+ if(size>300000||N>100||cases*reps>512||2*cases*reps*size*(c.interactionCross>0?N+2:1)>5e7)throw Error("Бюджет классификации: до 512 единиц, 100 агентов, 300000 наблюдений и 50 млн операций условной проекции");
  return c;
 }
 export function regionPlan(raw){
