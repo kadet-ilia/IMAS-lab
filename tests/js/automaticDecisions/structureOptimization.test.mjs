@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {EXTRA_DEFAULTS,studyPlan,evaluateUnit,summarizeStudy} from "../../../gui/src/automaticDecisions/extendedStudies.js";
-import {enumeratePartitions,partitionDistance,paretoFlags,structureStudy,dynamicStructure,paybackGate,sequentialPayback,partitionNeighbours} from "../../../gui/src/automaticDecisions/structureOptimization.js";
+import {enumeratePartitions,partitionDistance,paretoFlags,structureStudy,dynamicStructure,paybackGate,sequentialPayback,partitionNeighbours,structureDiagnostics} from "../../../gui/src/automaticDecisions/structureOptimization.js";
 const c={...EXTRA_DEFAULTS,groups:[2,2],u:[[.15,.15],[.85,.85]],rho:[.8,.8],prior:.5,structMax:4,structBlock:80,structTest:200,structReps:1,structPeriod:50,structDwell:100,steps:300,delay:5,experiment:"structure",structSearch:"exact"};
 test("Bell numbers, no duplicate partitions, size constraint and label invariant distance",()=>{
  assert.equal(enumeratePartitions(4,4).length,15);assert.equal(enumeratePartitions(6,6).length,203);const p=enumeratePartitions(6,2);assert.equal(new Set(p.map(v=>JSON.stringify(v))).size,p.length);assert.ok(p.every(v=>v.every(g=>g.length<=2)));assert.equal(partitionDistance([[0,1],[2,3]],[[3,2],[1,0]]),0);assert.equal(partitionDistance([[0,1],[2,3]],[[0,2],[1,3]]),4/6);
@@ -38,4 +38,23 @@ test("Local candidates preserve identities, size constraints and old graph candi
  const z={...c,structSearch:"local"},r=structureStudy(z,{kind:"structure",rep:0}),g=structureStudy({...z,structSearch:"graph"},{kind:"structure",rep:0});
  assert.ok(r.candidates.length<=64&&r.candidates.length>=g.candidates.length);
  assert.ok(g.candidates.every(x=>r.candidates.some(y=>x.partition===y.partition)));
+});
+
+test("Exact reference uses a common validation radius and does not tune the test",()=>{
+ const z={...c,groups:[2,2,2],u:[[.15,.18,.2],[.85,.82,.8]],rho:[.8,.6,.4],structSearch:"nsga2",structPopulation:12,structGenerations:2,structEvolutionBudget:24,structReconfWeight:.1};
+ const r=structureStudy(z,{kind:"structure",rep:0}),q=structureStudy({...z,structTest:300},{kind:"structure",rep:0}),b=r.benchmark;
+ assert.equal(b.universe,196);assert.equal(b.dimensions,5);assert.equal(b.found,r.candidates.length);assert.equal(b.objectiveRows.length,b.universe);
+ assert.ok(b.found<=24&&b.epsilon>=0&&b.regret>=0&&b.exactFrontFound<=b.exactFront);
+ assert.deepEqual(b.sensitivity,q.benchmark.sensitivity);assert.deepEqual(r.chosen,q.chosen);
+ assert.ok(b.sensitivity.every(a=>a.exactObjective<=a.foundObjective+1e-10));
+ assert.ok(r.diagnostics.every(a=>a.jointTV===null||a.jointTV>=0&&a.jointTV<=1&&a.exchangeability.every(g=>g.tv>=0&&g.tv<=1)));
+ const exact=structureStudy({...z,structSearch:"exact"},{kind:"structure",rep:0});assert.equal(exact.candidates.length,b.universe);
+});
+test("Empirical independence and exchangeability TV distinguish perfect and asymmetric dependence",()=>{
+ const uniform=[0,1].flatMap(x=>[0,1].flatMap(a=>[0,1].map(b=>({x,full:[a,b]}))));
+ assert.ok(structureDiagnostics([[0],[1]],uniform).every(r=>r.jointTV<1e-12));
+ const identical=[0,1].flatMap(x=>[0,1].map(a=>({x,full:[a,a]})));
+ assert.ok(structureDiagnostics([[0],[1]],identical).every(r=>Math.abs(r.jointTV-.5)<1e-12));
+ const asymmetric=[{x:0,full:[1,0]},{x:1,full:[1,0]}];
+ assert.ok(structureDiagnostics([[0,1]],asymmetric).every(r=>Math.abs(r.exchangeability[0].tv-.5)<1e-12));
 });
