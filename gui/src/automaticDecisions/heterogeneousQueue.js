@@ -177,8 +177,8 @@ export function processHeterogeneousQueue(c,stream,policy,outages={},acquisition
   if(measured(v)){acc.N++;acc.arrivalThreats+=v.x;}
   if(policy.acquisition){v.info=initAcquisition(c,v,acquisitionSeed);informationStep(v,v.t);}
   else handoff(v,v.t);
-  v.price=price(v);
-  if(i%Math.max(1,Math.floor(stream.length/150))===0||i===stream.length-1)trace.push({t:v.t,queue:waiting.length,busy:servers.filter(s=>s.job&&!s.down).length,active:servers.filter(s=>s.active).length,available:servers.filter(s=>s.active&&!s.down).length,down:servers.filter(s=>s.active&&s.down).length,pendingInformation:acquiring.length,price:v.price});
+  const tracePrice=v.price??price(v);
+  if(i%Math.max(1,Math.floor(stream.length/150))===0||i===stream.length-1)trace.push({t:v.t,queue:waiting.length,busy:servers.filter(s=>s.job&&!s.down).length,active:servers.filter(s=>s.active).length,available:servers.filter(s=>s.active&&!s.down).length,down:servers.filter(s=>s.active&&s.down).length,pendingInformation:acquiring.length,price:tracePrice});
  }
  advance(c.queueHorizon);advance(Infinity);
  if(acc.auto+acc.served+acc.rejected+acc.timeout!==acc.N||events.length!==acc.N||acc.escalated!==acc.served+acc.rejected+acc.timeout)throw Error("Нарушен баланс запросов");
@@ -192,9 +192,10 @@ export function heterogeneousQueue(raw,unit,policyIndices=[0,1,2,3]){
  // stored service variate is dimensionless common workload.
  const {stream:rawStream,...seeds}=makeQueueStream({...c,service:1},unit.rep,T,q),errorSeed=seedFor(c.seed,112000+unit.rep),r=random(errorSeed),stream=rawStream.map(({service,...v})=>({...v,work:service,error:r()}));
  const outages=operatorOutages(c,unit.rep),acquisitionSeed=seedFor(c.seed,411000+unit.rep);
- const coupledMode=c.queueExperiment==="acquisitionQueue";
+ const designInfo=unit.infoMode??"immediate",coupledMode=c.queueExperiment==="acquisitionQueue"||designInfo!=="immediate";
  if(coupledMode)validateQueueAcquisition(c);
  const policies=coupledMode?[{...QUEUE_POLICIES[3],name:"Немедленная политика / резерв"},{...QUEUE_POLICIES[3],name:"POMDP / постоянная цена",acquisition:"fixed"},{...QUEUE_POLICIES[3],name:"POMDP / обратная связь",acquisition:"feedback"}]:policyIndices.map(i=>QUEUE_POLICIES[i]);
- const results=policies.map(p=>processHeterogeneousQueue(c,stream,p,outages.paths,acquisitionSeed));
+ const selected=c.queueExperiment==="heterogeneousDesign"&&coupledMode?policies.filter(p=>p.acquisition===designInfo):policies;
+ const results=selected.map(p=>processHeterogeneousQueue(c,stream,p,outages.paths,acquisitionSeed));
  return {unit,summary:results.map(v=>({...v.summary,rep:unit.rep})),trace:results.flatMap(v=>v.trace.map(r=>({...r,policy:v.summary.policy}))),operatorStats:results.flatMap(v=>v.operators.map(r=>({...r,policy:v.summary.policy}))),outcomes:results.map(v=>({policy:v.summary.policy,counts:v.counts,events:v.events})),calibrationCounts:counts,calSeed,errorSeed,outages,...(coupledMode?{acquisitionSeed}:{}),...seeds,warning:"Условные ошибки операторов и цены заданы исследователем; очередность и маршрутизация используют только наблюдаемые интервалы. Дедлайн относится к началу обслуживания. Опциональные независимые отказы с восстановлением приостанавливают обслуживание без потери выполненной работы; стоимость штата начисляется за активное время, включая простой. Активация резерва с заданной задержкой; ожидающий активации оператор не обслуживает заявки и не включается в активный штат. Отключение только после завершения работы. Затраты штата интегрируются в измеряемом окне, исходы всех поступивших в нём запросов учитываются до завершения. Сравнение эвристик, не глобальная оптимизация или полевой сертификат."+(coupledMode?" POMDP использует замороженный снимок текущей очереди внутри каждого локального DP и повторную оптимизацию при доставке. Дедлайн очереди начинается после информационного решения. Истинное X меняется только во время получения информации и фиксируется при передаче оператору. Ошибки относятся к состоянию на момент решения, а не поступления. Цена ожидания информации и запросов добавлена к фактическим потерям. Общий верхний риск замкнутой системы не сертифицируется.":"")+""};
 }
