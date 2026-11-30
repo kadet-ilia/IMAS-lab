@@ -4,6 +4,7 @@
 import {validateExt,spaceSize,groupGeometry,lawsExt,calibration,tables,transform,marginal,select,loss,seedFor,draw,sampler} from "./extendedModel.js";
 import {random,extrem} from "./kernel.js";
 import {jointCalibration,jointIndex,jointLikelihood} from "./jointCalibration.js";
+import {validateGraph,graphDependenceStudy} from "./graphDependence.js";
 import {intersectionLaw,intersectionLikelihood,intersectionLPModel,intersectionLPLikelihood} from "./jointIntersection.js";
 const sum=a=>a.reduce((s,v)=>s+v,0),prod=a=>a.reduce((s,v)=>s*v,1),clip=v=>Math.min(1,Math.max(0,v)),seq=n=>Array.from({length:n},(_,i)=>i);
 function index(shape,i){const a=shape.map(()=>0);for(let g=shape.length-1;g>=0;g--){a[g]=i%shape[g];i=Math.floor(i/shape[g]);}return a;}
@@ -39,7 +40,8 @@ export function validateDependence(c){
  if(c.family!=="l1")throw Error("E2.21 использует только L1 калибровку");
  if(!Number.isFinite(c.depBound)||c.depBound<0||c.depBound>1||!Number.isInteger(c.depN)||c.depN<1000||c.depN>50000)throw Error("Некорректные параметры TV или Монте-Карло");
  // Limit repeated kernel evaluations and common-shock support size.
- if(!["fixed","joint","intersection","intersectionLP"].includes(c.depCalibration??"fixed"))throw Error("Некорректный режим TV");
+ if(!["fixed","joint","intersection","intersectionLP","graph"].includes(c.depCalibration??"fixed"))throw Error("Некорректный режим TV");
+ if(c.depCalibration==="graph")validateGraph(c);
  if(c.depCalibration==="intersectionLP"&&(prod(c.groups.map(n=>n+1))>32||prod(c.groups.map(n=>n+1))*spaceSize(c)>12000||!Number.isFinite(c.depLPTolerance)||c.depLPTolerance<1e-8||c.depLPTolerance>.01))throw Error("LP пересечения: до 32 латентных состояний, 12000 произведений, допуск 1e-8–0,01");
  if(c.depCalibration==="intersection"&&(prod(c.groups.map(n=>n+1))>128||prod(c.groups.map(n=>n+1))*spaceSize(c)>50000))throw Error("Пересечение TV: до 128 латентных состояний и 50000 произведений");
  if(["joint","intersection","intersectionLP"].includes(c.depCalibration)&&(prod(c.groups.map(n=>n+1))>5000||prod(c.groups.map(n=>n+1))*spaceSize(c)>3000000))throw Error("Совместная калибровка: уменьшите пространство состояний (до 3 млн произведений)");
@@ -48,6 +50,7 @@ export function validateDependence(c){
  return c;
 }
 export function dependenceStudy(raw,unit){
+ if(raw.depCalibration==="graph"){validateDependence(raw);return graphDependenceStudy(raw,unit,{dependenceTables,dependencePoint,select,loss});}
  const c=validateDependence(validateExt({...raw,stress:"none",eta:0,seed:seedFor(raw.seed,unit.rep)})),eta=unit.x,q=lawsExt(c).nominal,counts=calibration(c,q),base=dependenceTables(c,counts,0),rob=dependenceTables(c,counts,c.depBound),G=base.T.G,T=transform(c,G),f=marginal(T,q),cp=q.map(coupling),shape=G.map(g=>g.pairs.length),size=spaceSize(c);
  if(!Number.isFinite(eta)||eta<0||eta>1)throw Error("Некорректная интенсивность стресса");
  // Separate complete audits drawn at this eta. Not a guarantee under shift.
