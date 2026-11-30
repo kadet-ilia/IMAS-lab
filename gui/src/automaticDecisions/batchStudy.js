@@ -65,7 +65,7 @@ const extraOptions={
  dependence:["depBound","depN","depCalibration"],
  monitor:["steps","window","delay","updateEvery","changeAt","shortWindow","monitorStress","monitorRef","monitorMin","alarmAlpha","monitorDependence","monitorRecovery","recoveryTrain","recoveryValidation"],
  structure:["structSearch","structMax","structBlock","structTest","structRiskWeight","structCoverageWeight","structDependenceWeight","structCostWeight","agentCost","groupCost"],
- regroup:["steps","delay","changeAt","structSearch","structMax","structBlock","structTest","structRiskWeight","structCoverageWeight","structDependenceWeight","structCostWeight","agentCost","groupCost","structPeriod","structDwell","structReconf","structHysteresis","structGate","structCheck","structEvidenceMax","structPaybackHorizon"],
+ regroup:["steps","delay","changeAt","structSearch","structMax","structBlock","structTest","structRiskWeight","structCoverageWeight","structDependenceWeight","structCostWeight","agentCost","groupCost","structPeriod","structDwell","structReconf","structHysteresis","structGate","structAuditBase","structAuditDisagree","structCheck","structEvidenceMax","structPaybackHorizon"],
  weighted:["steps","window","delay","updateEvery","changeAt","shortWindow","forgetting","alarmAlpha"],
  pomdp:["pomdpHorizon","pomdpAmbiguity","pomdpBoxes","pomdpRefinements","pomdpTolerance","pomdpRepeat","p01","p10","transitionRadius","pomdpAgents","waitCost","safetyRisk"],
  operators:["arrival","service","operators","operatorSpec","reserveOn","reserveOff","reserveDelay","queueHorizon","queueWarmup","peakMultiplier","peakStart","peakEnd","queueCapacity","queuePriority","priorityThreshold","feedbackGain","queueWaitCost","failureCost","safetyRisk","deadline"],
