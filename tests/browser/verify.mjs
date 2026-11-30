@@ -1010,7 +1010,7 @@ await page.getByRole("combobox",{name:"Вид динамического исс�
 await page.getByRole("combobox",{name:"Поиск разбиения"}).selectOption("graph");
 await page.getByRole("spinbutton",{name:"Размер каждого блока данных"}).fill("100");
 await page.getByRole("spinbutton",{name:"Количество запросов"}).fill("300");
-await page.getByRole("spinbutton",{name:"Период пересмотра (запросы)"}).fill("100");
+await page.getByRole("spinbutton",{name:"Минимальный интервал поиска (запросы)"}).fill("100");
 await page.getByRole("spinbutton",{name:"Минимум запросов между изменениями"}).fill("100");
 await runE2();
 const regroupE2=await downloadE2();
