@@ -13,12 +13,14 @@ export const POLICIES=["Немедленная робастная","Случай
 const band=(v,r)=>[clip(v-r),clip(v+r)];
 export function validateDynamicPomdp(c){
  if(!int(c.pomdpHorizon,1,5)||!real(c.p01,0,1)||!real(c.p10,0,1)||!real(c.transitionRadius,0,1)||!real(c.waitCost,0,1000)||!real(c.safetyRisk,0,1000)||!Array.isArray(c.pomdpAgents)||c.pomdpAgents.length<1||c.pomdpAgents.length>6)throw Error("POMDP: горизонт 1–5, от 1 до 6 источников, вероятности в [0,1]");
- if(!["rectangle","fixed","continuous"].includes(c.pomdpAmbiguity??"rectangle")||["fixed","continuous"].includes(c.pomdpAmbiguity)&&(c.pomdpHorizon>3||c.pomdpAgents.length>3))throw Error("Фиксированный неизвестный закон: горизонт до 3, не более 3 источников");
+ if(!["rectangle","fixed","continuous","latent"].includes(c.pomdpAmbiguity??"rectangle")||["fixed","continuous","latent"].includes(c.pomdpAmbiguity)&&(c.pomdpHorizon>3||c.pomdpAgents.length>3))throw Error("Фиксированный неизвестный закон: горизонт до 3, не более 3 источников");
  if(c.pomdpAmbiguity==="continuous"&&(!int(c.pomdpBoxes,16,2048)||!int(c.pomdpRefinements,1,6)||!real(c.pomdpTolerance,1e-6,1000)))throw Error("Некорректный бюджет непрерывной минимаксной задачи");
+ if(c.pomdpAmbiguity==="latent"&&(!real(c.pomdpRegimePrior,0,1)||!real(c.pomdpRegimeRadius,0,1)))throw Error("Некорректная вероятность скрытого режима");
  if(c.pomdpRepeat!==undefined&&typeof c.pomdpRepeat!=="boolean")throw Error("Некорректный режим повторных запросов");
  const names=new Set();
  for(const a of c.pomdpAgents){
   if(!a||typeof a.name!=="string"||!a.name.trim()||a.name.length>80||names.has(a.name)||![a.u0,a.u1,a.availability,a.radius].every(v=>real(v,0,1))||!int(a.delay,1,5)||!real(a.cost,0,1000))throw Error("Источник: уникальное имя, u0,u1,availability,radius в [0,1], delay 1–5, cost 0–1000");
+  if(c.pomdpAmbiguity==="latent")for(const [field,center] of [["regimeU0",a.u0],["regimeU1",a.u1]])if(a[field]!==undefined&&(!Array.isArray(a[field])||a[field].length!==2||a[field].some(v=>!real(v,0,1)||Math.abs(v-center)>a.radius+1e-12)))throw Error("Вероятности двух режимов должны лежать в заданных интервалах источника");
   names.add(a.name);
  }
  // Upper bound on number of distinct histories expanded by exhaustive DP.
@@ -113,16 +115,17 @@ export function dynamicPomdp(raw,unit={kind:"pomdp"}){
  const fixedScenario=c.pomdpAmbiguity==="fixed"?fixedScenarioMinimax(c):null;
  if(fixedScenario&&(fixedScenario.minimax>upperBound+1e-8||fixedScenario.minimax<lowerBound-1e-8))throw Error("Нарушена вложенность минимаксных границ");
  const continuous=c.pomdpAmbiguity==="continuous"?continuousMinimax(c,R[5],lowerBound,upperBound):null;
+ const latent=c.pomdpAmbiguity==="latent"?dependentSourceMinimax(c,R[5]):null;
  const agentStats=R.flatMap((v,i)=>agents.map((a,j)=>({policy:POLICIES[i],agent:a.name,nominalQueries:v.nom.agentCounts[j],stressQueries:v.stress.agentCounts[j]})));
  const plan=(v,t)=>({action:actionName(v),type:v.type,t,upper:v.upper,nominal:v.nom.loss,...(v.children?{children:v.children.map((w,j)=>({observation:v.type==="query"?["0","1","нет доставки"][j]:"без наблюдения",...plan(w,t+(v.delay??0))}))}:{})});
- return {unit,summary,trace:summary,agentStats,fixedScenario,continuous,states:nodes,lowerBound,upperBound,optimalityGap:upperBound-lowerBound,transition:{nominal:[c.p01,c.p10],bounds:[A,B],stress:stressTransition},agents,stressAgents,plans:{nominal:plan(R[4],0),robust:plan(R[5],0)},warning:"Точное перечисление конечного дерева для номинальной модели и прямоугольной интервальной оболочки. Робастная верхняя граница консервативна для фиксированного неизвестного закона в заданных интервалах; это не точный minimax исходной не-прямоугольной задачи. Интервалы заданы извне, не оценены статистически. Источники условно независимы при данном текущем состоянии; повторные запросы опциональны: независимые новые измерения условно по текущему состоянию и закону; сведения измеряются при доставке. Промежуточных решений во время ожидания нет. Все результаты — точные ожидания в двух синтетических законах, не полевой сертификат."};
+ return {unit,summary,trace:summary,agentStats,fixedScenario,continuous,latent,states:nodes,lowerBound,upperBound,optimalityGap:upperBound-lowerBound,transition:{nominal:[c.p01,c.p10],bounds:[A,B],stress:stressTransition},agents,stressAgents,plans:{nominal:plan(R[4],0),robust:plan(R[5],0)},warning:"Точное перечисление конечного дерева для номинальной модели и прямоугольной интервальной оболочки. Робастная верхняя граница консервативна для фиксированного неизвестного закона в заданных интервалах; это не точный minimax исходной не-прямоугольной задачи. Интервалы заданы извне, не оценены статистически. Источники условно независимы при данном текущем состоянии; повторные запросы опциональны: независимые новые измерения условно по текущему состоянию и закону; сведения измеряются при доставке. Промежуточных решений во время ожидания нет. Все результаты — точные ожидания в двух синтетических законах, не полевой сертификат."};
 }
 
 
 // Non-rectangular finite-scenario deterministic minimax, exact Pareto enumeration.
 // The same scenario is used on every branch and every time step; safety is the
 // common rectangular belief gate so deterministic policy classes remain comparable.
-export function fixedScenarioMinimax(raw,supplied=null){
+export function fixedScenarioMinimax(raw,supplied=null,mix=null){
  const c=validateDynamicPomdp(validateExt({...raw,pomdpAmbiguity:"fixed",stress:"none",eta:0})),A=band(c.p01,c.transitionRadius),B=band(c.p10,c.transitionRadius),agents=c.pomdpAgents;
  const scenarios=supplied??[{name:"Номинальный",transition:[c.p01,c.p10],agents},{name:"Стресс",transition:[A[1],B[0]],agents:agents.map(a=>({...a,u0:band(a.u0,a.radius)[1],u1:band(a.u1,a.radius)[0]}))},{name:"Обратный угол",transition:[A[0],B[1]],agents:agents.map(a=>({...a,u0:band(a.u0,a.radius)[0],u1:band(a.u1,a.radius)[1]}))}];
  if(!Array.isArray(scenarios)||scenarios.length<1||scenarios.length>9)throw Error("Недопустимое число фиксированных сценариев");
@@ -134,7 +137,8 @@ export function fixedScenarioMinimax(raw,supplied=null){
   for(let i=front.length-1;i>=0;i--)if(dominates(v.values,front[i].values))front.splice(i,1);
   front.push(v);maxFront=Math.max(maxFront,front.length);
  }
- function solve(mask,t,I,ps){
+ function solve(mask,t,I,ps,masses){
+  if(mix)I=mixturePosterior(ps,masses,mix.bounds);
   nodes++;const F=[];
   for(const a of safeActions(c,I))add(F,{values:ps.map(p=>(1-p)*loss(c,a,0)+p*loss(c,a,1)),plan:{type:"stop",a}});
   if(!t)return F;
@@ -147,8 +151,8 @@ export function fixedScenarioMinimax(raw,supplied=null){
     const intervals=[posteriorInterval(ip,U.map(v=>1-v).reverse(),V.map(v=>1-v).reverse()),posteriorInterval(ip,U,V),ip];
     const sa=scenarios.map(v=>v.agents[i]);
     weights=sa.map((v,j)=>prob(pn[j],v));
-    children=intervals.map((v,y)=>solve(mask|(1<<i),t-d,v,pn.map((p,j)=>observation(p,[sa[j].u0,sa[j].u1],y))));
-   }else{weights=scenarios.map(()=>[1]);children=[solve(mask,t-d,ip,pn)];}
+    children=intervals.map((v,y)=>solve(mask|(1<<i),t-d,v,pn.map((p,j)=>observation(p,[sa[j].u0,sa[j].u1],y)),masses.map((m,j)=>m*weights[j][y])));
+   }else{weights=scenarios.map(()=>[1]);children=[solve(mask,t-d,ip,pn,masses)];}
    let C=[{values:scenarios.map(()=>cost),plans:[]}];
    for(let y=0;y<children.length;y++){
     const next=[];
@@ -158,9 +162,11 @@ export function fixedScenarioMinimax(raw,supplied=null){
    for(const z of C)add(F,{values:z.values,plan:{type:a?"query":"wait",agent:i,delay:d,children:z.plans}});
   }return F;
  }
- const frontier=solve(0,c.pomdpHorizon,[c.prior,c.prior],scenarios.map(()=>c.prior));
- const best=frontier.reduce((a,b)=>Math.max(...b.values)<Math.max(...a.values)?b:a);
- return {minimax:Math.max(...best.values),scenarioLosses:scenarios.map((v,i)=>({scenario:v.name,loss:best.values[i]})),scenarios,plan:best.plan,frontier:frontier.map(v=>v.values),nodes,attempts,maxFront,scope:"Точный минимум максимума по заданному конечному множеству фиксированных законов для детерминированных политик с общим интервальным допуском. Нижняя граница непрерывной задачи только в этом классе политик; не гарантия худшего случая вне заданного множества законов. Рандомизация не оптимизируется."};
+ const frontier=solve(0,c.pomdpHorizon,[c.prior,c.prior],scenarios.map(()=>c.prior),scenarios.map(()=>1));
+ const weighted=(v,w)=>(1-w)*v[0]+w*v[1],criterion=v=>mix?Math.max(...mix.bounds.map(w=>weighted(v,w))):Math.max(...v);
+ const best=frontier.reduce((a,b)=>criterion(b.values)<criterion(a.values)?b:a);
+ const nominal=mix?frontier.reduce((a,b)=>weighted(b.values,mix.prior)<weighted(a.values,mix.prior)?b:a):null;
+ return {minimax:criterion(best.values),...(mix?{mixtureRisk:weighted(best.values,mix.prior),endpointRisks:mix.bounds.map(w=>weighted(best.values,w)),nominalMixtureRisk:weighted(nominal.values,mix.prior),nominalPlan:nominal.plan,nominalWorstRisk:criterion(nominal.values)}:{}),scenarioLosses:scenarios.map((v,i)=>({scenario:v.name,loss:best.values[i]})),scenarios,plan:best.plan,frontier:frontier.map(v=>v.values),nodes,attempts,maxFront,scope:"Точный минимум максимума по заданному конечному множеству фиксированных законов для детерминированных политик с общим интервальным допуском. Нижняя граница непрерывной задачи только в этом классе политик; не гарантия худшего случая вне заданного множества законов. Рандомизация не оптимизируется."};
 }
 
 
@@ -249,4 +255,28 @@ export function continuousMinimax(c,robust,nominalLower,rectangularUpper){
   if(i+1<c.pomdpRefinements&&!append(check.arg)&&!append(best.arg)){status="box_resolution";break;}
  }
  return {lowerBound:Math.min(lower,best.upper),upperBound:best.upper,optimalityGap:Math.max(0,best.upper-lower),status,tolerance:c.pomdpTolerance,parameterBox:box,scenarioVectors:vectors,history,plan:bestPlan,worstPolicy:best,scope:"Ограниченный по бюджету непрерывный минимакс детерминированных политик с общим интервальным допуском. Нижняя граница — конечное множество сценариев; верхняя — риск допустимой политики на непрерывном параллелепипеде по покрытию и связке. Параметры фиксированы на всей траектории. Достижение допуска означает численный разрыв не больше заданного; иначе возвращаются границы без заявления оптимальности. Округление float64 не является формальной интервальной арифметикой."};
+}
+
+
+// The hidden regime Z is sampled ONCE. Conditional on Z, X is a Markov
+// chain with known transition rates and emissions are independent given X,Z.
+// Posterior risk is fractional linear in P(Z=1) for every fixed history.
+export function mixturePosterior(ps,masses,bounds){
+ const vals=bounds.map(w=>{const a=(1-w)*masses[0],b=w*masses[1],den=a+b;return den>0?(a*ps[0]+b*ps[1])/den:null;}).filter(v=>v!==null);
+ return vals.length?[clip(Math.min(...vals)),clip(Math.max(...vals))]:[0,1];
+}
+export function dependentSourceMinimax(c,independentRobust){
+ const prior=c.pomdpRegimePrior,bounds=band(prior,c.pomdpRegimeRadius);
+ const scenarios=[0,1].map(z=>({name:"Скрытый режим "+z,transition:[c.p01,c.p10],agents:c.pomdpAgents.map(a=>({...a,u0:(a.regimeU0??band(a.u0,a.radius))[z],u1:(a.regimeU1??band(a.u1,a.radius).slice().reverse())[z]}))}));
+ const v=fixedScenarioMinimax(c,scenarios,{prior,bounds});
+ const plan=stripPolicy(independentRobust),baseline=scenarios.map(l=>fixedPolicyRisk(c,plan,[...l.transition,...l.agents.flatMap(a=>[a.u0,a.u1])]));
+ const weighted=(a,w)=>(1-w)*a[0]+w*a[1],baselineWorst=Math.max(...bounds.map(w=>weighted(baseline,w)));
+ // The independent rectangular policy is safe for these two regimes:
+ // each emission is inside its original interval and transitions are nominal.
+ if(v.minimax>baselineWorst+1e-8)throw Error("Нарушена вложенность допустимых политик скрытого режима");
+ const covariance=[0,1].flatMap(x=>c.pomdpAgents.flatMap((a,i)=>c.pomdpAgents.slice(i+1).map((b,j)=>{
+  const k=i+j+1,field=x?"u1":"u0",d1=scenarios[1].agents[i][field]-scenarios[0].agents[i][field],d2=scenarios[1].agents[k][field]-scenarios[0].agents[k][field];
+  return {x,source1:a.name,source2:b.name,covariance:prior*(1-prior)*d1*d2};
+ })));
+ return {...v,prior,bounds,baselineRegimeLosses:baseline,baselineMixtureRisk:weighted(baseline,prior),baselineWorst,improvement:baselineWorst-v.minimax,covariance,scope:"Точный детерминированный минимакс двух скрытых постоянных режимов по интервалу их априорной смеси. Переходы X известны и общие; transitionRadius применяется только в прежней интервальной политике сравнения. Допуск рассчитывается по истории и всем вероятностям смеси, а не по наблюдаемому Z. Сравнение прежней политики выполнено на тех же двух законах. Корреляции обусловлены общим Z; повторные измерения независимы лишь условно по X,Z. Не учитываются смена скрытого режима, неопределённые внутри режима параметры и рандомизированные политики."};
 }
