@@ -48,6 +48,7 @@ export function validateStructure(c,dynamic=false){
  if(dynamic&&(!int(c.structPeriod,50,2000)||!int(c.structDwell,0,20000)||!real(c.structReconf,0,1000)||!real(c.structHysteresis,0,100)||c.groups.length<2))throw Error("Некорректные параметры реконфигурации");
  if(dynamic&&(!["legacy","holdout","variance","sequential","selective"].includes(c.structGate??"legacy")||["holdout","variance"].includes(c.structGate)&&c.structPeriod<c.structBlock))throw Error("Для независимого контрольного блока период пересмотра должен быть не меньше размера блока");
  if(dynamic&&["sequential","selective"].includes(c.structGate)&&(!int(c.structCheck,20,1000)||!int(c.structEvidenceMax,c.structCheck,10000)||!int(c.structPaybackHorizon,1,20000)))throw Error("Некорректный последовательный контроль реконфигурации");
+ if(dynamic&&(!["periodic","event"].includes(c.structTrigger??"periodic")||c.structTrigger==="event"&&(!["sequential","selective"].includes(c.structGate)||!int(c.structTriggerWindow,20,2000)||!real(c.structTriggerAlpha,1e-6,.5))))throw Error("Событийный пересмотр требует последовательного допуска, окна аудитов и бюджета тревоги");
  if(dynamic&&c.structGate==="selective"&&(!real(c.structAuditBase,.05,1)||!real(c.structAuditDisagree,c.structAuditBase,1)||!real(c.structAuditCost??0,0,1000)))throw Error("Вероятность случайного аудита должна быть положительной; вероятность аудита при расхождении не меньше базовой");
  const updates=dynamic?1+Math.ceil(c.steps/c.structPeriod):1;
  if(K*c.structBlock*updates*c.structReps*N*(dynamic?2:1)>50000000||c.structTest*K*c.structReps>5000000)throw Error("Превышен бюджет сравнения разбиений; уменьшите число повторов или блоки");
@@ -148,16 +149,37 @@ export function sequentialPayback(differences,Lmax,alpha,proposals,check,maxN,ch
  const looks=Math.ceil(maxN/check)*proposals;
  return {...pairedRisk(differences,Lmax,alpha,looks,charge,horizon),looks};
 }
+// Compare conditional pair moments using only released, random base audits.
+export function structureTrigger(c,initial,N){
+ const pairs=[];for(let i=0;i<N;i++)for(let j=i+1;j<N;j++)pairs.push([i,j]);
+ const reference=[0,1].map(x=>initial.filter(r=>r.x===x)),recent=[[],[]],F=2*pairs.length,H=c.steps+1;
+ const moments=a=>pairs.map(([i,j])=>a.length?mean(a.map(r=>r.full[i]*r.full[j])):0);
+ const ref=reference.map(moments),threshold=n=>Math.sqrt(Math.log(4*F*H/c.structTriggerAlpha)/(2*n));
+ let first=null,signal=null,looks=0;
+ return {
+  push(row,t){
+   const x=row.x,a=recent[x];a.push(row);if(a.length>c.structTriggerWindow)a.shift();
+   if(a.length<c.structTriggerWindow||!reference[x].length)return;
+   looks++;const b=moments(a),bound=threshold(a.length)+threshold(reference[x].length);
+   let best=null;for(let k=0;k<pairs.length;k++){
+    const distance=Math.abs(b[k]-ref[x][k]);if(distance>bound&&(!best||distance>best.distance))best={t,x,pair:pairs[k].slice(),distance,bound,referenceN:reference[x].length,window:a.length};
+   }
+   if(best){if(first===null)first=t;signal=best;}
+  },
+  take(){const v=signal;signal=null;return v;},
+  status(){return {first,looks,pending:signal,referenceN:reference.map(a=>a.length),recentN:recent.map(a=>a.length)};}
+ };
+}
 export function dynamicStructure(raw,unit){
  const c=validateStructure(validateExt({...raw,stress:"none",eta:0}),true),n=c.structBlock,seed=seedFor(c.seed,102000+unit.rep*2),testSeed=seedFor(c.seed,102001+unit.rep*2),gen=source(c,seed),stream=source(c,testSeed),original=originalPartition(c.groups),history=seq((["holdout","variance"].includes(c.structGate)?4:3)*n).map(i=>gen(i-(["holdout","variance"].includes(c.structGate)?4:3)*n)),pending=[],events=[],trace=[],updates=[],switchAt=Math.floor(c.steps*c.changeAt);
  const gated=["holdout","variance"].includes(c.structGate),historyLength=(gated?4:3)*n,looks=Math.max(1,Math.floor((c.steps-1)/c.structPeriod)),initial=chooseStructure(c,...split(history,n),original),fixed=initial.models[initial.best];let active=fixed,staticRefit=fixed,released=0,lastChange=0,changes=0,cost=0;
- const selective=c.structGate==="selective",sequential=selective||c.structGate==="sequential";let proposal=null;const proposals=[];
+ const selective=c.structGate==="selective",sequential=selective||c.structGate==="sequential",eventMode=c.structTrigger==="event";let proposal=null,lastSearch=0;const proposals=[],trigger=eventMode?structureTrigger(c,history,sum(c.groups)):null;
  const auditSeed=seedFor(c.seed,103000+unit.rep),auditRng=random(auditSeed),audit={requested:0,training:0,released:0,trainingReleased:0,pairedReleased:0,knownZero:0,weightedLabels:0,costByPolicy:[0,0,0],extraCost:0};
  const acc=seq(3).map(()=>({L:0,cov:0,miss:0,fp:0}));let block=seq(3).map(()=>({L:0,cov:0})),blockN=0;
  for(let t=0;t<c.steps;t++){
   while(released<pending.length&&pending[released].reveal<=t){
    const entry=pending[released++],row=entry.row;
-   if(!selective||entry.training){history.push(row);if(history.length>historyLength)history.shift();}
+   if(!selective||entry.training){history.push(row);if(history.length>historyLength)history.shift();if(trigger)trigger.push(row,t);}
    if(selective){audit.released+=+entry.audited;audit.trainingReleased+=+entry.training;}
    if(proposal&&entry.time>=proposal.at&&proposal.differences.length<c.structEvidenceMax&&(!selective||entry.proposalAt===proposal.at)){
     // A non-audited disagreement contributes zero to the Horvitz–Thompson
@@ -181,9 +203,11 @@ export function dynamicStructure(raw,unit){
    }
   }
   if(sequential&&t>0&&t%c.structPeriod===0){const block=split(history,n)[1];if([0,1].every(x=>block.filter(r=>r.x===x).length>=2))staticRefit=fit(c,fixed.p,block);}
-  if(t>0&&t%c.structPeriod===0&&(!sequential||!proposal&&!acceptedNow)&&charge===0){
+  const eligible=eventMode?t-lastSearch>=c.structPeriod&&trigger.status().pending!==null:t>0&&t%c.structPeriod===0;
+  if(eligible&&(!sequential||!proposal&&!acceptedNow)&&charge===0){
    const parts=split(history,n);
    if(parts.every(a=>[0,1].every(x=>a.filter(r=>r.x===x).length>=2))){
+    lastSearch=t;const triggerEvidence=trigger?.take()??null;
     const S=chooseStructure(c,...parts,original,active.p),current=S.rows[S.active],Lmax=Math.max(c.b,c.f,c.d,c.c),penalty=v=>c.structRiskWeight*c.structReconf*v.dist/(c.structPeriod*Lmax);
     const best=S.rows.reduce((a,b)=>b.objective+penalty(b)<a.objective+penalty(a)-1e-12?b:a);
     const candidate=best.id!==current.id&&t-lastChange>=c.structDwell&&current.objective-best.objective-penalty(best)>c.structHysteresis;
@@ -198,7 +222,7 @@ export function dynamicStructure(raw,unit){
      const record={at:t,status:"collecting",from:key(active.p),to:key(S.models[best.id].p),charge:c.structReconf*best.dist,fitLast:active.fitLast,validationLast:S.validationLast,checks:[],...(selective?{audits:0,knownZero:0,extraAuditCost:0}: {})};
      proposals.push(record);proposal={at:t,current:active,next:S.models[best.id],charge:record.charge,differences:[],checked:0,first:null,last:null,record};
     }
-    updates.push({t,changed,charge,candidate,gate,evolution:S.evolution,selected:key(active.p),previous:current.partition,chosen:S.rows[changed?best.id:current.id].partition,objective:S.rows[changed?best.id:current.id].objective,discoveryLast:S.discoveryLast,calibrationLast:S.calibrationLast,validationLast:S.validationLast,released});
+    updates.push({t,changed,charge,candidate,gate,...(eventMode?{trigger:triggerEvidence}:{}),evolution:S.evolution,selected:key(active.p),previous:current.partition,chosen:S.rows[changed?best.id:current.id].partition,objective:S.rows[changed?best.id:current.id].objective,discoveryLast:S.discoveryLast,calibrationLast:S.calibrationLast,validationLast:S.validationLast,released});
    }
   }
   const r=stream(t,unit.shift>0&&t>=switchAt),actions=[fixed,staticRefit,active].map(m=>action(m,r));
@@ -217,8 +241,8 @@ export function dynamicStructure(raw,unit){
    auditEvent={audited,training,propensity,auditCharges:charges,proposalAt:proposal?.at??null,agreement:proposal?same:null};
   }else pending.push({time:t,row:r,reveal:t+Math.max(1,c.delay)});
   events.push({t,actions,x:r.x,partition:key(active.p),charge,released,fitLast:active.fitLast,...auditEvent});blockN++;
-  if((t+1)%c.structPeriod===0||t===c.steps-1){trace.push({t:t+1,fixedLoss:block[0].L/blockN,refitLoss:block[1].L/blockN,regroupLoss:block[2].L/blockN,regroupCoverage:block[2].cov/blockN,groups:active.p.length,changes,released,...(selective?{auditRequested:audit.requested,auditReleased:audit.released,auditTraining:audit.trainingReleased}: {})});block=seq(3).map(()=>({L:0,cov:0}));blockN=0;}
+  if((t+1)%c.structPeriod===0||t===c.steps-1){trace.push({t:t+1,fixedLoss:block[0].L/blockN,refitLoss:block[1].L/blockN,regroupLoss:block[2].L/blockN,regroupCoverage:block[2].cov/blockN,groups:active.p.length,changes,released,...(eventMode?{searches:updates.length,triggerAlarm:+(trigger.status().first!==null),triggerLooks:trigger.status().looks}:{}),...(selective?{auditRequested:audit.requested,auditReleased:audit.released,auditTraining:audit.trainingReleased}: {})});block=seq(3).map(()=>({L:0,cov:0}));blockN=0;}
  }
- const summary=["Фиксированная структура и модель","Фиксированная структура + калибровка","Динамическая перегруппировка"].map((policy,i)=>({policy,rep:unit.rep,shift:unit.shift,coverage:acc[i].cov/c.steps,loss:acc[i].L/c.steps,miss:acc[i].miss/c.steps,false:acc[i].fp/c.steps,changes:i===2?changes:0,reconfCost:i===2?cost:0,decisionLoss:(acc[i].L-(i===2?cost:0)-(selective?audit.costByPolicy[i]:0))/c.steps,...(selective?{auditRate:(i===0?0:i===1?audit.training:audit.requested)/c.steps,trainingAuditRate:(i===0?0:audit.training)/c.steps,auditCost:audit.costByPolicy[i],auditCostPerRequest:audit.costByPolicy[i]/c.steps}: {}),certified:false}));
- return {unit,summary,trace,updates,events,proposals,seed,testSeed,...(selective?{audit:{...audit,seed:auditSeed,base:c.structAuditBase,disagree:c.structAuditDisagree}}:{}),switchAt,released,initialPartition:key(fixed.p),warning:"Смена зависимости моделируется циклической перестановкой идентичностей агентов. Все три политики видят одни наблюдения; аудиты восстанавливают полные счётчики после фиксированной задержки. Режим selective использует случайную базовую разметку для обучения и дополнительную разметку расхождений с известной вероятностью и заданной ценой; парный выигрыш оценивается по всем запросам с обратным взвешиванием. Истинные метки неразмеченных запросов используются только для синтетической итоговой оценки, не для обучения или допуска. Гистерезис и минимальное время между изменениями. Последовательный режим фиксирует две политики на время независимого накопления и выделяет бюджет всем запланированным проверкам. Опциональный свежий четвёртый блок проверяет парную экономию после цены реконфигурации; при сдвиге не гарантирует будущей окупаемости. При нестационарности границы валидации — эвристический критерий, не сертификат."};
+ const summary=["Фиксированная структура и модель","Фиксированная структура + калибровка","Динамическая перегруппировка"].map((policy,i)=>({policy,rep:unit.rep,shift:unit.shift,coverage:acc[i].cov/c.steps,loss:acc[i].L/c.steps,miss:acc[i].miss/c.steps,false:acc[i].fp/c.steps,changes:i===2?changes:0,reconfCost:i===2?cost:0,decisionLoss:(acc[i].L-(i===2?cost:0)-(selective?audit.costByPolicy[i]:0))/c.steps,...(selective?{auditRate:(i===0?0:i===1?audit.training:audit.requested)/c.steps,trainingAuditRate:(i===0?0:audit.training)/c.steps,auditCost:audit.costByPolicy[i],auditCostPerRequest:audit.costByPolicy[i]/c.steps}: {}),...(eventMode?{searches:i===2?updates.length:0,triggerFirst:i===2?trigger.status().first:null}:{}),certified:false}));
+ return {unit,summary,trace,updates,events,proposals,seed,testSeed,...(eventMode?{trigger:trigger.status()}:{}),...(selective?{audit:{...audit,seed:auditSeed,base:c.structAuditBase,disagree:c.structAuditDisagree}}:{}),switchAt,released,initialPartition:key(fixed.p),warning:"Смена зависимости моделируется циклической перестановкой идентичностей агентов. Все три политики видят одни наблюдения; аудиты восстанавливают полные счётчики после фиксированной задержки. Режим selective использует случайную базовую разметку для обучения и дополнительную разметку расхождений с известной вероятностью и заданной ценой; парный выигрыш оценивается по всем запросам с обратным взвешиванием. Истинные метки неразмеченных запросов используются только для синтетической итоговой оценки, не для обучения или допуска. Гистерезис и минимальное время между изменениями. В событийном режиме поиск запускает сигнал по условным парным моментам полных случайных аудитов; минимальный интервал между поисками сохранён. Допуск проверяется только на будущих аудитах после замораживания кандидата. Последовательный режим фиксирует две политики на время независимого накопления и выделяет бюджет всем запланированным проверкам. Опциональный свежий четвёртый блок проверяет парную экономию после цены реконфигурации; при сдвиге не гарантирует будущей окупаемости. При нестационарности границы валидации — эвристический критерий, не сертификат."};
 }
