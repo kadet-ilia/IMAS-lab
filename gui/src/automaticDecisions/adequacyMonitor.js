@@ -4,6 +4,7 @@
 import {validateExt,lawsExt,calibration,tables,point,select,loss,sampler,seedFor,mixLaw} from "./extendedModel.js";
 import {weightedTables} from "./adaptiveNext.js";
 import {random} from "./kernel.js";
+import {pairedDependenceMonitor} from "./dependenceMonitor.js";
 const sum=a=>a.reduce((s,v)=>s+v,0),mean=a=>sum(a)/a.length,clip=v=>Math.max(0,Math.min(1,v));
 const int=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b,real=(v,a,b)=>Number.isFinite(v)&&v>=a&&v<=b;
 const BETS=[.25,.5,1,2,4,8];
@@ -53,14 +54,15 @@ export function monitorStudy(raw,unit){
  const q=lawsExt(c).nominal,counts=calibration(c,q,seed),fixed=tables(c,counts),G=fixed.G,keys=featureKeys(c),F=keys.length,ref=Object.fromEntries(keys.map(k=>[k,[]])),reference=sampler(c,q,random(refSeed));
  const nominalAction=row=>select(c,...point(c,fixed,row.ix));
  for(let i=0;i<c.monitorRef;i++){const row=reference(),f=features(c,G,row,nominalAction(row));for(const [k,v] of [...f.arrival,...f.labelled])ref[k].push(v);}
- const windows=[c.shortWindow,c.window],mon=Object.fromEntries(keys.map(k=>[k,featureMonitor(ref[k],F,c.steps,windows,c.alarmAlpha)]));
+ const usePairs=c.monitorDependence==="paired"&&c.groups.length>1,featureAlpha=usePairs?c.alarmAlpha/2:c.alarmAlpha,pairMonitor=usePairs?pairedDependenceMonitor(c.groups,c.steps,c.alarmAlpha/2):null;
+ const windows=[c.shortWindow,c.window],mon=Object.fromEntries(keys.map(k=>[k,featureMonitor(ref[k],F,c.steps,windows,featureAlpha)]));
  const referenceStats=keys.map(k=>({feature:k,N:ref[k].length,mean:ref[k].length?mean(ref[k]):null,lo:mon[k].lo,hi:mon[k].hi}));
  const afterC={...c,stress:c.monitorStress==="driftAll"?"drift":c.monitorStress,eta:shift},afterQ=lawsExt(afterC).test;
  if(c.monitorStress==="driftAll")afterQ[1]=c.groups.map((n,g)=>mixLaw(n,(1-shift)*c.u[1][g]+shift*.45,c.rho[g]*c.rhoScale));
  const rng=random(testSeed),before=sampler(c,q,rng),after=sampler(afterC,afterQ,rng),switchAt=Math.floor(c.steps*c.changeAt),pending=[],history=[[],[]],events=[],trace=[];
  const names=["Фиксированная M6","Отзыв: многомасштабное окно","Отзыв: e-процесс","Перекалибровка после e-сигнала"],acc=names.map(accum);let block=names.map(accum),blockN=0,released=0,scanAlarm=null,eAlarm=null,scanFeature=null,eFeature=null,scanScore=0,eScore=0,model=null,updates=0;
  function feed(entries,t){
-  for(const [k,v] of entries){const a=mon[k].push(v);scanScore=Math.max(scanScore,a.scan);eScore=Math.max(eScore,a.logE/Math.log(2*F/c.alarmAlpha));
+  for(const [k,v] of entries){const a=mon[k].push(v);scanScore=Math.max(scanScore,a.scan);eScore=Math.max(eScore,a.logE/Math.log(2*F/featureAlpha));
    if(scanAlarm===null&&a.scanHit){scanAlarm=t;scanFeature=k;}
    if(eAlarm===null&&a.eHit){eAlarm=t;eFeature=k;}
   }
@@ -68,6 +70,7 @@ export function monitorStudy(raw,unit){
  for(let t=0;t<c.steps;t++){
   while(released<pending.length&&pending[released].reveal<=t){
    const v=pending[released++];feed(v.labelled,t);
+   if(pairMonitor){const a=pairMonitor.push(v.x,v.full,t);eScore=Math.max(eScore,a.score);if(eAlarm===null&&a.alarm!==null){eAlarm=t;eFeature=a.feature;}}
    // Full count recovery after audit is explicitly simulated. No future labels.
    if(eAlarm!==null&&v.time>=eAlarm){history[v.x].push(v.full);if(history[v.x].length>c.window)history[v.x].shift();}
   }
@@ -87,7 +90,7 @@ export function monitorStudy(raw,unit){
   if((t+1)%c.updateEvery===0||t===c.steps-1){trace.push({t:t+1,fixedLoss:block[0].loss/blockN,scanLoss:block[1].loss/blockN,eLoss:block[2].loss/blockN,refitLoss:block[3].loss/blockN,scanScore,eScore,threshold:1,scanRevoked:+(scanAlarm!==null),eRevoked:+(eAlarm!==null),released,cal0:history[0].length,cal1:history[1].length,refitUpdates:updates});block=names.map(accum);blockN=0;}
  }
  const summary=names.map((policy,i)=>{const alarm=i===0?null:i===1?scanAlarm:eAlarm,pre=alarm!==null&&(shift===0||alarm<switchAt),detected=shift>0&&alarm!==null&&alarm>=switchAt;return {policy,rep:unit.rep,shift,...normalized(acc[i],c.steps),firstAlarm:alarm,preAlarm:+pre,detected:+detected,alarmDelay:detected?alarm-switchAt:null,updates:i===3?updates:0,certificate:"nominal_not_field_verified"};});
- return {unit,summary,trace,events,referenceStats,counts,seed,refSeed,testSeed,switchAt,scanAlarm,eAlarm,scanFeature,eFeature,released,updates,warning:"Уровень ложной тревоги относится отдельно к каждому детектору при стационарном iid потоке и независимом эталоне; не является гарантией отсутствия сдвига. Сигнал отзывает сертификат до внешней проверки. Перекалибровка экспериментальная, предполагает восстановление полного счётчика при аудите; сертификат не восстанавливается."};
+ return {unit,summary,trace,events,referenceStats,counts,seed,refSeed,testSeed,switchAt,scanAlarm,eAlarm,scanFeature,eFeature,released,updates,dependenceAudit:pairMonitor?.summary()??null,warning:"Уровень ложной тревоги относится отдельно к оконному и объединённому e-детектору при стационарном iid потоке и независимом эталоне; парный тест требует независимых полных неселективных аудитов и условной независимости групп при нулевой гипотезе; не является гарантией отсутствия сдвига. Сигнал отзывает сертификат до внешней проверки. Перекалибровка экспериментальная, предполагает восстановление полного счётчика при аудите; сертификат не восстанавливается."};
 }
 export function monitorSummary(records){
  const groups=new Map();
