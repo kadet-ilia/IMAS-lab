@@ -2,7 +2,8 @@
 // No inferential claim for a retrospectively inspected or non-iid design.
 import {random} from "./kernel.js";
 import {polynomialPattern} from "./polynomialPattern.js";
-const finite=Number.isFinite,mean=a=>a.length?a.reduce((s,v)=>s+v,0)/a.length:null,seq=n=>Array.from({length:n},(_,i)=>i);
+import {fitSymbolic,symbolicMetrics} from "./symbolicPattern.js";
+const finite=Number.isFinite,scalar=v=>finite(v)||typeof v==="string"||typeof v==="boolean",mean=a=>a.length?a.reduce((s,v)=>s+v,0)/a.length:null,seq=n=>Array.from({length:n},(_,i)=>i);
 export function pairedCases(records,plan,{metric,baseline,candidate,threshold=0,direction="lower"}){
  if(!["loss","coverage","miss","false","failed","upperRisk","tight"].includes(metric)||!["lower","higher"].includes(direction)||!finite(threshold)||typeof candidate!=="string"||!candidate||baseline===candidate)throw Error("Некорректный показатель или сравнение");
  const expected=new Map(),seen=new Set(),cases=new Map();
@@ -30,14 +31,15 @@ export function splitCases(rows,seed){
 }
 function validate(rows,axes){
  const ids=new Set(),keys=new Set();
- if(!Array.isArray(rows)||!Array.isArray(axes)||axes.length<2||axes.length>5||new Set(axes).size!==axes.length)throw Error("Требуются 2–5 различных факторов");
+ if(!Array.isArray(rows)||!Array.isArray(axes)||axes.length<1||axes.length>5||new Set(axes).size!==axes.length)throw Error("Требуются 1–5 различных факторов");
  for(const r of rows){
   const k=JSON.stringify(axes.map(a=>r.factors?.[a]));
-  if(ids.has(r.id)||keys.has(k)||!finite(r.gain)||axes.some(a=>!finite(r.factors?.[a])))throw Error("Дубликат или некорректная конфигурация");
+  if(ids.has(r.id)||keys.has(k)||!finite(r.gain)||axes.some(a=>!scalar(r.factors?.[a])))throw Error("Дубликат или некорректная конфигурация");
   ids.add(r.id);keys.add(k);
  }
+ for(const a of axes)if(new Set(rows.map(r=>typeof r.factors[a])).size>1)throw Error("Неоднородный тип фактора "+a);
 }
-export function matches(row,rule){return rule.conditions.every(c=>c.side==="low"?row.factors[c.factor]<=c.cut:row.factors[c.factor]>c.cut);}
+export function matches(row,rule){return rule.conditions.every(c=>c.side==="equal"?row.factors[c.factor]===c.cut:c.side==="low"?row.factors[c.factor]<=c.cut:row.factors[c.factor]>c.cut);}
 function summarize(rows,rule,margin){
  const a=rows.filter(v=>matches(v,rule)),n=a.length,success=a.filter(v=>v.gain>margin+1e-10).length;
  return {n,success,fraction:n?success/n:null,mean:mean(a.map(v=>v.gain)),min:n?Math.min(...a.map(v=>v.gain)):null,max:n?Math.max(...a.map(v=>v.gain)):null};
@@ -45,7 +47,7 @@ function summarize(rows,rule,margin){
 export function discoverRules(rows,axes,{margin=0,minN=12,target=.75,maxRules=5}={}){
  validate(rows,axes);
  if(!finite(margin)||margin<0||!Number.isInteger(minN)||minN<2||!finite(target)||target<=.5||target>=1||!Number.isInteger(maxRules)||maxRules<1||maxRules>20)throw Error("Некорректные критерии поиска");
- const cuts=axes.map(a=>{const v=rows.map(r=>r.factors[a]).sort((a,b)=>a-b);return [...new Set([.25,.5,.75].map(q=>v[Math.floor(q*(v.length-1))]))].filter(t=>finite(t)&&t<v.at(-1)).flatMap(cut=>["low","high"].map(side=>({factor:a,cut,side})));});
+ const cuts=axes.map(a=>{const values=rows.map(r=>r.factors[a]);if(values.some(v=>!finite(v)))return [...new Set(values)].map(cut=>({factor:a,cut,side:"equal"}));const v=values.sort((a,b)=>a-b);return [...new Set([.25,.5,.75].map(q=>v[Math.floor(q*(v.length-1))]))].filter(t=>finite(t)&&t<v.at(-1)).flatMap(cut=>["low","high"].map(side=>({factor:a,cut,side})));});
  const pool=[[],...cuts.flatMap(a=>a.map(c=>[c]))];
  for(let i=0;i<cuts.length;i++)for(let j=i+1;j<cuts.length;j++)for(const a of cuts[i])for(const b of cuts[j]){pool.push([a,b]);for(let k=j+1;k<cuts.length;k++)for(const c of cuts[k])pool.push([a,b,c]);}
  const tested=pool.map((conditions,i)=>{const rule={id:i+1,conditions};return {...rule,discovery:summarize(rows,rule,margin)};});
@@ -83,6 +85,6 @@ export function analyzeBatch(records,plan,axes,settings){
  const rows=pairedCases(records,plan,settings);
  validate(rows,axes);
  const {discovery,confirmation}=splitCases(rows,settings.seed);
- const frozen=discoverRules(discovery,axes,settings);
- return {...evaluateRules(frozen,confirmation),polynomial:polynomialPattern(discovery,confirmation,axes),settings,split:{discovery:discovery.map(r=>r.id),confirmation:confirmation.map(r=>r.id)},cases:rows};
+ const frozen=discoverRules(discovery,axes,settings),symbolic=fitSymbolic(discovery,axes);
+ return {...evaluateRules(frozen,confirmation),polynomial:rows.every(r=>axes.every(k=>finite(r.factors[k])))?polynomialPattern(discovery,confirmation,axes):null,symbolic:symbolic?{...symbolic,confirmation:symbolicMetrics(symbolic.model,confirmation)}:null,settings,split:{discovery:discovery.map(r=>r.id),confirmation:confirmation.map(r=>r.id)},cases:rows};
 }
