@@ -62,7 +62,7 @@ export function batchDesign(c){
 }
 const extraOptions={
  rare:["mcN","mcAlpha","mcProposal","rareTilt","rareOptimize","rarePilot","rareDefensive","mcExact"],
- dependence:["depBound","depN","depCalibration"],
+ dependence:["depBound","depN","depCalibration","depLPTolerance"],
  monitor:["steps","window","delay","updateEvery","changeAt","shortWindow","monitorStress","monitorRef","monitorMin","alarmAlpha","monitorDependence","monitorRecovery","recoveryTrain","recoveryValidation"],
  structure:["structSearch","structPopulation","structGenerations","structEvolutionBudget","structMutation","structMax","structBlock","structTest","structRiskWeight","structCoverageWeight","structDependenceWeight","structCostWeight","agentCost","groupCost"],
  regroup:["steps","delay","changeAt","structSearch","structPopulation","structGenerations","structEvolutionBudget","structMutation","structMax","structBlock","structTest","structRiskWeight","structCoverageWeight","structDependenceWeight","structCostWeight","agentCost","groupCost","structPeriod","structDwell","structReconf","structHysteresis","structGate","structAuditBase","structAuditDisagree","structAuditCost","structCheck","structEvidenceMax","structPaybackHorizon"],

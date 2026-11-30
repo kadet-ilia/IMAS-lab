@@ -2,6 +2,7 @@
 // Every nonnegative dual multiplier yields an upper bound. Iteration limits
 // affect tightness, not the mathematical validity of the dual bound.
 import {jointCalibration,jointState} from "./jointCalibration.js";
+import {boundedLP} from "./boundedLP.js";
 const sum=a=>a.reduce((s,v)=>s+v,0),dot=(a,b)=>sum(a.map((v,i)=>v*b[i]));
 const prod=a=>a.reduce((s,v)=>s*v,1);
 export function intersectionLaw(shape,counts,alpha){
@@ -69,4 +70,56 @@ export function intersectionUpper(h,L,iterations=12){
 export function intersectionLikelihood(h,L,iterations=12){
  const a=intersectionUpper(h.map(v=>-v),L,iterations),b=intersectionUpper(h,L,iterations);
  return {bounds:[-a.upper,b.upper],gap:Math.max(a.gap,b.gap),lowerGap:a.gap,upperGap:b.gap,iterations:a.iterations+b.iterations};
+}
+
+
+// Direct LP of the actual intersection, not an intersection of separate
+// likelihood intervals. Absolute deviations have explicit auxiliary variables.
+export function intersectionLPModel(L){
+ const K=L.hat.length,B=L.shape.length,n=2*K+sum(L.shape),A=[],b=[],row=()=>Array(n).fill(0);
+ const add=(a,v)=>{A.push(a);b.push(v);};
+ let a=row();for(let j=0;j<K;j++)a[j]=1;add(a,1);add(a.map(v=>-v),-1);
+ for(let j=0;j<K;j++){
+  a=row();a[j]=1;a[K+j]=-1;add(a,L.hat[j]);
+  a=row();a[j]=-1;a[K+j]=-1;add(a,-L.hat[j]);
+ }
+ a=row();for(let j=0;j<K;j++)a[K+j]=1;add(a,2*L.radius);
+ let offset=2*K;
+ for(let g=0;g<B;g++){
+  const m=L.shape[g];
+  for(let z=0;z<m;z++){
+   a=row();for(let j=0;j<K;j++)if(L.states[j][g]===z)a[j]=1;a[offset+z]=-1;add(a,L.marginals[g][z]);
+   a=row();for(let j=0;j<K;j++)if(L.states[j][g]===z)a[j]=-1;a[offset+z]=-1;add(a,-L.marginals[g][z]);
+  }
+  a=row();for(let z=0;z<m;z++)a[offset+z]=1;add(a,2*L.marginalRadii[g]);offset+=m;
+ }
+ return {A,b,n,K};
+}
+export function intersectionLPUpper(h,L,model=intersectionLPModel(L),tolerance=1e-7){
+ const min=Math.min(...h),max=Math.max(...h),osc=max-min;
+ if(osc===0)return {upper:max,lower:max,gap:0,pivots:0,status:"constant",withinTolerance:true};
+ const normalized=h.map(v=>(v-min)/osc),c=normalized.concat(Array(model.n-model.K).fill(0));
+ const v=boundedLP(model.A,model.b,c,{tolerance:tolerance/osc});
+ const outer=tvSupport(normalized,L.hat,L.radius);
+ let upper=outer.value+1e-12,lower=dot(normalized,L.hat),status=v.status;
+ if(Number.isFinite(v.upper))upper=Math.min(upper,v.upper);
+ if(v.x){
+  // Normalize then retract toward the empirical joint center to restore
+  // both joint and marginal TV feasibility, including when a radius is zero.
+  const q=v.x.slice(0,model.K).map(z=>Math.max(0,z)),norm=sum(q);
+  if(norm>0&&Number.isFinite(norm)){
+   const z=q.map(a=>a/norm),tv=sum(z.map((a,i)=>Math.abs(a-L.hat[i])))/2;
+   const f=Math.min(1,tv>0?L.radius/tv:1,...violations(z,L).map(a=>a.tv>0?L.marginalRadii[a.g]/a.tv:1));
+   const feasible=z.map((a,i)=>L.hat[i]+Math.max(0,f-1e-12)*(a-L.hat[i]));
+   lower=Math.max(lower,dot(normalized,feasible)-1e-12);
+  }
+ }
+ // Numerical anomalies never tighten the original valid outer TV ball.
+ if(!Number.isFinite(upper)||upper<lower-1e-9){upper=outer.value+1e-12;status="fallback_tv";}
+ const U=Math.min(max,min+osc*Math.max(lower,upper)),D=Math.max(min,Math.min(U,min+osc*lower));
+ return {upper:U,lower:D,gap:U-D,pivots:v.pivots,status,withinTolerance:U-D<=tolerance,violation:v.violation??null,dualCorrection:v.dualCorrection??null};
+}
+export function intersectionLPLikelihood(h,L,model,tolerance){
+ const a=intersectionLPUpper(h.map(v=>-v),L,model,tolerance),b=intersectionLPUpper(h,L,model,tolerance);
+ return {bounds:[-a.upper,b.upper],gap:Math.max(a.gap,b.gap),lowerGap:a.gap,upperGap:b.gap,iterations:a.pivots+b.pivots,withinTolerance:a.withinTolerance&&b.withinTolerance,status:[a.status,b.status]};
 }
