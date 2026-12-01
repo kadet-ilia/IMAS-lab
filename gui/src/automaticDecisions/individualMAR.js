@@ -132,6 +132,26 @@ export function individualMARMaximum(n,hist,radius,h,{maxNodes=7,tolerance=1e-5,
  const make=calibrationRatio===1?box=>individualMARModel(n,hist,radius,box):box=>individualMNARModel(n,hist,radius,calibrationRatio,box),root=make(null);
  if(h.length!==root.Y||h.some(v=>!Number.isFinite(v))||!Number.isInteger(maxNodes)||maxNodes<1||maxNodes>31||!Number.isFinite(tolerance)||tolerance<1e-8||tolerance>.1)throw Error("Некорректный бюджет MAR");
  const upper0=Math.min(Math.max(...h),individualCompletionMaximum(n,hist,radius,h).upper),lower0=Math.min(...h),statuses={};let iterations=0,solves=0,best=null,witness=null;
+ // Ignorable observed-pattern likelihood is only a numerical starting
+ // point. It is not accepted unless the separate feasibility LP succeeds.
+ function tryQ(q){
+  solves++;
+  const w=(calibrationRatio===1?witnessAt:witnessMNAR)(root,q,h);
+  if(w&&(best===null||w.value>best)){best=w.value;witness=w;}
+ }
+ let q=seq(root.Y).map(()=>1/root.Y);
+ for(let t=0;t<300;t++){
+  const next=seq(root.Y).map(()=>0);
+  for(let o=0;o<root.O;o++){
+   if(hist[o]===0)continue;
+   const d=sum(root.G.matches[o].map(y=>q[y]));
+   if(d>0)for(const y of root.G.matches[o])next[y]+=hist[o]*q[y]/d;
+  }
+  const norm=sum(next);if(!(norm>0))break;
+  const z=next.map(v=>v/norm),delta=sum(z.map((v,y)=>Math.abs(v-q[y])));q=z;
+  if(delta<=1e-12)break;
+ }
+ tryQ(q);
  function node(box,parent){
   iterations++;
   if(box.some(([l,u])=>l>u+1e-12)||sum(box.map(a=>a[0]))>1+1e-12||sum(box.map(a=>a[1]))<1-1e-12)return null;
@@ -139,8 +159,7 @@ export function individualMARMaximum(n,hist,radius,h,{maxNodes=7,tolerance=1e-5,
   const a=boundedLP(M.A,M.b,[...h,...seq(M.dim-M.Y).map(()=>0)]);
   solves++;statuses[a.status]=(statuses[a.status]??0)+1;
   if(a.x&&a.violation<=1e-8){
-   const w=(calibrationRatio===1?witnessAt:witnessMNAR)(M,a.x.slice(0,M.Y),h);
-   if(w&&(best===null||w.value>best)){best=w.value;witness=w;}
+   tryQ(a.x.slice(0,M.Y));
   }
   // An unsuccessful LP must not imply that the nonlinear region is empty.
   const upper=Number.isFinite(a.upper)?Math.max(lower0,Math.min(parent,a.upper)):parent;
