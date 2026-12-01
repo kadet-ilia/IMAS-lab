@@ -5,6 +5,7 @@ import {validateExt,lawsExt,calibration,tables,point,select,loss,seedFor} from "
 import {validateClosedQueue,makeQueueStream} from "./closedLoopQueue.js";
 import {random} from "./kernel.js";
 import {validateQueueAcquisition,acquisitionDecision,initAcquisition,finishAcquisition} from "./queueAcquisition.js";
+import {makeSharedSources,sourceSnapshot,requestResource,sourceBlocks,bookSource,deadlineTicks,deadlineOperatorPrice} from "./jointQueueResources.js";
 const sum=a=>a.reduce((s,v)=>s+v,0),real=(v,a,b)=>Number.isFinite(v)&&v>=a&&v<=b,int=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b;
 export const DEFAULT_OPERATORS=[
  {name:"Дежурный 1",rate:10,fp:.08,fn:.10,cost:.18,hourly:.65,reserve:false},
@@ -57,9 +58,10 @@ export function operatorOutages(c,rep){
 }
 export function processHeterogeneousQueue(c,stream,policy,outages={},acquisitionSeed=null){
  const spec=c.operatorSpec,servers=spec.map(o=>({o,active:!policy.dynamic||!o.reserve,job:null,readyAt:null,down:false,outages:outages[o.name]??[],outageIndex:0,downHours:0,interruptions:0,hours:0,busy:0,served:0,errors:0,loss:0,wait:0,activations:0}));
- const waiting=[],events=[],trace=[],acquiring=[],acquisitionWork={nodes:0};
- const acc={N:0,auto:0,escalated:0,served:0,rejected:0,timeout:0,autoMiss:0,autoFalse:0,operatorMiss:0,operatorFalse:0,failedThreat:0,operatorErrors:0,decisionLoss:0,taskCost:0,waitLoss:0,failureLoss:0,wait:0,serviceTime:0,unsafe:0,price:0,staffCost:0,acquisitionCost:0,informationWaitLoss:0,informationDelay:0,queries:0,arrivalThreats:0,decisionThreats:0,threatStateChanges:0};
+ const waiting=[],events=[],trace=[],acquiring=[],acquisitionWork={nodes:0},joint=!!c.queueJointMode;let sources=joint?makeSharedSources(c):null;const bookings=[],blocked=new Map();
+ const acc={N:0,auto:0,escalated:0,served:0,rejected:0,timeout:0,autoMiss:0,autoFalse:0,operatorMiss:0,operatorFalse:0,failedThreat:0,operatorErrors:0,decisionLoss:0,taskCost:0,waitLoss:0,failureLoss:0,wait:0,serviceTime:0,unsafe:0,price:0,staffCost:0,acquisitionCost:0,informationWaitLoss:0,informationDelay:0,queries:0,arrivalThreats:0,decisionThreats:0,threatStateChanges:0,serviceTimeout:0,queueTimeout:0,informationWaits:0,sourceUnits:0,sojourn:0,serviceWasted:0};
  let last=0,areaQ=0,peakQ=0;
+ const due=v=>joint?v.originT+c.queueSla:Infinity,waitDue=v=>Math.min(v.t+c.deadline,due(v));
  const measured=v=>(v.originT??v.t)>=c.queueWarmup&&(v.originT??v.t)<c.queueHorizon,free=()=>servers.filter(s=>s.active&&!s.down&&!s.job);
  function integrate(t){
   const dt=Math.max(0,Math.min(t,c.queueHorizon)-Math.max(last,c.queueWarmup));
@@ -69,10 +71,10 @@ export function processHeterogeneousQueue(c,stream,policy,outages={},acquisition
  }
  function activate(demand,t){if(policy.dynamic&&demand>=c.reserveOn)for(const s of servers)if(s.o.reserve&&!s.active&&s.readyAt===null){if((c.reserveDelay??0)===0){s.active=true;s.activations++;}else s.readyAt=t+c.reserveDelay;}}
  function release(){if(policy.dynamic&&waiting.length<=c.reserveOff)for(const s of servers)if(s.o.reserve&&!s.job)s.active=false;}
- function log(v,outcome,t,extra={}){if(measured(v))events.push({id:v.id,t:v.originT??v.t,handoff:v.t,x:v.x,xArrival:v.xArrival??v.x,lo:v.lo,hi:v.hi,price:v.price,outcome,finish:t,...(v.info?{informationDelay:v.info.elapsed*c.queueAcqTick,queries:v.info.history.length,acquisitionCost:v.info.cost,informationWaitLoss:v.info.waitLoss,queryHistory:v.info.history}:{}),...extra});}
+ function log(v,outcome,t,extra={}){if(measured(v))events.push({id:v.id,t:v.originT??v.t,handoff:v.t,x:v.x,xArrival:v.xArrival??v.x,lo:v.lo,hi:v.hi,price:v.price,outcome,finish:t,...(v.info?{informationDelay:v.info.elapsed*c.queueAcqTick,queries:v.info.history.filter(h=>h.kind!=="wait").length,informationWaits:v.info.waits??0,sourceUnits:v.info.resource?c.queueInfoBudget-v.info.resource.budget:0,acquisitionCost:v.info.cost,informationWaitLoss:v.info.waitLoss,queryHistory:v.info.history}:{}),...(joint?{slaDeadline:due(v),sojourn:t-(v.originT??v.t)}:{}),...extra});}
  function fail(v,kind,t){
   if(!measured(v))return;
-  acc[kind]++;acc.failedThreat+=v.x;acc.decisionLoss+=c.b*v.x;acc.failureLoss+=c.failureCost;acc.waitLoss+=c.queueWaitCost*(t-v.t);
+  acc[kind]++;if(joint){acc.sojourn+=t-v.originT;if(kind==="timeout")acc.queueTimeout++;}acc.failedThreat+=v.x;acc.decisionLoss+=c.b*v.x;acc.failureLoss+=c.failureCost;acc.waitLoss+=c.queueWaitCost*(t-v.t);
   log(v,kind,t,{wait:t-v.t,action:0,operator:null});
  }
  function pickJob(){
@@ -88,10 +90,11 @@ export function processHeterogeneousQueue(c,stream,policy,outages={},acquisition
    const j=pickJob(),v=waiting.splice(j,1)[0],candidates=free();
    // An expected service-time penalty is a routing heuristic, not actual loss.
    // A faster source is preferred if predicted costs are equal.
-   const score=s=>operatorUpper(c,s.o,v.lo,v.hi)+c.feedbackGain*(waiting.length>0?1/s.o.rate:0);
+   const score=s=>joint&&policy.acquisition==="deadline"?deadlineOperatorPrice(c,[s],[],[v.lo,v.hi],t,due(v)):operatorUpper(c,s.o,v.lo,v.hi)+c.feedbackGain*(waiting.length>0?1/s.o.rate:0);
    const s=policy.skill?candidates.reduce((a,b)=>score(b)<score(a)-1e-12||Math.abs(score(b)-score(a))<=1e-12&&b.o.rate>a.o.rate?b:a):candidates[0];
    const service=v.work/s.o.rate,w=t-v.t;
    s.job={v,start:t,finish:t+service,wait:w,service,remaining:null};
+   if(joint&&measured(v))acc.taskCost+=s.o.cost;
   }
   release();
  }
@@ -100,11 +103,15 @@ export function processHeterogeneousQueue(c,stream,policy,outages={},acquisition
   if(measured(v)){
    const L=loss(c,a,v.x),error=+(a!==v.x);
    acc.served++;acc.operatorErrors+=error;acc.operatorMiss+=+(v.x===1&&a===0);acc.operatorFalse+=+(v.x===0&&a===1);
-   acc.decisionLoss+=L;acc.taskCost+=o.cost;acc.waitLoss+=c.queueWaitCost*wait;acc.wait+=wait;acc.serviceTime+=t-s.job.start;
+   acc.decisionLoss+=L;if(!joint)acc.taskCost+=o.cost;else acc.sojourn+=t-v.originT;acc.waitLoss+=c.queueWaitCost*wait;acc.wait+=wait;acc.serviceTime+=t-s.job.start;
    s.served++;s.errors+=error;s.loss+=L+o.cost;s.wait+=wait;
    log(v,"served",t,{wait,service:t-s.job.start,processingTime:service,interruptionTime:Math.max(0,t-s.job.start-service),action:a,operator:o.name});
   }
   s.job=null;
+ }
+ function expireService(s,t){
+  const {v,wait,start,service,remaining,finish}=s.job;
+  if(measured(v)){acc.timeout++;acc.serviceTimeout++;acc.failedThreat+=v.x;acc.decisionLoss+=c.b*v.x;acc.failureLoss+=c.failureCost;acc.waitLoss+=c.queueWaitCost*wait;acc.sojourn+=t-v.originT;acc.serviceWasted+=Math.max(0,service-(s.down?remaining:Math.max(0,finish-t)));log(v,"timeout",t,{wait,action:0,operator:s.o.name,phase:"service",service:t-start,processingTime:Math.max(0,service-(s.down?remaining:Math.max(0,finish-t))),taskCharged:s.o.cost});}s.job=null;
  }
  function outageTime(s){const o=s.outages[s.outageIndex];return o?(s.down?o.end:o.start):Infinity;}
  function applyOutage(s,t){
@@ -118,21 +125,23 @@ export function processHeterogeneousQueue(c,stream,policy,outages={},acquisition
  }
  function advance(to){
   for(;;){
-   const completion=Math.min(Infinity,...servers.filter(s=>s.job).map(s=>s.job.finish)),expiry=waiting.length?waiting[0].t+c.deadline:Infinity,activation=Math.min(Infinity,...servers.filter(s=>s.readyAt!==null).map(s=>s.readyAt)),outage=Math.min(Infinity,...servers.map(outageTime)),t=Math.min(completion,expiry,activation,outage,acquiring[0]?.due??Infinity);
+   const completion=Math.min(Infinity,...servers.filter(s=>s.job).map(s=>s.job.finish)),expiry=waiting.length?(joint?Math.min(...waiting.map(waitDue)):waiting[0].t+c.deadline):Infinity,serviceExpiry=joint?Math.min(Infinity,...servers.filter(s=>s.job).map(s=>due(s.job.v))):Infinity,activation=Math.min(Infinity,...servers.filter(s=>s.readyAt!==null).map(s=>s.readyAt)),outage=Math.min(Infinity,...servers.map(outageTime)),t=Math.min(completion,expiry,serviceExpiry,activation,outage,acquiring[0]?.due??Infinity);
    if(!Number.isFinite(t)||t>to)break;
    integrate(t);
    for(const s of servers)if(s.job&&s.job.finish<=t)complete(s,t);
+   if(joint)for(const s of servers)if(s.job&&due(s.job.v)<=t)expireService(s,t);
    for(const s of servers)while(outageTime(s)<=t)applyOutage(s,t);
    for(const s of servers)if(s.readyAt!==null&&s.readyAt<=t){s.readyAt=null;s.active=true;s.activations++;}
    // Exclusive deadline for starting service. Arrivals with immediate service
    // remain eligible when the waiting allowance is zero.
-   while(waiting.length&&waiting[0].t+c.deadline<=t)fail(waiting.shift(),"timeout",t);
+   if(joint){for(let i=waiting.length-1;i>=0;i--)if(waitDue(waiting[i])<=t)fail(waiting.splice(i,1)[0],"timeout",t);}else while(waiting.length&&waiting[0].t+c.deadline<=t)fail(waiting.shift(),"timeout",t);
    fill(t);
    while(acquiring.length&&acquiring[0].due<=t){const a=acquiring.shift();finishAcquisition(c,a.v.info,a.agent);informationStep(a.v,t);}
   }
   if(Number.isFinite(to))integrate(to);
  }
- function price(v){
+ function price(v,t=v.t){
+  if(joint&&policy.acquisition==="deadline")return deadlineOperatorPrice(c,servers,waiting,[v.lo,v.hi],t,due(v));
   const active=servers.filter(s=>s.active&&!s.down),capacity=sum(active.map(s=>s.o.rate));
   // No future repair times are used in the policy. When all active
   // operators are down, use the configured wait allowance as a proxy.
@@ -142,17 +151,18 @@ export function processHeterogeneousQueue(c,stream,policy,outages={},acquisition
   return c.c+(policy.feedback?c.feedbackGain*w:0);
  }
  function handoff(v,t,forced=null){
-  v.t=t;v.price=policy.acquisition==="fixed"?c.c:price(v);v.high=v.hi>=c.priorityThreshold;
+  v.t=t;v.price=policy.acquisition==="fixed"?c.c:price(v,t);v.high=v.hi>=c.priorityThreshold;
   const a=forced===null?select({...c,c:Math.min(v.price,c.safetyRisk)},v.lo,v.hi):forced;
   if(a!==2&&select({...c,c:c.safetyRisk},v.lo,v.hi)!==a)throw Error("Автоматическое действие не удовлетворяет независимому пределу риска");
   if(measured(v)){
    acc.price+=v.price;acc.decisionThreats+=v.x;acc.threatStateChanges+=+(v.x!==(v.xArrival??v.x));
-   if(v.info){acc.acquisitionCost+=v.info.cost;acc.informationWaitLoss+=v.info.waitLoss;acc.informationDelay+=v.info.elapsed*c.queueAcqTick;acc.queries+=v.info.history.length;}
+   if(v.info){acc.acquisitionCost+=v.info.cost;acc.informationWaitLoss+=v.info.waitLoss;acc.informationDelay+=v.info.elapsed*c.queueAcqTick;acc.queries+=v.info.history.filter(h=>h.kind!=="wait").length;if(joint){acc.informationWaits+=v.info.waits??0;acc.sourceUnits+=c.queueInfoBudget-v.info.resource.budget;}}
   }
   if(a!==2){
-   if(measured(v)){acc.auto++;acc.autoMiss+=+(a===0&&v.x===1);acc.autoFalse+=+(a===1&&v.x===0);acc.decisionLoss+=loss(c,a,v.x);acc.unsafe+=+(select({...c,c:c.safetyRisk},v.lo,v.hi)!==a);log(v,"automatic",t,{wait:0,action:a,operator:null});}
+   if(measured(v)){acc.auto++;if(joint)acc.sojourn+=t-v.originT;acc.autoMiss+=+(a===0&&v.x===1);acc.autoFalse+=+(a===1&&v.x===0);acc.decisionLoss+=loss(c,a,v.x);acc.unsafe+=+(select({...c,c:c.safetyRisk},v.lo,v.hi)!==a);log(v,"automatic",t,{wait:0,action:a,operator:null});}
   }else{
    if(measured(v))acc.escalated++;
+   if(joint&&due(v)<=t){fail(v,"timeout",t);return;}
    if(!free().length)activate(waiting.length+1,t);
    if(free().length){waiting.push(v);fill(t);}
    else if(waiting.length>=c.queueCapacity)fail(v,"rejected",t);
@@ -164,10 +174,13 @@ export function processHeterogeneousQueue(c,stream,policy,outages={},acquisition
  }
  function informationStep(v,t){
   const z=v.info;v.lo=z.I[0];v.hi=z.I[1];v.x=z.x;
-  const escalation=I=>policy.acquisition==="fixed"?c.c:price({lo:I[0],hi:I[1]});
-  const d=acquisitionDecision(c,z.I,c.queueAcqHorizon-z.elapsed,z.mask,escalation,acquisitionWork);
+  const escalation=(I,spent=0)=>policy.acquisition==="fixed"?c.c:price({lo:I[0],hi:I[1],originT:v.originT,t:t+spent*c.queueAcqTick},t+spent*c.queueAcqTick);
+  const remaining=joint?deadlineTicks(c,v.originT,t,c.queueAcqHorizon-z.elapsed):c.queueAcqHorizon-z.elapsed;
+  if(joint)for(let i=0;i<c.pomdpAgents.length;i++){const a=c.pomdpAgents[i];for(const reason of sourceBlocks(c,sources,z.resource,i,t,t+a.delay*c.queueAcqTick)){const k=a.name+"|"+reason;blocked.set(k,(blocked.get(k)??0)+1);}}
+  const d=acquisitionDecision(c,z.I,remaining,z.mask,escalation,acquisitionWork,joint?{sources:sourceSnapshot(sources,t),request:z.resource,now:t,wait:policy.acquisition==="deadline"}:null);
   if(d.type==="stop"){handoff(v,t,d.action);return;}
-  const event={v,agent:d.agent,due:v.originT+(z.elapsed+c.pomdpAgents[d.agent].delay)*c.queueAcqTick};
+  const event={v,agent:d.agent,due:v.originT+(z.elapsed+(d.agent===-1?1:c.pomdpAgents[d.agent].delay))*c.queueAcqTick};
+  if(joint&&d.agent!==-1){const book=bookSource(c,sources,z.resource,d.agent,t,event.due);sources=book.sources;z.resource=book.request;bookings.push({id:v.id,measured:measured(v),...book.booking});}
   // Ordered event list, stable ordering by request ID for simultaneous delivery.
   let lo=0,hi=acquiring.length;while(lo<hi){const m=(lo+hi)>>1,q=acquiring[m];if(q.due<event.due||q.due===event.due&&q.v.id<event.v.id)lo=m+1;else hi=m;}
   acquiring.splice(lo,0,event);
@@ -175,7 +188,7 @@ export function processHeterogeneousQueue(c,stream,policy,outages={},acquisition
  for(let i=0;i<stream.length;i++){
   const v={...stream[i],originT:stream[i].t,xArrival:stream[i].x};advance(v.t);
   if(measured(v)){acc.N++;acc.arrivalThreats+=v.x;}
-  if(policy.acquisition){v.info=initAcquisition(c,v,acquisitionSeed);informationStep(v,v.t);}
+  if(policy.acquisition){v.info=initAcquisition(c,v,acquisitionSeed);if(joint)v.info.resource=requestResource(c);informationStep(v,v.t);}
   else handoff(v,v.t);
   const tracePrice=v.price??price(v);
   if(i%Math.max(1,Math.floor(stream.length/150))===0||i===stream.length-1)trace.push({t:v.t,queue:waiting.length,busy:servers.filter(s=>s.job&&!s.down).length,active:servers.filter(s=>s.active).length,available:servers.filter(s=>s.active&&!s.down).length,down:servers.filter(s=>s.active&&s.down).length,pendingInformation:acquiring.length,price:tracePrice});
@@ -184,7 +197,7 @@ export function processHeterogeneousQueue(c,stream,policy,outages={},acquisition
  if(acc.auto+acc.served+acc.rejected+acc.timeout!==acc.N||events.length!==acc.N||acc.escalated!==acc.served+acc.rejected+acc.timeout)throw Error("Нарушен баланс запросов");
  const H=c.queueHorizon-c.queueWarmup,N=acc.N,rate=x=>N?x/N:null,staffHours=sum(servers.map(s=>s.hours)),busyHours=sum(servers.map(s=>s.busy)),total=acc.decisionLoss+acc.taskCost+acc.waitLoss+acc.failureLoss+acc.staffCost+acc.acquisitionCost+acc.informationWaitLoss;
  const operators=servers.map(s=>({operator:s.o.name,reserve:s.o.reserve,activeHours:s.hours,busyHours:s.busy,downHours:s.downHours,interruptions:s.interruptions,availability:s.hours?1-s.downHours/s.hours:null,utilization:s.hours?s.busy/s.hours:null,served:s.served,errors:s.errors,errorRate:s.served?s.errors/s.served:null,meanWait:s.served?s.wait/s.served:null,activations:s.activations}));
- return {summary:{policy:policy.name,N,loss:rate(total),decisionLoss:rate(acc.decisionLoss),taskCost:rate(acc.taskCost),waitLoss:rate(acc.waitLoss),failureLoss:rate(acc.failureLoss),staffCost:rate(acc.staffCost),acquisitionCost:rate(acc.acquisitionCost),informationWaitLoss:rate(acc.informationWaitLoss),informationDelay:rate(acc.informationDelay),queries:rate(acc.queries),arrivalThreatRate:rate(acc.arrivalThreats),decisionThreatRate:rate(acc.decisionThreats),threatStateChangeRate:rate(acc.threatStateChanges),acquisitionNodes:acquisitionWork.nodes,coverage:rate(acc.auto),escalation:rate(acc.escalated),served:rate(acc.served),rejected:rate(acc.rejected),timeout:rate(acc.timeout),failed:rate(acc.rejected+acc.timeout),miss:rate(acc.autoMiss+acc.operatorMiss+acc.failedThreat),false:rate(acc.autoFalse+acc.operatorFalse),autoMiss:rate(acc.autoMiss),autoFalse:rate(acc.autoFalse),operatorError:acc.served?acc.operatorErrors/acc.served:null,operatorMiss:rate(acc.operatorMiss),operatorFalse:rate(acc.operatorFalse),failedThreat:rate(acc.failedThreat),Wq:acc.served?acc.wait/acc.served:null,meanService:acc.served?acc.serviceTime/acc.served:null,Lq:areaQ/H,rho:staffHours?busyHours/staffHours:null,meanStaff:staffHours/H,meanAvailableStaff:(staffHours-sum(servers.map(s=>s.downHours)))/H,interruptions:sum(servers.map(s=>s.interruptions)),peakQ,meanPrice:rate(acc.price),unsafe:acc.unsafe},operators,counts:acc,trace,events};
+ return {summary:{policy:policy.name,N,loss:rate(total),decisionLoss:rate(acc.decisionLoss),taskCost:rate(acc.taskCost),waitLoss:rate(acc.waitLoss),failureLoss:rate(acc.failureLoss),staffCost:rate(acc.staffCost),acquisitionCost:rate(acc.acquisitionCost),informationWaitLoss:rate(acc.informationWaitLoss),informationDelay:rate(acc.informationDelay),queries:rate(acc.queries),arrivalThreatRate:rate(acc.arrivalThreats),decisionThreatRate:rate(acc.decisionThreats),threatStateChangeRate:rate(acc.threatStateChanges),acquisitionNodes:acquisitionWork.nodes,...(joint?{serviceTimeout:rate(acc.serviceTimeout),queueTimeout:rate(acc.queueTimeout),informationWaits:rate(acc.informationWaits),sourceUnits:rate(acc.sourceUnits),meanSojourn:rate(acc.sojourn),wastedProcessing:rate(acc.serviceWasted)}:{}),coverage:rate(acc.auto),escalation:rate(acc.escalated),served:rate(acc.served),rejected:rate(acc.rejected),timeout:rate(acc.timeout),failed:rate(acc.rejected+acc.timeout),miss:rate(acc.autoMiss+acc.operatorMiss+acc.failedThreat),false:rate(acc.autoFalse+acc.operatorFalse),autoMiss:rate(acc.autoMiss),autoFalse:rate(acc.autoFalse),operatorError:acc.served?acc.operatorErrors/acc.served:null,operatorMiss:rate(acc.operatorMiss),operatorFalse:rate(acc.operatorFalse),failedThreat:rate(acc.failedThreat),Wq:acc.served?acc.wait/acc.served:null,meanService:acc.served?acc.serviceTime/acc.served:null,Lq:areaQ/H,rho:staffHours?busyHours/staffHours:null,meanStaff:staffHours/H,meanAvailableStaff:(staffHours-sum(servers.map(s=>s.downHours)))/H,interruptions:sum(servers.map(s=>s.interruptions)),peakQ,meanPrice:rate(acc.price),unsafe:acc.unsafe},operators,counts:acc,trace,events,...(joint?{resourceLedger:{bookings,blocked:[...blocked].map(([key,count])=>({key,count})),sources}}:{})};
 }
 export function heterogeneousQueue(raw,unit,policyIndices=[0,1,2,3]){
  const c=validateHeterogeneousQueue(validateExt({...raw,stress:"none",eta:0})),q=lawsExt(c).nominal,calSeed=seedFor(c.seed,111000+unit.rep),counts=calibration(c,q,calSeed),T=tables(c,counts);
@@ -194,8 +207,8 @@ export function heterogeneousQueue(raw,unit,policyIndices=[0,1,2,3]){
  const outages=operatorOutages(c,unit.rep),acquisitionSeed=seedFor(c.seed,411000+unit.rep);
  const designInfo=unit.infoMode??"immediate",coupledMode=c.queueExperiment==="acquisitionQueue"||designInfo!=="immediate";
  if(coupledMode)validateQueueAcquisition(c);
- const policies=coupledMode?[{...QUEUE_POLICIES[3],name:"Немедленная политика / резерв"},{...QUEUE_POLICIES[3],name:"POMDP / постоянная цена",acquisition:"fixed"},{...QUEUE_POLICIES[3],name:"POMDP / обратная связь",acquisition:"feedback"}]:policyIndices.map(i=>QUEUE_POLICIES[i]);
+ const policies=coupledMode?[{...QUEUE_POLICIES[3],name:"Немедленная политика / резерв"},{...QUEUE_POLICIES[3],name:"POMDP / постоянная цена",acquisition:"fixed"},{...QUEUE_POLICIES[3],name:"POMDP / обратная связь",acquisition:"feedback"},...(c.queueJointMode?[{...QUEUE_POLICIES[3],name:"POMDP / сквозной дедлайн",acquisition:"deadline"}]:[])]:policyIndices.map(i=>QUEUE_POLICIES[i]);
  const selected=c.queueExperiment==="heterogeneousDesign"&&coupledMode?policies.filter(p=>p.acquisition===designInfo):policies;
  const results=selected.map(p=>processHeterogeneousQueue(c,stream,p,outages.paths,acquisitionSeed));
- return {unit,summary:results.map(v=>({...v.summary,rep:unit.rep})),trace:results.flatMap(v=>v.trace.map(r=>({...r,policy:v.summary.policy}))),operatorStats:results.flatMap(v=>v.operators.map(r=>({...r,policy:v.summary.policy}))),outcomes:results.map(v=>({policy:v.summary.policy,counts:v.counts,events:v.events})),calibrationCounts:counts,calSeed,errorSeed,outages,...(coupledMode?{acquisitionSeed}:{}),...seeds,warning:"Условные ошибки операторов и цены заданы исследователем; очередность и маршрутизация используют только наблюдаемые интервалы. Дедлайн относится к началу обслуживания. Опциональные независимые отказы с восстановлением приостанавливают обслуживание без потери выполненной работы; стоимость штата начисляется за активное время, включая простой. Активация резерва с заданной задержкой; ожидающий активации оператор не обслуживает заявки и не включается в активный штат. Отключение только после завершения работы. Затраты штата интегрируются в измеряемом окне, исходы всех поступивших в нём запросов учитываются до завершения. Сравнение эвристик, не глобальная оптимизация или полевой сертификат."+(coupledMode?" POMDP использует замороженный снимок текущей очереди внутри каждого локального DP и повторную оптимизацию при доставке. Дедлайн очереди начинается после информационного решения. Истинное X меняется только во время получения информации и фиксируется при передаче оператору. Ошибки относятся к состоянию на момент решения, а не поступления. Цена ожидания информации и запросов добавлена к фактическим потерям. Общий верхний риск замкнутой системы не сертифицируется.":"")+""};
+ return {unit,summary:results.map(v=>({...v.summary,rep:unit.rep})),trace:results.flatMap(v=>v.trace.map(r=>({...r,policy:v.summary.policy}))),operatorStats:results.flatMap(v=>v.operators.map(r=>({...r,policy:v.summary.policy}))),outcomes:results.map(v=>({policy:v.summary.policy,counts:v.counts,events:v.events,...(v.resourceLedger?{resourceLedger:v.resourceLedger}:{})})),calibrationCounts:counts,calSeed,errorSeed,outages,...(coupledMode?{acquisitionSeed}:{}),...seeds,warning:"Условные ошибки операторов и цены заданы исследователем; очередность и маршрутизация используют только наблюдаемые интервалы. Дедлайн относится к началу обслуживания. Опциональные независимые отказы с восстановлением приостанавливают обслуживание без потери выполненной работы; стоимость штата начисляется за активное время, включая простой. Активация резерва с заданной задержкой; ожидающий активации оператор не обслуживает заявки и не включается в активный штат. Отключение только после завершения работы. Затраты штата интегрируются в измеряемом окне, исходы всех поступивших в нём запросов учитываются до завершения. Сравнение эвристик, не глобальная оптимизация или полевой сертификат."+(coupledMode?" POMDP использует замороженный снимок текущей очереди внутри каждого локального DP и повторную оптимизацию при доставке. Дедлайн очереди начинается после информационного решения. Истинное X меняется только во время получения информации и фиксируется при передаче оператору. Ошибки относятся к состоянию на момент решения, а не поступления. Цена ожидания информации и запросов добавлена к фактическим потерям. Общий верхний риск замкнутой системы не сертифицируется.":"")+(c.queueJointMode?" Сквозной режим заменяет прежний дедлайн передачи: дополнительно ограничено время от поступления до завершения, незавершённое обслуживание прерывается. Источники имеют общие токены и слоты, ресурс заявки списывается при старте. Цена оператора в новой политике — прогнозная эвристика, а не строгая верхняя граница очереди.":"")};
 }
