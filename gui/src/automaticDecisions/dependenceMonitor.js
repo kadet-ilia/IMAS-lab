@@ -16,14 +16,15 @@ export function fairChange(H,alpha){
 }
 export function pairedDependenceMonitor(groups,H,alpha){
  const B=groups.length,F=B*(B-1),pairs=[[],[]],pending=[null,null];
- for(let x=0;x<2;x++)for(let i=0;i<B;i++)for(let j=i+1;j<B;j++)pairs[x].push({i,j,monitor:fairChange(H,alpha/F),n:0,logE:0});
+ for(let x=0;x<2;x++)for(let i=0;i<B;i++)for(let j=i+1;j<B;j++)pairs[x].push({i,j,monitor:fairChange(H,alpha/F),n:0,logE:0,first:null});
  let alarm=null,feature=null,score=0;
  return {push(x,full,t){
   if((x!==0&&x!==1)||!Array.isArray(full)||full.length!==B||full.some((v,i)=>!Number.isInteger(v)||v<0||v>groups[i]))throw Error("Некорректный полный аудит");
   if(pending[x]===null){pending[x]=full.slice();return {alarm,feature,score};}
   const a=pending[x];pending[x]=null;
   for(const p of pairs[x]){const v=concordance(a,full,p.i,p.j);if(v===null)continue;const r=p.monitor.push(v);p.n=r.n;p.logE=r.logE;score=Math.max(score,r.score);
+   if(r.hit&&p.first===null)p.first=t;
    if(alarm===null&&r.hit){alarm=t;feature="x"+x+":concordance"+p.i+"_"+p.j;}
   }return {alarm,feature,score};
- },summary(){return {alarm,feature,score,tests:pairs.flatMap((ps,x)=>ps.map(p=>({x,i:p.i,j:p.j,n:p.n,logE:p.logE})))}}};
+ },summary(){return {alarm,feature,score,tests:pairs.flatMap((ps,x)=>ps.map(p=>({x,i:p.i,j:p.j,n:p.n,logE:p.logE,first:p.first})))}}};
 }
