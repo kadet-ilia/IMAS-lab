@@ -1,0 +1,46 @@
+name: E2.25 final detector acceptance
+on:
+  push:
+    branches: [IMAS_Lab_test]
+    paths: ['.github/workflows/e2-detector-acceptance.yml']
+  workflow_dispatch:
+jobs:
+  acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Final targeted detector acceptance
+        run: |
+          node --test tests/js/automaticDecisions/adaptiveDetectors.test.mjs tests/js/automaticDecisions/adequacyMonitor.test.mjs tests/js/automaticDecisions/recoveryCalibration.test.mjs
+          python -m pip install scipy
+          node gui/scripts/e2-detector-campaign.mjs detector-reference.jsonl 0 8 2 full
+          python research/automatic-decisions/reference/detector_comparison.py detector-reference.jsonl
+      - name: Build and verify detector interface
+        working-directory: gui
+        run: |
+          npm ci
+          npm run build
+          npm run preview > /tmp/imas-e2-detector-preview.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173 >/dev/null && break || sleep 1; done
+          node ../tests/browser/adaptiveDetectors.mjs
+      - name: Frozen pilot campaign of 128 configurations
+        run: |
+          node gui/scripts/e2-detector-campaign.mjs detector-pilot.jsonl 0 128 1 compact
+          python research/automatic-decisions/reference/detector_comparison.py detector-pilot.jsonl
+          python research/automatic-decisions/reference/detector_pilot_summary.py detector-pilot.jsonl detector-pilot-summary.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2-25-final-acceptance
+          path: |
+            detector-reference.jsonl
+            detector-pilot.jsonl
+            detector-pilot-summary.json
+          retention-days: 90
