@@ -1,6 +1,7 @@
 // E2.13: delayed class-labelled full observations; predeclared weighted suffix policies.
 import {validateExt,lawsExt,groupGeometry,point,select,loss,sampler,seedFor,draw} from "./extendedModel.js";
 import {random,extrem} from "./kernel.js";
+import {detectorStudy,validateDetectorStudy} from "./adaptiveDetectors.js";
 const sum=a=>a.reduce((s,v)=>s+v,0),seq=n=>Array.from({length:n},(_,i)=>i),clamp=(v)=>Math.max(0,Math.min(1,v));
 const cdf=a=>{let s=0;return a.map(v=>s+=v);};
 export function weightedLaw(history,n,g,limit,decay=1){
@@ -27,6 +28,7 @@ export function weightedTables(c,history,limit,decay,alpha){
 const valid=(v,a,b)=>Number.isFinite(v)&&v>=a&&v<=b;
 const int=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b;
 export function validateAdaptiveNext(c){
+ if(c.adaptiveWindowMode==="detectors")return validateDetectorStudy(c);
  if(!["legacy","multiscale"].includes(c.adaptiveWindowMode??"legacy")||c.adaptiveWindowMode==="multiscale"&&!int(c.adaptiveScales,2,6))throw Error("Некорректный многомасштабный режим");
  if(c.family!=="l1")throw Error("Для взвешенной калибровки выберите L1");
  if(!int(c.shortWindow,10,c.window)||!valid(c.forgetting,.8,1)||!int(c.adaptiveReps,1,30)||!valid(c.alarmAlpha,1e-6,.5))throw Error("Некорректные параметры адаптивной калибровки");
@@ -73,6 +75,7 @@ function multiscaleSignal(c,initial,history,lengths,alpha){
  return signals.sort((a,b)=>(b.distance-b.bound)-(a.distance-a.bound));
 }
 export function adaptiveNext(raw,unit){
+ if(raw.adaptiveWindowMode==="detectors")return detectorStudy(raw,unit);
  const c=validateAdaptiveNext(validateExt({...raw,stress:"none",eta:0})),shift=unit.shift,seed=seedFor(c.seed,81000+unit.rep*2),testSeed=seedFor(c.seed,81001+unit.rep*2),q=lawsExt(c).nominal,r=random(seed),F=q.map(row=>row.map(cdf));
  const history=F.map(row=>seq(c.window).map(()=>row.map(a=>draw(a,r()))));
  const initial=history.map(row=>row.map(a=>a.slice()));
