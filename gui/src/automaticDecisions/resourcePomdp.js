@@ -50,12 +50,20 @@ export function initialResources(c,A){
  const a=A.filter(v=>v.kind==="query");
  return {time:0,budget:c.pomdpResourceBudget,queries:c.pomdpResourceQueries,tokens:a.map(v=>v.initialTokens),counts:a.map(()=>0),ready:a.map(v=>v.initialBusy)};
 }
-export function resourceAllowed(c,a,r){
- if(r.time+a.delay>c.pomdpHorizon)return false;
- if(a.kind!=="query")return true;
+export function resourceBlocks(c,a,r){
+ const v=[];
+ if(r.time+a.delay>c.pomdpHorizon)v.push("horizon");
+ if(a.kind!=="query")return v;
  const i=a.index;
- return r.queries>0&&r.budget>=a.units&&r.tokens[i]>=a.units&&r.counts[i]<a.quota&&r.time>=r.ready[i]&&!a.busy.some(([l,h])=>r.time<h&&r.time+a.delay>l);
+ if(r.queries<=0)v.push("queryBudget");
+ if(r.budget<a.units)v.push("unitBudget");
+ if(r.tokens[i]<a.units)v.push("tokens");
+ if(r.counts[i]>=a.quota)v.push("quota");
+ if(r.time<r.ready[i])v.push("cooldown");
+ if(a.busy.some(([l,h])=>r.time<h&&r.time+a.delay>l))v.push("busy");
+ return v;
 }
+export function resourceAllowed(c,a,r){return resourceBlocks(c,a,r).length===0;}
 export function advanceResources(c,A,a,r){
  if(!resourceAllowed(c,a,r))throw Error("Недопустимый запрос по ресурсу или горизонту");
  const z={time:r.time+a.delay,budget:r.budget,queries:r.queries,tokens:r.tokens.slice(),counts:r.counts.slice(),ready:r.ready.slice()};
@@ -137,10 +145,11 @@ export function resourceFront(c,A,depth,optimistic=false){
 const metricKeys=["decisionLoss","acquisitionCost","waitingCost","coverage","miss","false","delay","queries","controls","units","missing","unsafe"];
 const zero=n=>({...Object.fromEntries(metricKeys.map(k=>[k,0])),agentCounts:Array(n).fill(0),agentUnits:Array(n).fill(0)});
 export function evaluateResourcePolicy(c,A,plan){
- const W=band(c.pomdpRegimePrior,c.pomdpRegimeRadius),N=c.pomdpAgents.length,out=[zero(N),zero(N)],maxCounts=Array(N).fill(0);let paths=0,nodes=0,maxUnits=0,maxQueries=0,maxTime=0;
+ const W=band(c.pomdpRegimePrior,c.pomdpRegimeRadius),N=c.pomdpAgents.length,out=[zero(N),zero(N)],maxCounts=Array(N).fill(0);let paths=0,nodes=0,maxUnits=0,maxQueries=0,maxTime=0;const blocks=new Map();
  function walk(v,m,r){
   nodes++;const I=mixtureInterval(m,W);
   if(v.t!==r.time||JSON.stringify(v.resource)!==JSON.stringify(r))throw Error("Несогласованное ресурсное состояние политики");
+  if(m.some(row=>sum(row)>0))for(const a of A.filter(v=>v.kind==="query"))for(const reason of resourceBlocks(c,a,r)){const key=a.name+"|"+reason,q=blocks.get(key)??{agent:a.name,reason,conditional:[0,0]};m.forEach((row,z)=>q.conditional[z]+=sum(row));blocks.set(key,q);}
   if(v.type==="stop"){
    if(!safe(c,I).includes(v.a))throw Error("Терминальный допуск нарушен");
    paths++;maxUnits=Math.max(maxUnits,c.pomdpResourceBudget-r.budget);maxQueries=Math.max(maxQueries,c.pomdpResourceQueries-r.queries);maxTime=Math.max(maxTime,r.time);r.counts.forEach((x,i)=>maxCounts[i]=Math.max(maxCounts[i],x));
@@ -163,7 +172,7 @@ export function evaluateResourcePolicy(c,A,plan){
  out.forEach(v=>v.loss=v.decisionLoss+v.acquisitionCost+v.waitingCost);
  const mix=w=>{const z=zero(N);for(const k of [...metricKeys,"loss"])z[k]=weighted(out.map(v=>v[k]),w);for(const k of ["agentCounts","agentUnits"])z[k]=seq(N).map(i=>weighted(out.map(v=>v[k][i]),w));return z;};
  const endpoint=W.map(mix),nominal=mix(c.pomdpRegimePrior),stress=endpoint.reduce((a,b)=>b.loss>a.loss?b:a);
- return {conditional:out,endpoint,nominal,stress,worst:Math.max(...endpoint.map(v=>v.loss)),paths,nodes,maxUnits,maxQueries,maxTime,maxCounts};
+ return {conditional:out,endpoint,nominal,stress,worst:Math.max(...endpoint.map(v=>v.loss)),paths,nodes,maxUnits,maxQueries,maxTime,maxCounts,blocked:[...blocks.values()].map(v=>({...v,nominal:weighted(v.conditional,c.pomdpRegimePrior)}))};
 }
 export function resourcePomdp(c,unit={kind:"pomdp"}){
  validateResourcePomdp(c);
@@ -198,5 +207,5 @@ export function resourcePomdp(c,unit={kind:"pomdp"}){
   return {policy,firstAction:v.plan.type==="stop"?["Не реагировать","Реагировать","Эскалация"][v.plan.a]:A[v.plan.i].name,...n,stressLoss:z.stress.loss,stressCoverage:z.stress.coverage,stressMiss:z.stress.miss,stressFalse:z.stress.false,stressUnsafe:z.stress.unsafe,upperRisk:z.worst,gap:z.worst-n.loss,maxUnits:z.maxUnits,maxQueries:z.maxQueries,maxTime:z.maxTime,certified:false};
  });
  const agentStats=evals.flatMap(({policy,z})=>c.pomdpAgents.map((a,i)=>({policy,agent:a.name,nominalQueries:z.nominal.agentCounts[i],stressQueries:z.stress.agentCounts[i],nominalUnits:z.nominal.agentUnits[i],maxQueries:z.maxCounts[i],quota:A[i+1].quota})));
- return {unit,summary,trace:summary,agentStats,states:visited,lowerBound:lower,upperBound:upper,optimalityGap:upper-lower,resources:{actions:A,mixture:W,prior:c.pomdpRegimePrior,regimeTransition:[c.pomdpRegime01,c.pomdpRegime10],initial:r,history,depth,limit,status:upper-lower<=c.pomdpTolerance?"tolerance":"budget",fullDepth:depth===H,tolerance:c.pomdpTolerance,policyStats:evals.map(({policy,z})=>({policy,...z}))},plans:{immediate:initial.plan,one:one.plan,nominal:nominal.plan,selected:best.plan},warning:"Ресурсная POMDP: один последовательный запрос, детерминированные публичные ограничения на каждой ветви, меняющийся скрытый общий режим. Неопределённа только его начальная вероятность; условные законы переходов/наблюдений заданы. Риск политики точно вычисляется по двум концам смеси, нижняя граница — оптимистический полностью наблюдаемый хвост. При неполной глубине остаётся разрыв, при полном перечислении детерминированный минимакс точен с численной погрешностью float64. Нет эксплуатации, межзаявочной очереди, случайного скрытого внешнего ресурса или оптимизации рандомизированных политик."};
+ return {unit,summary,trace:summary,agentStats,states:visited,lowerBound:lower,upperBound:upper,optimalityGap:upper-lower,resources:{actions:A,mixture:W,prior:c.pomdpRegimePrior,regimeTransition:[c.pomdpRegime01,c.pomdpRegime10],initial:r,history,depth,limit,status:upper-lower<=c.pomdpTolerance?"tolerance":"budget",fullDepth:depth===H,tolerance:c.pomdpTolerance,initialEligibility:A.filter(a=>a.kind==="query").map(a=>({agent:a.name,eligible:resourceAllowed(c,a,r),reasons:resourceBlocks(c,a,r).join(", ")})),policyStats:evals.map(({policy,z})=>({policy,...z}))},plans:{immediate:initial.plan,one:one.plan,nominal:nominal.plan,selected:best.plan},warning:"Ресурсная POMDP: один последовательный запрос, детерминированные публичные ограничения на каждой ветви, меняющийся скрытый общий режим. Неопределённа только его начальная вероятность; условные законы переходов/наблюдений заданы. Риск политики точно вычисляется по двум концам смеси, нижняя граница — оптимистический полностью наблюдаемый хвост. При неполной глубине остаётся разрыв, при полном перечислении детерминированный минимакс точен с численной погрешностью float64. Нет эксплуатации, межзаявочной очереди, случайного скрытого внешнего ресурса или оптимизации рандомизированных политик."};
 }
