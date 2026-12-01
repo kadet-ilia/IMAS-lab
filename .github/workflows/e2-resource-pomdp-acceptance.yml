@@ -1,0 +1,43 @@
+name: E2.28 final resource POMDP acceptance
+on:
+  push:
+    branches: [IMAS_Lab_test]
+    paths: ['.github/workflows/e2-resource-pomdp-acceptance.yml']
+  workflow_dispatch:
+jobs:
+  acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Final targeted resource POMDP acceptance
+        run: |
+          node --test tests/js/automaticDecisions/resourcePomdp.test.mjs tests/js/automaticDecisions/controlledPomdp.test.mjs tests/js/automaticDecisions/dynamicPomdp.test.mjs
+          node gui/scripts/e2-resource-pomdp-campaign.mjs resource-reference.jsonl 0 8 controls
+          python research/automatic-decisions/reference/resource_pomdp.py resource-reference.jsonl
+      - name: Build and verify resource POMDP interface
+        working-directory: gui
+        run: |
+          npm ci
+          npm run build
+          npm run preview > /tmp/imas-e2-resource-preview.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173 >/dev/null && break || sleep 1; done
+          node ../tests/browser/resourcePomdp.mjs
+      - name: Frozen 128-case pilot with paired resource ablation
+        run: |
+          node gui/scripts/e2-resource-pomdp-campaign.mjs resource-pilot.jsonl 0 128 pilot
+          python research/automatic-decisions/reference/resource_pomdp.py resource-pilot.jsonl
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2-28-resource-pomdp
+          path: |
+            resource-reference.jsonl
+            resource-pilot.jsonl
+          retention-days: 90
