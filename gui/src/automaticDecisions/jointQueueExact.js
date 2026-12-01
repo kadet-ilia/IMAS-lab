@@ -18,7 +18,7 @@ export function exactJointAllocation(c,raw){
   const key=JSON.stringify([t,B,R.map(j=>j.done?null:[j.p,j.q])]);if(states.has(key))return states.get(key);
   if(++visited>maxNodes)throw Error("Превышен бюджет точной совместной задачи");
   let terminal=0;const r=R.map((j,i)=>{
-   if(!j.done&&t>=jobs[i].deadline){terminal+=risk(c,j.p,2);return {...j,done:true};}return j;
+   if(!j.done&&t>=jobs[i].deadline){const a=allowed(j.p);terminal+=Math.min(risk(c,j.p,2),risk(c,j.p,a));return {...j,done:true};}return j;
   });
   const active=r.map((j,i)=>j.done?-1:i).filter(i=>i>=0);
   if(!active.length){const v={value:terminal,action:null};states.set(key,v);return v;}

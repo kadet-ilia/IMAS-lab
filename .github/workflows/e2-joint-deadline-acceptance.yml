@@ -1,0 +1,39 @@
+name: E2.29 final joint deadline acceptance
+on:
+  push:
+    branches: [IMAS_Lab_test]
+    paths: ['.github/workflows/e2-joint-deadline-acceptance.yml']
+  workflow_dispatch:
+jobs:
+  acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Final targeted joint deadline acceptance
+        run: |
+          node --test tests/js/automaticDecisions/jointDeadlineQueue.test.mjs tests/js/automaticDecisions/heterogeneousQueue.test.mjs
+      - name: Build and verify joint deadline interface
+        working-directory: gui
+        run: |
+          npm ci
+          npm run build
+          npm run preview > /tmp/imas-e2-joint-deadline.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173 >/dev/null && break || sleep 1; done
+          node ../tests/browser/jointDeadlineQueue.mjs
+      - name: Frozen 128-case pilot and independent accounting
+        run: |
+          node gui/scripts/e2-joint-deadline-campaign.mjs joint-deadline.jsonl 0 128
+          python research/automatic-decisions/reference/joint_deadline_queue.py joint-deadline.jsonl
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2-29-joint-deadline
+          path: joint-deadline.jsonl
+          retention-days: 90
