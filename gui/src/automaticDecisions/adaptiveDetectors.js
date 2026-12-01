@@ -1,6 +1,6 @@
 // E2.25. Common-stream, independently calibrated finite-horizon detector comparison.
 // Delayed full class-labelled audits only. No detector sees the true change time.
-import {validateExt,lawsExt,mixLaw,groupGeometry,point,select,loss,sampler,seedFor,draw} from "./extendedModel.js";
+import {validateExt,lawsExt,mixLaw,groupGeometry,point,select,loss,seedFor,draw} from "./extendedModel.js";
 import {random,extrem} from "./kernel.js";
 const seq=n=>Array.from({length:n},(_,i)=>i),sum=a=>a.reduce((s,v)=>s+v,0),clip=v=>Math.max(0,Math.min(1,v));
 const int=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b,real=(v,a,b)=>Number.isFinite(v)&&v>=a&&v<=b;
@@ -10,7 +10,7 @@ const cdf=a=>{let s=0;return a.map(v=>s+=v);};
 export function validateDetectorStudy(c){
  if(c.family!=="l1"||!int(c.steps,100,20000)||!int(c.window,20,2000)||!int(c.shortWindow,10,c.window)||!int(c.delay,0,2000)||!int(c.updateEvery,1,1000)||!int(c.adaptiveReps,1,30)||!real(c.alarmAlpha,.001,.5)||!int(c.detectorNullRuns,9,499)||!int(c.detectorRunCap,8,128)||!real(c.detectorHazard,.001,.5)||!real(c.detectorSlack,0,.25)||!int(c.adaptiveMinN,2,c.window)||!real(c.adaptiveTargetRadius,.05,2)||!real(c.adaptiveDriftTV,0,1)||!real(c.detectorPowerTarget,.1,.999)||!["step","gradual","variance","recurrent"].includes(c.detectorStress)||!real(c.detectorMinGain,0,1000)||!int(c.detectorGateN,20,2000))throw Error("Некорректные параметры сравнения детекторов");
  if(c.groups.length>8||c.groups.some(n=>n>20)||c.detectorStress==="variance"&&c.groups[0]<2)throw Error("Детекторы: до 8 групп по 20 агентов; дисперсионный сдвиг требует минимум 2 агента в первой группе");
- if((c.detectorNullRuns+2)*c.steps*c.groups.length*(c.detectorRunCap+c.window/c.shortWindow+c.shortWindow+Math.max(...c.groups)+1)*c.adaptiveReps>2e8)throw Error("Превышен бюджет сравнения; уменьшите горизонт, число нулевых прогонов, повторов или длину окна");
+ if(2*(c.detectorNullRuns+2)*(c.steps+2*c.window)*c.groups.length*(c.detectorRunCap+Math.ceil(Math.log2(c.window))+Math.max(...c.groups)+1)*c.adaptiveReps>2e8)throw Error("Превышен бюджет сравнения; уменьшите горизонт, число нулевых прогонов, повторов или длину окна");
  return c;
 }
 // Bayesian online change point detection: categorical conjugate predictive;
@@ -39,28 +39,31 @@ export function createDetectorBank(n,reference,c){
  const K=n+1,ref=seq(K).map(()=>0);for(const j of reference)ref[j]++;
  const N=reference.length,p=ref.map(v=>v/N),mu=sum(p.map((v,j)=>v*j/n)),W=c.window,w=c.shortWindow;
  let count=N,total=sum(reference.map(v=>v/n)),cu=0,cd=0,pu=0,pd=0;
- const queue=reference.slice(-W),bo=createBOCPD(K,c.detectorRunCap,c.detectorHazard,Math.min(3,c.detectorRunCap));
- for(const j of reference)bo.push(j);
+ const queue=new Int32Array(W),prefix=new Float64Array(W+1),recent=new Int32Array(K),bo=createBOCPD(K,c.detectorRunCap,c.detectorHazard,Math.min(3,c.detectorRunCap));
+ let seen=0,cumulative=0;
+ function addWindow(j){
+  if(seen>=w)recent[queue[(seen-w)%W]]--;
+  queue[seen%W]=j;recent[j]++;seen++;
+  cumulative+=j/n;prefix[seen%(W+1)]=cumulative;
+ }
+ const suffix=k=>cumulative-prefix[(seen-k)%(W+1)];
+ for(const j of reference){addWindow(j);bo.push(j);}
  return {push(j){
   if(!int(j,0,n))throw Error("Некорректный счётчик");
   const y=j/n;cu=Math.max(0,cu+y-mu-c.detectorSlack);cd=Math.max(0,cd+mu-y-c.detectorSlack);
   count++;total+=y;const avg=total/count;
   pu=Math.max(0,pu+y-avg-c.detectorSlack);pd=Math.max(0,pd+avg-y-c.detectorSlack);
-  queue.push(j);if(queue.length>W)queue.shift();
-  // ADWIN-type bounded adaptive-window scan: all dyadic suffix cuts,
-  // standardized difference of sample means; alarm shrinks via policy reset.
+  addWindow(j);const length=Math.min(seen,W);
+  // Bounded dyadic ADWIN-style scan; O(log W) using the prefix ring.
   let ad=0,mmd=0;
-  if(queue.length>=2*w){
-   const prefix=[0];for(const k of queue)prefix.push(prefix.at(-1)+k/n);
-   for(let size=w;size<=queue.length-w;size*=2){
-    const l=queue.length-size,r=size,a=prefix[l]/l,b=(prefix.at(-1)-prefix[l])/r;
-    ad=Math.max(ad,Math.abs(a-b)/Math.sqrt(1/l+1/r));
-   }
+  for(let size=w;size<=length-w;size*=2){
+   const l=length-size,r=size,a=(suffix(length)-suffix(size))/l,b=suffix(size)/r;
+   ad=Math.max(ad,Math.abs(a-b)/Math.sqrt(1/l+1/r));
   }
-  if(queue.length>=w){
-   const q=seq(K).map(()=>0);for(let i=queue.length-w;i<queue.length;i++)q[queue[i]]++;
+  if(length>=w){
    // Biased squared MMD, characteristic delta kernel on finite alphabet.
-   mmd=sum(q.map((v,i)=>(v/w-p[i])**2))/(1/N+1/w);
+   for(let i=0;i<K;i++)mmd+=(recent[i]/w-p[i])**2;
+   mmd/=1/N+1/w;
   }
   return [Math.max(cu,cd),Math.max(pu,pd),ad,bo.push(j),mmd];
  }};
@@ -74,8 +77,8 @@ export function makeBank(c,reference){return reference.map(row=>c.groups.map((n,
 function feed(bank,row){return bank[row.x].map((m,g)=>m.push(row.full[g]));}
 function maxScores(a,b){for(const scores of b)for(let k=0;k<a.length;k++)a[k]=Math.max(a[k],scores[k]);}
 function nullMaxima(c,q,reference,seed){
- const next=sampler(c,q,random(seed)),bank=makeBank(c,reference),maxima=DETECTORS.map(()=>0);
- for(let t=0;t<c.steps-Math.max(1,c.delay);t++)maxScores(maxima,feed(bank,next()));
+ const next=detectorStream(c,q,0,seed),bank=makeBank(c,reference),maxima=DETECTORS.map(()=>0);
+ for(let t=0;t<c.steps-Math.max(1,c.delay);t++)maxScores(maxima,feed(bank,next(t)));
  return maxima;
 }
 function referenceRows(c,q,seed){
@@ -111,7 +114,7 @@ export function detectorStream(c,q,shift,seed){
 // specified TV drift per request. No claim of coverage across an unbounded jump.
 export function effectiveCalibration(c,history,t){
  const B=c.groups.length,G=c.groups.map(groupGeometry),out={low:[[],[]],high:[[],[]],hat:[[],[]],radii:[[],[]],effectiveN:[[],[]],driftBias:[[],[]]},selected=[[],[]],feasible=true;
- const alpha=c.alpha/(Math.max(1,c.steps+c.window+1)*c.window*DETECTORS.length);
+ const alpha=c.alpha/(2*Math.max(1,c.steps+c.window+1)*c.window*DETECTORS.length);
  for(let x=0;x<2;x++)for(let g=0;g<B;g++){
   const h=history[x],n=c.groups[g],maxN=Math.min(c.window,h.length),counts=seq(n+1).map(()=>0);
   let ages=0,best=null,choice=null;
@@ -147,8 +150,9 @@ function add(z,c,a,x,withdrawn){z.loss+=loss(c,a,x);z.coverage+=+(a!==2);z.miss+
 export function detectorStudy(raw,unit){
  const c=validateDetectorStudy(validateExt({...raw,stress:"none",eta:0})),shift=unit.shift;
  if(!real(shift,0,1)||!int(unit.rep,0,100000))throw Error("Некорректная единица сравнения");
- const seed=seedFor(c.seed,250000+unit.rep*3),nullSeed=seedFor(c.seed,250001+unit.rep*3),testSeed=seedFor(c.seed,250002+unit.rep*3),q=lawsExt(c).nominal,reference=referenceRows(c,q,seed),fixed=fixedModel(c,reference),bank=makeBank(c,reference);
- const nullRuns=seq(c.detectorNullRuns).map(i=>nullMaxima(c,q,reference,seedFor(nullSeed,i))),thresholds=DETECTORS.map((name,k)=>({name,...calibratedThreshold(nullRuns.map(a=>a[k]),c.alarmAlpha)}));
+ // Disjoint index blocks: never derive the null seed recursively from a test/reference seed.
+ const domain=250000+unit.rep*512,seed=seedFor(c.seed,domain),testSeed=seedFor(c.seed,domain+1),nullSeeds=seq(c.detectorNullRuns).map(i=>seedFor(c.seed,domain+2+i)),nullSeed=nullSeeds[0],q=lawsExt(c).nominal,reference=referenceRows(c,q,seed),fixed=fixedModel(c,reference),bank=makeBank(c,reference);
+ const nullRuns=nullSeeds.map(s=>nullMaxima(c,q,reference,s)),thresholds=DETECTORS.map((name,k)=>({name,...calibratedThreshold(nullRuns.map(a=>a[k]),c.alarmAlpha)}));
  const next=detectorStream(c,q,shift,testSeed),start=Math.floor(c.steps*c.changeAt),pending=[],events=[],trace=[],states=DETECTORS.map(()=>({alarm:null,feature:null,history:[[],[]],model:null,gate:[],gateAt:null,fitAt:null,status:"nominal",updates:[],gateLower:null})),acc=seq(6).map(accumulator);
  const Lmax=Math.max(c.b,c.f,c.d,c.c),delay=Math.max(1,c.delay);
  let released=0,block=seq(6).map(accumulator),N=0,maxima=DETECTORS.map(()=>0);
@@ -164,7 +168,8 @@ export function detectorStudy(raw,unit){
      const a=select(c,...point(c,s.model,v.ix));s.gate.push(c.c-loss(c,a,v.x));
      if(s.gate.length===c.detectorGateN){
       // A single frozen holdout, lower bound on mean improvement over escalation.
-      s.gateLower=sum(s.gate)/s.gate.length-2*Lmax*Math.sqrt(Math.log(DETECTORS.length/c.alpha)/(2*s.gate.length));
+      // D=c-L belongs to [c-Lmax,c], with range Lmax. Gate budget alpha/2.
+      s.gateLower=sum(s.gate)/s.gate.length-Lmax*Math.sqrt(Math.log(2*DETECTORS.length/c.alpha)/(2*s.gate.length));
       s.gateAt=t;s.status=s.gateLower>=c.detectorMinGain?"admitted":"rejected";
      }
     }
@@ -189,7 +194,23 @@ export function detectorStudy(raw,unit){
   const s=i?states[i-1]:null,alarm=s?.alarm??null,detected=shift>0&&alarm!==null&&alarm>=start;
   return {policy,rep:unit.rep,shift,...Object.fromEntries(Object.entries(acc[i]).map(([k,v])=>[k,v/c.steps])),preAlarm:+(alarm!==null&&(shift===0||alarm<start)),firstAlarm:alarm,alarmDelay:detected?alarm-start:null,detected:+detected,fitAt:s?.fitAt??null,gateAt:s?.gateAt??null,recoveryAccepted:+(s?.status==="admitted"),phase:s?.status??"nominal",gateLower:s?.gateLower??null,threshold:i?thresholds[i-1].threshold:null,calibratedLevel:i?thresholds[i-1].level:null,updates:s?.updates.length??0};
  });
- return {unit,summary,trace,events,seed,nullSeed,testSeed,reference,nullRuns,thresholds,maxima,switchAt:start,released,detectors:states.map((s,k)=>({name:DETECTORS[k],alarm:s.alarm,feature:s.feature,phase:s.status,fitAt:s.fitAt,gateAt:s.gateAt,gate:s.gate,gateLower:s.gateLower,updates:s.updates})),warning:"Конечный сравнительный стенд: общий синтетический поток; пороги по независимым нулевым максимумам. ADWIN — ограниченный двоичный скан окна, BOCPD — категориальная модель с принудительным перезапуском на предельной длине. Гарантия ранга только для синтетического обменного нуля; уровень на каждый детектор отдельно. После сигнала новая калибровка по раскрытым аудитам, выбор минимального достаточного эффективного объёма, независимый фиксированный допуск. Условные границы дрейфа требуют внешнего TV-ограничения и независимости; при скачке или продолжающемся дрейфе полевой сертификат не заявляется. Повторный сдвиг после допуска не отслеживается этим сравнительным протоколом; для повторного отзыва используется E2.23."};
+ return {unit,summary,trace,events,seed,nullSeed,nullSeeds,testSeed,reference,nullRuns,thresholds,maxima,switchAt:start,released,detectors:states.map((s,k)=>({name:DETECTORS[k],alarm:s.alarm,feature:s.feature,phase:s.status,fitAt:s.fitAt,gateAt:s.gateAt,gate:s.gate,gateLower:s.gateLower,updates:s.updates})),warning:"Конечный сравнительный стенд: общий синтетический поток; пороги по независимым нулевым максимумам. ADWIN — ограниченный двоичный скан окна, BOCPD — категориальная модель с принудительным перезапуском на предельной длине. Гарантия ранга только для синтетического обменного нуля; уровень на каждый детектор отдельно. После сигнала новая калибровка по раскрытым аудитам, выбор минимального достаточного эффективного объёма, независимый фиксированный допуск. Условные границы дрейфа требуют внешнего TV-ограничения и независимости; при скачке или продолжающемся дрейфе полевой сертификат не заявляется. Повторный сдвиг после допуска не отслеживается этим сравнительным протоколом; для повторного отзыва используется E2.23."};
+}
+// Exact one-sided binomial bounds (inversion of binomial tails).
+// Here n <= 30 by the experiment design; recurrence is well conditioned.
+export function binomialOneSided(k,n,alpha){
+ if(!int(n,1,100)||!int(k,0,n)||!real(alpha,0,1)||alpha===0||alpha===1)throw Error("Некорректный биномиальный интервал");
+ function lower(j){
+  if(j===0)return 0;
+  function tail(p){
+   let coeff=1,z=0;
+   for(let i=0;i<=n;i++){if(i>=j)z+=coeff*p**i*(1-p)**(n-i);coeff*= (n-i)/(i+1);}
+   return z;
+  }
+  let l=0,u=1;for(let i=0;i<60;i++){const m=(l+u)/2;if(tail(m)<alpha)l=m;else u=m;}
+  return Math.max(0,l-1e-14);
+ }
+ return [lower(k),Math.min(1,1-lower(n-k))];
 }
 export function detectorSummary(c,records){
  const groups=new Map();
@@ -197,9 +218,9 @@ export function detectorSummary(c,records){
  const rows=[...groups.values()].map(a=>{
   const v=a[0],mean=k=>sum(a.map(r=>r[k]))/a.length,det=a.filter(r=>r.detected),isDetector=v.policy!=="Фиксированная M6";
   // Independent repetitions within each fixed configuration. Separate
-  // simultaneous one-sided bounds over 5 detectors, null and alternative.
-  const h=Math.sqrt(Math.log(10/c.alpha)/(2*a.length)),power=v.shift>0&&isDetector?mean("detected"):null,falseAlarm=isDetector?mean("preAlarm"):null;
-  return {policy:v.policy,shift:v.shift,reps:a.length,coverage:mean("coverage"),loss:mean("loss"),miss:mean("miss"),false:mean("false"),withdrawn:mean("withdrawn"),falseAlarm,falseAlarmUpper:falseAlarm===null?null:clip(falseAlarm+h),detectionRate:power,powerLower:power===null?null:clip(power-h),powerTarget:power===null?null:c.detectorPowerTarget,powerConfirmed:power===null?null:clip(power-h)>=c.detectorPowerTarget,alarmDelay:det.length?sum(det.map(r=>r.alarmDelay))/det.length:null,recoveryAccepted:mean("recoveryAccepted"),updates:mean("updates")};
+  // 15 one-sided claims: 5 null false alarms, 5 alternative early alarms, 5 powers.
+  const aBound=c.alpha/15,power=v.shift>0&&isDetector?mean("detected"):null,falseAlarm=isDetector?mean("preAlarm"):null,powerLower=power===null?null:binomialOneSided(sum(a.map(r=>r.detected)),a.length,aBound)[0],falseAlarmUpper=falseAlarm===null?null:binomialOneSided(sum(a.map(r=>r.preAlarm)),a.length,aBound)[1];
+  return {policy:v.policy,shift:v.shift,reps:a.length,coverage:mean("coverage"),loss:mean("loss"),miss:mean("miss"),false:mean("false"),withdrawn:mean("withdrawn"),falseAlarm,falseAlarmUpper,detectionRate:power,powerLower,powerTarget:power===null?null:c.detectorPowerTarget,powerConfirmed:power===null?null:powerLower>=c.detectorPowerTarget,alarmDelay:det.length?sum(det.map(r=>r.alarmDelay))/det.length:null,recoveryAccepted:mean("recoveryAccepted"),updates:mean("updates")};
  });
  return {rows,aux:(records.find(r=>r.unit.shift>0)||records[0]).trace};
 }
