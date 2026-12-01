@@ -6,13 +6,14 @@ import {fork,spawnSync} from "node:child_process";
 import {createHash} from "node:crypto";
 import {fileURLToPath,pathToFileURL} from "node:url";
 import {performance} from "node:perf_hooks";
+import {numpyPath} from "./e2-numpy-bridge.mjs";
 import {validateStudy,studyPlan,STUDY_VERSION} from "../src/automaticDecisions/extendedStudies.js";
 const here=path.dirname(fileURLToPath(import.meta.url)),kernel=path.resolve(here,"../src/automaticDecisions");
 const json=JSON.stringify,hash=s=>createHash("sha256").update(s).digest("hex"),int=(x,a,b)=>Number.isSafeInteger(x)&&x>=a&&x<=b,read=p=>JSON.parse(fs.readFileSync(p,"utf8"));
 export function sourceDigest(){
  const h=createHash("sha256");
  for(const n of fs.readdirSync(kernel).filter(n=>/\.(js|mjs)$/.test(n)).sort())h.update(n+"\0").update(fs.readFileSync(path.join(kernel,n))).update("\0");
- for(const n of ["e2-local.mjs","e2-local-worker.mjs"])h.update(n+"\0").update(fs.readFileSync(path.join(here,n))).update("\0");
+ for(const n of ["e2-local.mjs","e2-local-worker.mjs","e2-numpy-bridge.mjs","e2-numpy-kernel.py","e2-local-requirements.txt"])h.update(n+"\0").update(fs.readFileSync(path.join(here,n))).update("\0");
  return h.digest("hex");
 }
 function atomic(file,s){
@@ -48,14 +49,14 @@ function streamFile(file,write){
  fs.renameSync(tmp,file);
 }
 function report(p,m,done){
- let bytes=0,cpu=0,wall=0,maxPeak=0;const peaks=new Map();
+ let bytes=0,cpu=0,wall=0,maxPeak=0,pyCpu=0,pyPeak=0;const peaks=new Map(),pythonPeaks=new Map(),engines={};
  streamFile(p.profile,write=>{
-  for(const i of done){const v=readRecord(p,i,m),r=v.profile;bytes+=r.bytes;cpu+=r.cpuMs;wall+=r.wallMs;maxPeak=Math.max(maxPeak,r.peakRssBytes);const key=r.session+":"+r.pid;peaks.set(key,Math.max(peaks.get(key)||0,r.peakRssBytes));write(json({index:i,...r})+"\n");}
+  for(const i of done){const v=readRecord(p,i,m),r=v.profile;bytes+=r.bytes;cpu+=r.cpuMs;wall+=r.wallMs;maxPeak=Math.max(maxPeak,r.peakRssBytes);const key=r.session+":"+r.pid;peaks.set(key,Math.max(peaks.get(key)||0,r.peakRssBytes));pyCpu+=r.pythonCpuMs??0;pyPeak=Math.max(pyPeak,r.pythonPeakRssBytes??0);if(r.pythonPid){const k=r.session+":"+r.pythonPid;pythonPeaks.set(k,Math.max(pythonPeaks.get(k)||0,r.pythonPeakRssBytes));}engines[r.engineUsed]=(engines[r.engineUsed]??0)+1;write(json({index:i,...r})+"\n");}
  });
  streamFile(p.summary,write=>{
   for(const i of done){const {record:r}=readRecord(p,i,m);for(const v of r.summary)write(json({...v,...r.unit.values,case:r.unit.case,rep:r.unit.rep,seed:r.unit.seed,index:i})+"\n");}
  });
- return {payloadBytes:bytes,workerCpuMs:cpu,sumTaskWallMs:wall,maxWorkerPeakRssBytes:maxPeak,processPeaks:[...peaks].map(([process,peakRssBytes])=>({process,peakRssBytes}))};
+ return {payloadBytes:bytes,workerCpuMs:cpu,sumTaskWallMs:wall,maxWorkerPeakRssBytes:maxPeak,pythonCpuMs:pyCpu,maxPythonPeakRssBytes:pyPeak,engineCounts:engines,pythonProcessPeaks:[...pythonPeaks].map(([process,peakRssBytes])=>({process,peakRssBytes})),processPeaks:[...peaks].map(([process,peakRssBytes])=>({process,peakRssBytes}))};
 }
 export function localStatus(dir){
  const {p,m}=manifest(dir),done=scan(p,m);
@@ -65,7 +66,7 @@ export function exportArchive(dir,output){
  const {p,m}=manifest(dir),done=scan(p,m),n=prefixLength(done);
  if(n!==done.length)throw Error("Noncontiguous results: resume to fill gaps before browser archive export");
  if(m.meta.version!==STUDY_VERSION||m.meta.source!==sourceDigest())throw Error("Archive export requires the original kernel version");
- const man={schema:"imas-e2-batch-archive-v1",version:m.meta.version,config:m.meta.config,draft:m.meta.draft,plan:m.meta.plan,complete:n===m.meta.plan.length,created:new Date().toISOString(),environment:{runtime:"node-local",node:m.meta.node,platform:m.meta.platform,arch:m.meta.arch,source:m.meta.source,identity:m.identity}};
+ const man={schema:"imas-e2-batch-archive-v1",version:m.meta.version,config:m.meta.config,draft:m.meta.draft,plan:m.meta.plan,complete:n===m.meta.plan.length,created:new Date().toISOString(),environment:{runtime:"node-local",node:m.meta.node,platform:m.meta.platform,arch:m.meta.arch,source:m.meta.source,identity:m.identity,engine:m.meta.engine,pythonVersion:m.meta.pythonVersion}};
  const manifestHash=hash(json(man));
  streamFile(output,write=>{
   write('{"manifest":'+json(man)+',"manifestHash":'+json(manifestHash)+',"items":[');
@@ -78,13 +79,17 @@ function browserDraft(c){
  return {...c,groupsText:c.groups.join(", "),u0Text:c.u[0].join(", "),u1Text:c.u[1].join(", "),rhoText:c.rho.join(", "),classText:"",operatorText:json(c.operatorSpec),agentText:json(c.pomdpAgents),designText:json(c.designSpec),batchAxisText:c.batchAxes?json(c.batchAxes):"",batchOptionsText:json(c.batchOptions??{})};
 }
 export function makeLocalConfig(raw){
- const c=validateStudy("batch",raw?.config??raw),plan=studyPlan("batch",c);
+ const c=validateStudy("batch",{...(raw?.config??raw),classSpec:null}),plan=studyPlan("batch",c);
  return {config:c,plan,draft:browserDraft(c)};
 }
 export async function runLocal(raw,dir,options={}){
- const workers=options.workers??Math.min(4,os.availableParallelism()),heapMB=options.heapMB??512,maxUnits=options.maxUnits??Infinity,timeoutMs=options.timeoutMs??600000,maxRecordBytes=options.maxRecordBytes??64*1024*1024;
+ const workers=options.workers??Math.min(4,os.availableParallelism()),heapMB=options.heapMB??512,maxUnits=options.maxUnits??Infinity,timeoutMs=options.timeoutMs??600000,maxRecordBytes=options.maxRecordBytes??64*1024*1024,engine=options.engine??"node",python=options.python??(process.platform==="win32"?"python":"python3");
  if(!int(workers,1,32)||!int(heapMB,128,8192)||maxUnits!==Infinity&&!int(maxUnits,0,2000)||!int(timeoutMs,100,86400000)||!int(maxRecordBytes,1024,256*1024*1024))throw Error("Invalid worker/resource settings");
- const {config,plan,draft}=makeLocalConfig(raw),p=paths(dir);fs.mkdirSync(p.records,{recursive:true});
+ const {config,plan,draft}=makeLocalConfig(raw),p=paths(dir);
+ if(!["node","numpy"].includes(engine)||typeof python!=="string"||!python)throw Error("Invalid engine");
+ if(engine==="numpy"&&config.batchTarget!=="exact")throw Error("NumPy backend currently supports the exact nominal batch only");
+ let pythonVersion=null;if(engine==="numpy"){const v=spawnSync(python,[numpyPath,"--version"],{encoding:"utf8",timeout:30000});if(v.status!==0)throw Error("Python/NumPy backend unavailable: "+(v.stderr??v.error?.message??""));pythonVersion=JSON.parse(v.stdout);}
+ fs.mkdirSync(p.records,{recursive:true});
  const fd=fs.openSync(p.lock,"wx"),start=performance.now(),session=new Date().toISOString()+":"+process.pid;
  const children=new Set();let stopping=false,failure=null,executed=0;
  const stop=()=>{stopping=true;for(const child of children)child.kill();};
@@ -92,13 +97,13 @@ export async function runLocal(raw,dir,options={}){
  process.once("SIGINT",onSignal);process.once("SIGTERM",onSignal);
  try{
   fs.writeFileSync(fd,json({pid:process.pid,host:os.hostname(),session}));fs.fsyncSync(fd);
-  const meta={schema:"imas-e2-local-v2",version:STUDY_VERSION,source:sourceDigest(),node:process.version,platform:process.platform,arch:process.arch,config,plan,draft};
+  const meta={schema:"imas-e2-local-v2",version:STUDY_VERSION,source:sourceDigest(),node:process.version,platform:process.platform,arch:process.arch,engine,pythonVersion,config,plan,draft};
   const identity=hash(json(meta)),commit=spawnSync("git",["rev-parse","HEAD"],{cwd:kernel,encoding:"utf8"}),m={identity,meta,commit:commit.status===0?commit.stdout.trim():null};
   if(fs.existsSync(p.manifest)){const old=read(p.manifest);if(old.identity!==identity||hash(json(old.meta))!==identity)throw Error("Plan, kernel or environment changed; use a new directory");}
   else{if(fs.readdirSync(p.records).length)throw Error("Existing results without manifest");atomic(p.manifest,json(m));}
   const done=scan(p,m),s=new Set(done),pending=plan.map((_,i)=>i).filter(i=>!s.has(i)).slice(0,maxUnits);
   let cursor=0;
-  const saveStatus=()=>atomic(p.status,json({identity,total:plan.length,completed:s.size,prefix:prefixLength([...s]),executed,complete:s.size===plan.length,workers,heapMB,session,state:failure?"interrupted":"running"}));
+  const saveStatus=()=>atomic(p.status,json({identity,total:plan.length,completed:s.size,prefix:prefixLength([...s]),executed,complete:s.size===plan.length,workers,heapMB,engine,session,state:failure?"interrupted":"running"}));
   saveStatus();
   async function runner(){
    if(cursor>=pending.length||stopping)return;
@@ -112,7 +117,7 @@ export async function runLocal(raw,dir,options={}){
       const exit=(code,signal)=>{clean();reject(Error("Worker exited at unit "+i+": "+code+"/"+signal));};
       const err=e=>{clean();reject(e);};
       child.once("message",msg);child.once("exit",exit);child.once("error",err);
-      child.send({id:i,config,unit:plan[i],maxRecordBytes},e=>{if(e){clean();reject(e);}});
+      child.send({id:i,config,unit:plan[i],maxRecordBytes,engine,python},e=>{if(e){clean();reject(e);}});
      });
      if(stopping)break;
      const record=JSON.parse(v.payload),profile={...v.profile,session};
@@ -125,7 +130,7 @@ export async function runLocal(raw,dir,options={}){
   }
   await Promise.all(Array.from({length:Math.min(workers,pending.length)},()=>runner()));
   const sorted=[...s].sort((a,b)=>a-b),stats=report(p,m,sorted);
-  const result={identity,total:plan.length,completed:s.size,prefix:prefixLength(sorted),executed,complete:s.size===plan.length,workers,heapMB,session,wallMs:performance.now()-start,parentPeakRssBytes:process.resourceUsage().maxRSS*1024,...stats,state:failure?"interrupted":s.size===plan.length?"complete":"partial",error:failure?.message??null};
+  const result={identity,total:plan.length,completed:s.size,prefix:prefixLength(sorted),executed,complete:s.size===plan.length,workers,heapMB,engine,session,wallMs:performance.now()-start,parentPeakRssBytes:process.resourceUsage().maxRSS*1024,...stats,state:failure?"interrupted":s.size===plan.length?"complete":"partial",error:failure?.message??null};
   atomic(p.status,json(result));if(failure)throw failure;return result;
  }finally{stop();process.removeListener("SIGINT",onSignal);process.removeListener("SIGTERM",onSignal);fs.closeSync(fd);fs.unlinkSync(p.lock);}
 }
@@ -133,9 +138,9 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1]
  try{
   const [cmd,a,b,...rest]=process.argv.slice(2);
   if(cmd==="run"){
-   if(!a||!b||rest.length%2)throw Error("Usage: e2-local.mjs run config.json result-dir [--workers N --heap-mb N --limit N --timeout-ms N --max-record-bytes N]");
-   const keys={"--workers":"workers","--heap-mb":"heapMB","--limit":"maxUnits","--timeout-ms":"timeoutMs","--max-record-bytes":"maxRecordBytes"},opts={};
-   for(let i=0;i<rest.length;i+=2){if(!Object.hasOwn(keys,rest[i]))throw Error("Unknown option "+rest[i]);opts[keys[rest[i]]]=Number(rest[i+1]);}
+   if(!a||!b||rest.length%2)throw Error("Usage: e2-local.mjs run config.json result-dir [--workers N --heap-mb N --limit N --timeout-ms N --max-record-bytes N --engine node|numpy --python PATH]");
+   const keys={"--workers":"workers","--heap-mb":"heapMB","--limit":"maxUnits","--timeout-ms":"timeoutMs","--max-record-bytes":"maxRecordBytes","--engine":"engine","--python":"python"},opts={};
+   for(let i=0;i<rest.length;i+=2){if(!Object.hasOwn(keys,rest[i]))throw Error("Unknown option "+rest[i]);opts[keys[rest[i]]]=["--engine","--python"].includes(rest[i])?rest[i+1]:Number(rest[i+1]);}
    console.log(json(await runLocal(read(a),b,opts)));
   }else if(cmd==="status"&&a&&!b)console.log(json(localStatus(a)));
   else if(cmd==="archive"&&a&&b)console.log(json(exportArchive(a,b)));
