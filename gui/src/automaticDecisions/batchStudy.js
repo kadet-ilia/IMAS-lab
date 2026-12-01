@@ -7,6 +7,7 @@ import {optimalStopping,validateStopping} from "./optimalStopping.js";
 import {closedQueue,validateClosedQueue} from "./closedLoopQueue.js";
 import {rareStudy,validateRare} from "./rareEvents.js";
 import {splittingStudy,validateSplitting} from "./splittingMC.js";
+import {equalWorkStudy,validateEqualWork} from "./equalWorkMC.js";
 import {dependenceStudy,validateDependence} from "./dependenceRobust.js";
 import {monitorStudy,validateMonitor} from "./adequacyMonitor.js";
 import {dynamicPomdp,validateDynamicPomdp} from "./dynamicPomdp.js";
@@ -19,7 +20,7 @@ import {validateStudy,studyPlan,evaluateUnit,summarizeStudy} from "./extendedStu
 import {parseDataImport,evaluateImportedDataset} from "./externalValidation.js";
 const seq=n=>Array.from({length:n},(_,i)=>i),sum=a=>a.reduce((s,v)=>s+v,0),int=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b,real=(v,a,b)=>Number.isFinite(v)&&v>=a&&v<=b;
 const bounds={prior:[.01,.8],c:[0,3],m:[100,100000],rhoScale:[0,1],drop:[0,.9]};
-export const BATCH_TARGETS={exact:"Точная M6",mc:"Расширенный Монте-Карло M6/M7",cross:"Межгрупповая зависимость",optimal:"Активный запрос DP",queue:"Замкнутая СМО",rare:"Редкие ошибки",splitting:"Многоуровневое расщепление",dependence:"Робастная зависимость",monitor:"Контроль и восстановление",structure:"Структурная оптимизация",regroup:"Динамическая перегруппировка",weighted:"Взвешенная калибровка",pomdp:"Динамическая POMDP",operators:"Неоднородная СМО",acquisitionQueue:"Совместная POMDP и СМО",pac:"Альтернативные политики риска",study:"Любой режим E2 (вложенный план)"};
+export const BATCH_TARGETS={exact:"Точная M6",mc:"Расширенный Монте-Карло M6/M7",cross:"Межгрупповая зависимость",optimal:"Активный запрос DP",queue:"Замкнутая СМО",rare:"Редкие ошибки",splitting:"Многоуровневое расщепление",equalWork:"Редкие события при равном бюджете",dependence:"Робастная зависимость",monitor:"Контроль и восстановление",structure:"Структурная оптимизация",regroup:"Динамическая перегруппировка",weighted:"Взвешенная калибровка",pomdp:"Динамическая POMDP",operators:"Неоднородная СМО",acquisitionQueue:"Совместная POMDP и СМО",pac:"Альтернативные политики риска",study:"Любой режим E2 (вложенный план)"};
 const reservedFactor=k=>["seed","reps","batchTarget","batchDesign","batchAxes","batchOptions","batchWorkers","batchN","mode","__proto__","constructor","prototype"].includes(k);
 function axis(c,v){
  const k=v?.factor,known=Object.hasOwn(bounds,k),inner=c.batchOptions?.config;
@@ -81,6 +82,7 @@ export function batchDesign(c){
 }
 const extraOptions={
  rare:["mcN","mcAlpha","mcProposal","rareTilt","rareOptimize","rarePilot","rareDefensive","mcExact"],
+ equalWork:["mcN","mcAlpha","mcProposal","rareDefensive","workParticles","workPilotBlocks","workTarget","mcExact"],
  splitting:["mcN","mcAlpha","mcProposal","splitFactor","splitLevels","splitThreshold","mcExact"],
  dependence:["depBound","depN","depCalibration","depLPTolerance","depGraphTopology","depGraphStress","depGraphResidual","depGlobalNodes"],
  monitor:["steps","window","delay","updateEvery","changeAt","shortWindow","monitorStress","monitorRef","monitorMin","alarmAlpha","monitorDependence","monitorOrder","monitorAuditMode","monitorAuditBase","monitorAuditPriority","monitorAuditCost","monitorRecovery","monitorRecoveryGuard","recoveryTrain","recoveryValidation"],
@@ -138,6 +140,7 @@ function validateExtra(c,total,axes){
  if(["structure","regroup","weighted"].includes(k)&&axes.some(a=>a.factor==="m"))throw Error("M не используется выбранной моделью");
  if(["monitor","regroup","weighted"].includes(k)&&(!int(d.steps,100,20000)||!int(d.delay,0,2000)||!real(d.changeAt,.1,.9)))throw Error("Параметры динамического потока");
  if(["monitor","weighted"].includes(k)&&(!int(d.window,20,2000)||!int(d.updateEvery,1,1000)))throw Error("Параметры калибровочных окон");
+ if(k==="equalWork"){validateEqualWork(d);if(4*d.mcN*d.groups.length*total>2e7)throw Error("Бюджет пакетного сравнения по работе");}
  if(k==="splitting"){validateSplitting(d);if(d.mcN*d.splitFactor**Math.min(d.splitLevels,d.groups.length-1)*total>3000000)throw Error("Бюджет пакетного расщепления");}
  if(k==="rare"){validateRare(d);if(d.mcN*total>3000000)throw Error("Бюджет редких событий");}
  if(k==="dependence"){validateDependence(d);if(Math.min(spaceSize(d),d.depN)*total>3000000)throw Error("Бюджет зависимости");}
@@ -187,7 +190,7 @@ export function batchEvaluate(raw,unit){
   const r=closedQueue(c,{kind:"closedQueue",rep:0});summary=r.summary.map(compact);primary={counts:r.calibrationCounts,outcomes:r.outcomes.map(v=>v.counts),calSeed:r.calSeed,arrivalSeed:r.arrivalSeed,observationSeed:r.observationSeed,serviceSeed:r.serviceSeed};
  }else if(Object.hasOwn(extraOptions,c.batchTarget)){
   const d=configured(c),k=c.batchTarget,u={rep:0,shift:k==="regroup"?+(c.batchStress>0):c.batchStress,x:c.batchStress};
-  const r=k==="splitting"?splittingStudy(d,0):k==="rare"?rareStudy(d,0):k==="dependence"?dependenceStudy(d,{...u,kind:"dependenceRobust"}):k==="monitor"?monitorStudy(d,{...u,kind:"monitor"}):k==="structure"?structureStudy(d,{...u,kind:"structure"}):k==="regroup"?dynamicStructure(d,{...u,kind:"regroup"}):k==="weighted"?adaptiveNext(d,{...u,kind:"weighted"}):k==="pomdp"?dynamicPomdp(d):k==="acquisitionQueue"?heterogeneousQueue({...d,queueExperiment:"acquisitionQueue"},{...u,kind:"heterogeneousQueue"}):k==="operators"?heterogeneousQueue(d,{...u,kind:"heterogeneousQueue"}):alternatives({...d,experiment:"riskBounds"},0);
+  const r=k==="equalWork"?equalWorkStudy(d,0):k==="splitting"?splittingStudy(d,0):k==="rare"?rareStudy(d,0):k==="dependence"?dependenceStudy(d,{...u,kind:"dependenceRobust"}):k==="monitor"?monitorStudy(d,{...u,kind:"monitor"}):k==="structure"?structureStudy(d,{...u,kind:"structure"}):k==="regroup"?dynamicStructure(d,{...u,kind:"regroup"}):k==="weighted"?adaptiveNext(d,{...u,kind:"weighted"}):k==="pomdp"?dynamicPomdp(d):k==="acquisitionQueue"?heterogeneousQueue({...d,queueExperiment:"acquisitionQueue"},{...u,kind:"heterogeneousQueue"}):k==="operators"?heterogeneousQueue(d,{...u,kind:"heterogeneousQueue"}):alternatives({...d,experiment:"riskBounds"},0);
   summary=r.summary;primary=r; // preserve the full kernel evidence, not just averages
  }else throw Error("Неизвестная модель пакета");
  // Distinguish invalid nominal bounds from valid ones. No pooling across
