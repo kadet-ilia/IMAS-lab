@@ -1,8 +1,5 @@
 name: E2.25 final detector acceptance
 on:
-  push:
-    branches: [IMAS_Lab_test]
-    paths: ['.github/workflows/e2-detector-acceptance.yml']
   workflow_dispatch:
 jobs:
   acceptance:
@@ -17,7 +14,6 @@ jobs:
         with:
           python-version: '3.12'
       - name: Final targeted detector acceptance
-        if: github.event_name == 'workflow_dispatch'
         run: |
           node --test tests/js/automaticDecisions/adaptiveDetectors.test.mjs tests/js/automaticDecisions/adequacyMonitor.test.mjs tests/js/automaticDecisions/recoveryCalibration.test.mjs
           python -m pip install scipy
