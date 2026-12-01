@@ -262,7 +262,8 @@ export function dynamicStructure(raw,unit){
     if(economic){searchCharge=c.structEconomySearchCost;searchCost+=searchCharge;}
     const S=chooseStructure(c,...parts,original,active.p),current=S.rows[S.active],Lmax=Math.max(c.b,c.f,c.d,c.c),penalty=v=>c.structRiskWeight*c.structReconf*v.dist/(c.structPeriod*Lmax);
     const projectH=Math.min(c.structPaybackHorizon??c.structPeriod,c.steps-t,economic?c.structEconomyStableHorizon:c.steps);
-    const economicScore=v=>v.loss+c.structEconomyGroupCost*v.groups+(v.id===current.id?0:(c.structReconf*v.dist+c.structEconomyFixedCost+searchCharge)/annuity(projectH,c.structEconomyDiscount).value);
+    const discountSum=economic?annuity(projectH,c.structEconomyDiscount).value:1;
+    const economicScore=v=>v.loss+c.structEconomyGroupCost*v.groups+(v.id===current.id?0:(c.structReconf*v.dist+c.structEconomyFixedCost+searchCharge)/discountSum);
     const best=economic?S.rows.reduce((a,b)=>economicScore(b)<economicScore(a)-1e-12?b:a,current):S.rows.reduce((a,b)=>b.objective+penalty(b)<a.objective+penalty(a)-1e-12?b:a);
     const candidate=best.id!==current.id&&t-lastChange>=c.structDwell&&(economic?economicScore(current)-economicScore(best)>c.structHysteresis*Lmax:current.objective-best.objective-penalty(best)>c.structHysteresis);
     // Last block was never used by discovery, fitting or candidate selection.
