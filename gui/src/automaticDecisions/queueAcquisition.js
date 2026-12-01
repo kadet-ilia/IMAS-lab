@@ -12,7 +12,7 @@ export function validateQueueAcquisition(c){
  if(c.queueJointMode)validateJointQueue(c);
  const expected=c.arrival*c.queueHorizon*(1+(c.peakEnd-c.peakStart)*(c.peakMultiplier-1)),A=c.pomdpAgents.length,H=c.queueAcqHorizon;
  const tree=Array.from({length:H+1},(_,i)=>(3*A+(c.queueJointMode?1:0))**i).reduce((a,b)=>a+b,0);
- if(expected*c.queueReps*2*(H+1)*tree>3e7)throw Error("Ожидаемый объём POMDP превышает 30 млн узлов: уменьшите поток, горизонт, источники или повторности");
+ if(expected*c.queueReps*(c.queueJointMode?3:2)*(H+1)*tree>3e7)throw Error("Ожидаемый объём POMDP превышает 30 млн узлов: уменьшите поток, горизонт, источники или повторности");
  return c;
 }
 export function acquisitionUpdate(c,I,a,y){
