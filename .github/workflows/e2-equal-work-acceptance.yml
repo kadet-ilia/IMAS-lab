@@ -1,0 +1,39 @@
+name: E2.30 final equal work acceptance
+on:
+  push:
+    branches: [IMAS_Lab_test]
+    paths: ['.github/workflows/e2-equal-work-acceptance.yml']
+  workflow_dispatch:
+jobs:
+  acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Final targeted equal work acceptance
+        run: |
+          node --test tests/js/automaticDecisions/equalWorkMC.test.mjs tests/js/automaticDecisions/rareEvents.test.mjs tests/js/automaticDecisions/advancedMC.test.mjs
+      - name: Build and verify equal work interface
+        working-directory: gui
+        run: |
+          npm ci
+          npm run build
+          npm run preview > /tmp/imas-e2-equal-work.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173 >/dev/null && break || sleep 1; done
+          node ../tests/browser/equalWorkMC.mjs
+      - name: Frozen 128-case pilot and independent accounting
+        run: |
+          node gui/scripts/e2-equal-work-campaign.mjs equal-work.jsonl 0 128
+          python research/automatic-decisions/reference/equal_work_mc.py equal-work.jsonl
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2-30-equal-work
+          path: equal-work.jsonl
+          retention-days: 90
