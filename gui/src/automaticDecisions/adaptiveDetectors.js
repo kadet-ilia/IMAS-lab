@@ -113,7 +113,7 @@ export function detectorStream(c,q,shift,seed){
 // Uniform-in-endpoint and window-length L1 bound, plus explicit externally
 // specified TV drift per request. No claim of coverage across an unbounded jump.
 export function effectiveCalibration(c,history,t){
- const B=c.groups.length,G=c.groups.map(groupGeometry),out={low:[[],[]],high:[[],[]],hat:[[],[]],radii:[[],[]],effectiveN:[[],[]],driftBias:[[],[]]},selected=[[],[]],feasible=true;
+ const B=c.groups.length,G=c.groups.map(groupGeometry),out={low:[[],[]],high:[[],[]],hat:[[],[]],radii:[[],[]],effectiveN:[[],[]],driftBias:[[],[]]},selected=[[],[]];let feasible=true;
  const alpha=c.alpha/(2*Math.max(1,c.steps+c.window+1)*c.window*DETECTORS.length);
  for(let x=0;x<2;x++)for(let g=0;g<B;g++){
   const h=history[x],n=c.groups[g],maxN=Math.min(c.window,h.length),counts=seq(n+1).map(()=>0);
@@ -152,6 +152,7 @@ export function detectorStudy(raw,unit){
  if(!real(shift,0,1)||!int(unit.rep,0,100000))throw Error("Некорректная единица сравнения");
  // Disjoint index blocks: never derive the null seed recursively from a test/reference seed.
  const domain=250000+unit.rep*512,seed=seedFor(c.seed,domain),testSeed=seedFor(c.seed,domain+1),nullSeeds=seq(c.detectorNullRuns).map(i=>seedFor(c.seed,domain+2+i)),nullSeed=nullSeeds[0],q=lawsExt(c).nominal,reference=referenceRows(c,q,seed),fixed=fixedModel(c,reference),bank=makeBank(c,reference);
+ if(new Set([seed,testSeed,...nullSeeds]).size!==nullSeeds.length+2)throw Error("Коллизия зерна; измените исходное зерно");
  const nullRuns=nullSeeds.map(s=>nullMaxima(c,q,reference,s)),thresholds=DETECTORS.map((name,k)=>({name,...calibratedThreshold(nullRuns.map(a=>a[k]),c.alarmAlpha)}));
  const next=detectorStream(c,q,shift,testSeed),start=Math.floor(c.steps*c.changeAt),pending=[],events=[],trace=[],states=DETECTORS.map(()=>({alarm:null,feature:null,history:[[],[]],model:null,gate:[],gateAt:null,fitAt:null,status:"nominal",updates:[],gateLower:null})),acc=seq(6).map(accumulator);
  const Lmax=Math.max(c.b,c.f,c.d,c.c),delay=Math.max(1,c.delay);
