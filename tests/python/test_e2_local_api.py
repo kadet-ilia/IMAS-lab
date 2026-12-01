@@ -1,5 +1,6 @@
 """Final E2.33 acceptance for local Python API and portable checkpoints."""
 import json
+import importlib.util
 from pathlib import Path
 import sys
 import tempfile
@@ -16,8 +17,10 @@ class LocalApi(unittest.TestCase):
     def test_roundtrip(self):
         with tempfile.TemporaryDirectory() as temp:
             d=Path(temp);conf=d/"config.json";conf.write_text(json.dumps(C))
-            study=LocalStudy(d/"source");r=study.run(conf,workers=2,max_units=2,monitor=True)
-            self.assertEqual(r["completed"],2);self.assertGreater(r["sampledTreePeakRssBytes"],0)
+            study=LocalStudy(d/"source");monitor=importlib.util.find_spec("psutil") is not None
+            r=study.run(conf,workers=2,max_units=2,monitor=monitor)
+            self.assertEqual(r["completed"],2)
+            if monitor:self.assertGreater(r["sampledTreePeakRssBytes"],0)
             z=d/"backup.zip";study.pack(z);target=d/"restored"
             self.assertEqual(LocalStudy.restore(z,target)["completed"],2)
             v=LocalStudy(target);self.assertEqual(list(study.records()),list(v.records()))

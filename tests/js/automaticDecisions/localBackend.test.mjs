@@ -49,7 +49,7 @@ test("Single writer, task failure without false completion, unsupported engine r
   await assert.rejects(runLocal({...c,batchTarget:"mc"},path.join(dir,"unsupported"),{engine:"numpy"}),/only/);
  }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });
-test("NumPy enumerates the same decisions and certificate, including zero support and fallback",async()=>{
+test("NumPy enumerates the same decisions and certificate, including zero support and fallback",{skip:!process.env.E2_PYTHON&&"Set E2_PYTHON to an interpreter with e2-local-requirements.txt"},async()=>{
  const dir=work();
  try{
   for(const [i,z] of [{...c,groups:[3,3,3],u:[[.12,.2,.3],[.88,.8,.7]],rho:[.1,.25,.5]},{...c,drop:1,c:0,u:[[0,0],[1,1]]},{...c,family:"box"}].entries()){
