@@ -42,9 +42,10 @@ export function economicPayback(c,values,times,t,horizon,charge,operatingGain,pr
  const lower=Math.max(R.actualLo,mean-radius-bias),upper=Math.min(R.actualHi,mean+radius+bias);
  // Nonempty safeguard: inconsistent numerical bounds cannot authorize.
  const valid=lower<=upper+1e-12,lowerNPV=valid?A.value*(lower+operatingGain)-charge:null,upperNPV=valid?A.value*(upper+operatingGain)-charge:null;
- return {N,mean,variance,radius,hoeffding,bernstein:delta===0?bernstein:null,lower,upper,range:[R.lo,R.hi],bias,meanAge:age,horizon,annuity:A.value,operatingGain,charge,required:charge/A.value-operatingGain,lowerNPV,upperNPV,looks,accepted:valid&&lowerNPV>c.structEconomyMinNPV,rejected:valid&&upperNPV<=c.structEconomyMinNPV,valid,method:delta===0?"centered_ht_bernstein_hoeffding":"centered_ht_drift_hoeffding"};
+ const riskCap=c.structEconomyRiskIncrease,riskSafe=valid&&lower>=-riskCap,riskRejected=valid&&upper< -riskCap;
+ return {riskCap,riskSafe,riskRejected,N,mean,variance,radius,hoeffding,bernstein:delta===0?bernstein:null,lower,upper,range:[R.lo,R.hi],bias,meanAge:age,horizon,annuity:A.value,operatingGain,charge,required:charge/A.value-operatingGain,lowerNPV,upperNPV,looks,accepted:riskSafe&&lowerNPV>c.structEconomyMinNPV,rejected:valid&&(upperNPV<=c.structEconomyMinNPV||riskRejected),valid,method:delta===0?"centered_ht_bernstein_hoeffding":"centered_ht_drift_hoeffding"};
 }
 export function validateEconomics(c){
- if(!real(c.structEconomyDiscount,.9,1)||!real(c.structEconomyGroupCost,0,1000)||!real(c.structEconomySearchCost,0,1000)||!real(c.structEconomyFixedCost,0,1000)||!real(c.structEconomyMinNPV,0,1e6)||!real(c.structEconomyDrift,0,1)||!Number.isSafeInteger(c.structEconomyStableHorizon)||c.structEconomyStableHorizon<1||c.structEconomyStableHorizon>20000)throw Error("Некорректные экономические параметры");
+ if(!real(c.structEconomyDiscount,.9,1)||!real(c.structEconomyGroupCost,0,1000)||!real(c.structEconomySearchCost,0,1000)||!real(c.structEconomyFixedCost,0,1000)||!real(c.structEconomyMinNPV,0,1e6)||!real(c.structEconomyRiskIncrease,0,1000)||!real(c.structEconomyDrift,0,1)||!Number.isSafeInteger(c.structEconomyStableHorizon)||c.structEconomyStableHorizon<1||c.structEconomyStableHorizon>20000)throw Error("Некорректные экономические параметры");
  return c;
 }

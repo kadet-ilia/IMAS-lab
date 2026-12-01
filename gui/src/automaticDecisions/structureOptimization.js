@@ -4,7 +4,7 @@ import {validateExt,lawsExt,draw,tables,point,select,loss,seedFor} from "./exten
 import {conditionalGraph,partitionGraph,originalPartition} from "./groupDiscovery.js";
 import {random} from "./kernel.js";
 import {pairedRisk} from "./pairedRisk.js";
-import {centeredGain,economicPayback,validateEconomics} from "./structureEconomics.js";
+import {centeredGain,economicPayback,validateEconomics,annuity} from "./structureEconomics.js";
 import {evolvePartitions} from "./partitionEvolution.js";
 const sum=a=>a.reduce((s,v)=>s+v,0),seq=n=>Array.from({length:n},(_,i)=>i),mean=a=>sum(a)/a.length,real=(v,a,b)=>Number.isFinite(v)&&v>=a&&v<=b,int=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b;
 const canonical=p=>p.map(g=>g.slice().sort((a,b)=>a-b)).sort((a,b)=>a[0]-b[0]),key=p=>JSON.stringify(canonical(p));
@@ -248,7 +248,7 @@ export function dynamicStructure(raw,unit){
     proposal.checked=N;proposal.record.checks.push({...gate,t,first:proposal.first,last:proposal.last,...(selective?{audits:proposal.record.audits,knownZero:proposal.record.knownZero,extraAuditCost:proposal.record.extraAuditCost,propensity:c.structAuditDisagree}: {})});
     if(gate.accepted){
      active=proposal.next;acceptedNow=true;charge=proposal.charge;cost+=charge;changes++;lastChange=t;
-     if(economic){holdUntil=t+H;const record={proposal:proposal.at,start:t,endExclusive:holdUntil,horizon:H,from:key(proposal.current.p),to:key(proposal.next.p),switchCost:charge,searchCost:proposal.record.searchCost,extraAuditCost:proposal.record.extraAuditCost,forecastLower:gate.lowerNPV,forecastUpper:gate.upperNPV,decisionGain:0,operatingGain:0,discountedGain:0,realizedNPV:-gate.charge,requests:0,complete:false};realizations.push(record);commitment={current:proposal.current,next:proposal.next,record,weight:1};}
+     if(economic){holdUntil=t+H;const record={proposal:proposal.at,start:t,endExclusive:holdUntil,horizon:H,from:key(proposal.current.p),to:key(proposal.next.p),switchCost:charge,searchCost:proposal.record.searchCost,extraAuditCost:proposal.record.extraAuditCost,forecastLower:gate.lowerNPV,forecastUpper:gate.upperNPV,forecastDecisionGainLower:gate.lower,riskCap:gate.riskCap,decisionGain:0,operatingGain:0,discountedGain:0,realizedNPV:-gate.charge,requests:0,complete:false};realizations.push(record);commitment={current:proposal.current,next:proposal.next,record,weight:1};}
      proposal.record.status="accepted";proposal.record.finished=t;proposal=null;
     }else if(N===c.structEvidenceMax||economic&&gate.rejected){proposal.record.status=economic&&gate.rejected?"economic_rejected":"rejected";proposal.record.finished=t;proposal=null;}
    }
@@ -262,7 +262,7 @@ export function dynamicStructure(raw,unit){
     if(economic){searchCharge=c.structEconomySearchCost;searchCost+=searchCharge;}
     const S=chooseStructure(c,...parts,original,active.p),current=S.rows[S.active],Lmax=Math.max(c.b,c.f,c.d,c.c),penalty=v=>c.structRiskWeight*c.structReconf*v.dist/(c.structPeriod*Lmax);
     const projectH=Math.min(c.structPaybackHorizon??c.structPeriod,c.steps-t,economic?c.structEconomyStableHorizon:c.steps);
-    const economicScore=v=>v.loss+c.structEconomyGroupCost*v.groups+(v.id===current.id?0:(c.structReconf*v.dist+c.structEconomyFixedCost)/projectH);
+    const economicScore=v=>v.loss+c.structEconomyGroupCost*v.groups+(v.id===current.id?0:(c.structReconf*v.dist+c.structEconomyFixedCost+searchCharge)/annuity(projectH,c.structEconomyDiscount).value);
     const best=economic?S.rows.reduce((a,b)=>economicScore(b)<economicScore(a)-1e-12?b:a,current):S.rows.reduce((a,b)=>b.objective+penalty(b)<a.objective+penalty(a)-1e-12?b:a);
     const candidate=best.id!==current.id&&t-lastChange>=c.structDwell&&(economic?economicScore(current)-economicScore(best)>c.structHysteresis*Lmax:current.objective-best.objective-penalty(best)>c.structHysteresis);
     // Last block was never used by discovery, fitting or candidate selection.
