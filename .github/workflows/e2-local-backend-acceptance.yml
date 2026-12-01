@@ -1,0 +1,59 @@
+name: E2.33 final local backend acceptance
+on:
+  push:
+    branches: [IMAS_Lab_test]
+    paths: ['.github/workflows/e2-local-backend-acceptance.yml']
+  workflow_dispatch:
+jobs:
+  acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install local backend dependencies
+        run: python -m pip install -r gui/scripts/e2-local-requirements.txt
+      - name: Final targeted local backend acceptance
+        run: |
+          E2_PYTHON=python node --test tests/js/automaticDecisions/localBackend.test.mjs tests/js/automaticDecisions/headless.test.mjs tests/js/automaticDecisions/batchArchive.test.mjs
+          python tests/python/test_e2_local_api.py
+      - name: Build and verify local archive and pagination
+        working-directory: gui
+        run: |
+          npm ci
+          npm run build
+          npm run preview > /tmp/imas-e2-local.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173 >/dev/null && break || sleep 1; done
+          node ../tests/browser/localBackend.mjs
+      - name: Frozen performance campaign
+        run: python gui/scripts/e2-scale-campaign.py e2-scale-results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2-33-scaling-results
+          path: e2-scale-results
+          retention-days: 90
+  windows-smoke:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r gui/scripts/e2-local-requirements.txt
+      - name: Windows local execution and archive
+        shell: pwsh
+        run: |
+          $env:E2_PYTHON="python"
+          node --test tests/js/automaticDecisions/localBackend.test.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests/python/test_e2_local_api.py
