@@ -1,0 +1,491 @@
+{
+  "audit": {
+    "configurations": 144,
+    "runs": 24,
+    "units": 544,
+    "parityChecks": 4480,
+    "maxAbsDiff": 4.0967229608668276e-14
+  },
+  "rows": [
+    {
+      "kind": "exact",
+      "groups": 3,
+      "size": 2,
+      "agents": 6,
+      "space": "216",
+      "engine": "node",
+      "workers": 1,
+      "units": 32,
+      "wallMs": 325.85786799999994,
+      "workerCpuMs": 60.32100000000001,
+      "pythonCpuMs": 0,
+      "treePeak": 134438912,
+      "workerPeak": 74235904,
+      "pythonPeak": 0,
+      "payloadBytes": 17157,
+      "engines": {
+        "node": 32
+      }
+    },
+    {
+      "kind": "exact",
+      "groups": 3,
+      "size": 2,
+      "agents": 6,
+      "space": "216",
+      "engine": "node",
+      "workers": 4,
+      "units": 32,
+      "wallMs": 336.96146699999474,
+      "workerCpuMs": 114.678,
+      "pythonCpuMs": 0,
+      "treePeak": 324841472,
+      "workerPeak": 64626688,
+      "pythonPeak": 0,
+      "payloadBytes": 17138,
+      "engines": {
+        "node": 32
+      }
+    },
+    {
+      "kind": "exact",
+      "groups": 3,
+      "size": 2,
+      "agents": 6,
+      "space": "216",
+      "engine": "numpy",
+      "workers": 1,
+      "units": 32,
+      "wallMs": 656.7553369999928,
+      "workerCpuMs": 52.27899999999999,
+      "pythonCpuMs": 19.781398999999993,
+      "treePeak": 171278336,
+      "workerPeak": 67317760,
+      "pythonPeak": 38285312,
+      "payloadBytes": 17122,
+      "engines": {
+        "numpy": 32
+      }
+    },
+    {
+      "kind": "exact",
+      "groups": 3,
+      "size": 2,
+      "agents": 6,
+      "space": "216",
+      "engine": "numpy",
+      "workers": 4,
+      "units": 32,
+      "wallMs": 637.8987319999965,
+      "workerCpuMs": 120.99299999999998,
+      "pythonCpuMs": 22.62401900000001,
+      "treePeak": 477716480,
+      "workerPeak": 64761856,
+      "pythonPeak": 38313984,
+      "payloadBytes": 17101,
+      "engines": {
+        "numpy": 32
+      }
+    },
+    {
+      "kind": "exact",
+      "groups": 3,
+      "size": 4,
+      "agents": 12,
+      "space": "3375",
+      "engine": "node",
+      "workers": 1,
+      "units": 32,
+      "wallMs": 433.40083999999024,
+      "workerCpuMs": 252.111,
+      "pythonCpuMs": 0,
+      "treePeak": 144048128,
+      "workerPeak": 79601664,
+      "pythonPeak": 0,
+      "payloadBytes": 18298,
+      "engines": {
+        "node": 32
+      }
+    },
+    {
+      "kind": "exact",
+      "groups": 3,
+      "size": 4,
+      "agents": 12,
+      "space": "3375",
+      "engine": "node",
+      "workers": 4,
+      "units": 32,
+      "wallMs": 676.1030370000043,
+      "workerCpuMs": 676.7800000000003,
+      "pythonCpuMs": 0,
+      "treePeak": 374202368,
+      "workerPeak": 79880192,
+      "pythonPeak": 0,
+      "payloadBytes": 18293,
+      "engines": {
+        "node": 32
+      }
+    },
+    {
+      "kind": "exact",
+      "groups": 3,
+      "size": 4,
+      "agents": 12,
+      "space": "3375",
+      "engine": "numpy",
+      "workers": 1,
+      "units": 32,
+      "wallMs": 600.0926359999994,
+      "workerCpuMs": 79.63600000000001,
+      "pythonCpuMs": 43.066945999999966,
+      "treePeak": 174837760,
+      "workerPeak": 69070848,
+      "pythonPeak": 39309312,
+      "payloadBytes": 18109,
+      "engines": {
+        "numpy": 32
+      }
+    },
+    {
+      "kind": "exact",
+      "groups": 3,
+      "size": 4,
+      "agents": 12,
+      "space": "3375",
+      "engine": "numpy",
+      "workers": 4,
+      "units": 32,
+      "wallMs": 569.7546090000003,
+      "workerCpuMs": 171.96000000000004,
+      "pythonCpuMs": 53.259508999999994,
+      "treePeak": 480653312,
+      "workerPeak": 65044480,
+      "pythonPeak": 39276544,
+      "payloadBytes": 18089,
+      "engines": {
+        "numpy": 32
+      }
+    },
+    {
+      "kind": "exact",
+      "groups": 3,
+      "size": 6,
+      "agents": 18,
+      "space": "21952",
+      "engine": "node",
+      "workers": 1,
+      "units": 32,
+      "wallMs": 1023.8452680000023,
+      "workerCpuMs": 743.3140000000003,
+      "pythonCpuMs": 0,
+      "treePeak": 154669056,
+      "workerPeak": 88743936,
+      "pythonPeak": 0,
+      "payloadBytes": 19328,
+      "engines": {
+        "node": 32
+      }
+    },
+    {
+      "kind": "exact",
+      "groups": 3,
+      "size": 6,
+      "agents": 18,
+      "space": "21952",
+      "engine": "node",
+      "workers": 4,
+      "units": 32,
+      "wallMs": 894.1337429999976,
+      "workerCpuMs": 1868.8539999999996,
+      "pythonCpuMs": 0,
+      "treePeak": 369758208,
+      "workerPeak": 83320832,
+      "pythonPeak": 0,
+      "payloadBytes": 19320,
+      "engines": {
+        "node": 32
+      }
+    },
+    {
+      "kind": "exact",
+      "groups": 3,
+      "size": 6,
+      "agents": 18,
+      "space": "21952",
+      "engine": "numpy",
+      "workers": 1,
+      "units": 32,
+      "wallMs": 815.1007099999958,
+      "workerCpuMs": 113.622,
+      "pythonCpuMs": 176.067138,
+      "treePeak": 178384896,
+      "workerPeak": 70225920,
+      "pythonPeak": 42774528,
+      "payloadBytes": 19220,
+      "engines": {
+        "numpy": 32
+      }
+    },
+    {
+      "kind": "exact",
+      "groups": 3,
+      "size": 6,
+      "agents": 18,
+      "space": "21952",
+      "engine": "numpy",
+      "workers": 4,
+      "units": 32,
+      "wallMs": 635.0469970000034,
+      "workerCpuMs": 259.14099999999996,
+      "pythonCpuMs": 227.83818300000013,
+      "treePeak": 494919680,
+      "workerPeak": 68792320,
+      "pythonPeak": 42893312,
+      "payloadBytes": 19212,
+      "engines": {
+        "numpy": 32
+      }
+    },
+    {
+      "kind": "exact",
+      "groups": 3,
+      "size": 8,
+      "agents": 24,
+      "space": "91125",
+      "engine": "node",
+      "workers": 1,
+      "units": 32,
+      "wallMs": 2051.3487399999945,
+      "workerCpuMs": 1474.7029999999997,
+      "pythonCpuMs": 0,
+      "treePeak": 157892608,
+      "workerPeak": 91533312,
+      "pythonPeak": 0,
+      "payloadBytes": 20309,
+      "engines": {
+        "node": 32
+      }
+    },
+    {
+      "kind": "exact",
+      "groups": 3,
+      "size": 8,
+      "agents": 24,
+      "space": "91125",
+      "engine": "node",
+      "workers": 4,
+      "units": 32,
+      "wallMs": 1372.389056000003,
+      "workerCpuMs": 3422.7930000000006,
+      "pythonCpuMs": 0,
+      "treePeak": 378146816,
+      "workerPeak": 87957504,
+      "pythonPeak": 0,
+      "payloadBytes": 20298,
+      "engines": {
+        "node": 32
+      }
+    },
+    {
+      "kind": "exact",
+      "groups": 3,
+      "size": 8,
+      "agents": 24,
+      "space": "91125",
+      "engine": "numpy",
+      "workers": 1,
+      "units": 32,
+      "wallMs": 1243.862250999996,
+      "workerCpuMs": 136.02599999999998,
+      "pythonCpuMs": 444.5789550000001,
+      "treePeak": 180711424,
+      "workerPeak": 70340608,
+      "pythonPeak": 44105728,
+      "payloadBytes": 20297,
+      "engines": {
+        "numpy": 32
+      }
+    },
+    {
+      "kind": "exact",
+      "groups": 3,
+      "size": 8,
+      "agents": 24,
+      "space": "91125",
+      "engine": "numpy",
+      "workers": 4,
+      "units": 32,
+      "wallMs": 1561.5496729999877,
+      "workerCpuMs": 306.38700000000006,
+      "pythonCpuMs": 639.3116769999999,
+      "treePeak": 511614976,
+      "workerPeak": 69849088,
+      "pythonPeak": 44105728,
+      "payloadBytes": 20296,
+      "engines": {
+        "numpy": 32
+      }
+    },
+    {
+      "kind": "mc",
+      "groups": 2,
+      "size": 5,
+      "agents": 10,
+      "space": "441",
+      "engine": "node",
+      "workers": 1,
+      "units": 4,
+      "wallMs": 214.82297800000083,
+      "workerCpuMs": 51.977000000000004,
+      "pythonCpuMs": 0,
+      "treePeak": 130007040,
+      "workerPeak": 65138688,
+      "pythonPeak": 0,
+      "payloadBytes": 5035,
+      "engines": {
+        "node": 4
+      }
+    },
+    {
+      "kind": "mc",
+      "groups": 2,
+      "size": 5,
+      "agents": 10,
+      "space": "441",
+      "engine": "node",
+      "workers": 4,
+      "units": 4,
+      "wallMs": 230.15112099997737,
+      "workerCpuMs": 79.68599999999999,
+      "pythonCpuMs": 0,
+      "treePeak": 314458112,
+      "workerPeak": 64630784,
+      "pythonPeak": 0,
+      "payloadBytes": 5036,
+      "engines": {
+        "node": 4
+      }
+    },
+    {
+      "kind": "mc",
+      "groups": 5,
+      "size": 10,
+      "agents": 50,
+      "space": "1252332576",
+      "engine": "node",
+      "workers": 1,
+      "units": 4,
+      "wallMs": 540.68310400001,
+      "workerCpuMs": 88.902,
+      "pythonCpuMs": 0,
+      "treePeak": 133775360,
+      "workerPeak": 69201920,
+      "pythonPeak": 0,
+      "payloadBytes": 5739,
+      "engines": {
+        "node": 4
+      }
+    },
+    {
+      "kind": "mc",
+      "groups": 5,
+      "size": 10,
+      "agents": 50,
+      "space": "1252332576",
+      "engine": "node",
+      "workers": 4,
+      "units": 4,
+      "wallMs": 450.1410050000061,
+      "workerCpuMs": 130.75799999999998,
+      "pythonCpuMs": 0,
+      "treePeak": 315785216,
+      "workerPeak": 64745472,
+      "pythonPeak": 0,
+      "payloadBytes": 5731,
+      "engines": {
+        "node": 4
+      }
+    },
+    {
+      "kind": "mc",
+      "groups": 10,
+      "size": 25,
+      "agents": 250,
+      "space": "28383840955651551463016001",
+      "engine": "node",
+      "workers": 1,
+      "units": 4,
+      "wallMs": 484.2653759999962,
+      "workerCpuMs": 305.836,
+      "pythonCpuMs": 0,
+      "treePeak": 135815168,
+      "workerPeak": 70193152,
+      "pythonPeak": 0,
+      "payloadBytes": 9759,
+      "engines": {
+        "node": 4
+      }
+    },
+    {
+      "kind": "mc",
+      "groups": 10,
+      "size": 25,
+      "agents": 250,
+      "space": "28383840955651551463016001",
+      "engine": "node",
+      "workers": 4,
+      "units": 4,
+      "wallMs": 830.9086080000156,
+      "workerCpuMs": 510.24199999999996,
+      "pythonCpuMs": 0,
+      "treePeak": 343011328,
+      "workerPeak": 69828608,
+      "pythonPeak": 0,
+      "payloadBytes": 9753,
+      "engines": {
+        "node": 4
+      }
+    },
+    {
+      "kind": "mc",
+      "groups": 20,
+      "size": 50,
+      "agents": 1000,
+      "space": "282403764319470791909872312945338976220993367552129724371173376",
+      "engine": "node",
+      "workers": 1,
+      "units": 4,
+      "wallMs": 2805.940633999995,
+      "workerCpuMs": 2647.117,
+      "pythonCpuMs": 0,
+      "treePeak": 164012032,
+      "workerPeak": 98185216,
+      "pythonPeak": 0,
+      "payloadBytes": 23372,
+      "engines": {
+        "node": 4
+      }
+    },
+    {
+      "kind": "mc",
+      "groups": 20,
+      "size": 50,
+      "agents": 1000,
+      "space": "282403764319470791909872312945338976220993367552129724371173376",
+      "engine": "node",
+      "workers": 4,
+      "units": 4,
+      "wallMs": 1467.6633109999955,
+      "workerCpuMs": 4653.334,
+      "pythonCpuMs": 0,
+      "treePeak": 384966656,
+      "workerPeak": 80203776,
+      "pythonPeak": 0,
+      "payloadBytes": 23355,
+      "engines": {
+        "node": 4
+      }
+    }
+  ]
+}
