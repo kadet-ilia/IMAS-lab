@@ -4,6 +4,7 @@ import {validateExt,lawsExt,draw,tables,point,select,loss,seedFor} from "./exten
 import {conditionalGraph,partitionGraph,originalPartition} from "./groupDiscovery.js";
 import {random} from "./kernel.js";
 import {pairedRisk} from "./pairedRisk.js";
+import {centeredGain,economicPayback,validateEconomics} from "./structureEconomics.js";
 import {evolvePartitions} from "./partitionEvolution.js";
 const sum=a=>a.reduce((s,v)=>s+v,0),seq=n=>Array.from({length:n},(_,i)=>i),mean=a=>sum(a)/a.length,real=(v,a,b)=>Number.isFinite(v)&&v>=a&&v<=b,int=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b;
 const canonical=p=>p.map(g=>g.slice().sort((a,b)=>a-b)).sort((a,b)=>a[0]-b[0]),key=p=>JSON.stringify(canonical(p));
@@ -47,10 +48,11 @@ export function validateStructure(c,dynamic=false){
  const K0=c.structSearch==="exact"?enumeratePartitions(N,c.structMax).length:c.structSearch==="local"?64:c.structSearch==="nsga2"?c.structEvolutionBudget:11;
  const K=!dynamic&&N<=6&&c.structSearch!=="exact"?K0+enumeratePartitions(N,c.structMax).length:K0;
  if(dynamic&&(!int(c.structPeriod,50,2000)||!int(c.structDwell,0,20000)||!real(c.structReconf,0,1000)||!real(c.structHysteresis,0,100)||c.groups.length<2))throw Error("Некорректные параметры реконфигурации");
- if(dynamic&&(!["legacy","holdout","variance","sequential","selective"].includes(c.structGate??"legacy")||["holdout","variance"].includes(c.structGate)&&c.structPeriod<c.structBlock))throw Error("Для независимого контрольного блока период пересмотра должен быть не меньше размера блока");
- if(dynamic&&["sequential","selective"].includes(c.structGate)&&(!int(c.structCheck,20,1000)||!int(c.structEvidenceMax,c.structCheck,10000)||!int(c.structPaybackHorizon,1,20000)))throw Error("Некорректный последовательный контроль реконфигурации");
- if(dynamic&&(!["periodic","event"].includes(c.structTrigger??"periodic")||c.structTrigger==="event"&&(!["sequential","selective"].includes(c.structGate)||!int(c.structTriggerWindow,20,2000)||!real(c.structTriggerAlpha,1e-6,.5))))throw Error("Событийный пересмотр требует последовательного допуска, окна аудитов и бюджета тревоги");
- if(dynamic&&c.structGate==="selective"&&(!real(c.structAuditBase,.05,1)||!real(c.structAuditDisagree,c.structAuditBase,1)||!real(c.structAuditCost??0,0,1000)))throw Error("Вероятность случайного аудита должна быть положительной; вероятность аудита при расхождении не меньше базовой");
+ if(dynamic&&(!["legacy","holdout","variance","sequential","selective","economic"].includes(c.structGate??"legacy")||["holdout","variance"].includes(c.structGate)&&c.structPeriod<c.structBlock))throw Error("Для независимого контрольного блока период пересмотра должен быть не меньше размера блока");
+ if(dynamic&&["sequential","selective","economic"].includes(c.structGate)&&(!int(c.structCheck,20,1000)||!int(c.structEvidenceMax,c.structCheck,10000)||!int(c.structPaybackHorizon,1,20000)))throw Error("Некорректный последовательный контроль реконфигурации");
+ if(dynamic&&(!["periodic","event"].includes(c.structTrigger??"periodic")||c.structTrigger==="event"&&(!["sequential","selective","economic"].includes(c.structGate)||!int(c.structTriggerWindow,20,2000)||!real(c.structTriggerAlpha,1e-6,.5))))throw Error("Событийный пересмотр требует последовательного допуска, окна аудитов и бюджета тревоги");
+ if(dynamic&&["selective","economic"].includes(c.structGate)&&(!real(c.structAuditBase,.05,1)||!real(c.structAuditDisagree,c.structAuditBase,1)||!real(c.structAuditCost??0,0,1000)))throw Error("Вероятность случайного аудита должна быть положительной; вероятность аудита при расхождении не меньше базовой");
+ if(dynamic&&c.structGate==="economic")validateEconomics(c);
  const updates=dynamic?1+Math.ceil(c.steps/c.structPeriod):1;
  if(K*c.structBlock*updates*c.structReps*N*(dynamic?2:1)>50000000||c.structTest*K*c.structReps>5000000)throw Error("Превышен бюджет сравнения разбиений; уменьшите число повторов или блоки");
  return c;
@@ -219,7 +221,7 @@ export function structureTrigger(c,initial,N){
 export function dynamicStructure(raw,unit){
  const c=validateStructure(validateExt({...raw,stress:"none",eta:0}),true),n=c.structBlock,seed=seedFor(c.seed,102000+unit.rep*2),testSeed=seedFor(c.seed,102001+unit.rep*2),gen=source(c,seed),stream=source(c,testSeed),original=originalPartition(c.groups),history=seq((["holdout","variance"].includes(c.structGate)?4:3)*n).map(i=>gen(i-(["holdout","variance"].includes(c.structGate)?4:3)*n)),pending=[],events=[],trace=[],updates=[],switchAt=Math.floor(c.steps*c.changeAt);
  const gated=["holdout","variance"].includes(c.structGate),historyLength=(gated?4:3)*n,looks=Math.max(1,Math.floor((c.steps-1)/c.structPeriod)),initial=chooseStructure(c,...split(history,n),original),fixed=initial.models[initial.best];let active=fixed,staticRefit=fixed,released=0,lastChange=0,changes=0,cost=0;
- const selective=c.structGate==="selective",sequential=selective||c.structGate==="sequential",eventMode=c.structTrigger==="event";let proposal=null,lastSearch=0;const proposals=[],trigger=eventMode?structureTrigger(c,history,sum(c.groups)):null;
+ const economic=c.structGate==="economic",selective=economic||c.structGate==="selective",sequential=selective||c.structGate==="sequential",eventMode=c.structTrigger==="event";let proposal=null,lastSearch=0,commitment=null,holdUntil=0,searchCost=0;const operatingCost=[0,0,0],realizations=[];const proposals=[],trigger=eventMode?structureTrigger(c,history,sum(c.groups)):null;
  const auditSeed=seedFor(c.seed,103000+unit.rep),auditRng=random(auditSeed),audit={requested:0,training:0,released:0,trainingReleased:0,pairedReleased:0,knownZero:0,weightedLabels:0,costByPolicy:[0,0,0],extraCost:0};
  const acc=seq(3).map(()=>({L:0,cov:0,miss:0,fp:0}));let block=seq(3).map(()=>({L:0,cov:0})),blockN=0;
  for(let t=0;t<c.steps;t++){
@@ -230,33 +232,39 @@ export function dynamicStructure(raw,unit){
    if(proposal&&entry.time>=proposal.at&&proposal.differences.length<c.structEvidenceMax&&(!selective||entry.proposalAt===proposal.at)){
     // A non-audited disagreement contributes zero to the Horvitz–Thompson
     // estimate. Agreement has zero difference even with unknown X.
-    const d=selective?(entry.audited&&!entry.same?(loss(c,entry.currentAction,row.x)-loss(c,entry.nextAction,row.x))/entry.propensity:0):loss(c,action(proposal.current,row),row.x)-loss(c,action(proposal.next,row),row.x);
-    proposal.differences.push(d);
+    const d=economic?centeredGain(c,entry.currentAction,entry.nextAction,entry.audited,entry.row?.x,entry.propensity):selective?(entry.audited&&!entry.same?(loss(c,entry.currentAction,row.x)-loss(c,entry.nextAction,row.x))/entry.propensity:0):loss(c,action(proposal.current,row),row.x)-loss(c,action(proposal.next,row),row.x);
+    proposal.differences.push(d);if(economic)proposal.times.push(entry.time);
     if(selective){audit.pairedReleased++;audit.knownZero+=+entry.same;audit.weightedLabels+=+(entry.audited&&!entry.same);proposal.record.audits+=+entry.audited;proposal.record.knownZero+=+entry.same;}
     proposal.last=entry.time;if(proposal.first===null)proposal.first=entry.time;
    }
   }
-  let charge=0,acceptedNow=false;
+  let charge=0,searchCharge=0,acceptedNow=false;
+  if(commitment&&t>=holdUntil){commitment.record.complete=true;commitment=null;}
   if(sequential&&proposal){
    const N=proposal.differences.length;
    if(N>=2&&N!==proposal.checked&&(N%c.structCheck===0||N===c.structEvidenceMax)){
-    const gate=sequentialPayback(proposal.differences,Math.max(c.b,c.f,c.d,c.c)/(selective?c.structAuditDisagree:1),c.alpha,looks,c.structCheck,c.structEvidenceMax,proposal.charge+(selective?proposal.record.extraAuditCost:0),Math.min(c.structPaybackHorizon,c.steps-t));
+    const H=Math.min(c.structPaybackHorizon,c.steps-t,economic?c.structEconomyStableHorizon:c.steps);
+    const gate=economic?economicPayback(c,proposal.differences,proposal.times,t,H,proposal.charge+proposal.record.extraAuditCost+proposal.record.searchCost,c.structEconomyGroupCost*(proposal.current.p.length-proposal.next.p.length),looks):sequentialPayback(proposal.differences,Math.max(c.b,c.f,c.d,c.c)/(selective?c.structAuditDisagree:1),c.alpha,looks,c.structCheck,c.structEvidenceMax,proposal.charge+(selective?proposal.record.extraAuditCost:0),H);
     proposal.checked=N;proposal.record.checks.push({...gate,t,first:proposal.first,last:proposal.last,...(selective?{audits:proposal.record.audits,knownZero:proposal.record.knownZero,extraAuditCost:proposal.record.extraAuditCost,propensity:c.structAuditDisagree}: {})});
     if(gate.accepted){
      active=proposal.next;acceptedNow=true;charge=proposal.charge;cost+=charge;changes++;lastChange=t;
+     if(economic){holdUntil=t+H;const record={proposal:proposal.at,start:t,endExclusive:holdUntil,horizon:H,from:key(proposal.current.p),to:key(proposal.next.p),switchCost:charge,searchCost:proposal.record.searchCost,extraAuditCost:proposal.record.extraAuditCost,forecastLower:gate.lowerNPV,forecastUpper:gate.upperNPV,decisionGain:0,operatingGain:0,discountedGain:0,realizedNPV:-gate.charge,requests:0,complete:false};realizations.push(record);commitment={current:proposal.current,next:proposal.next,record,weight:1};}
      proposal.record.status="accepted";proposal.record.finished=t;proposal=null;
-    }else if(N===c.structEvidenceMax){proposal.record.status="rejected";proposal.record.finished=t;proposal=null;}
+    }else if(N===c.structEvidenceMax||economic&&gate.rejected){proposal.record.status=economic&&gate.rejected?"economic_rejected":"rejected";proposal.record.finished=t;proposal=null;}
    }
   }
   if(sequential&&t>0&&t%c.structPeriod===0){const block=split(history,n)[1];if([0,1].every(x=>block.filter(r=>r.x===x).length>=2))staticRefit=fit(c,fixed.p,block);}
   const eligible=eventMode?t-lastSearch>=c.structPeriod&&trigger.status().pending!==null:t>0&&t%c.structPeriod===0;
-  if(eligible&&(!sequential||!proposal&&!acceptedNow)&&charge===0){
+  if(eligible&&(!sequential||!proposal&&!acceptedNow)&&charge===0&&(!economic||t>=holdUntil)){
    const parts=split(history,n);
    if(parts.every(a=>[0,1].every(x=>a.filter(r=>r.x===x).length>=2))){
     lastSearch=t;const triggerEvidence=trigger?.take()??null;
+    if(economic){searchCharge=c.structEconomySearchCost;searchCost+=searchCharge;}
     const S=chooseStructure(c,...parts,original,active.p),current=S.rows[S.active],Lmax=Math.max(c.b,c.f,c.d,c.c),penalty=v=>c.structRiskWeight*c.structReconf*v.dist/(c.structPeriod*Lmax);
-    const best=S.rows.reduce((a,b)=>b.objective+penalty(b)<a.objective+penalty(a)-1e-12?b:a);
-    const candidate=best.id!==current.id&&t-lastChange>=c.structDwell&&current.objective-best.objective-penalty(best)>c.structHysteresis;
+    const projectH=Math.min(c.structPaybackHorizon??c.structPeriod,c.steps-t,economic?c.structEconomyStableHorizon:c.steps);
+    const economicScore=v=>v.loss+c.structEconomyGroupCost*v.groups+(v.id===current.id?0:(c.structReconf*v.dist+c.structEconomyFixedCost)/projectH);
+    const best=economic?S.rows.reduce((a,b)=>economicScore(b)<economicScore(a)-1e-12?b:a,current):S.rows.reduce((a,b)=>b.objective+penalty(b)<a.objective+penalty(a)-1e-12?b:a);
+    const candidate=best.id!==current.id&&t-lastChange>=c.structDwell&&(economic?economicScore(current)-economicScore(best)>c.structHysteresis*Lmax:current.objective-best.objective-penalty(best)>c.structHysteresis);
     // Last block was never used by discovery, fitting or candidate selection.
     // Period >= block ensures it is fresh relative to all previous looks.
     let gate=null;
@@ -265,14 +273,16 @@ export function dynamicStructure(raw,unit){
     if(changed){charge=c.structReconf*best.dist;cost+=charge;changes++;lastChange=t;}
     active=S.models[changed?best.id:current.id];staticRefit=fit(c,fixed.p,parts[1]);
     if(sequential&&candidate){
-     const record={at:t,status:"collecting",from:key(active.p),to:key(S.models[best.id].p),charge:c.structReconf*best.dist,fitLast:active.fitLast,validationLast:S.validationLast,checks:[],...(selective?{audits:0,knownZero:0,extraAuditCost:0}: {})};
-     proposals.push(record);proposal={at:t,current:active,next:S.models[best.id],charge:record.charge,differences:[],checked:0,first:null,last:null,record};
+     const record={at:t,status:"collecting",from:key(active.p),to:key(S.models[best.id].p),charge:c.structReconf*best.dist+(economic?c.structEconomyFixedCost:0),fitLast:active.fitLast,validationLast:S.validationLast,checks:[],...(economic?{searchCost:searchCharge,discoveryGain:economicScore(current)-economicScore(best),currentGroups:active.p.length,nextGroups:S.models[best.id].p.length}:{}),...(selective?{audits:0,knownZero:0,extraAuditCost:0}: {})};
+     proposals.push(record);proposal={at:t,current:active,next:S.models[best.id],charge:record.charge,differences:[],times:[],checked:0,first:null,last:null,record};
     }
-    updates.push({t,changed,charge,candidate,gate,...(eventMode?{trigger:triggerEvidence}:{}),evolution:S.evolution,selected:key(active.p),previous:current.partition,chosen:S.rows[changed?best.id:current.id].partition,objective:S.rows[changed?best.id:current.id].objective,discoveryLast:S.discoveryLast,calibrationLast:S.calibrationLast,validationLast:S.validationLast,released});
+    updates.push({t,changed,charge,candidate,gate,...(economic?{searchCharge,projectedHorizon:projectH}:{}),...(eventMode?{trigger:triggerEvidence}:{}),evolution:S.evolution,selected:key(active.p),previous:current.partition,chosen:S.rows[changed?best.id:current.id].partition,objective:S.rows[changed?best.id:current.id].objective,discoveryLast:S.discoveryLast,calibrationLast:S.calibrationLast,validationLast:S.validationLast,released});
    }
   }
-  const r=stream(t,unit.shift>0&&t>=switchAt),actions=[fixed,staticRefit,active].map(m=>action(m,r));
-  actions.forEach((a,i)=>{const L=loss(c,a,r.x)+(i===2?charge:0);acc[i].L+=L;acc[i].cov+=+(a!==2);acc[i].miss+=+(a===0&&r.x===1);acc[i].fp+=+(a===1&&r.x===0);block[i].L+=L;block[i].cov+=+(a!==2);});
+  const r=stream(t,unit.shift>0&&t>=switchAt),models=[fixed,staticRefit,active],actions=models.map(m=>action(m,r));
+  const runCharges=economic?models.map(m=>c.structEconomyGroupCost*m.p.length):[0,0,0];
+  if(commitment){const z=commitment.record,d=loss(c,action(commitment.current,r),r.x)-loss(c,action(commitment.next,r),r.x),g=c.structEconomyGroupCost*(commitment.current.p.length-commitment.next.p.length);z.decisionGain+=d;z.operatingGain+=g;z.discountedGain+=commitment.weight*(d+g);z.realizedNPV=z.discountedGain-z.switchCost-z.searchCost-z.extraAuditCost;z.requests++;commitment.weight*=c.structEconomyDiscount;if(t+1===holdUntil)z.complete=true;}
+  actions.forEach((a,i)=>{const L=loss(c,a,r.x)+runCharges[i]+(i===2?charge+searchCharge:0);operatingCost[i]+=runCharges[i];acc[i].L+=L;acc[i].cov+=+(a!==2);acc[i].miss+=+(a===0&&r.x===1);acc[i].fp+=+(a===1&&r.x===0);block[i].L+=L;block[i].cov+=+(a!==2);});
   let auditEvent={};
   if(selective){
    const currentAction=proposal?action(proposal.current,r):null,nextAction=proposal?action(proposal.next,r):null,same=currentAction===nextAction;
@@ -284,11 +294,12 @@ export function dynamicStructure(raw,unit){
    charges.forEach((v,i)=>{audit.costByPolicy[i]+=v;acc[i].L+=v;block[i].L+=v;});
    if(audited&&!training){audit.extraCost+=price;if(proposal)proposal.record.extraAuditCost+=price;}
    pending.push({time:t,row:audited?r:null,reveal:t+Math.max(1,c.delay),training,audited,propensity,same,currentAction,nextAction,proposalAt:proposal?.at??null});
-   auditEvent={audited,training,propensity,auditCharges:charges,proposalAt:proposal?.at??null,agreement:proposal?same:null};
+   auditEvent={audited,training,propensity,auditCharges:charges,proposalAt:proposal?.at??null,agreement:proposal?same:null,...(economic?{currentAction,nextAction}: {})};
   }else pending.push({time:t,row:r,reveal:t+Math.max(1,c.delay)});
-  events.push({t,actions,x:r.x,partition:key(active.p),charge,released,fitLast:active.fitLast,...auditEvent});blockN++;
-  if((t+1)%c.structPeriod===0||t===c.steps-1){trace.push({t:t+1,fixedLoss:block[0].L/blockN,refitLoss:block[1].L/blockN,regroupLoss:block[2].L/blockN,regroupCoverage:block[2].cov/blockN,groups:active.p.length,changes,released,...(eventMode?{searches:updates.length,triggerAlarm:+(trigger.status().first!==null),triggerLooks:trigger.status().looks}:{}),...(selective?{auditRequested:audit.requested,auditReleased:audit.released,auditTraining:audit.trainingReleased}: {})});block=seq(3).map(()=>({L:0,cov:0}));blockN=0;}
+  events.push({t,actions,x:r.x,partition:key(active.p),charge,released,fitLast:active.fitLast,...(economic?{searchCharge,runCharges,holdUntil,realization:commitment?.record.proposal??null,realizedDecisionGain:commitment?loss(c,action(commitment.current,r),r.x)-loss(c,action(commitment.next,r),r.x):null,realizedOperatingGain:commitment?c.structEconomyGroupCost*(commitment.current.p.length-commitment.next.p.length):null}:{}),...auditEvent});blockN++;
+  if((t+1)%c.structPeriod===0||t===c.steps-1){trace.push({t:t+1,fixedLoss:block[0].L/blockN,refitLoss:block[1].L/blockN,regroupLoss:block[2].L/blockN,regroupCoverage:block[2].cov/blockN,groups:active.p.length,changes,released,...(economic?{searchCost,operatingCost:operatingCost[2],committed:+(t<holdUntil),netRealized:sum(realizations.map(v=>v.realizedNPV))}:{}),...(eventMode?{searches:updates.length,triggerAlarm:+(trigger.status().first!==null),triggerLooks:trigger.status().looks}:{}),...(selective?{auditRequested:audit.requested,auditReleased:audit.released,auditTraining:audit.trainingReleased}: {})});block=seq(3).map(()=>({L:0,cov:0}));blockN=0;}
  }
- const summary=["Фиксированная структура и модель","Фиксированная структура + калибровка","Динамическая перегруппировка"].map((policy,i)=>({policy,rep:unit.rep,shift:unit.shift,coverage:acc[i].cov/c.steps,loss:acc[i].L/c.steps,miss:acc[i].miss/c.steps,false:acc[i].fp/c.steps,changes:i===2?changes:0,reconfCost:i===2?cost:0,decisionLoss:(acc[i].L-(i===2?cost:0)-(selective?audit.costByPolicy[i]:0))/c.steps,...(selective?{auditRate:(i===0?0:i===1?audit.training:audit.requested)/c.steps,trainingAuditRate:(i===0?0:audit.training)/c.steps,auditCost:audit.costByPolicy[i],auditCostPerRequest:audit.costByPolicy[i]/c.steps}: {}),...(eventMode?{searches:i===2?updates.length:0,triggerFirst:i===2?trigger.status().first:null}:{}),certified:false}));
- return {unit,summary,trace,updates,events,proposals,seed,testSeed,...(eventMode?{trigger:trigger.status()}:{}),...(selective?{audit:{...audit,seed:auditSeed,base:c.structAuditBase,disagree:c.structAuditDisagree}}:{}),switchAt,released,initialPartition:key(fixed.p),warning:"Смена зависимости моделируется циклической перестановкой идентичностей агентов. Все три политики видят одни наблюдения; аудиты восстанавливают полные счётчики после фиксированной задержки. Режим selective использует случайную базовую разметку для обучения и дополнительную разметку расхождений с известной вероятностью и заданной ценой; парный выигрыш оценивается по всем запросам с обратным взвешиванием. Истинные метки неразмеченных запросов используются только для синтетической итоговой оценки, не для обучения или допуска. Гистерезис и минимальное время между изменениями. В событийном режиме поиск запускает сигнал по условным парным моментам полных случайных аудитов; минимальный интервал между поисками сохранён. Допуск проверяется только на будущих аудитах после замораживания кандидата. Последовательный режим фиксирует две политики на время независимого накопления и выделяет бюджет всем запланированным проверкам. Опциональный свежий четвёртый блок проверяет парную экономию после цены реконфигурации; при сдвиге не гарантирует будущей окупаемости. При нестационарности границы валидации — эвристический критерий, не сертификат."};
+ if(economic&&proposal){proposal.record.status="horizon_exhausted";proposal.record.finished=c.steps;}
+ const summary=["Фиксированная структура и модель","Фиксированная структура + калибровка","Динамическая перегруппировка"].map((policy,i)=>({policy,rep:unit.rep,shift:unit.shift,coverage:acc[i].cov/c.steps,loss:acc[i].L/c.steps,miss:acc[i].miss/c.steps,false:acc[i].fp/c.steps,changes:i===2?changes:0,reconfCost:i===2?cost:0,decisionLoss:(acc[i].L-(i===2?cost+searchCost:0)-operatingCost[i]-(selective?audit.costByPolicy[i]:0))/c.steps,...(economic?{searchCost:i===2?searchCost:0,operatingCost:operatingCost[i],netRealized:i===2?sum(realizations.map(v=>v.realizedNPV)):0,completedCommitments:i===2?realizations.filter(v=>v.complete).length:0}:{}),...(selective?{auditRate:(i===0?0:i===1?audit.training:audit.requested)/c.steps,trainingAuditRate:(i===0?0:audit.training)/c.steps,auditCost:audit.costByPolicy[i],auditCostPerRequest:audit.costByPolicy[i]/c.steps}: {}),...(eventMode?{searches:i===2?updates.length:0,triggerFirst:i===2?trigger.status().first:null}:{}),certified:false}));
+ return {unit,summary,trace,updates,events,proposals,seed,testSeed,...(economic?{economics:{searchCost,operatingCost,realizations,holdUntil,discount:c.structEconomyDiscount,stableHorizon:c.structEconomyStableHorizon,drift:c.structEconomyDrift}}:{}),...(eventMode?{trigger:trigger.status()}:{}),...(selective?{audit:{...audit,seed:auditSeed,base:c.structAuditBase,disagree:c.structAuditDisagree}}:{}),switchAt,released,initialPartition:key(fixed.p),warning:"Смена зависимости моделируется циклической перестановкой идентичностей агентов. Все три политики видят одни наблюдения; аудиты восстанавливают полные счётчики после фиксированной задержки. Режим selective использует случайную базовую разметку для обучения и дополнительную разметку расхождений с известной вероятностью и заданной ценой; парный выигрыш оценивается по всем запросам с обратным взвешиванием. Истинные метки неразмеченных запросов используются только для синтетической итоговой оценки, не для обучения или допуска. Гистерезис и минимальное время между изменениями. В событийном режиме поиск запускает сигнал по условным парным моментам полных случайных аудитов; минимальный интервал между поисками сохранён. Допуск проверяется только на будущих аудитах после замораживания кандидата. Последовательный режим фиксирует две политики на время независимого накопления и выделяет бюджет всем запланированным проверкам. Опциональный свежий четвёртый блок проверяет парную экономию после цены реконфигурации; при сдвиге не гарантирует будущей окупаемости. При нестационарности границы валидации — эвристический критерий, не сертификат."+(economic?" Экономический режим: центрированная HT-оценка, двусторонний последовательный допуск, дисконтирование, цена поиска, смены, аудита и эксплуатации. Фиксированный горизонт после принятия; реализованная NPV относительно замороженной текущей политики вычисляется только для синтетической оценки. Ограничения на стационарность/TV-дрейф и прогноз горизонта задаются извне; не являются полевой гарантией.":"")};
 }
