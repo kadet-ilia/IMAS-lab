@@ -51,7 +51,9 @@ export function individualMARModel(n,hist,radius,box=null){
 // can distribute its mass to any compatible full vector. Optimize the
 // observed masses on their interval simplex by sorting the best rewards.
 export function individualCompletionMaximum(n,hist,radius,h){
- const M=individualMARModel(n,hist,radius),reward=M.G.matches.map(ys=>Math.max(...ys.map(y=>h[y]))),mass=M.observed.map(a=>a[0]);
+ const M=individualMARModel(n,hist,radius);
+ if(h.length!==M.Y||h.some(v=>!Number.isFinite(v)))throw Error("Некорректный функционал завершения");
+ const reward=M.G.matches.map(ys=>Math.max(...ys.map(y=>h[y]))),mass=M.observed.map(a=>a[0]);
  let rest=Math.max(0,1-sum(mass));
  for(const i of seq(M.O).sort((a,b)=>reward[b]-reward[a])){
   const d=Math.min(rest,M.observed[i][1]-mass[i]);mass[i]+=d;rest-=d;
@@ -198,7 +200,7 @@ export function fitIndividualMAR(c,train,config){
 export function individualMARPoint(c,F,agents){
  if(!F.compatible)return [0,1];
  const ix=agents.map(individualIndex),K=F.ratio**agents.length,[a,b]=F.priorBounds;
- // The unknown response factors cancel when ratio=1. Otherwise their
+ // The unknown response factors (conditional means for bounded MNAR) cancel when ratio=1. Otherwise their
  // product lies in [1/K,K]; absorb it into the prior odds for the event.
  const loPrior=a/(a+(1-a)*K),hiPrior=K*b/(1-b+K*b);
  const lo=point({...c,prior:loPrior},F.T,ix)[0],hi=point({...c,prior:hiPrior},F.T,ix)[1];
