@@ -1,0 +1,37 @@
+name: E2.23 final selective-monitor acceptance
+on:
+  push:
+    branches: [IMAS_Lab_test]
+    paths: ['.github/workflows/e2-monitor-acceptance.yml']
+  workflow_dispatch:
+jobs:
+  acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Final targeted monitoring acceptance
+        run: |
+          node --test tests/js/automaticDecisions/adequacyMonitor.test.mjs tests/js/automaticDecisions/auditedDependence.test.mjs tests/js/automaticDecisions/higherOrderMonitor.test.mjs tests/js/automaticDecisions/recoveryCalibration.test.mjs tests/js/automaticDecisions/selectiveMonitor.test.mjs
+          node gui/scripts/e2-selective-monitor-reference.mjs selective-reference.json
+          python research/automatic-decisions/reference/selective_monitor.py selective-reference.json
+      - name: Build and verify selective monitoring interface
+        working-directory: gui
+        run: |
+          npm ci
+          npm run build
+          npm run preview > /tmp/imas-e2-monitor-preview.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173 >/dev/null && break || sleep 1; done
+          node ../tests/browser/selectiveMonitor.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2-23-final-acceptance
+          path: selective-reference.json
+          retention-days: 90
