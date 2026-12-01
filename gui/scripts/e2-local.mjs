@@ -32,7 +32,7 @@ export function readRecord(p,i,m){
 }
 function manifest(dir){
  const p=paths(dir),m=read(p.manifest);
- if(m.meta?.schema!=="imas-e2-local-v2"||hash(json(m.meta))!==m.identity||!Array.isArray(m.meta.plan))throw Error("Invalid manifest");
+ if(m.meta?.schema!=="imas-e2-local-v2"||hash(json(m.meta))!==m.identity||!Array.isArray(m.meta.plan)||m.meta.plan.length<1||m.meta.plan.length>2000)throw Error("Invalid manifest");
  return {p,m};
 }
 function scan(p,m){
@@ -63,7 +63,7 @@ export function localStatus(dir){
  return {identity:m.identity,total:m.meta.plan.length,completed:done.length,prefix:prefixLength(done),complete:done.length===m.meta.plan.length,storedStatus:fs.existsSync(p.status)?read(p.status):null};
 }
 export function exportArchive(dir,output){
- const {p,m}=manifest(dir),done=scan(p,m),n=prefixLength(done);
+ const {p,m}=manifest(dir);if(fs.existsSync(p.lock))throw Error("Active writer: stop the run before exporting");if(fs.existsSync(output))throw Error("Archive destination exists");const done=scan(p,m),n=prefixLength(done);
  if(n!==done.length)throw Error("Noncontiguous results: resume to fill gaps before browser archive export");
  if(m.meta.version!==STUDY_VERSION||m.meta.source!==sourceDigest())throw Error("Archive export requires the original kernel version");
  const man={schema:"imas-e2-batch-archive-v1",version:m.meta.version,config:m.meta.config,draft:m.meta.draft,plan:m.meta.plan,complete:n===m.meta.plan.length,created:new Date().toISOString(),environment:{runtime:"node-local",node:m.meta.node,platform:m.meta.platform,arch:m.meta.arch,source:m.meta.source,identity:m.identity,engine:m.meta.engine,pythonVersion:m.meta.pythonVersion}};
@@ -92,7 +92,8 @@ export async function runLocal(raw,dir,options={}){
  fs.mkdirSync(p.records,{recursive:true});
  const fd=fs.openSync(p.lock,"wx"),start=performance.now(),session=new Date().toISOString()+":"+process.pid;
  const children=new Set();let stopping=false,failure=null,executed=0;
- const stop=()=>{stopping=true;for(const child of children)child.kill();};
+ const terminate=child=>{if(child.exitCode!==null||child.signalCode!==null)return;child.kill();const timer=setTimeout(()=>{if(child.exitCode===null&&child.signalCode===null)child.kill("SIGKILL");},1500);timer.unref();child.once("exit",()=>clearTimeout(timer));};
+ const stop=()=>{stopping=true;for(const child of children)terminate(child);};
  const onSignal=()=>{failure=Error("Interrupted; committed units remain resumable");stop();};
  process.once("SIGINT",onSignal);process.once("SIGTERM",onSignal);
  try{
@@ -111,7 +112,7 @@ export async function runLocal(raw,dir,options={}){
    try{
     while(!stopping&&cursor<pending.length){
      const i=pending[cursor++],v=await new Promise((resolve,reject)=>{
-      const timer=setTimeout(()=>{clean();reject(Error("Worker timeout at unit "+i));child.kill();},timeoutMs);
+      const timer=setTimeout(()=>{clean();reject(Error("Worker timeout at unit "+i));terminate(child);},timeoutMs);
       const clean=()=>{clearTimeout(timer);child.off("message",msg);child.off("exit",exit);child.off("error",err);};
       const msg=v=>{clean();if(v.id!==i||v.error)reject(Error(v.error??"Unexpected worker response"));else resolve(v);};
       const exit=(code,signal)=>{clean();reject(Error("Worker exited at unit "+i+": "+code+"/"+signal));};
@@ -126,7 +127,7 @@ export async function runLocal(raw,dir,options={}){
      s.add(i);executed++;saveStatus();
     }
    }catch(e){failure??=e;stop();}
-   finally{children.delete(child);if(child.exitCode===null&&child.signalCode===null){await new Promise(resolve=>{child.once("exit",resolve);child.kill();});}}
+   finally{children.delete(child);if(child.exitCode===null&&child.signalCode===null){await new Promise(resolve=>{child.once("exit",resolve);terminate(child);});}}
   }
   await Promise.all(Array.from({length:Math.min(workers,pending.length)},()=>runner()));
   const sorted=[...s].sort((a,b)=>a-b),stats=report(p,m,sorted);
