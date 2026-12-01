@@ -82,6 +82,22 @@ export function gridUpper(c,actions,K){
  keep(root);
  return {root,states:Object.fromEntries(reachable),upper:memo.get(root).upper,visited,K};
 }
+// Exact unrounded interval-envelope recursion for short horizons. This is
+// the exact value of the *envelope game*, not the fixed-law robust optimum.
+export function exactRectangle(c,actions){
+ let visited=0;
+ function solve(mask,t,I){
+  if(++visited>c.pomdpControlNodes)throw new Budget("rectangle tree budget");
+  let best=stop(c,I);
+  for(let i=0;i<actions.length;i++){
+   const a=actions[i];if(!allowed(c,mask,t,a))continue;
+   const S=successors(I,a),children=S.I.map(J=>solve(maskNext(c,mask,a),t-a.delay,J)),upper=immediate(c,a)+maxExpect(a,S,children.map(v=>v.upper));
+   if(upper<best.upper-1e-13)best={type:"action",i,children,upper};
+  }
+  return best;
+ }
+ const plan=solve(0,c.pomdpHorizon,[c.prior,c.prior]);return {plan,value:plan.upper,visited};
+}
 export function controlParameterBox(actions){
  return actions.flatMap(a=>[a.A,a.B,...(a.kind==="query"?[a.U,a.V]:[])]);
 }
@@ -192,6 +208,9 @@ function coupling(c,actions,policy,half){
 }
 export function controlWorst(c,actions,policy,box,cap=Infinity){
  let evaluated=0,lower=-Infinity,arg=null;
+ // Limit total policy-state visits as well as the number of cells.
+ const size=policy.states?Object.keys(policy.states).length:(function count(v){return 1+(v.children??[]).reduce((s,w)=>s+count(w),0);})(policy);
+ const cellBudget=Math.min(c.pomdpBoxes,Math.max(1,Math.floor(2000000/Math.max(1,size))));
  const L=Math.max(c.b,c.f,c.d,c.c)+c.pomdpHorizon*(c.waitCost+Math.max(...actions.map(a=>a.cost))),eps=pad*Math.max(1,L);
  function cell(bounds){
   const center=bounds.map(([l,u])=>(l+u)/2),half=bounds.map(([l,u])=>(u-l)/2),value=evaluateControlled(c,actions,policy,center).loss;
@@ -199,7 +218,7 @@ export function controlWorst(c,actions,policy,box,cap=Infinity){
   return {bounds,center,upper:Math.min(cap,L,value+coupling(c,actions,policy,half)+eps)};
  }
  const cells=[cell(box.map(a=>a.slice()))];
- while(evaluated+2<=c.pomdpBoxes){
+ while(evaluated+2<=cellBudget){
   cells.sort((a,b)=>b.upper-a.upper);const top=cells[0];
   if(top.upper-lower<=c.pomdpTolerance)break;
   const w=top.bounds.map(([l,u])=>u-l),i=w.indexOf(Math.max(...w));if(w[i]<=1e-14)break;
@@ -207,7 +226,7 @@ export function controlWorst(c,actions,policy,box,cap=Infinity){
  }
  const upper=Math.max(...cells.map(v=>v.upper));
  if(lower>upper+10*eps)throw Error("Несовместимые границы риска фиксированной политики");
- return {lower:Math.max(0,lower-eps),upper:Math.max(lower,upper),arg,evaluated,remainingBoxes:cells.length};
+ return {lower:Math.max(0,lower-eps),upper:Math.max(lower,upper),arg,evaluated,remainingBoxes:cells.length,cellBudget,policyNodes:size};
 }
 export function controlledPomdp(c,unit){
  validateControlled(c);
@@ -229,7 +248,14 @@ export function controlledPomdp(c,unit){
   }catch(e){if(!(e instanceof Budget))throw e;row.upperBudget=true;}
   history.push({...row,lower,upper,gap:Math.max(0,upper-lower)});
  }
- let worst=null,finite=null,status="budget";
+ let worst=null,finite=null,rectangle=null,status="budget",candidatePlan=gridPlan,candidateUpper=gridRisk;
+ if(c.pomdpHorizon<=4&&c.pomdpAgents.length<=3){
+  try{rectangle=exactRectangle(c,A);visited+=rectangle.visited;if(rectangle.value<candidateUpper){candidatePlan=rectangle.plan;candidateUpper=rectangle.value;}
+   if(rectangle.value<upper){upper=rectangle.value;best=rectangle.plan;bestKind="rectangle_exact";}
+   if(!continuous)lower=Math.max(lower,rectangle.value-eps);
+   history.push({stage:"rectangle_exact",states:rectangle.visited,lower,upper,gap:Math.max(0,upper-lower)});
+  }catch(e){if(!(e instanceof Budget))throw e;history.push({stage:"rectangle_budget",lower,upper,gap:Math.max(0,upper-lower)});}
+ }
  function check(plan,cap,kind){
   const w=controlWorst(c,A,plan,box,cap);
   if(w.upper<upper){upper=w.upper;best=plan;bestKind=kind;worst=w;}
@@ -237,7 +263,7 @@ export function controlledPomdp(c,unit){
   return w;
  }
  if(continuous){
-  const g=check(gridPlan,gridRisk,"grid");
+  const g=check(candidatePlan,candidateUpper,candidatePlan===gridPlan?"grid":"rectangle_exact");
   if(!vectors.some(v=>JSON.stringify(v)===JSON.stringify(g.arg)))vectors.push(g.arg);
   // Long-horizon fixed-law case retains valid relaxed lower and explicit
   // feasible upper; finite Pareto enumeration only in bounded small cases.
@@ -260,11 +286,11 @@ export function controlledPomdp(c,unit){
  }
  if(lower>upper+10*eps)throw Error("Нарушена вложенность минимаксных границ");
  lower=Math.min(lower,upper);if(upper-lower<=c.pomdpTolerance)status="tolerance";
- const cases=[["Немедленное решение",immediatePlan,terminal.upper],["Интервальный DP на сетке",gridPlan,gridRisk],["Выбранная минимаксная политика",best,upper]];
+ const cases=[["Немедленное решение",immediatePlan,terminal.upper],["Интервальный DP на сетке",gridPlan,gridRisk],...(rectangle?[["Точная интервальная оболочка",rectangle.plan,rectangle.value]]:[]),["Выбранная минимаксная политика",best,upper]];
  const full=cases.map(([policy,plan,ub])=>({policy,plan,ub,nom:evaluateControlled(c,A,plan,nom),stress:evaluateControlled(c,A,plan,stress)}));
  const actionName=p=>{const v=view(p),z=v.get(v.root);return z.type==="stop"?stopName(z.a):A[z.i].name;};
  const summary=full.map(({policy,plan,ub,nom,stress})=>({policy,firstAction:actionName(plan),...Object.fromEntries(Object.entries(nom).filter(([k])=>k!=="agentCounts")),stressLoss:stress.loss,stressCoverage:stress.coverage,stressMiss:stress.miss,stressFalse:stress.false,stressUnsafe:stress.unsafe,upperRisk:ub,gap:ub-nom.loss,certified:false}));
  if(summary.some(v=>Math.max(v.loss,v.stressLoss)>v.upperRisk+10*eps))throw Error("Верхняя граница не содержит заданный закон");
  const agentStats=full.flatMap(v=>c.pomdpAgents.map((a,i)=>({policy:v.policy,agent:a.name,nominalQueries:v.nom.agentCounts[i],stressQueries:v.stress.agentCounts[i]})));
- return {unit,summary,trace:summary,agentStats,states:visited,lowerBound:lower,upperBound:upper,optimalityGap:upper-lower,controlled:{mode:c.pomdpControlMode,actions:A,box,nominalVector:nom,stressVector:stress,scenarioVectors:vectors,history,status,bestKind,worst,finite:finite?{value:finite.value,values:finite.values,nodes:finite.nodes,attempts:finite.attempts,maxFront:finite.maxFront}:null,gridSize:grid?.K??null,tolerance:c.pomdpTolerance},plans:{immediate:immediatePlan,grid:gridPlan,selected:best},warning:"Управляемые переходы: действие определяет закон X в течение всей своей задержки; измерение при доставке. Нижняя граница — релаксация безопасности при известном законе и интерполяция вогнутого оптимального риска; для короткого фиксированного режима также точный конечный Парето-минимакс. Верхняя — допустимая интервальная политика на внешней сетке либо риск явной политики на покрытии непрерывного параллелепипеда. Длинный горизонт не означает точную оптимальность; остаточный разрыв и исчерпание бюджета сохраняются. Законы и интервалы заданы извне; численные границы float64, не формальная интервальная арифметика или эксплуатационный сертификат. Сдерживание — модельный переход, не реальная команда."};
+ return {unit,summary,trace:summary,agentStats,states:visited,lowerBound:lower,upperBound:upper,optimalityGap:upper-lower,controlled:{mode:c.pomdpControlMode,actions:A,box,nominalVector:nom,stressVector:stress,scenarioVectors:vectors,history,status,bestKind,worst,finite:finite?{value:finite.value,values:finite.values,nodes:finite.nodes,attempts:finite.attempts,maxFront:finite.maxFront}:null,gridSize:gridPlan.K??null,lastGridSize:grid?.K??null,rectangleExact:rectangle?{value:rectangle.value,visited:rectangle.visited}:null,tolerance:c.pomdpTolerance},plans:{immediate:immediatePlan,grid:gridPlan,...(rectangle?{rectangle:rectangle.plan}:{}),selected:best},warning:"Управляемые переходы: действие определяет закон X в течение всей своей задержки; измерение при доставке. Нижняя граница — релаксация безопасности при известном законе и интерполяция вогнутого оптимального риска; для короткого фиксированного режима также точный конечный Парето-минимакс. Верхняя — допустимая интервальная политика на внешней сетке либо риск явной политики на покрытии непрерывного параллелепипеда. Длинный горизонт не означает точную оптимальность; остаточный разрыв и исчерпание бюджета сохраняются. Законы и интервалы заданы извне; численные границы float64, не формальная интервальная арифметика или эксплуатационный сертификат. Сдерживание — модельный переход, не реальная команда."};
 }
