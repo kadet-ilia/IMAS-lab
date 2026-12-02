@@ -9,8 +9,8 @@ export const ADMISSION_DEFAULTS={admissionTrain:1000,admissionValidation:1200,ad
 const sum=a=>a.reduce((s,v)=>s+v,0),seq=n=>Array.from({length:n},(_,i)=>i),clip=v=>Math.max(0,Math.min(1,v));
 const int=(v,l,h)=>Number.isInteger(v)&&v>=l&&v<=h,real=(v,l,h)=>Number.isFinite(v)&&v>=l&&v<=h;
 export function validateAdmission(raw){
- const c=validateSafe({...SAFE_DEFAULTS,...ADMISSION_DEFAULTS,...raw});
- if(spaceSize(c)>216||!int(c.steps,100,20000)||!int(c.delay,0,2000)||!int(c.admissionTrain,100,20000)||!int(c.admissionValidation,100,20000)||!int(c.admissionAttempts,1,6)||!real(c.admissionAudit,.05,1)||!real(c.admissionRegret,0,1000)||!real(c.alarmAlpha,1e-6,.5)||!real(c.alpha,1e-6,.5)||!real(c.changeAt,.1,.9)||typeof c.admissionSecond!=="boolean"||!["driftAll","cross","mnar"].includes(c.admissionStress))throw Error("Повторный допуск: до 216 состояний; 1–6 попыток; корректные объёмы и бюджеты");
+ const c=validateSafe({...SAFE_DEFAULTS,...ADMISSION_DEFAULTS,adaptiveReps:1,updateEvery:100,...raw});
+ if(spaceSize(c)>216||!int(c.steps,100,20000)||!int(c.updateEvery,1,1000)||!int(c.adaptiveReps,1,30)||!int(c.delay,0,2000)||!int(c.admissionTrain,100,20000)||!int(c.admissionValidation,100,20000)||!int(c.admissionAttempts,1,6)||!real(c.admissionAudit,.05,1)||!real(c.admissionRegret,0,1000)||!real(c.alarmAlpha,1e-6,.5)||!real(c.alpha,1e-6,.5)||!real(c.changeAt,.1,.9)||typeof c.admissionSecond!=="boolean"||!["driftAll","cross","mnar"].includes(c.admissionStress))throw Error("Повторный допуск: до 216 состояний; 1–6 попыток; корректные объёмы и бюджеты");
  return c;
 }
 export function boundedRegretAction(c,lo,hi,tol=0){
