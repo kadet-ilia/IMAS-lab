@@ -1,0 +1,52 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {BASE} from "../../../gui/src/automaticDecisions/extendedModel.js";
+import {PRIOR_DEFAULTS,validatePrior,labelShiftRange,intersectRanges,posteriorRange,mixRange,bbsePoint,priorShiftStudy} from "../../../gui/src/automaticDecisions/priorShift.js";
+import {EXTRA_DEFAULTS,studyPlan,evaluateUnit,summarizeStudy} from "../../../gui/src/automaticDecisions/extendedStudies.js";
+const close=(a,b,t=1e-9)=>assert.ok(Number.isFinite(a)&&Math.abs(a-b)<=t,JSON.stringify([a,b,t]));
+const base={...BASE,...PRIOR_DEFAULTS,groups:[2,2,2],m:2000,reps:1,prior:.79,seed:20261202,safeLevels:5,safeCoverage:.8,safeFN:.05};
+test("Label-shift affine identification and non-identifiability, reversed feature, inconsistent observations",()=>{
+ const f={source0:[.1,.2],source1:[.7,.8],target:[.35,.45],mean0:.15,mean1:.75,meanTarget:.4};
+ const r=labelShiftRange([f]);close(r[0],.25);close(r[1],.35/.6);
+ close(bbsePoint([f]),.25/.6);
+ const reversed=labelShiftRange([{source0:f.source1,source1:f.source0,target:f.target}]);close(reversed[0],1-r[1]);close(reversed[1],1-r[0]);
+ assert.deepEqual(labelShiftRange([{source0:[.3,.4],source1:[.3,.4],target:[.34,.36]}]),[0,1]);
+ assert.equal(labelShiftRange([{source0:[.3,.4],source1:[.3,.4],target:[.7,.8]}]),null);
+ assert.equal(intersectRanges([0,.2],[.3,.4]),null);
+ assert.equal(bbsePoint([{mean0:.3,mean1:.3,meanTarget:.4}]),null);
+ const wide=labelShiftRange([f],.2);assert.ok(wide[0]<=r[0]&&wide[1]>=r[1]);
+});
+test("Posterior endpoints and affine prior mixing",()=>{
+ const [l,h]=posteriorRange([.1,.3],[.2,.4],[.3,.5]);
+ close(l,.04/(.04+.27));close(h,.15/(.15+.14));
+ assert.deepEqual(posteriorRange([0,1],[0,0],[0,0]),[0,1]);
+ assert.deepEqual(mixRange([.1,.3],[.8,.2]).map(v=>+v.toFixed(8)),[.62,.74]);
+ const d=posteriorRange([.1,.3],[.2,.4],[.3,.5],.1);assert.ok(d[0]<=l&&d[1]>=h);
+});
+test("Extreme prior shift: finite bounds, independent samples and conservative stress",()=>{
+ const r=priorShiftStudy(base);
+ assert.equal(r.conditionsByDesign,true);assert.equal(r.calibrationIncluded,true);
+ assert.equal(r.ranges.length,3);assert.ok(r.ranges.every(v=>v.contains));
+ assert.ok(r.ranges[2].width<=Math.min(r.ranges[0].width,r.ranges[1].width)+1e-12);
+ assert.equal(new Set(r.seeds).size,5);
+ assert.equal(r.targetHist.reduce((z,a)=>z+a[1],0),base.priorTargetN);
+ assert.equal(r.sourceHist[0].reduce((z,a)=>z+a[1],0),base.priorSourceN);
+ const fixed=r.summary[0],combined=r.summary[4];assert.ok(combined.fp<fixed.fp&&combined.posteriorMass>fixed.posteriorMass);
+ assert.ok(combined.fn>fixed.fn);assert.equal(r.selected,null);
+ assert.equal(r.summary.at(-1).status,"no_certified_candidate");
+ const bad=priorShiftStudy({...base,priorDrift:.6});assert.equal(bad.conditionsByDesign,false);assert.equal(bad.certificateApplicable,"not_claimed");
+ const broad=priorShiftStudy({...base,priorDrift:.6,priorDriftBound:.6});
+ assert.equal(broad.conditionsByDesign,true);close(broad.summary[4].coverage,0);close(broad.summary[4].violation,0);
+ const noLabels=priorShiftStudy({...base,priorAuditN:0,u:[[.5,.5,.5],[.5,.5,.5]],priorTarget:.3});
+ assert.deepEqual(noLabels.ranges[2].range,[0,1]);assert.equal(noLabels.pointEstimateWeak,true);
+ assert.throws(()=>validatePrior({...base,priorTarget:0}));
+});
+test("Certified candidate and independent technical gate, dispatcher",()=>{
+ const c={...EXTRA_DEFAULTS,...base,experiment:"priorShift",priorTarget:.35,priorAuditN:10000,safeFN:.15,safeFP:.15,safeCoverage:.4};
+ const plan=studyPlan("sensitivity",c);assert.equal(plan.length,1);assert.equal(plan[0].kind,"priorShift");
+ const r=evaluateUnit("sensitivity",c,plan[0],1),out=summarizeStudy("sensitivity",c,[r]);
+ assert.equal(out.rows.length,7);assert.equal(out.aux.length,3);assert.notEqual(r.selected,null);
+ const a=r.summary.at(-1);assert.equal(a.status,"certified_candidate_conditional");assert.ok(a.fn<=a.fnUpper+1e-9&&a.fp<=a.fpUpper+1e-9&&a.loss<=a.lossUpper+1e-9&&a.coverage>=a.coverageLower-1e-9);
+ close(a.technicalViolation,0);close(a.violation,0);
+ const no=priorShiftStudy({...c,safeAction0:false,safeAction1:false});assert.equal(no.selected,null);
+});

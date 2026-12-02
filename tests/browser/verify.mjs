@@ -843,6 +843,19 @@ if(safeE2.tables.rows.length!==5||safeE2.records[0].candidates.length!==10||safe
 await page.getByRole("heading",{name:"Совместные ограничения безопасного допуска",exact:true}).waitFor();
 extensionEvidence["Многокритериальный безопасный допуск"]={policies:5,candidates:10,failClosed:true};
 
+// E2.38: synthetic prior shift, independent identification and explicit no-candidate output.
+await page.getByRole("combobox",{name:"Вид анализа"}).selectOption("priorShift");
+await page.getByRole("spinbutton",{name:"Тестовая доля угроз (синтетический генератор)"}).fill("0.0033");
+await page.getByRole("spinbutton",{name:"Размеченные наблюдения источника на класс"}).fill("100");
+await page.getByRole("spinbutton",{name:"Неразмеченные рабочие наблюдения"}).fill("100");
+await page.getByRole("spinbutton",{name:"Случайный аудит рабочего окна (0 — нет)"}).fill("100");
+await runE2();
+const priorE2=await downloadE2();
+if(priorE2.tables.rows.length!==7||priorE2.records[0].ranges.length!==3||priorE2.records[0].selected!==null||!priorE2.records[0].conditionsByDesign)throw Error("E2.38 prior identification missing");
+await page.getByRole("heading",{name:"Идентификация рабочей частоты угроз",exact:true}).waitFor();
+extensionEvidence["Сдвиг prior"]={policies:7,intervals:3,failClosed:true};
+
+
 await modesE2.getByRole("button",{name:"Данные",exact:true}).click();
 await page.getByRole("combobox",{name:"Вид калибровочных наблюдений"}).selectOption("partial");
 await page.getByRole("button",{name:"Загрузить синтетический пример",exact:true}).click();
