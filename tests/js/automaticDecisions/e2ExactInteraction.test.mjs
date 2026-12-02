@@ -1,3 +1,4 @@
+import {nestedCalibration,pairedInteraction} from "../../../gui/src/automaticDecisions/interactionPaired.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {BASE} from "../../../gui/src/automaticDecisions/extendedModel.js";
@@ -16,3 +17,17 @@ test("Exact rational decomposition and continuous fixed-pair derivative regions"
  for(const v of r.coefficients){const rr=r.regions.filter(z=>z.policy===v.policy&&z.metric===v.metric&&z.component===v.component);assert.equal(rr[0].from.value,c.dropFrom);assert.equal(rr.at(-1).to.value,c.dropTo);assert.ok(rr.every((z,i)=>!i||z.from.numerator===rr[i-1].to.numerator&&z.from.denominator===rr[i-1].to.denominator));}
 });
 test("Dispatcher",()=>{const raw={...EXTRA_DEFAULTS,...c,experiment:"exactInteraction"},p=studyPlan("sensitivity",raw);assert.equal(p.length,1);const r=evaluateUnit("sensitivity",raw,p[0],1),o=summarizeStudy("sensitivity",raw,[r]);assert.equal(o.rows.length,4);assert.equal(o.aux.length,32);});
+
+test("Nested calibration frequencies and sharper exact switch bounds",()=>{
+ const sizes=[100,500,2000],counts=nestedCalibration(c,sizes,0);
+ for(let i=0;i<sizes.length;i++)for(let l=0;l<2;l++)for(let x=0;x<2;x++)for(let g=0;g<c.groups.length;g++){
+  const a=counts[i][l][x][g];assert.equal(a.reduce((s,v)=>s+v,0),sizes[i]);
+  if(i)assert.ok(a.every((v,j)=>v>=counts[i-1][l][x][g][j]));
+ }
+ assert.deepEqual(counts,nestedCalibration(c,sizes,0));assert.notDeepEqual(counts,nestedCalibration(c,sizes,1));
+ const all=pairedInteraction(c,sizes,0);
+ for(let i=0;i<all.length;i++){assert.deepEqual(all[i].counts,counts[i]);assert.equal(all[i].calibrationDesign,"provided_nested");
+  for(const z of all[i].exact){const f=v=>[BigInt(v.numerator),BigInt(v.denominator)],le=(a,b)=>a[0]*b[1]<=b[0]*a[1],p=f(z.switchExact),a=[p[0]<0n?-p[0]:p[0],p[1]];assert.ok(le(a,f(z.conditionalBoundExact)));assert.ok(le(f(z.conditionalBoundExact),f(z.localBoundExact)));assert.ok(le(f(z.localBoundExact),f(z.switchBoundExact)));if(z.signStableConditional)assert.equal(z.sign,z.structuralSign);}
+ }
+ assert.throws(()=>exactInteractionStudy(c,0,[]));
+});

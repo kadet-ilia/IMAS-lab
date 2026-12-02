@@ -41,6 +41,8 @@ def verify(data):
         C={(a,l,j,t):[F(0)]*(N+1) for a,l,j,t in product(range(2),repeat=4)}
         mass=[[F(0)]*(N+1) for _ in range(2)]
         switch_variation=[F(0),F(0)]
+        local_bounds=[[F(0),F(0)] for _ in range(2)]
+        conditional_bounds=[[F(0),F(0)] for _ in range(2)]
         for idx,o in enumerate(product(*pairs)):
             missing=N-sum(m for m,k in o)
             w=F(1,comb(N,missing))
@@ -59,7 +61,14 @@ def verify(data):
                 # Actual mask probability difference; w allocates conditional missing count.
                 wd=w*abs(binom(N,missing,ds[1])-binom(N,missing,ds[0]))
                 for j in range(2):
-                    if pols[j][0][idx]!=pols[j][1][idx]:switch_variation[j]+=wd*sum(p)/2
+                    a,b=pols[j][0][idx],pols[j][1][idx]
+                    if a!=b:
+                        switch_variation[j]+=wd*sum(p)/2
+                        local_bounds[j][0]+=wd*sum(p[x]*abs(costs[x][a]-costs[x][b]) for x in range(2))/2
+                        conditional_bounds[j][0]+=wd*abs(risks[a]-risks[b])/2
+                        if (a!=2)!=(b!=2):
+                            local_bounds[j][1]+=wd*sum(p)/2
+                            conditional_bounds[j][1]+=wd*sum(p)/2
                 for a,j in product(range(2),repeat=2):
                     action=pols[j][a][idx]
                     C[a,l,j,0][missing]+=w*risks[action]
@@ -80,7 +89,11 @@ def verify(data):
             bound=switch_variation[j]*(max(max(row) for row in costs) if t==0 else 1)
             equal(bound,decode(v["switchBoundExact"]))
             equal(abs(decode(v["structuralExact"]))>bound,v["signStable"])
-            assert abs(decode(v["switchExact"]))<=bound
+            assert abs(decode(v["switchExact"]))<=conditional_bounds[j][t]<=local_bounds[j][t]<=bound
+            equal(local_bounds[j][t],decode(v["localBoundExact"]))
+            equal(conditional_bounds[j][t],decode(v["conditionalBoundExact"]))
+            equal(abs(decode(v["structuralExact"]))>local_bounds[j][t],v["signStableLocal"])
+            equal(abs(decode(v["structuralExact"]))>conditional_bounds[j][t],v["signStableConditional"])
             for k,a in [("total",total),("structuralExact",structural),("switchExact",switching)]:
                 q=evaluate(a,ds[1])-evaluate(a,ds[0]);equal(q,decode(v[k]));equal(sign(q),v[k]["sign"])
             for component,a in [("total",total),("structural",structural),("switching",switching),("fixed0",[b-a for a,b in zip(A,B)]),("fixed1",[e-d for d,e in zip(D,E)])]:
