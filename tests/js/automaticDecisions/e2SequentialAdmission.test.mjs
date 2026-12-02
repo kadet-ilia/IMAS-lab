@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {BASE} from "../../../gui/src/automaticDecisions/extendedModel.js";
-import {boundedRegretAction,capMonitor,sequentialAdmissionStudy,ADMISSION_DEFAULTS} from "../../../gui/src/automaticDecisions/sequentialAdmission.js";
+import {boundedRegretAction,capMonitor,sequentialAdmissionStudy,ADMISSION_DEFAULTS,fitAdmission,validateAdmissionFit} from "../../../gui/src/automaticDecisions/sequentialAdmission.js";
 import {EXTRA_DEFAULTS,studyPlan,evaluateUnit,summarizeStudy} from "../../../gui/src/automaticDecisions/extendedStudies.js";
 const c={...BASE,...ADMISSION_DEFAULTS,groups:[2,2],u:[[.04,.04],[.96,.96]],rho:[.04,.04],prior:.5,drop:.04,b:6,f:2,d:.1,c:1.25,seed:20261247,steps:20000,delay:20,updateEvery:100,changeAt:.15,admissionSecond:true,admissionStress:"mnar",admissionTrain:1000,admissionValidation:1600,admissionAttempts:4,admissionAudit:1,admissionRegret:.05,safeFN:.05,safeFP:.1,safeCoverage:.6,safeRiskCap:1.25,safeMinDelivered:1,safeAction0:true,safeAction1:true,alpha:.05,alarmAlpha:.05};
 test("Weak preference resolves exact tie without relaxing risk",()=>{
@@ -40,4 +40,22 @@ test("Technical prohibition remains fail-closed, dispatcher and budget",()=>{
  assert.equal(o.rows.length,3);assert.equal(r.attempts.length,1);assert.equal(r.attempts[0].selected,null);
  assert.equal(r.summary[2].finalPhase,"exhausted");assert.ok(r.events.every(v=>v.actions.every(a=>a===2)));
  assert.equal(r.epochAlpha,raw.alpha);assert.equal(r.guardAlpha,raw.alarmAlpha);
+});
+
+test("Strict recovery: training-only subsets, simultaneous validation, explicit infeasibility",()=>{
+ const z={...c,admissionFullFamily:"strict_grid",safeFN:.05,safeFP:.05,safeCoverage:.85,admissionTrain:1000,admissionValidation:1600};
+ const train=[Array(z.admissionTrain).fill(7),Array(z.admissionTrain).fill(35)],val=[Array(z.admissionValidation).fill(7),Array(z.admissionValidation).fill(35)];
+ const a=fitAdmission(z,train,.005),full=a.candidates.find(v=>v.name==="strict");
+ assert.ok(full);assert.equal(new Set(a.candidates.map(v=>v.actions.join(","))).size,a.candidates.length);
+ for(const q of a.candidates){assert.equal(q.tol,null);assert.ok(q.actions.every((v,i)=>v===2||v===full.actions[i]));}
+ const r=validateAdmissionFit(z,a,val,.005);
+ assert.equal(r.level,.005/(10*a.candidates.length));assert.ok(r.selected);assert.equal(r.diagnosis.status,"certified");
+ const onlyOne=r.candidates.find(v=>!v.actions.includes(0));
+ if(onlyOne)assert.equal(onlyOne.fnUpper,0);
+ const forbidden=fitAdmission({...z,safeAction0:false,safeAction1:false},train,.005);
+ const bad=validateAdmissionFit(z,forbidden,val,.005);
+ assert.equal(bad.selected,null);assert.equal(bad.diagnosis.status,"eligible_region_too_small");
+ const tiny={...z,admissionValidation:100,safeFN:.0001,safeFP:.0001};
+ const lowN=validateAdmissionFit(tiny,a,[Array(100).fill(7),Array(100).fill(35)],.005);
+ assert.equal(lowN.selected,null);assert.ok(lowN.candidates.every(v=>v.populationExcluded||v.sampleLimited));
 });
