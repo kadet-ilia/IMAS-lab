@@ -46,7 +46,7 @@ const kernel = (function kernel(){
  }
  function laws(c,s){const q=c.u.map(row=>row.map((u,g)=>s===6?neg(c.groups[g],u):s===5?beta(c.groups[g],u,c.rho[g]):mix(c.groups[g],u,s===1?0:c.rho[g])));const test=q.map(row=>row.map(a=>a.slice()));if(s===4){const p=resolveScenario(c,s);test[1][0]=mix(c.groups[0],p.shiftU,p.shiftRho);}return {q,test};}
  function geometry(c){const pairs=c.groups.map(n=>seq(n+1).flatMap(m=>seq(m+1).map(k=>[m,k])));const H=pairs.map((p,g)=>p.map(([m,k])=>seq(c.groups[g]+1).map(j=>comb(j,k)*comb(c.groups[g]-j,m-k)/comb(c.groups[g],m))));const shape=pairs.map(p=>p.length),size=shape.reduce((a,b)=>a*b,1);return {pairs,H,shape,size};}
- function transforms(c,G,s,nom){const p=resolveScenario(c,s);return G.pairs.map((p,g)=>p.map(([m,k],i)=>seq(c.groups[g]+1).map(j=>s===8&&!nom?bin(j,k,p.positiveDelivery)*bin(c.groups[g]-j,m-k,p.negativeDelivery):G.H[g][i][j]*bin(c.groups[g],m,p.delivery))));}
+ function transforms(c,G,s,nom){const sp=resolveScenario(c,s);return G.pairs.map((pairs,g)=>pairs.map(([m,k],i)=>seq(c.groups[g]+1).map(j=>s===8&&!nom?bin(j,k,sp.positiveDelivery)*bin(c.groups[g]-j,m-k,sp.negativeDelivery):G.H[g][i][j]*bin(c.groups[g],m,sp.delivery))));}
  function outer(v){const out=new Float64Array(v[0].length*v[1].length*v[2].length);let i=0;for(const a of v[0])for(const b of v[1])for(const c of v[2])out[i++]=a*b*c;return out;}
  const marg=(T,q)=>q.map((row)=>row.map((a,g)=>T[g].map(h=>dot(h,a))));
  function joint(c,G,q,s,nom=false){
@@ -58,7 +58,7 @@ const kernel = (function kernel(){
    P[x]=P[x].map(v=>(1-weight)*v);
    for(const [key,w] of z){const js=key.split(",").map(Number),v=outer(T.map((t,g)=>t.map(h=>h[js[g]])));for(let i=0;i<G.size;i++)P[x][i]+=weight*w*v[i];}
   }}
-  if(P.some(a=>Math.abs(sum(a)-1)>1e-10))throw Error("Нарушена нормировка совместного закона");
+  if(P.some(a=>a.some(v=>!Number.isFinite(v)||v<0)||Math.abs(sum(a)-1)>1e-10))throw Error("Нарушена нормировка совместного закона");
   return P;
  }
  const radius=(c,n,m)=>Math.min(2,Math.sqrt(2/m*Math.log((2**(n+1)-2)*6/c.alpha)));

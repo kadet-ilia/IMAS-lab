@@ -3,7 +3,7 @@
 import {validateExt,lawsExt,calibration,tables,point,select,transform,marginal,spaceSize,seedFor,loss} from "./extendedModel.js";
 import {random,multinomial} from "./kernel.js";
 import {betaQuantileBracket} from "./statistics.js";
-export const SAFE_DEFAULTS={safeFN:.043,safeFP:.05,safeCoverage:.85,safeLevels:7,safeValidationN:5000,safeRiskCap:1.25,safeMinDelivered:1,safeAction0:true,safeAction1:true};
+export const SAFE_DEFAULTS={safeFN:.01,safeFP:.05,safeCoverage:.85,safeLevels:7,safeValidationN:5000,safeRiskCap:1.25,safeMinDelivered:1,safeAction0:true,safeAction1:true};
 const sum=a=>a.reduce((s,v)=>s+v,0),clip=v=>Math.max(0,Math.min(1,v)),real=(v,l,h)=>Number.isFinite(v)&&v>=l&&v<=h,int=(v,l,h)=>Number.isInteger(v)&&v>=l&&v<=h;
 export function validateSafe(raw){
  const c=validateExt({...SAFE_DEFAULTS,...raw,stress:"none",eta:0,family:"l1"});
@@ -29,9 +29,9 @@ export function finiteSpecs(c){
  return [...grid,{id:L*L,escalate:true,t0:null,t1:null}];
 }
 function metrics(c,H){
- const a=H.map(r=>sum(r));if(a.some(n=>Math.abs(n-1)>1e-8))throw Error("Нарушена нормировка условных результатов");
- const fn=H[1][0],fp=H[0][1],coverage=(1-c.prior)*(1-H[0][2])+c.prior*(1-H[1][2]),classLoss=H.map((r,x)=>sum(r.map((v,a)=>v*loss(c,a,x))));
- return {fn,fp,coverage,loss:(1-c.prior)*classLoss[0]+c.prior*classLoss[1],classLoss,escalation0:H[0][2],escalation1:H[1][2],endToEndFNWorst:fn+H[1][2],endToEndFPWorst:fp+H[0][2]};
+ const a=H.map(r=>sum(r));if(H.some(r=>r.some(v=>!Number.isFinite(v)||v<0))||a.some(n=>Math.abs(n-1)>1e-8))throw Error("Нарушена нормировка условных результатов");
+ const fn=H[1][0],fp=H[0][1],coverage=clip((1-c.prior)*(H[0][0]+H[0][1])+c.prior*(H[1][0]+H[1][1])),classLoss=H.map((r,x)=>sum(r.map((v,a)=>v*loss(c,a,x))));
+ return {fn,fp,coverage,loss:(1-c.prior)*classLoss[0]+c.prior*classLoss[1],classLoss,escalation0:H[0][2],escalation1:H[1][2],endToEndFNWorst:clip(fn+H[1][2]),endToEndFPWorst:clip(fp+H[0][2])};
 }
 // The ambiguity set is the intersection of product-L1 constraints and validation
 // inequalities for all fixed candidates. Min/max combination is simultaneous on
@@ -62,7 +62,7 @@ export function safeDecisionStudy(raw,rep=0){
   states.push({lo,hi,delivered,safe,m6,m7});
   for(let x=0;x<2;x++){P[x].push(ix.reduce((v,k,g)=>v*truth[x][g][k],1));Q[x].push(ix.reduce((v,k,g)=>v*nominal[x][g][k],1));}
  }
- for(const v of [...P,...Q])if(Math.abs(sum(v)-1)>1e-8)throw Error("Нарушена нормировка");
+ for(const v of [...P,...Q])if(v.some(p=>!Number.isFinite(p)||p<0)||Math.abs(sum(v)-1)>1e-8)throw Error("Нарушена нормировка");
  const rng=random(validationSeed),V=P.map(p=>multinomial(c.safeValidationN,p,rng));
  function evaluate(action){
   const A=[[0,0,0],[0,0,0]],H=[[0,0,0],[0,0,0]],N=[[0,0,0],[0,0,0]];
