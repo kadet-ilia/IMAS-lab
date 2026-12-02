@@ -1,0 +1,37 @@
+name: E2.43 exact tensor interaction
+on:
+  push:
+    branches: [IMAS_Lab_test]
+    paths:
+      - 'gui/scripts/e2-tensor-pilot.mjs'
+      - 'gui/src/automaticDecisions/interactionTensor.js'
+      - 'gui/src/automaticDecisions/interactionExact.js'
+      - 'research/automatic-decisions/reference/tensor_interaction_reference.py'
+      - '.github/workflows/e2-tensor-interaction.yml'
+  workflow_dispatch:
+jobs:
+  pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Run matched tensor pilot
+        working-directory: gui
+        run: node scripts/e2-tensor-pilot.mjs tensor-results
+      - name: Independent rational monomial reference
+        run: |
+          set -o pipefail
+          python research/automatic-decisions/reference/tensor_interaction_reference.py gui/tensor-results/primary.json | tee gui/tensor-results/reference.json
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2-tensor-evidence
+          path: gui/tensor-results/
+          retention-days: 90

@@ -906,6 +906,15 @@ if(pairedE2.tables.rows.length!==20||pairedE2.records[0].results.map(v=>v.applie
 await page.getByRole("heading",{name:"Парная серия объёмов калибровки",exact:true}).waitFor();
 extensionEvidence["Парная калибровка"]={levels:5,policies:2,nested:true};
 
+await page.getByRole("combobox",{name:"Вид анализа"}).selectOption("tensorInteraction");
+await page.getByRole("spinbutton",{name:"Глубина двумерной классификации"}).fill("1");
+await runE2();
+const tensorE2=await downloadE2();
+if(tensorE2.tables.rows.length!==2||tensorE2.records[0].contrasts.length!==2||!tensorE2.records[0].regions.length)throw Error("E2.43 tensor export missing");
+await page.getByRole("heading",{name:"Сертифицированные ячейки и области переключения",exact:true}).waitFor();
+extensionEvidence["Точная двумерная поверхность"]={metrics:2,exact:true};
+
+
 
 
 
