@@ -7,13 +7,13 @@ import {jointState} from "./jointCalibration.js";
 import {featureMonitor} from "./adequacyMonitor.js";
 import {pairedDependenceMonitor} from "./dependenceMonitor.js";
 import {jointSwapMonitor} from "./jointSwapMonitor.js";
-export const ADMISSION_DEFAULTS={admissionTrain:1000,admissionValidation:1200,admissionAttempts:3,admissionAudit:1,admissionRegret:.05,admissionSecond:true,admissionStress:"driftAll",admissionResponse:"legacy",admissionDependence:"full",admissionPartialN:400,admissionPartialTTL:4000,admissionPartialCoverage:.10};
+export const ADMISSION_DEFAULTS={admissionTrain:1000,admissionValidation:1200,admissionAttempts:3,admissionAudit:1,admissionRegret:.05,admissionSecond:true,admissionStress:"driftAll",admissionResponse:"legacy",admissionDependence:"full",admissionPartialN:400,admissionPartialTTL:4000,admissionPartialCoverage:.10,admissionPartialMethod:"events"};
 const sum=a=>a.reduce((s,v)=>s+v,0),seq=n=>Array.from({length:n},(_,i)=>i),clip=v=>Math.max(0,Math.min(1,v));
 const int=(v,l,h)=>Number.isInteger(v)&&v>=l&&v<=h,real=(v,l,h)=>Number.isFinite(v)&&v>=l&&v<=h;
 export function validateAdmission(raw){
  const c=validateSafe({...SAFE_DEFAULTS,...ADMISSION_DEFAULTS,adaptiveReps:1,updateEvery:100,...raw});
  if(!["legacy","enhanced","tiered","staged"].includes(c.admissionResponse)||!["full","observed"].includes(c.admissionDependence)||spaceSize(c)>216||!int(c.steps,100,20000)||!int(c.updateEvery,1,1000)||!int(c.adaptiveReps,1,30)||!int(c.delay,0,2000)||!int(c.admissionTrain,100,20000)||!int(c.admissionValidation,100,20000)||!int(c.admissionAttempts,1,6)||!real(c.admissionAudit,.05,1)||!real(c.admissionRegret,0,1000)||!real(c.alarmAlpha,1e-6,.5)||!real(c.alpha,1e-6,.5)||!real(c.changeAt,.1,.9)||typeof c.admissionSecond!=="boolean"||!["driftAll","cross","mnar"].includes(c.admissionStress))throw Error("Повторный допуск: до 216 состояний; 1–6 попыток; корректные объёмы и бюджеты");
- if(c.admissionResponse==="staged"&&(!int(c.admissionPartialN,100,c.admissionTrain)||!int(c.admissionPartialTTL,1,20000)||!real(c.admissionPartialCoverage,0,1)))throw Error("Некорректные параметры частичного допуска: блок не больше обучения, положительный срок действия");
+ if(c.admissionResponse==="staged"&&(!["cells","events"].includes(c.admissionPartialMethod)||!int(c.admissionPartialN,100,c.admissionTrain)||!int(c.admissionPartialTTL,1,20000)||!real(c.admissionPartialCoverage,0,1)))throw Error("Некорректные параметры частичного допуска: блок не больше обучения, положительный срок действия");
  return c;
 }
 export function boundedRegretAction(c,lo,hi,tol=0){
@@ -47,17 +47,30 @@ export function fitPartialAdmission(c,previous,block,alpha){
  const S=spaceSize(c),N=c.admissionPartialN,G=c.groups.map(groupGeometry),shape=G.map(g=>g.pairs.length);
  if(!Array.isArray(previous)||previous.length!==S||previous.some(a=>![0,1,2].includes(a))||!Array.isArray(block)||block.length!==2||block.some(v=>v.length!==N)||!real(alpha,1e-12,.5))throw Error("Некорректный блок частичного допуска");
  const retained=seq(S).filter(i=>previous[i]===1&&technicalAllowed(c,1,sum(jointState(shape,i).map((v,g)=>G[g].pairs[v][0]))));
- const counts=block.map(row=>hist(row,S)),K=retained.length,level=alpha/(4*K+1),boxes=retained.map(i=>({i,box:counts.map(v=>oneSidedBinomial(v[i],N,level))}));
- const actions=seq(S).map(()=>2),cap=Math.min(c.c,c.safeRiskCap),s=c.b+c.f-c.d;
+ const counts=block.map(row=>hist(row,S)),K=retained.length,method=c.admissionPartialMethod??"events";
+ // Predetermined regions depend on the old policy and observation geometry only.
+ const ordered=retained.map(i=>{const a=jointState(shape,i).map((v,g)=>G[g].pairs[v]);return {i,pos:sum(a.map(v=>v[1])),neg:sum(a.map(v=>v[0]-v[1]))};}).sort((a,b)=>b.pos-a.pos||a.neg-b.neg||a.i-b.i).map(v=>v.i);
+ const regions=method==="events"?Array.from(new Map([...ordered.map((_,j)=>ordered.slice(0,j+1)),...ordered.map(i=>[i])].map(a=>{const b=a.slice().sort((i,j)=>i-j);return [b.join(","),b];})).values()):[];
+ const level=alpha/(4*K+(method==="events"?3*regions.length:1)||1);
+ const boxes=retained.map(i=>({i,box:counts.map(v=>oneSidedBinomial(v[i],N,level))}));
+ const cap=Math.min(c.c,c.safeRiskCap),s=c.b+c.f-c.d;
  for(const z of boxes){
   const [lo,hi]=posterior(c,...z.box[0],...z.box[1]);z.lo=lo;z.hi=hi;z.riskUpper=c.f+(c.d-c.f)*lo;z.regretUpper=Math.max(0,c.f-s*lo);
-  z.retained=z.riskUpper<=cap&&z.regretUpper<=c.admissionRegret;if(z.retained)actions[z.i]=1;
+  z.retained=z.riskUpper<=cap&&z.regretUpper<=c.admissionRegret;
  }
- const candidates=boxes.filter(z=>z.retained),oldFP=K?oneSidedBinomial(sum(retained.map(i=>counts[0][i])),N,level)[1]:0;
- const fpUpper=candidates.length?Math.min(oldFP,sum(candidates.map(z=>z.box[0][1])),1):0;
- const coverageLower=clip(sum(candidates.map(z=>(1-c.prior)*z.box[0][0]+c.prior*z.box[1][0])));
- const feasible=candidates.length>0&&fpUpper<=c.safeFP&&coverageLower>=c.admissionPartialCoverage;
- return {actions,previous,counts,boxes,N,K,level,alpha,fnUpper:0,fpUpper,oldFP,coverageLower,feasible,pointwiseCap:cap,regretCap:c.admissionRegret};
+ const safe=boxes.filter(z=>z.retained).map(z=>z.i),boxMap=new Map(boxes.map(z=>[z.i,z.box])),mix=v=>(1-c.prior)*v[0]+c.prior*v[1];
+ const eventBounds=regions.map(ids=>{const b=counts.map(row=>oneSidedBinomial(sum(ids.map(i=>row[i])),N,level));return {ids,fpUpper:b[0][1],coverageLower:mix(b.map(v=>v[0]))};});
+ const oldFP=K?(method==="events"?eventBounds.find(z=>z.ids.length===K).fpUpper:oneSidedBinomial(sum(retained.map(i=>counts[0][i])),N,level)[1]):0;
+ function bound(ids){
+  if(!ids.length)return {ids,fpUpper:0,coverageLower:0,feasible:false,cellCoverage:0,cellFP:0};
+  const cellFP=Math.min(1,sum(ids.map(i=>boxMap.get(i)[0][1]))),cellCoverage=clip(sum(ids.map(i=>mix(boxMap.get(i).map(v=>v[0])))));
+  const set=new Set(ids);let fpUpper=Math.min(oldFP,cellFP),coverageLower=cellCoverage;
+  for(const z of eventBounds){const r=new Set(z.ids);if(ids.every(i=>r.has(i)))fpUpper=Math.min(fpUpper,z.fpUpper);if(z.ids.every(i=>set.has(i)))coverageLower=Math.max(coverageLower,z.coverageLower);}
+  return {ids,fpUpper,coverageLower,cellCoverage,cellFP,feasible:fpUpper<=c.safeFP&&coverageLower>=c.admissionPartialCoverage};
+ }
+ const safeSet=new Set(safe),options=[bound(safe),...eventBounds.filter(z=>z.ids.every(i=>safeSet.has(i))).map(z=>bound(z.ids))],best=options.filter(z=>z.feasible).sort((a,b)=>b.coverageLower-a.coverageLower||a.fpUpper-b.fpUpper||b.ids.length-a.ids.length)[0]??options[0];
+ const actions=seq(S).map(i=>best.ids.includes(i)?1:2);
+ return {actions,previous,counts,boxes,N,K,level,alpha,method,eventBounds,options,selected:best.ids,fnUpper:0,fpUpper:best.fpUpper,oldFP,coverageLower:best.coverageLower,feasible:best.feasible,pointwiseCap:cap,regretCap:c.admissionRegret};
 }
 export function validateAdmissionFit(c,fit,validation,alpha){
  const N=c.admissionValidation,K=fit.candidates.length,level=alpha/(6*K);
@@ -131,7 +144,7 @@ export function sequentialAdmissionStudy(raw,unit){
  const rng=random(seeds[2]),audit=random(seeds[3]),before=sampler(c,q,rng),after=sampler(post,afterQ,rng),switchAt=Math.floor(c.steps*c.changeAt),secondAt=c.admissionSecond?Math.floor((switchAt+c.steps)/2):c.steps;
  let phase="train",start=0,epoch=0,active=null,fixed=null,monitor=null,fit=null,partial=null,partialMonitor=null,partialStart=null,partialCandidate=null,partialChecked=false,partialAdmissions=0,partialN=0,partialGates=[],partialEnds=[],warningActive=false,warningCount=0,firstDiagnostic=null,firstRisk=null,diagnostics=[],guardEvidence=[],limitedN=0,train=[[],[]],validation=[[],[]],trainTimes=[[],[]],valTimes=[[],[]],released=0,firstAlarm=null,alarms=[],admissions=0,score=0,requested=0;
  function setPhase(p,t,reason){phase=p;start=t;transitions.push({t,epoch,phase,reason});}
- function closePartial(t,reason){if(partial){partialEnds.push({epoch,t,reason,from:partialStart});partial=null;partialMonitor=null;partialStart=null;}}
+ function closePartial(t,reason){if(partial){partialEnds.push({epoch,t,reason,from:partialStart,guard:partialMonitor.evidence()});partial=null;partialMonitor=null;partialStart=null;}}
  function startAttempt(t,reason,previous=null){
   closePartial(t,reason);partialCandidate=previous;partialChecked=false;
   if(monitor)guardEvidence.push({epoch,...monitor.evidence()});active=null;monitor=null;warningActive=false;score=0;fit=null;train=[[],[]];validation=[[],[]];trainTimes=[[],[]];valTimes=[[],[]];
