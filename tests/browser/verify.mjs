@@ -871,6 +871,14 @@ if(mnarE2.tables.rows.length!==6||mnarE2.records[0].trace.length!==6||!mnarE2.re
 await page.getByRole("heading",{name:"Совместная частичная идентификация MNAR",exact:true}).waitFor();
 extensionEvidence["Перенос MNAR"]={policies:6,scope:true};
 
+await page.getByRole("combobox",{name:"Вид анализа"}).selectOption("robustSources");
+await page.getByRole("spinbutton",{name:"M — объём калибровки на закон"}).fill("500");
+await runE2();
+const sourceE2=await downloadE2();
+if(sourceE2.tables.rows.length!==5||sourceE2.records[0].trace.length!==5||!sourceE2.records[0].scope||sourceE2.records[0].invalid!==1)throw Error("E2.41 source export missing");
+await page.getByRole("heading",{name:"Робастная калибровка по источникам",exact:true}).waitFor();
+extensionEvidence["Робастная калибровка"]={policies:5,sources:5,scope:true};
+
 
 await modesE2.getByRole("button",{name:"Данные",exact:true}).click();
 await page.getByRole("combobox",{name:"Вид калибровочных наблюдений"}).selectOption("partial");
