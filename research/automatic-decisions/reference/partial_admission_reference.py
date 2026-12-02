@@ -36,7 +36,8 @@ def verify(folder):
         gs={v["epoch"]:v for v in r["partialGates"] if v["feasible"]};ends={v["epoch"]:v for v in r["partialEnds"]}
         assert len(gs)==sum(v["feasible"] for v in r["partialGates"]) and len(ends)==len(r["partialEnds"])
         J=c.get("admissionPartialLooks",1);first=c["admissionPartialN"];last=c["admissionTrain"]
-        sizes=list(dict.fromkeys(first if J==1 else first+math.ceil((last-first)*j/(J-1)) for j in range(J)))
+        schedule=c.get("admissionPartialSchedule","linear");D=J-1
+        sizes=list(dict.fromkeys(first if J==1 else first+math.ceil((last-first)*(j*j if schedule=="early" else 2*D*j-j*j if schedule=="late" else j)/(D if schedule=="linear" else D*D)) for j in range(J)))
         seen={};passed=set()
         assert set(gs)==set(ends)
         if mode!="staged":assert not r["partialGates"] and not ends
@@ -92,15 +93,45 @@ def verify(folder):
                 cellfp=min(1.,sum(boxes[i][0][1] for i in ids));cellcv=min(1.,sum(mix([v[0] for v in boxes[i]]) for i in ids))
                 fp=min([oldfp,cellfp]+[b[0] for E,b in eb.items() if set(ids)<=set(E)]) if ids else 0
                 cv=max([cellcv]+[b[1] for E,b in eb.items() if set(E)<=set(ids)]) if ids else 0
-                good=bool(ids) and fp<=c["safeFP"] and cv>=c["admissionPartialCoverage"]
+                nominal=bool(ids) and fp<=c["safeFP"] and cv>=c["admissionPartialCoverage"]
                 close([cellfp,cellcv,fp,cv],[z["cellFP"],z["cellCoverage"],z["fpUpper"],z["coverageLower"]])
-                assert z["feasible"]==good;opts.append((ids,fp,cv,good))
-            eligible=sorted([z for z in opts if z[3]],key=lambda z:(-z[2],z[1],-len(z[0])))
-            ids,fp,cv,good=eligible[0] if eligible else opts[0]
+                initial=c.get("admissionPartialDrift0",0);rate=c.get("admissionPartialDriftRate",0)
+                def forecast(h):
+                    delta=min(1.,initial+rate*(h-1))
+                    if not ids:return False,[delta,0.,0.,0.,0.]
+                    fpu=min(1.,fp+delta);cvl=max(0.,cv-delta)
+                    pl=[]
+                    for i in ids:
+                        l=max(0.,boxes[i][1][0]-delta);u=min(1.,boxes[i][0][1]+delta)
+                        den=pi*l+(1-pi)*u;pl.append(pi*l/den if den>0 else 0.)
+                    low=min(pl);risk=c["f"]+(c["d"]-c["f"])*low;regret=max(0.,c["f"]-s*low)
+                    valid=nominal and fpu<=c["safeFP"] and cvl>=c["admissionPartialCoverage"] and risk<=cap and regret<=c["admissionRegret"]
+                    return valid,[delta,fpu,cvl,risk,regret]
+                # Independent integer enumeration of the lifetime, not binary search.
+                ttl=0
+                for h in range(1,c["admissionPartialTTL"]+1):
+                    if not forecast(h)[0]:break
+                    ttl=h
+                bounds=forecast(max(1,ttl))[1]
+                volume=sum(max(0.,cv-min(1.,initial+rate*j)) for j in range(ttl))
+                good=nominal and ttl>0
+                assert z["feasible"]==good
+                if "ttl" in z:
+                    assert z["ttl"]==ttl and z["nominalFeasible"]==nominal
+                    close(bounds,[z[k] for k in ("driftBudget","forecastFPUpper","forecastCoverageLower","forecastRiskUpper","forecastRegretUpper")])
+                    close(volume,z["certifiedVolume"])
+                opts.append((ids,fp,cv,good,volume,ttl,bounds,nominal))
+            eligible=sorted([z for z in opts if z[3]],key=lambda z:(-z[4],-z[2],z[1],-len(z[0])))
+            ids,fp,cv,good,volume,ttl,bounds,nominal=eligible[0] if eligible else opts[0]
+            if "ttl" in g:
+                assert g["ttl"]==ttl and g["nominalFeasible"]==nominal
+                close(bounds,[g[k] for k in ("driftBudget","forecastFPUpper","forecastCoverageLower","forecastRiskUpper","forecastRegretUpper")])
+                close(volume,g["certifiedVolume"])
             assert g["selected"]==ids and g["actions"]==[1 if i in ids else 2 for i in range(S)] and g["feasible"]==good
             close([0,fp,cv],[g["fnUpper"],g["fpUpper"],g["coverageLower"]])
             if good:
-                passed.add(epoch);successful+=1;z=ends[epoch];assert z["from"]==g["at"] and g["at"]<=z["t"]<=g["at"]+c["admissionPartialTTL"]
+                passed.add(epoch);successful+=1;z=ends[epoch];assert z["from"]==g["at"] and g["at"]<=z["t"]<=g["at"]+ttl
+                if z["reason"]=="expiry":assert z["t"]==g["at"]+ttl
                 close(z["guard"]["featureAlpha"],ga/4);close(z["guard"]["capAlpha"],ga/8)
                 assert z["guard"]["paired"] is None and z["guard"]["swap"] is None
                 # Check the independent sequential guard on its precise active interval.

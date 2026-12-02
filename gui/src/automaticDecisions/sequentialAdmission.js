@@ -7,13 +7,13 @@ import {jointState} from "./jointCalibration.js";
 import {featureMonitor} from "./adequacyMonitor.js";
 import {pairedDependenceMonitor} from "./dependenceMonitor.js";
 import {jointSwapMonitor} from "./jointSwapMonitor.js";
-export const ADMISSION_DEFAULTS={admissionTrain:1000,admissionValidation:1200,admissionAttempts:3,admissionAudit:1,admissionRegret:.05,admissionSecond:true,admissionStress:"driftAll",admissionResponse:"legacy",admissionDependence:"full",admissionPartialN:400,admissionPartialTTL:4000,admissionPartialCoverage:.10,admissionPartialMethod:"events",admissionPartialLooks:1};
+export const ADMISSION_DEFAULTS={admissionTrain:1000,admissionValidation:1200,admissionAttempts:3,admissionAudit:1,admissionRegret:.05,admissionSecond:true,admissionStress:"driftAll",admissionResponse:"legacy",admissionDependence:"full",admissionPartialN:400,admissionPartialTTL:4000,admissionPartialCoverage:.10,admissionPartialMethod:"events",admissionPartialLooks:1,admissionPartialSchedule:"linear",admissionPartialDrift0:0,admissionPartialDriftRate:0};
 const sum=a=>a.reduce((s,v)=>s+v,0),seq=n=>Array.from({length:n},(_,i)=>i),clip=v=>Math.max(0,Math.min(1,v));
 const int=(v,l,h)=>Number.isInteger(v)&&v>=l&&v<=h,real=(v,l,h)=>Number.isFinite(v)&&v>=l&&v<=h;
 export function validateAdmission(raw){
  const c=validateSafe({...SAFE_DEFAULTS,...ADMISSION_DEFAULTS,adaptiveReps:1,updateEvery:100,...raw});
  if(!["legacy","enhanced","tiered","staged"].includes(c.admissionResponse)||!["full","observed"].includes(c.admissionDependence)||spaceSize(c)>216||!int(c.steps,100,20000)||!int(c.updateEvery,1,1000)||!int(c.adaptiveReps,1,30)||!int(c.delay,0,2000)||!int(c.admissionTrain,100,20000)||!int(c.admissionValidation,100,20000)||!int(c.admissionAttempts,1,6)||!real(c.admissionAudit,.05,1)||!real(c.admissionRegret,0,1000)||!real(c.alarmAlpha,1e-6,.5)||!real(c.alpha,1e-6,.5)||!real(c.changeAt,.1,.9)||typeof c.admissionSecond!=="boolean"||!["driftAll","cross","mnar"].includes(c.admissionStress))throw Error("Повторный допуск: до 216 состояний; 1–6 попыток; корректные объёмы и бюджеты");
- if(c.admissionResponse==="staged"&&(!["cells","events"].includes(c.admissionPartialMethod)||!int(c.admissionPartialN,100,c.admissionTrain)||!int(c.admissionPartialLooks,1,8)||!int(c.admissionPartialTTL,1,20000)||!real(c.admissionPartialCoverage,0,1)))throw Error("Некорректные параметры частичного допуска: блок не больше обучения, положительный срок действия");
+ if(c.admissionResponse==="staged"&&(!["cells","events"].includes(c.admissionPartialMethod)||!int(c.admissionPartialN,100,c.admissionTrain)||!int(c.admissionPartialLooks,1,8)||!["linear","early","late"].includes(c.admissionPartialSchedule)||!real(c.admissionPartialDrift0,0,1)||!real(c.admissionPartialDriftRate,0,1)||!int(c.admissionPartialTTL,1,20000)||!real(c.admissionPartialCoverage,0,1)))throw Error("Некорректные параметры частичного допуска: блок не больше обучения, положительный срок действия");
  return c;
 }
 export function boundedRegretAction(c,lo,hi,tol=0){
@@ -47,7 +47,32 @@ export function fitAdmission(c,train,alpha){
 // no independence between nested prefixes is assumed.
 export function partialLookSizes(c){
  const first=c.admissionPartialN,last=c.admissionTrain,J=c.admissionPartialLooks??1;
- return [...new Set(seq(J).map(j=>J===1?first:first+Math.ceil((last-first)*j/(J-1))))];
+ const mode=c.admissionPartialSchedule??"linear",D=J-1;
+ return [...new Set(seq(J).map(j=>J===1?first:first+Math.ceil((last-first)*(mode==="early"?j*j:mode==="late"?2*D*j-j*j:j)/(mode==="linear"?D:D*D))))];
+}
+// Conditional class-law TV envelope relative to the stationary calibration law.
+// The external bound is an assumption, not an estimate from the alarms.
+// Maximal integer lifetime for a fixed region; monotone in elapsed requests.
+export function partialLifetime(c,option,boxMap){
+ const limit=c.admissionPartialTTL??ADMISSION_DEFAULTS.admissionPartialTTL,initial=c.admissionPartialDrift0??0,rate=c.admissionPartialDriftRate??0,cap=Math.min(c.c,c.safeRiskCap),s=c.b+c.f-c.d;
+ function at(h){
+  const delta=clip(initial+rate*(h-1));
+  if(!option.ids.length)return {driftBudget:delta,forecastFPUpper:0,forecastCoverageLower:0,forecastRiskUpper:0,forecastRegretUpper:0,valid:false};
+  const fp=clip(option.fpUpper+delta),coverage=clip(option.coverageLower-delta);
+  let risk=0,regret=0;
+  for(const i of option.ids){
+   const b=boxMap.get(i),l1=clip(b[1][0]-delta),h0=clip(b[0][1]+delta),den=c.prior*l1+(1-c.prior)*h0,lo=den>0?c.prior*l1/den:0;
+   risk=Math.max(risk,c.f+(c.d-c.f)*lo);regret=Math.max(regret,Math.max(0,c.f-s*lo));
+  }
+  return {driftBudget:delta,forecastFPUpper:fp,forecastCoverageLower:coverage,forecastRiskUpper:risk,forecastRegretUpper:regret,valid:option.feasible&&fp<=c.safeFP&&coverage>=c.admissionPartialCoverage&&risk<=cap&&regret<=c.admissionRegret};
+ }
+ let lo=0,hi=limit;
+ while(lo<hi){const mid=Math.ceil((lo+hi)/2);if(at(mid).valid)lo=mid;else hi=mid-1;}
+ const ttl=lo,forecast=at(Math.max(1,ttl)),base=Math.max(0,option.coverageLower-initial);
+ const positive=rate===0?ttl:Math.min(ttl,Math.max(0,Math.floor(base/rate)+1));
+ const certifiedVolume=Math.max(0,positive*base-rate*positive*(positive-1)/2);
+ const {valid,...bounds}=forecast;
+ return {ttl,...bounds,certifiedVolume};
 }
 export function fitPartialAdmission(c,previous,block,alpha){
  const S=spaceSize(c),N=c.admissionPartialN,G=c.groups.map(groupGeometry),shape=G.map(g=>g.pairs.length);
@@ -74,9 +99,13 @@ export function fitPartialAdmission(c,previous,block,alpha){
   for(const z of eventBounds){const r=new Set(z.ids);if(ids.every(i=>r.has(i)))fpUpper=Math.min(fpUpper,z.fpUpper);if(z.ids.every(i=>set.has(i)))coverageLower=Math.max(coverageLower,z.coverageLower);}
   return {ids,fpUpper,coverageLower,cellCoverage,cellFP,feasible:fpUpper<=c.safeFP&&coverageLower>=c.admissionPartialCoverage};
  }
- const safeSet=new Set(safe),options=[bound(safe),...eventBounds.filter(z=>z.ids.every(i=>safeSet.has(i))).map(z=>bound(z.ids))],best=options.filter(z=>z.feasible).sort((a,b)=>b.coverageLower-a.coverageLower||a.fpUpper-b.fpUpper||b.ids.length-a.ids.length)[0]??options[0];
+ const safeSet=new Set(safe),options=[bound(safe),...eventBounds.filter(z=>z.ids.every(i=>safeSet.has(i))).map(z=>bound(z.ids))].map(z=>{
+  const lifetime=partialLifetime(c,z,boxMap);return {...z,nominalFeasible:z.feasible,...lifetime,feasible:z.feasible&&lifetime.ttl>0};
+ });
+ const best=options.filter(z=>z.feasible).sort((a,b)=>b.certifiedVolume-a.certifiedVolume||b.coverageLower-a.coverageLower||a.fpUpper-b.fpUpper||b.ids.length-a.ids.length)[0]??options[0];
  const actions=seq(S).map(i=>best.ids.includes(i)?1:2);
- return {actions,previous,counts,boxes,N,K,level,alpha,method,eventBounds,options,selected:best.ids,fnUpper:0,fpUpper:best.fpUpper,oldFP,coverageLower:best.coverageLower,feasible:best.feasible,pointwiseCap:cap,regretCap:c.admissionRegret};
+ const {ttl,driftBudget,forecastFPUpper,forecastCoverageLower,forecastRiskUpper,forecastRegretUpper,certifiedVolume,nominalFeasible}=best;
+ return {actions,previous,counts,boxes,N,K,level,alpha,method,eventBounds,options,selected:best.ids,fnUpper:0,fpUpper:best.fpUpper,oldFP,coverageLower:best.coverageLower,feasible:best.feasible,nominalFeasible,ttl,driftBudget,forecastFPUpper,forecastCoverageLower,forecastRiskUpper,forecastRegretUpper,certifiedVolume,pointwiseCap:cap,regretCap:c.admissionRegret};
 }
 export function validateAdmissionFit(c,fit,validation,alpha){
  const N=c.admissionValidation,K=fit.candidates.length,level=alpha/(6*K);
@@ -171,7 +200,7 @@ export function sequentialAdmissionStudy(raw,unit){
  }
  startAttempt(0,"initial");train=initialTrain;fit=fitAdmission(c,train,epochAlpha/2);validation=initialValidation;gate(0,true);
  for(let t=0;t<c.steps;t++){
-  if(partial&&t>=partialStart+c.admissionPartialTTL)closePartial(t,"expiry");
+  if(partial&&t>=partialStart+partial.ttl)closePartial(t,"expiry");
   while(released<pending.length&&pending[released].reveal<=t){
    const v=pending[released++];
    // Partial guard sees its own post-admission audits even if the full training phase just ended.
@@ -212,5 +241,5 @@ export function sequentialAdmissionStudy(raw,unit){
  if(monitor)guardEvidence.push({epoch,...monitor.evidence()});
  const diagnosticAt=firstDiagnostic===null?firstRisk:firstRisk===null?firstDiagnostic:Math.min(firstDiagnostic,firstRisk);
  const names=["Фиксированный допуск","Однократный отзыв","Повторный допуск"],preAlarm=firstAlarm!==null&&(shift===0||firstAlarm<switchAt),detected=shift>0&&firstAlarm!==null&&firstAlarm>=switchAt&&firstAlarm<secondAt;
- return {unit,summary:names.map((policy,i)=>({policy,rep:unit.rep,shift,...finish(a[i],c),initialAccepted:!!fixed,firstAlarm:i?firstAlarm:null,falseAlarm:i?+preAlarm:0,detected:i?+detected:0,alarmDelay:i&&detected?firstAlarm-switchAt:null,admissions:i===2?admissions:+!!fixed,alarms:i===2?alarms.length:i===1?+(firstAlarm!==null):0,auditRate:requested/c.steps,finalPhase:i===2?phase:null,diagnosticAt:i===2?diagnosticAt:null,diagnosticDetected:i===2?+(shift>0&&diagnosticAt!==null&&diagnosticAt>=switchAt&&diagnosticAt<secondAt):0,diagnosticFalseAlarm:i===2?+(diagnosticAt!==null&&(shift===0||diagnosticAt<switchAt)):0,diagnosticDelay:i===2&&shift>0&&diagnosticAt!==null&&diagnosticAt>=switchAt&&diagnosticAt<secondAt?diagnosticAt-switchAt:null,limited:i===2?limitedN/c.steps:0,warningCount:i===2?warningCount:0,partialAdmissions:i===2?partialAdmissions:0,partialCertified:i===2?partialN/c.steps:0})),attempts,transitions,alarms,diagnostics,guardEvidence,partialGates,partialEnds,trace,events,seeds,switchAt,secondAt,epochAlpha,guardAlpha,appliedModel:c,warning:"Повторный допуск по наблюдаемому совместному закону, известный prior, независимые случайные аудиты и задержанные метки. Бюджет alpha на все попытки; alarmAlpha отдельно на все охранные процессы. Гарантии только при стационарности соответствующих блоков и будущего режима. Нет гарантии обнаружения каждого сдвига, отсутствия ошибок до сигнала или безопасного смешанного блока. Допуск проверяет условные автоматические FN/FP и автоматизацию, не исход эксперта. regret разрешает ограниченное отклонение от лучшего автоматического действия; исходная M6 сохранена. Дополнительные тесты независимости действуют только для первоначального независимого режима. Трёхуровневый режим: при структурном сигнале отзыв исходного сертификата, запрет a0, a1 остаётся экспериментальным без текущей гарантии; полный отзыв по сигналу превышения FN/FP теневой фиксированной политики. Режим staged: до свежего частичного гейта только эскалация; сохраняются лишь подтверждённые a1, действует конечный срок и отдельный контроль; полная перекалибровка продолжается. Сертификат частичного допуска не подтверждает полный целевой уровень автоматизации."};
+ return {unit,summary:names.map((policy,i)=>({policy,rep:unit.rep,shift,...finish(a[i],c),initialAccepted:!!fixed,firstAlarm:i?firstAlarm:null,falseAlarm:i?+preAlarm:0,detected:i?+detected:0,alarmDelay:i&&detected?firstAlarm-switchAt:null,admissions:i===2?admissions:+!!fixed,alarms:i===2?alarms.length:i===1?+(firstAlarm!==null):0,auditRate:requested/c.steps,finalPhase:i===2?phase:null,diagnosticAt:i===2?diagnosticAt:null,diagnosticDetected:i===2?+(shift>0&&diagnosticAt!==null&&diagnosticAt>=switchAt&&diagnosticAt<secondAt):0,diagnosticFalseAlarm:i===2?+(diagnosticAt!==null&&(shift===0||diagnosticAt<switchAt)):0,diagnosticDelay:i===2&&shift>0&&diagnosticAt!==null&&diagnosticAt>=switchAt&&diagnosticAt<secondAt?diagnosticAt-switchAt:null,limited:i===2?limitedN/c.steps:0,warningCount:i===2?warningCount:0,partialAdmissions:i===2?partialAdmissions:0,partialCertified:i===2?partialN/c.steps:0})),attempts,transitions,alarms,diagnostics,guardEvidence,partialGates,partialEnds,trace,events,seeds,switchAt,secondAt,epochAlpha,guardAlpha,appliedModel:c,warning:"Повторный допуск по наблюдаемому совместному закону, известный prior, независимые случайные аудиты и задержанные метки. Бюджет alpha на все попытки; alarmAlpha отдельно на все охранные процессы. Гарантии только при стационарности соответствующих блоков и будущего режима. Нет гарантии обнаружения каждого сдвига, отсутствия ошибок до сигнала или безопасного смешанного блока. Допуск проверяет условные автоматические FN/FP и автоматизацию, не исход эксперта. regret разрешает ограниченное отклонение от лучшего автоматического действия; исходная M6 сохранена. Дополнительные тесты независимости действуют только для первоначального независимого режима. Трёхуровневый режим: при структурном сигнале отзыв исходного сертификата, запрет a0, a1 остаётся экспериментальным без текущей гарантии; полный отзыв по сигналу превышения FN/FP теневой фиксированной политики. Режим staged: до свежего частичного гейта только эскалация; сохраняются лишь подтверждённые a1, действует конечный срок и отдельный контроль; полная перекалибровка продолжается. Срок частичного допуска ограничен внешней TV-областью относительно стационарного калибровочного закона; заданная граница дрейфа не выводится из наблюдений. Сертификат частичного допуска не подтверждает полный целевой уровень автоматизации. Нулевые тревоги при дрейфе не гарантируются."};
 }

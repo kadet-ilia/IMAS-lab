@@ -18,11 +18,11 @@ for(let i=0;i<24;i++){
    if(intensity===0&&mode==="enhanced"){for(const k of v.seeds){if(seeds.has(k))throw Error("Seed identifier collision");seeds.add(k);}}
    let certified=0;
    for(const z of v.events){
-    if(z.partialActive){const g=v.partialGates.find(a=>a.epoch===z.epoch);if(!g?.feasible||g.actions[z.i]!==z.actions[2]||z.actions[2]===0||z.t<g.at||z.t>=g.at+c.admissionPartialTTL||z.certificateStatus!=="partial")throw Error("Invalid partial admission");certified++;}
+    if(z.partialActive){const g=v.partialGates.find(a=>a.epoch===z.epoch&&a.feasible);if(!g?.feasible||g.actions[z.i]!==z.actions[2]||z.actions[2]===0||z.t<g.at||z.t>=g.at+g.ttl||z.certificateStatus!=="partial")throw Error("Invalid partial admission");certified++;}
     else if(z.phase!=="active"&&z.actions[2]!==2)throw Error("Fail closed violated");
    }
    if(certified/c.steps!==v.summary[2].partialCertified)throw Error("Partial fraction mismatch");
-   const row={i,fresh,scenario:base.admissionStress,strict,mode,method,...v.summary[2],gates:v.partialGates.map(({epoch,at,N,K,feasible,fpUpper,coverageLower,selected,options})=>({epoch,at,N,K,feasible,fpUpper,coverageLower,selected,cellCoverage:options.find(z=>z.ids.join(",")===selected.join(","))?.cellCoverage??null})),ends:v.partialEnds.map(({guard,...a})=>a),selected:v.attempts.map(a=>a.selected)};
+   const row={i,fresh,scenario:base.admissionStress,strict,mode,method,...v.summary[2],gates:v.partialGates.map(({epoch,at,N,K,feasible,fpUpper,coverageLower,selected,options,ttl,look,certifiedVolume,driftBudget})=>({epoch,at,N,K,feasible,fpUpper,coverageLower,selected,ttl,look,certifiedVolume,driftBudget,cellCoverage:options.find(z=>z.ids.join(",")===selected.join(","))?.cellCoverage??null})),ends:v.partialEnds.map(({guard,...a})=>a),selected:v.attempts.map(a=>a.selected)};
    rows.push(row);
    fs.writeFileSync(path.join(out,"run-"+i+"-"+intensity+"-"+mode+"-"+method+".json"),JSON.stringify({i,fresh,strict,mode,method,...v}));
   }
