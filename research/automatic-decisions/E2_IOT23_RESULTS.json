@@ -1,0 +1,521 @@
+{
+  "audit": {
+    "trainN": 10403,
+    "testN": 10921,
+    "trainClassCounts": [
+      2181,
+      8222
+    ],
+    "testClassCounts": [
+      10885,
+      36
+    ],
+    "checks": 152914,
+    "configurations": 128,
+    "primary": [
+      {
+        "policy": "M6 — строгая",
+        "N": 10921,
+        "knownN": 10921,
+        "labelCoverage": 1,
+        "coverage": 0.8546836370295761,
+        "loss": 0.9813707535939935,
+        "lossKnown": 0.9813707535939935,
+        "lossLow": 0.9813707535939935,
+        "lossHigh": 0.9813707535939935,
+        "autoRiskLow": 0.7997252998809635,
+        "autoRiskHigh": 0.7997252998809635,
+        "miss": 0,
+        "missLow": 0,
+        "missHigh": 0,
+        "false": 0.3992308396666972,
+        "falseLow": 0.3992308396666972,
+        "falseHigh": 0.3992308396666972,
+        "certified": false
+      },
+      {
+        "policy": "M7 — minimax",
+        "N": 10921,
+        "knownN": 10921,
+        "labelCoverage": 1,
+        "coverage": 0.8546836370295761,
+        "loss": 0.9813707535939935,
+        "lossKnown": 0.9813707535939935,
+        "lossLow": 0.9813707535939935,
+        "lossHigh": 0.9813707535939935,
+        "autoRiskLow": 0.7997252998809635,
+        "autoRiskHigh": 0.7997252998809635,
+        "miss": 0,
+        "missLow": 0,
+        "missHigh": 0,
+        "false": 0.3992308396666972,
+        "falseLow": 0.3992308396666972,
+        "falseHigh": 0.3992308396666972,
+        "certified": false
+      },
+      {
+        "policy": "Точечная групповая",
+        "N": 10921,
+        "knownN": 10921,
+        "labelCoverage": 1,
+        "coverage": 0.8925006867502976,
+        "loss": 0.934648841681165,
+        "lossKnown": 0.934648841681165,
+        "lossLow": 0.934648841681165,
+        "lossHigh": 0.934648841681165,
+        "autoRiskLow": 0.800274700119037,
+        "autoRiskHigh": 0.800274700119037,
+        "miss": 0.00009156670634557275,
+        "missLow": 0.00009156670634557275,
+        "missHigh": 0.00009156670634557275,
+        "false": 0.3992308396666972,
+        "falseLow": 0.3992308396666972,
+        "falseHigh": 0.3992308396666972,
+        "certified": false
+      },
+      {
+        "policy": "Полная эскалация",
+        "N": 10921,
+        "knownN": 10921,
+        "labelCoverage": 1,
+        "coverage": 0,
+        "loss": 1.25,
+        "lossKnown": 1.25,
+        "lossLow": 1.25,
+        "lossHigh": 1.25,
+        "autoRiskLow": 0,
+        "autoRiskHigh": 0,
+        "miss": 0,
+        "missLow": 0,
+        "missHigh": 0,
+        "false": 0,
+        "falseLow": 0,
+        "falseHigh": 0,
+        "certified": false
+      }
+    ],
+    "conditional": [
+      {
+        "policy": "M6 — строгая",
+        "fnrLow": 0,
+        "fnrHigh": 0,
+        "fnrKnown": 0,
+        "fnrUndefinedPossible": false,
+        "fprLow": 0.4005512172714745,
+        "fprHigh": 0.4005512172714745,
+        "fprKnown": 0.4005512172714745,
+        "fprUndefinedPossible": false
+      },
+      {
+        "policy": "M7 — minimax",
+        "fnrLow": 0,
+        "fnrHigh": 0,
+        "fnrKnown": 0,
+        "fnrUndefinedPossible": false,
+        "fprLow": 0.4005512172714745,
+        "fprHigh": 0.4005512172714745,
+        "fprKnown": 0.4005512172714745,
+        "fprUndefinedPossible": false
+      },
+      {
+        "policy": "Точечная групповая",
+        "fnrLow": 0.027777777777777776,
+        "fnrHigh": 0.027777777777777776,
+        "fnrKnown": 0.027777777777777776,
+        "fnrUndefinedPossible": false,
+        "fprLow": 0.4005512172714745,
+        "fprHigh": 0.4005512172714745,
+        "fprKnown": 0.4005512172714745,
+        "fprUndefinedPossible": false
+      },
+      {
+        "policy": "Полная эскалация",
+        "fnrLow": 0,
+        "fnrHigh": 0,
+        "fnrKnown": 0,
+        "fnrUndefinedPossible": false,
+        "fprLow": 0,
+        "fprHigh": 0,
+        "fprKnown": 0,
+        "fprUndefinedPossible": false
+      }
+    ],
+    "prior": {
+      "train": 0.790348937806402,
+      "testLow": 0.003296401428440619,
+      "testHigh": 0.003296401428440619,
+      "testKnown": 0.003296401428440619
+    },
+    "incidents": [
+      {
+        "incident": "capture-20-1",
+        "policy": "M6 — строгая",
+        "N": 3209,
+        "knownN": 3209,
+        "positive": 16,
+        "priorLow": 0.004985976939856653,
+        "priorHigh": 0.004985976939856653,
+        "coverage": 0.9189778747273294,
+        "lossLow": 0.764973511997507,
+        "lossHigh": 0.764973511997507,
+        "lossKnown": 0.764973511997507
+      },
+      {
+        "incident": "capture-21-1",
+        "policy": "M6 — строгая",
+        "N": 3286,
+        "knownN": 3286,
+        "positive": 14,
+        "priorLow": 0.00426049908703591,
+        "priorHigh": 0.00426049908703591,
+        "coverage": 0.943700547778454,
+        "lossLow": 1.1275867315885575,
+        "lossHigh": 1.1275867315885575,
+        "lossKnown": 1.1275867315885575
+      },
+      {
+        "incident": "capture-42-1",
+        "policy": "M6 — строгая",
+        "N": 4426,
+        "knownN": 4426,
+        "positive": 6,
+        "priorLow": 0.0013556258472661546,
+        "priorHigh": 0.0013556258472661546,
+        "coverage": 0.7419792137370086,
+        "lossLow": 1.0297107998192498,
+        "lossHigh": 1.0297107998192498,
+        "lossKnown": 1.0297107998192498
+      },
+      {
+        "incident": "capture-20-1",
+        "policy": "M7 — minimax",
+        "N": 3209,
+        "knownN": 3209,
+        "positive": 16,
+        "priorLow": 0.004985976939856653,
+        "priorHigh": 0.004985976939856653,
+        "coverage": 0.9189778747273294,
+        "lossLow": 0.764973511997507,
+        "lossHigh": 0.764973511997507,
+        "lossKnown": 0.764973511997507
+      },
+      {
+        "incident": "capture-21-1",
+        "policy": "M7 — minimax",
+        "N": 3286,
+        "knownN": 3286,
+        "positive": 14,
+        "priorLow": 0.00426049908703591,
+        "priorHigh": 0.00426049908703591,
+        "coverage": 0.943700547778454,
+        "lossLow": 1.1275867315885575,
+        "lossHigh": 1.1275867315885575,
+        "lossKnown": 1.1275867315885575
+      },
+      {
+        "incident": "capture-42-1",
+        "policy": "M7 — minimax",
+        "N": 4426,
+        "knownN": 4426,
+        "positive": 6,
+        "priorLow": 0.0013556258472661546,
+        "priorHigh": 0.0013556258472661546,
+        "coverage": 0.7419792137370086,
+        "lossLow": 1.0297107998192498,
+        "lossHigh": 1.0297107998192498,
+        "lossKnown": 1.0297107998192498
+      },
+      {
+        "incident": "capture-20-1",
+        "policy": "Точечная групповая",
+        "N": 3209,
+        "knownN": 3209,
+        "positive": 16,
+        "priorLow": 0.004985976939856653,
+        "priorHigh": 0.004985976939856653,
+        "coverage": 0.9862885634153942,
+        "lossLow": 0.6808351511374259,
+        "lossHigh": 0.6808351511374259,
+        "lossKnown": 0.6808351511374259
+      },
+      {
+        "incident": "capture-21-1",
+        "policy": "Точечная групповая",
+        "N": 3286,
+        "knownN": 3286,
+        "positive": 14,
+        "priorLow": 0.00426049908703591,
+        "priorHigh": 0.00426049908703591,
+        "coverage": 0.9850882531953743,
+        "lossLow": 1.077678027997565,
+        "lossHigh": 1.077678027997565,
+        "lossKnown": 1.077678027997565
+      },
+      {
+        "incident": "capture-42-1",
+        "policy": "Точечная групповая",
+        "N": 4426,
+        "knownN": 4426,
+        "positive": 6,
+        "priorLow": 0.0013556258472661546,
+        "priorHigh": 0.0013556258472661546,
+        "coverage": 0.7557614098508811,
+        "lossLow": 1.0124830546769092,
+        "lossHigh": 1.0124830546769092,
+        "lossKnown": 1.0124830546769092
+      },
+      {
+        "incident": "capture-20-1",
+        "policy": "Полная эскалация",
+        "N": 3209,
+        "knownN": 3209,
+        "positive": 16,
+        "priorLow": 0.004985976939856653,
+        "priorHigh": 0.004985976939856653,
+        "coverage": 0,
+        "lossLow": 1.25,
+        "lossHigh": 1.25,
+        "lossKnown": 1.25
+      },
+      {
+        "incident": "capture-21-1",
+        "policy": "Полная эскалация",
+        "N": 3286,
+        "knownN": 3286,
+        "positive": 14,
+        "priorLow": 0.00426049908703591,
+        "priorHigh": 0.00426049908703591,
+        "coverage": 0,
+        "lossLow": 1.25,
+        "lossHigh": 1.25,
+        "lossKnown": 1.25
+      },
+      {
+        "incident": "capture-42-1",
+        "policy": "Полная эскалация",
+        "N": 4426,
+        "knownN": 4426,
+        "positive": 6,
+        "priorLow": 0.0013556258472661546,
+        "priorHigh": 0.0013556258472661546,
+        "coverage": 0,
+        "lossLow": 1.25,
+        "lossHigh": 1.25,
+        "lossKnown": 1.25
+      }
+    ],
+    "forecasts": [
+      {
+        "policy": "M6 — строгая",
+        "brier": {
+          "low": 0.4351502356818144,
+          "high": 0.4351502356818144,
+          "known": 0.4351502356818144,
+          "knownN": 10921
+        },
+        "logLoss": {
+          "low": 3.1484189290126907,
+          "high": 3.1484189290126907,
+          "known": 3.1484189290126907,
+          "knownN": 10921
+        },
+        "eceLow": 0.47089463641903134,
+        "eceHigh": 0.47089463641903134
+      },
+      {
+        "policy": "M7 — minimax",
+        "brier": {
+          "low": 0.4351502356818144,
+          "high": 0.4351502356818144,
+          "known": 0.4351502356818144,
+          "knownN": 10921
+        },
+        "logLoss": {
+          "low": 3.1484189290126907,
+          "high": 3.1484189290126907,
+          "known": 3.1484189290126907,
+          "knownN": 10921
+        },
+        "eceLow": 0.47089463641903134,
+        "eceHigh": 0.47089463641903134
+      },
+      {
+        "policy": "Точечная групповая",
+        "brier": {
+          "low": 0.426180243645266,
+          "high": 0.426180243645266,
+          "known": 0.426180243645266,
+          "knownN": 10921
+        },
+        "logLoss": {
+          "low": 5.0969369849890835,
+          "high": 5.0969369849890835,
+          "known": 5.0969369849890835,
+          "knownN": 10921
+        },
+        "eceLow": 0.45196473611003696,
+        "eceHigh": 0.45196473611003696
+      },
+      {
+        "policy": "Априорная частота обучения",
+        "brier": {
+          "low": 0.6227372301849319,
+          "high": 0.6227372301849319,
+          "known": 0.6227372301849319,
+          "knownN": 10921
+        },
+        "logLoss": {
+          "low": 1.557936315277549,
+          "high": 1.557936315277549,
+          "known": 1.557936315277549,
+          "knownN": 10921
+        },
+        "eceLow": 0.787052536378112,
+        "eceHigh": 0.787052536378112
+      }
+    ],
+    "gain": [
+      {
+        "baseline": "M7 — minimax",
+        "candidate": "M6 — строгая",
+        "gainLow": 0,
+        "gainHigh": 0,
+        "gainKnown": 0,
+        "knownN": 10921
+      },
+      {
+        "baseline": "Точечная групповая",
+        "candidate": "M6 — строгая",
+        "gainLow": -0.0467219119128285,
+        "gainHigh": -0.0467219119128285,
+        "gainKnown": -0.0467219119128285,
+        "knownN": 10921
+      },
+      {
+        "baseline": "Полная эскалация",
+        "candidate": "M6 — строгая",
+        "gainLow": 0.2686292464060068,
+        "gainHigh": 0.2686292464060068,
+        "gainKnown": 0.2686292464060068,
+        "knownN": 10921
+      }
+    ],
+    "sourceHashes": [
+      {
+        "capture": "8-1",
+        "sha256": "4877ca8f0f01902fbd18d28b7d06cb3d0be082355b7f2c8862c9deef1782eb8a",
+        "rows": 10403,
+        "labels": {
+          "Benign": 2181,
+          "Malicious": 8222
+        }
+      },
+      {
+        "capture": "20-1",
+        "sha256": "ef48ad72f65efd13d517223e61e4d877ba53a082ddb8159324b18d3f310d0711",
+        "rows": 3209,
+        "labels": {
+          "Benign": 3193,
+          "Malicious": 16
+        }
+      },
+      {
+        "capture": "21-1",
+        "sha256": "b63db259aead078f50fc150aa97ace4d1f69576e1245334962759d978ce437eb",
+        "rows": 3286,
+        "labels": {
+          "Benign": 3272,
+          "Malicious": 14
+        }
+      },
+      {
+        "capture": "42-1",
+        "sha256": "269fa1b22d9a37e159cf41b81a213a0032d21306f5d39b4c20cb0d211b04e8aa",
+        "rows": 4426,
+        "labels": {
+          "Malicious": 6,
+          "Benign": 4420
+        }
+      }
+    ]
+  },
+  "provenance": {
+    "datasetId": "iot23-v1-four-captures-derived-v1",
+    "reference": "https://doi.org/10.5281/zenodo.4743746",
+    "sources": [
+      {
+        "capture": "8-1",
+        "url": "https://mcfp.felk.cvut.cz/publicDatasets/IoT-23-Dataset/IndividualScenarios/CTU-IoT-Malware-Capture-8-1/bro/conn.log.labeled",
+        "sha256": "4877ca8f0f01902fbd18d28b7d06cb3d0be082355b7f2c8862c9deef1782eb8a",
+        "bytes": 1431000,
+        "rows": 10403,
+        "labels": {
+          "Benign": 2181,
+          "Malicious": 8222
+        },
+        "firstTimestamp": 1533042911.474174,
+        "lastTimestamp": 1533129306.734905
+      },
+      {
+        "capture": "20-1",
+        "url": "https://mcfp.felk.cvut.cz/publicDatasets/IoT-23-Dataset/IndividualScenarios/CTU-IoT-Malware-Capture-20-1/bro/conn.log.labeled",
+        "sha256": "ef48ad72f65efd13d517223e61e4d877ba53a082ddb8159324b18d3f310d0711",
+        "bytes": 419604,
+        "rows": 3209,
+        "labels": {
+          "Benign": 3193,
+          "Malicious": 16
+        },
+        "firstTimestamp": 1538478769.600293,
+        "lastTimestamp": 1538565109.550107
+      },
+      {
+        "capture": "21-1",
+        "url": "https://mcfp.felk.cvut.cz/publicDatasets/IoT-23-Dataset/IndividualScenarios/CTU-IoT-Malware-Capture-21-1/bro/conn.log.labeled",
+        "sha256": "b63db259aead078f50fc150aa97ace4d1f69576e1245334962759d978ce437eb",
+        "bytes": 428943,
+        "rows": 3286,
+        "labels": {
+          "Benign": 3272,
+          "Malicious": 14
+        },
+        "firstTimestamp": 1538572953.710599,
+        "lastTimestamp": 1538659000.666495
+      },
+      {
+        "capture": "42-1",
+        "url": "https://mcfp.felk.cvut.cz/publicDatasets/IoT-23-Dataset/IndividualScenarios/CTU-IoT-Malware-Capture-42-1/bro/conn.log.labeled",
+        "sha256": "269fa1b22d9a37e159cf41b81a213a0032d21306f5d39b4c20cb0d211b04e8aa",
+        "bytes": 585829,
+        "rows": 4426,
+        "labels": {
+          "Malicious": 6,
+          "Benign": 4420
+        },
+        "firstTimestamp": 1547127282.523476,
+        "lastTimestamp": 1547157330.030005
+      }
+    ],
+    "trainN": 10403,
+    "testN": 10921,
+    "agentIds": [
+      [
+        "state_incomplete",
+        "state_rejected",
+        "no_response"
+      ],
+      [
+        "short_flow",
+        "low_orig_packets",
+        "low_resp_packets"
+      ]
+    ],
+    "rawDataRedistributed": false,
+    "actualLabelAvailabilityKnown": false,
+    "nativeAgentObservations": false,
+    "derivedSha256": "7bb719855d08d07d0cb4cfee1ed8d62a149a69dd296704fb5611e95a1262efaf"
+  },
+  "runId": 46802141317,
+  "commit": "8c29da0162234d3b7f82bd6e3ff1240744ff75d9",
+  "scientificAcceptance": false
+}
