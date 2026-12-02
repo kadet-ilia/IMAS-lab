@@ -20,22 +20,43 @@ const kernel = (function kernel(){
   if(!Array.isArray(c.u)||c.u.length!==2||c.u.some(a=>!Array.isArray(a)||a.length!==3||a.some(v=>!real(v,0,1)))||!Array.isArray(c.rho)||c.rho.length!==3||c.rho.some(v=>!real(v,0,1)))throw Error("Некорректные параметры групп");
   if(!int(c.m,1,1000000)||!int(c.reps,1,100)||!int(c.seed,1,4294967295)||!int(c.scenario,1,8)||!real(c.prior,1e-9,1-1e-9)||!real(c.alpha,1e-9,1-1e-9)||!real(c.target,0,1)||!real(c.b,1e-9,1000)||!real(c.f,1e-9,1000)||!real(c.d,0,c.f)||c.d===c.f||!real(c.c,0,1000))throw Error("Некорректные параметры вероятностей, потерь или калибровки");
   if(c.mode==="custom"&&c.series==="validation"&&![2,3,4,5].includes(c.scenario))throw Error("Валидационная серия предусмотрена для S2–S5");
+  if(c.d>=c.b)throw Error("Требуется b>d для двухпороговой модели");
+  if(c.mode==="article"&&c.scenarioParameters!=null)throw Error("Параметры сценария статьи фиксированы");
+  if(c.mode==="custom"){c.scenarioParameters=resolveScenario(c,c.scenario);}
   if(c.mode==="article")for(const k of ["groups","u","rho","prior","alpha","m","reps","seed","b","f","d","c","target"])if(JSON.stringify(c[k])!==JSON.stringify(DEFAULTS[k]))throw Error("Параметры статьи фиксированы: "+k);
   return c;
  }
- function laws(c,s){const q=c.u.map(row=>row.map((u,g)=>s===6?neg(c.groups[g],u):s===5?beta(c.groups[g],u,c.rho[g]):mix(c.groups[g],u,s===1?0:c.rho[g])));const test=q.map(row=>row.map(a=>a.slice()));if(s===4)test[1][0]=mix(c.groups[0],.45,.8);return {q,test};}
+ // Scenario presets are explicit. Parameters irrelevant to a particular law are null.
+ function resolveScenario(c,s){
+  if(!Number.isInteger(s)||s<1||s>8)throw Error("Неизвестный сценарий");
+  const preset={delivery:s<=2?.95:.6,shiftU:s===4?.45:null,shiftRho:s===4?.8:null,crossWeight:s===7?.2:null,positiveDelivery:s===8?.35:null,negativeDelivery:s===8?.75:null};
+  const supplied=c.mode==="custom"?c.scenarioParameters||{}:{};
+  for(const [k,v] of Object.entries(supplied)){
+   if(!(k in preset))throw Error("Неизвестный параметр сценария: "+k);
+   if(v==null&&preset[k]===null)continue;
+   if(preset[k]===null)throw Error("Параметр неприменим к выбранному сценарию: "+k);
+   if(!Number.isFinite(v)||v<0||v>1)throw Error("Параметр сценария вне [0,1]: "+k);
+   preset[k]=v;
+  }
+  return preset;
+ }
+ function appliedModel(c,s){
+  const p=resolveScenario(c,s);
+  return {scenario:s,law:s===6?"minimum_variance":s===5?"beta_binomial":"common_shock",groups:c.groups,u:c.u,calibrationRho:s===6?null:s===1?c.groups.map(()=>0):c.rho,prior:c.prior,alpha:c.alpha,b:c.b,f:c.f,d:c.d,c:c.c,parameters:p,scope:"nominal delivery is MCAR; test overrides shown explicitly"};
+ }
+ function laws(c,s){const q=c.u.map(row=>row.map((u,g)=>s===6?neg(c.groups[g],u):s===5?beta(c.groups[g],u,c.rho[g]):mix(c.groups[g],u,s===1?0:c.rho[g])));const test=q.map(row=>row.map(a=>a.slice()));if(s===4){const p=resolveScenario(c,s);test[1][0]=mix(c.groups[0],p.shiftU,p.shiftRho);}return {q,test};}
  function geometry(c){const pairs=c.groups.map(n=>seq(n+1).flatMap(m=>seq(m+1).map(k=>[m,k])));const H=pairs.map((p,g)=>p.map(([m,k])=>seq(c.groups[g]+1).map(j=>comb(j,k)*comb(c.groups[g]-j,m-k)/comb(c.groups[g],m))));const shape=pairs.map(p=>p.length),size=shape.reduce((a,b)=>a*b,1);return {pairs,H,shape,size};}
- function transforms(c,G,s,nom){return G.pairs.map((p,g)=>p.map(([m,k],i)=>seq(c.groups[g]+1).map(j=>s===8&&!nom?bin(j,k,.35)*bin(c.groups[g]-j,m-k,.75):G.H[g][i][j]*bin(c.groups[g],m,s<=2?.95:.6))));}
+ function transforms(c,G,s,nom){const p=resolveScenario(c,s);return G.pairs.map((p,g)=>p.map(([m,k],i)=>seq(c.groups[g]+1).map(j=>s===8&&!nom?bin(j,k,p.positiveDelivery)*bin(c.groups[g]-j,m-k,p.negativeDelivery):G.H[g][i][j]*bin(c.groups[g],m,p.delivery))));}
  function outer(v){const out=new Float64Array(v[0].length*v[1].length*v[2].length);let i=0;for(const a of v[0])for(const b of v[1])for(const c of v[2])out[i++]=a*b*c;return out;}
  const marg=(T,q)=>q.map((row)=>row.map((a,g)=>T[g].map(h=>dot(h,a))));
  function joint(c,G,q,s,nom=false){
   const T=transforms(c,G,s,nom),f=marg(T,q),P=f.map(outer);
-  if(s===7&&!nom){for(let x=0;x<2;x++){
+  if(s===7&&!nom){const weight=resolveScenario(c,s).crossWeight;for(let x=0;x<2;x++){
    const F=q[x].map(a=>{let v=0;return a.map(y=>clamp(v+=y,0,1));});
    const cuts=[...new Set([0,1,...F.flat()])].sort((a,b)=>a-b);
    const z=new Map();for(let i=1;i<cuts.length;i++){let a=cuts[i-1],b=cuts[i];if(b<=a)continue;let js=F.map((f,g)=>{const j=f.findIndex(v=>v>=(a+b)/2);return j<0?c.groups[g]:j;});const k=js.join(",");z.set(k,(z.get(k)||0)+b-a);}
-   P[x]=P[x].map(v=>.8*v);
-   for(const [key,w] of z){const js=key.split(",").map(Number),v=outer(T.map((t,g)=>t.map(h=>h[js[g]])));for(let i=0;i<G.size;i++)P[x][i]+=.2*w*v[i];}
+   P[x]=P[x].map(v=>(1-weight)*v);
+   for(const [key,w] of z){const js=key.split(",").map(Number),v=outer(T.map((t,g)=>t.map(h=>h[js[g]])));for(let i=0;i<G.size;i++)P[x][i]+=weight*w*v[i];}
   }}
   if(P.some(a=>Math.abs(sum(a)-1)>1e-10))throw Error("Нарушена нормировка совместного закона");
   return P;
@@ -69,10 +90,10 @@ const kernel = (function kernel(){
  function multinomial(n,p,r){let out=new Array(p.length).fill(0),t=0;const F=p.map(v=>t+=v);for(let k=0;k<n;k++){let l=0,h=p.length-1,u=r();while(l<h){const m=(l+h)>>1;if(u<F[m])h=m;else l=m+1;}out[l]++;}return out;}
  function validateCounts(c,counts,m){if(!Array.isArray(counts)||counts.length!==2||counts.some(row=>!Array.isArray(row)||row.length!==3||row.some((a,g)=>!Array.isArray(a)||a.length!==c.groups[g]+1||a.some(v=>!Number.isSafeInteger(v)||v<0)||sum(a)!==m)))throw Error("Некорректные первичные частоты");return counts.map(row=>row.map(a=>a.map(v=>v/m)));}
  function fixtureRecord(f,s,rep,m,series){return f?.records?.find(a=>a.s===s&&a.rep===rep&&a.m===m&&Boolean(a.sensitivity)===(series==="sensitivity"));}
- function units(c){const ss=c.mode==="article"?seq(8).map(i=>i+1):[c.scenario],o=[];if(c.series==="sensitivity"||c.series==="all")for(const m of [500,2000,5000,20000,100000])for(let rep=0;rep<c.reps;rep++)o.push({s:3,rep,m,series:"sensitivity"});if(c.series!=="sensitivity"){let scen=c.series==="cost"?[3]:c.series==="validation"?ss.filter(s=>[2,3,4,5].includes(s)):c.series==="control"?ss: ss;for(const s of scen)for(let rep=0;rep<(c.series==="control"?1:c.reps);rep++)o.push({s,rep,m:c.m,series:c.series==="all"?"all":c.series});}return o;}
+ function units(c){const ss=c.mode==="article"?seq(8).map(i=>i+1):[c.scenario],o=[];if(c.series==="sensitivity"||c.series==="all")for(const m of [500,2000,5000,20000,100000])for(let rep=0;rep<c.reps;rep++)o.push({s:c.mode==="article"?3:c.scenario,rep,m,series:"sensitivity"});if(c.series!=="sensitivity"){let scen=c.series==="cost"?[c.mode==="article"?3:c.scenario]:c.series==="validation"?ss.filter(s=>[2,3,4,5].includes(s)):c.series==="control"?ss: ss;for(const s of scen)for(let rep=0;rep<(c.series==="control"?1:c.reps);rep++)o.push({s,rep,m:c.m,series:c.series==="all"?"all":c.series});}return o;}
  function compute(raw,unit,fixture=null,prepared=null){
   const c=validate(raw),{s,rep,m,series}=unit,G=prepared?.G||geometry(c),{q,test}=laws(c,s),P=prepared?.P||joint(c,G,test,s),ptrue=post(c,P),z=masses(c,P);
-  const fr=fixtureRecord(fixture,s,rep,m,series);
+  const fr=c.mode==="article"?fixtureRecord(fixture,s,rep,m,series):null;
   if(c.mode==="article"&&!fr)throw Error("Не найдены первичные частоты NumPy: S"+s+", повтор "+rep+", M="+m);
   const r=random((c.seed^Math.imul(s,0x9e3779b9)^Math.imul(rep+1,0x85ebca6b)^Math.imul(m,0xc2b2ae35)^(series==="sensitivity"?0x27d4eb2f:0))>>>0);
   const counts=fr?.counts||q.map(row=>row.map(a=>multinomial(m,a,r))),hat=validateCounts(c,counts,m);
@@ -83,15 +104,15 @@ const kernel = (function kernel(){
   const met=record(6,aa[6]),certificate=cert(c,G,hat,aa[6],s,m);
   let posterior_mass=0,width=0,risk_violation_mass=0;for(let i=0;i<G.size;i++){if(lo[i]>hi[i]+1e-12)throw Error("Инвертирован интервал");if(ptrue[i]>=lo[i]-1e-12&&ptrue[i]<=hi[i]+1e-12)posterior_mass+=z[i];width+=z[i]*(hi[i]-lo[i]);if(aa[6][i]!==2&&(aa[6][i]===0?c.b*ptrue[i]:c.f+(c.d-c.f)*ptrue[i])>c.c+1e-12)risk_violation_mass+=z[i];}
   const calibration_included=+(q.every((row,x)=>row.every((a,g)=>sum(a.map((v,i)=>Math.abs(v-hat[x][g][i])))<=radius(c,c.groups[g],m))));
-  const valid={scenario:s,rep,posterior_mass,width,...certificate,coverage:met.coverage,risk_violation_mass,calibration_included,assumptionsValid:![4,7,8].includes(s)};
+  const valid={scenario:s,rep,posterior_mass,width,...certificate,coverage:met.coverage,risk_violation_mass,calibration_included,assumptionsValid:![4,7,8].includes(s),...(c.mode==="custom"?{assumptionsByDesign:![4,7,8].includes(s),diagnosticStatus:"not_tested",certificateApplicable:![4,7,8].includes(s)?"conditional_on_calibration_event":"not_claimed"}:{})};
   if(c.c<c.b*theta(c)&&aa[6].some((v,i)=>v!==aa[7][i]))throw Error("Нарушено совпадение M6/M7");
   if(certificate.lower>certificate.lower_tight+1e-12||certificate.lower_tight>certificate.nominal+1e-12)throw Error("Некорректные границы автоматизации");
-  const result={unit,counts,rows:{},sample:null};
+  const result={unit,counts,rows:{},sample:null,...(c.mode==="custom"?{appliedModel:{...appliedModel(c,s),m,rep}}:{})};
   if(["fixed","all","control"].includes(series))result.rows.fixed=METHODS.map(j=>record(j,aa[j]));
   if(["matched","all"].includes(series))result.rows.matched=[...Object.entries(pm).map(([j,p])=>record(+j,p.map(v=>+(v>theta(c))),c.c,match(c,p,z,met.coverage))),met].sort((a,b)=>a.method-b.method);
   if(["validity","fixed","all","control"].includes(series))result.rows.validity=[valid];
   if(series==="sensitivity")result.rows.sensitivity=[{n:m,rep,width,...metrics(c,P,aa[6]),lower:certificate.lower,lower_tight:certificate.lower_tight}];
-  if((series==="cost"||series==="all")&&s===3){result.rows.cost=[];for(const cost of [.75,1,1.25,1.5,c.b*theta(c),1.75,2,2.5])for(const j of [6,7]){const a=decisions(c,lo,hi,cost,j===6);let cross=0;for(let i=0;i<G.size;i++)if(a[i]!==2&&lo[i]<=theta(c)&&hi[i]>=theta(c))cross+=z[i];result.rows.cost.push({cost,rep,method:j,...metrics(c,P,a,cost),crossing_coverage:cross});}}
+  if((series==="cost"||series==="all")&&(c.mode==="custom"||s===3)){result.rows.cost=[];for(const cost of [.75,1,1.25,1.5,c.b*theta(c),1.75,2,2.5])for(const j of [6,7]){const a=decisions(c,lo,hi,cost,j===6);let cross=0;for(let i=0;i<G.size;i++)if(a[i]!==2&&lo[i]<=theta(c)&&hi[i]>=theta(c))cross+=z[i];result.rows.cost.push({cost,rep,method:j,...metrics(c,P,a,cost),crossing_coverage:cross});}}
   if((series==="validation"||series==="all")&&[2,3,4,5].includes(s)){
    const vr=random((20270000+s*100+rep+c.seed-DEFAULTS.seed)>>>0),vcount=fr?.validation;
    let v;
@@ -111,7 +132,7 @@ const kernel = (function kernel(){
     let coverage=0,loss=0,sq=0,nobs=0;
     const add=(x,ix,n)=>{if(!Number.isInteger(ix)||ix<0||ix>=G.size||!Number.isSafeInteger(n)||n<0)throw Error("Повреждён контроль Монте-Карло");const a=aa[6][ix],L=a===2?c.c:a===0?c.b*x:x?c.d:c.f;coverage+=n*(a!==2);loss+=n*L;sq+=n*L*L;nobs+=n;};
     if(control?.mc){if(control.mc.length!==2)throw Error("Неверный контрольный массив");control.mc.forEach((row,x)=>row.forEach(([ix,n])=>add(x,ix,n)));}
-    else {const rg=random((20262125+s+c.seed-DEFAULTS.seed)>>>0);for(let k=0;k<size;k++){const x=+(rg()<c.prior);let ix=0;for(let g=0;g<3;g++){const n=c.groups[g],u=s===4&&x===1&&g===0?.45:c.u[x][g],rho=s===1?0:s===4&&x===1&&g===0?.8:c.rho[g],common=rg()<rho,shared=rg()<u;let m0=0,k0=0;for(let i=0;i<n;i++){const y=common?shared:rg()<u;if(rg()<(s<=2?.95:.6)){m0++;k0+=+y;}}ix=ix*G.shape[g]+m0*(m0+1)/2+k0;}add(x,ix,1);}}
+    else {const sp=resolveScenario(c,s),rg=random((20262125+s+c.seed-DEFAULTS.seed)>>>0);for(let k=0;k<size;k++){const x=+(rg()<c.prior);let ix=0;for(let g=0;g<3;g++){const n=c.groups[g],u=s===4&&x===1&&g===0?sp.shiftU:c.u[x][g],rho=s===1?0:s===4&&x===1&&g===0?sp.shiftRho:c.rho[g],common=rg()<rho,shared=rg()<u;let m0=0,k0=0;for(let i=0;i<n;i++){const y=common?shared:rg()<u;if(rg()<sp.delivery){m0++;k0+=+y;}}ix=ix*G.shape[g]+m0*(m0+1)/2+k0;}add(x,ix,1);}}
     if(nobs!==size)throw Error("Неверное число запросов Монте-Карло");
     result.rows.monte_carlo=[{scenario:s,exact_coverage:met.coverage,mc_coverage:coverage/size,exact_loss:met.loss,mc_loss:loss/size,se:Math.sqrt(Math.max(0,(sq-loss*loss/size)/(size-1))/size),size}];
    }
@@ -128,6 +149,6 @@ const kernel = (function kernel(){
   return result;
  }
  function aggregate(rows,keys){const map=new Map();for(const row of rows){const key=JSON.stringify(keys.map(k=>row[k]));if(!map.has(key))map.set(key,{first:row,count:0,sums:{}});const a=map.get(key);a.count++;for(const [k,v] of Object.entries(row))if(!keys.includes(k)&&k!=="rep"&&typeof v==="number")a.sums[k]=(a.sums[k]||0)+v;}return [...map.values()].map(a=>({...Object.fromEntries(keys.map(k=>[k,a.first[k]])),...Object.fromEntries(Object.entries(a.sums).map(([k,v])=>[k,v/a.count])),...(a.first.assumptionsValid===undefined?{}:{assumptionsValid:a.first.assumptionsValid}),reps:a.count}));}
- return {VERSION,DEFAULTS,METHODS,SCENARIOS,validate,laws,geometry,transforms,joint,radius,boxRadius,extrem,boxExt,bounds,post,theta,decisions,metrics,masses,match,cert,random,multinomial,units,compute,aggregate};
+ return {VERSION,DEFAULTS,METHODS,SCENARIOS,validate,resolveScenario,appliedModel,laws,geometry,transforms,joint,radius,boxRadius,extrem,boxExt,bounds,post,theta,decisions,metrics,masses,match,cert,random,multinomial,units,compute,aggregate};
 })();
-export const {VERSION,DEFAULTS,METHODS,SCENARIOS,validate,laws,geometry,transforms,joint,radius,boxRadius,extrem,boxExt,bounds,post,theta,decisions,metrics,masses,match,cert,random,multinomial,units,compute,aggregate}=kernel;
+export const {VERSION,DEFAULTS,METHODS,SCENARIOS,validate,resolveScenario,appliedModel,laws,geometry,transforms,joint,radius,boxRadius,extrem,boxExt,bounds,post,theta,decisions,metrics,masses,match,cert,random,multinomial,units,compute,aggregate}=kernel;
