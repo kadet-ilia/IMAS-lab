@@ -863,6 +863,14 @@ if(hierE2.tables.rows.length!==6||hierE2.records[0].trace.length!==4||!hierE2.re
 await page.getByRole("heading",{name:"Иерархическая модель зависимости",exact:true}).waitFor();
 extensionEvidence["Иерархическая зависимость"]={policies:6,regimes:2,scope:true};
 
+await page.getByRole("combobox",{name:"Вид анализа"}).selectOption("mnarTransport");
+await page.getByRole("spinbutton",{name:"M — объём калибровки на закон"}).fill("500");
+await runE2();
+const mnarE2=await downloadE2();
+if(mnarE2.tables.rows.length!==6||mnarE2.records[0].trace.length!==6||!mnarE2.records[0].scope||!mnarE2.records[0].inputs.length)throw Error("E2.40 MNAR export missing");
+await page.getByRole("heading",{name:"Совместная частичная идентификация MNAR",exact:true}).waitFor();
+extensionEvidence["Перенос MNAR"]={policies:6,scope:true};
+
 
 await modesE2.getByRole("button",{name:"Данные",exact:true}).click();
 await page.getByRole("combobox",{name:"Вид калибровочных наблюдений"}).selectOption("partial");
