@@ -1,7 +1,7 @@
 /* E2.39. Audited regimes, residual dependence and localized conditional shift.
  The auxiliary regime is observed in calibration, not at decision time.
  All compared methods receive the same complete class-conditional audit. */
-import {validateExt,spaceSize,groupGeometry,mixLaw,transform,seedFor,select,loss} from "./extendedModel.js";
+import {validateExt,spaceSize,groupGeometry,mixLaw,transform,seedFor,select,loss,tables,point} from "./extendedModel.js";
 import {random,multinomial,extrem} from "./kernel.js";
 import {jointState,jointCalibration,jointLikelihood} from "./jointCalibration.js";
 import {posteriorRange} from "./priorShift.js";
@@ -69,18 +69,20 @@ export function hierarchicalStudy(raw,rep=0){
  const totals=counts.map(row=>row[0].map((v,i)=>v+row[1][i])),L=fitHierarchy(shape,counts,c.alpha/2),J=jointCalibration(shape,totals,c.alpha/2);
  // The global baseline is the complete-joint TV region from the same audit.
  // Transfer source to target using a valid coupling bound:
- // TV <= localShift + residual, since the residual component can change by <=1.
- const shiftTransfer=c.hierShiftBound===0?0:Math.min(1,c.hierShiftBound+c.hierResidualBound);
- const flat=J.map(a=>a.marginals);
+ // With nonzero shift allowance, triangle inequality around the source and
+ // target product mixtures gives localShift + 2*residual. If the declared
+ // shift is zero the model additionally presumes full joint stationarity.
+ const shiftTransfer=c.hierShiftBound===0?0:Math.min(1,c.hierShiftBound+2*c.hierResidualBound);
+ const flat=J.map(a=>a.marginals),flatCounts=totals.map(row=>{const out=shape.map(n=>Array(n).fill(0));row.forEach((v,i)=>states[i].forEach((j,g)=>out[g][j]+=v));return out;}),flatBounds=tables({...c,alpha:c.alpha/2},flatCounts);
  const trueResidual=dst.map((row,x)=>row.map((a,z)=>tv(a,states.map(js=>prod(js.map((j,g)=>qt[x][z][g][j]))))));
  const trueShift=qt[1].map((a,z)=>tv(a[0],q[1][z][0]));
  const trueTransfer=tv(source[1],target[1]);
  const scope=c.hierShift<=c.hierShiftBound+1e-12&&c.hierResidual<=c.hierResidualBound+1e-12;
  // A zero declared shift requires identical source and target by assumption.
  // Hierarchical validity is conditional on externally justified residual/shift bounds.
- const policies=["Независимые группы","Совместный закон + TV","Иерархическая модель","Пересечение иерархии и TV","Байес: известный закон"];
+ const policies=["Точечная независимость","M6: независимые группы","Совместный закон + TV","Иерархическая модель","Пересечение иерархии и TV","Байес: известный закон"];
  const rows=policies.map(policy=>({policy,rep,coverage:0,loss:0,fn:0,fp:0,posteriorMass:0,width:0,violation:0,unsafePreference:0}));
- let mass=0,intersectionsEmpty=0,maxNestingError=0;
+ let mass=0,intersectionsEmpty=0,maxNestingError=0;const probes=[],probeIndices=new Set([0,Math.floor(S/3),Math.floor(2*S/3),S-1]);
  const diagnostics={narrowerHierarchyMass:0,narrowerIntersectionMass:0};
  for(let i=0;i<S;i++){
   const ix=jointState(obsShape,i),H=G.map((g,k)=>g.H[ix[k]]),h=states.map(js=>prod(js.map((j,g)=>H[g][j]))),loH=Math.min(...h),hiH=Math.max(...h),osc=hiH-loH;
@@ -93,17 +95,20 @@ export function hierarchicalStudy(raw,rep=0){
   const B=L.map((v,x)=>hierarchyLikelihood(H,v,c.hierResidualBound,x?c.hierShiftBound:0));
   const I=A.map((a,x)=>{const l=Math.max(a[0],B[x][0]),u=Math.min(a[1],B[x][1]);if(l>u){intersectionsEmpty++;return [loH,hiH];}return [l,u];});
   const post=b=>posteriorRange([c.prior,c.prior],b.map(a=>a[0]),b.map(a=>a[1]));
-  const intervals=[post(f.map(v=>[v,v])),post(A),post(B),post(I),[exact,exact]];
-  if(intervals[2][1]-intervals[2][0]<intervals[1][1]-intervals[1][0]-1e-10)diagnostics.narrowerHierarchyMass+=w;
-  if(intervals[3][1]-intervals[3][0]<intervals[1][1]-intervals[1][0]-1e-10)diagnostics.narrowerIntersectionMass+=w;
-  if(I.every((a,x)=>a[0]>=A[x][0]&&a[1]<=A[x][1]))maxNestingError=Math.max(maxNestingError,intervals[3][1]-intervals[3][0]-(intervals[1][1]-intervals[1][0]));
+  const intervals=[post(f.map(v=>[v,v])),point(c,flatBounds,ix),post(A),post(B),post(I),[exact,exact]];
+  if(probeIndices.has(i))probes.push({i,H,h,p,A,B,I,posterior:intervals.slice(2,5)});
+  if(intervals[3][1]-intervals[3][0]<intervals[2][1]-intervals[2][0]-1e-10)diagnostics.narrowerHierarchyMass+=w;
+  if(intervals[4][1]-intervals[4][0]<intervals[2][1]-intervals[2][0]-1e-10)diagnostics.narrowerIntersectionMass+=w;
+  if(I.every((a,x)=>a[0]>=A[x][0]&&a[1]<=A[x][1]))maxNestingError=Math.max(maxNestingError,intervals[4][1]-intervals[4][0]-(intervals[2][1]-intervals[2][0]));
   intervals.forEach(([l,u],j)=>{
-   const a=select(c,l,u),m=rows[j],risk=(1-exact)*loss(c,a,0)+exact*loss(c,a,1);
+   const risks=[c.b*exact,c.f+(c.d-c.f)*exact,c.c],a=j===5?risks.indexOf(Math.min(...risks)):select(c,l,u),m=rows[j],risk=(1-exact)*loss(c,a,0)+exact*loss(c,a,1);
    m.loss+=w*risk;m.width+=w*(u-l);if(exact>=l-1e-10&&exact<=u+1e-10)m.posteriorMass+=w;
    if(a!==2){m.coverage+=w;if(a===0)m.fn+=w*exact/c.prior;else m.fp+=w*(1-exact)/(1-c.prior);if(risk>c.c+1e-10)m.violation+=w;if(risk>Math.min(c.b*exact,c.f+(c.d-c.f)*exact)+1e-10)m.unsafePreference+=w;}
   });
  }
  if(Math.abs(mass-1)>1e-8)throw Error("Нарушена нормировка тестового закона");
- const summary=rows.map((v,i)=>({...v,certificateApplicable:i===0?"not_claimed":i===4?"oracle_control":scope?"conditional_on_joint_event":"not_claimed"}));
- return {summary,trace:L.flatMap((v,x)=>v.n.map((n,z)=>({rep,x,regime:z,N:n,weight:v.weights[z],weightRadius:v.weightRadius,maxGroupRadius:Math.max(...v.radii[z])}))),counts,fit:L,joint:J.map(v=>({radius:v.radius,N:v.N})),seed,scope,actualResidual:trueResidual,actualShift:trueShift,actualTransfer:trueTransfer,shiftTransfer,intersectionsEmpty,maxNestingError,diagnostics,appliedModel:{...Object.fromEntries(Object.keys(HIER_DEFAULTS).map(k=>[k,c[k]])),groups:c.groups,u:c.u,rho:c.rho,rhoScale:c.rhoScale,prior:c.prior,drop:c.drop,m:c.m,alpha:c.alpha,b:c.b,f:c.f,d:c.d,c:c.c},warning:"Режим Z размечен только в полной калибровке. Два режима, неизменные веса, MCAR, известный prior; остаточная TV и локальный сдвиг заданы извне. Совместное доверительное событие 1−α. Непустые интервалы не подтверждают внешние предпосылки. Сравнение на одинаковом аудите. Независимая точечная модель и идеальный Байес — контрольные, без новой гарантии. M14 и динамическое выявление скрытых режимов здесь не реализованы."};
+ const summary=rows.map((v,i)=>({...v,certificateApplicable:i<2?"not_claimed":i===5?"oracle_control":scope?"conditional_on_joint_event":"not_claimed"}));
+ const fitIncluded=L.every((v,x)=>tv(v.weights,weights[x])<=v.weightRadius+1e-12&&v.laws.every((r,z)=>r.every((a,g)=>tv(a,q[x][z][g])<=v.radii[z][g]+1e-12))),jointIncluded=J.every((v,x)=>tv(v.hat,source[x])<=v.radius+1e-12);
+ if(scope&&fitIncluded&&jointIncluded&&(intersectionsEmpty||maxNestingError>1e-9||summary.slice(2,5).some(v=>v.posteriorMass<1-1e-8||v.violation>1e-8||v.unsafePreference>1e-8)||summary[4].coverage+1e-8<Math.max(summary[2].coverage,summary[3].coverage)))throw Error("Нарушена совместная гарантия на контрольном событии");
+ return {summary,trace:L.flatMap((v,x)=>v.n.map((n,z)=>({rep,x,regime:z,N:n,weight:v.weights[z],weightRadius:v.weightRadius,maxGroupRadius:Math.max(...v.radii[z])}))),counts,fit:L,joint:J.map(v=>({radius:v.radius,N:v.N})),seed,scope,fitIncluded,jointIncluded,probes,actualResidual:trueResidual,actualShift:trueShift,actualTransfer:trueTransfer,shiftTransfer,intersectionsEmpty,maxNestingError,diagnostics,appliedModel:{...Object.fromEntries(Object.keys(HIER_DEFAULTS).map(k=>[k,c[k]])),groups:c.groups,u:c.u,rho:c.rho,rhoScale:c.rhoScale,prior:c.prior,drop:c.drop,m:c.m,alpha:c.alpha,b:c.b,f:c.f,d:c.d,c:c.c},warning:"Режим Z размечен только в полной калибровке. Два режима, неизменные веса, MCAR, известный prior; остаточная TV и локальный сдвиг заданы извне. Совместное доверительное событие 1−α. Непустые интервалы не подтверждают внешние предпосылки. Сравнение на одинаковом аудите. Независимая точечная модель и идеальный Байес — контрольные, без новой гарантии. M14 и динамическое выявление скрытых режимов здесь не реализованы."};
 }

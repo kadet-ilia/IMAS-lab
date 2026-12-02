@@ -855,6 +855,14 @@ if(priorE2.tables.rows.length!==7||priorE2.records[0].ranges.length!==3||priorE2
 await page.getByRole("heading",{name:"Идентификация рабочей частоты угроз",exact:true}).waitFor();
 extensionEvidence["Сдвиг prior"]={policies:7,intervals:3,failClosed:true};
 
+await page.getByRole("combobox",{name:"Вид анализа"}).selectOption("hierarchy");
+await page.getByRole("spinbutton",{name:"M — объём калибровки на закон"}).fill("500");
+await runE2();
+const hierE2=await downloadE2();
+if(hierE2.tables.rows.length!==6||hierE2.records[0].trace.length!==4||!hierE2.records[0].scope||!hierE2.records[0].probes.length)throw Error("E2.39 hierarchy export missing");
+await page.getByRole("heading",{name:"Иерархическая модель зависимости",exact:true}).waitFor();
+extensionEvidence["Иерархическая зависимость"]={policies:6,regimes:2,scope:true};
+
 
 await modesE2.getByRole("button",{name:"Данные",exact:true}).click();
 await page.getByRole("combobox",{name:"Вид калибровочных наблюдений"}).selectOption("partial");
