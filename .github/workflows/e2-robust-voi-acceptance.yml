@@ -1,0 +1,69 @@
+name: E2.46 robust information acquisition
+on:
+  push:
+    branches: [IMAS_Lab_test]
+    paths: ['.github/workflows/e2-robust-voi-acceptance.yml','gui/src/automaticDecisions/robustInformation.js','gui/scripts/e2-robust-voi-campaign.mjs','research/automatic-decisions/reference/robust_voi_reference.py','tests/js/automaticDecisions/e2RobustInformation.test.mjs']
+  workflow_dispatch:
+jobs:
+  controls:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy scipy
+      - run: node --test tests/js/automaticDecisions/e2RobustInformation.test.mjs
+      - run: node gui/scripts/e2-robust-voi-campaign.mjs e246-controls 0 7 1 controls
+      - run: |
+          set -o pipefail
+          python research/automatic-decisions/reference/robust_voi_reference.py e246-controls | tee e246-controls/reference.json
+      - name: Build frontend
+        working-directory: gui
+        run: npm ci && npm run build
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e246-controls
+          path: e246-controls/
+  campaign:
+    needs: controls
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {first: 0, last: 32}
+          - {first: 32, last: 64}
+          - {first: 64, last: 96}
+          - {first: 96, last: 128}
+          - {first: 128, last: 160}
+          - {first: 160, last: 192}
+          - {first: 192, last: 224}
+          - {first: 224, last: 256}
+    env:
+      FIRST: ${{ matrix.first }}
+      LAST: ${{ matrix.last }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy scipy
+      - run: node gui/scripts/e2-robust-voi-campaign.mjs e246-campaign "$FIRST" "$LAST" 20 confirm
+      - run: |
+          set -o pipefail
+          python research/automatic-decisions/reference/robust_voi_reference.py e246-campaign | tee e246-campaign/reference.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e246-campaign-${{ matrix.first }}
+          path: e246-campaign/
