@@ -1068,6 +1068,15 @@ const admissionE2=await downloadE2();
 if(admissionE2.tables.rows.length<3||admissionE2.records.some(r=>r.attempts[0].selected!==null||r.events.some(v=>v.actions[2]!==2)))throw Error("E2.44 fail-closed regression");
 await page.getByRole("heading",{name:"Независимые проверки кандидатов",exact:true}).waitFor();
 extensionEvidence["Повторный допуск"]={policies:3,failClosed:true};
+
+await page.getByRole("combobox",{name:"Политика отзыва"}).selectOption("staged");
+await page.getByRole("spinbutton",{name:"Свежий блок частичного допуска на класс"}).fill("100");
+await page.getByRole("spinbutton",{name:"Срок частичного допуска (запросы)"}).fill("50");
+await runE2();
+const partialE2=await downloadE2();
+if(partialE2.records.some(r=>r.appliedModel.admissionResponse!=="staged"||r.events.some(v=>v.partialActive||v.actions[2]!==2)))throw Error("E2.44 staged fail closed");
+extensionEvidence["Частичный подтверждённый допуск"]={configured:true,failClosed:true};
+await page.getByRole("combobox",{name:"Политика отзыва"}).selectOption("legacy");
 await page.getByRole("combobox",{name:"Технический допуск a0"}).selectOption("true");
 await page.getByRole("combobox",{name:"Технический допуск a1"}).selectOption("true");
 
