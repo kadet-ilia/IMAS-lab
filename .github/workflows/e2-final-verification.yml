@@ -1,0 +1,29 @@
+name: E2.35 final verification
+on:
+  push:
+    branches: [IMAS_Lab_test]
+    paths: ['.github/workflows/e2-final-verification.yml']
+  workflow_dispatch:
+jobs:
+  final:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -r research/automatic-decisions/reference/requirements.txt -r gui/scripts/e2-local-requirements.txt
+      - run: npm ci
+        working-directory: gui
+      - name: Final independent references and verification protocol
+        run: python research/automatic-decisions/reference/run_e2_verification.py e2-final-results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2-35-final-verification
+          path: e2-final-results/
+          retention-days: 90
