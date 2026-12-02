@@ -1,3 +1,4 @@
+import {select} from "../../../gui/src/automaticDecisions/extendedModel.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {BASE} from "../../../gui/src/automaticDecisions/extendedModel.js";
@@ -20,3 +21,14 @@ test("Single agent no rho effect; informative delivery and shared switch normali
  assert.throws(()=>tensorStudy({...c,tensorCross:1.1}));
 });
 test("Deterministic dispatcher uses one unit",()=>{const raw={...EXTRA_DEFAULTS,...c,reps:3,experiment:"tensorInteraction"};const p=studyPlan("sensitivity",raw);assert.equal(p.length,1);const r=evaluateUnit("sensitivity",raw,p[0],1),o=summarizeStudy("sensitivity",raw,[r]);assert.equal(o.rows.length,2);assert.equal(o.aux.length,r.regions.length);});
+
+test("M6 strict tie does not converge to Bayes automation even at exact posterior",()=>{
+ const c={b:6,f:2,d:0,c:2},p=.25,risks=[c.b*p,c.f+(c.d-c.f)*p,c.c];
+ assert.deepEqual(risks,[1.5,1.5,2]);
+ assert.equal(select(c,p,p),2);assert.equal(select(c,p-.01,p+.01),2);
+ assert.equal(select(c,.20,.21),0);assert.equal(select(c,.29,.30),1);
+});
+test("Refinement cannot erase a certified sign region",()=>{
+ const a=tensorStudy({...c,tensorPositive:1,tensorNegative:.4,tensorCross:.65,tensorDepth:2}),b=tensorStudy({...c,tensorPositive:1,tensorNegative:.4,tensorCross:.65,tensorDepth:4});
+ assert.deepEqual(a.contrasts,b.contrasts);for(let i=0;i<2;i++)assert.ok(b.summary[i].unresolved<=a.summary[i].unresolved+1e-12);
+});
