@@ -3,6 +3,7 @@
 import {parseDataset,exampleDataset,validateObservations} from "./dataValidation.js";
 import {BASE,validateExt,tables,point,select,loss} from "./extendedModel.js";
 import {predictiveTables} from "./probabilityBounds.js";
+import {externalDiagnostics} from "./externalDiagnostics.js";
 export const EXTERNAL_SCHEMA="imas-e2-external-v1";
 const sum=a=>a.reduce((s,v)=>s+v,0),seq=n=>Array.from({length:n},(_,i)=>i),text=(s,max=1000)=>typeof s==="string"&&s.trim().length>0&&s.length<=max;
 const kinds=["operational","benchmark","semi_synthetic","synthetic"];
@@ -75,6 +76,6 @@ export function evaluateExternal(raw,config){
  const diagnostics=[];
  for(let i=0;i<names.length;i++)for(const a of [0,1,2]){const rows=traces[i].filter(r=>r.action===a),known=rows.filter(r=>r.x!==null).length;diagnostics.push({policy:names[i],action:a,N:rows.length,knownN:known,labelCoverage:rows.length?known/rows.length:null});}
  const delivery=f.groups.map((n,g)=>({group:g+1,trainDelivery:1,testDelivery:sum(test.map(r=>r.agents[g].filter(v=>v!==null).length))/(test.length*n)}));
- return {version:"E2-external-v1",external:true,source:f.source,synthetic:f.synthetic,provenance:f.provenance,evaluationAt:f.evaluationAt,agentIds:f.agentIds,config:c,split:{cut:train.length,trainN:train.length,testN:test.length,trainLast:train.at(-1).time,testFirst:test[0].time,M},counts,summary,trace:traces.flat(),diagnostics,delivery,contrasts,iidTest:false,certified:false,warning:"Раздельные периоды и инциденты, полная историческая калибровка. Источник и независимость заявлены пользователем, не верифицированы. При неизвестных метках приводятся точные границы реализованной конечной когорты по всем допустимым меткам; известные метки могут быть селективны. Не доверительные интервалы, не гарантия будущего риска, не полевой сертификат M6. Синтетический и полусинтетический наборы не являются эксплуатационным подтверждением."};
+ return {version:"E2-external-v1",external:true,source:f.source,synthetic:f.synthetic,provenance:f.provenance,evaluationAt:f.evaluationAt,agentIds:f.agentIds,config:c,split:{cut:train.length,trainN:train.length,testN:test.length,trainLast:train.at(-1).time,testFirst:test[0].time,M},counts,summary,trace:traces.flat(),diagnostics,delivery,contrasts,externalDiagnostics:externalDiagnostics(f,c,traces,loss),iidTest:false,certified:false,warning:"Раздельные периоды и инциденты, полная историческая калибровка. Источник и независимость заявлены пользователем, не верифицированы. При неизвестных метках приводятся точные границы реализованной конечной когорты по всем допустимым меткам; известные метки могут быть селективны. Не доверительные интервалы, не гарантия будущего риска, не полевой сертификат M6. Синтетический и полусинтетический наборы не являются эксплуатационным подтверждением."};
 }
 export function evaluateImportedDataset(raw,config){return raw.schema===EXTERNAL_SCHEMA?evaluateExternal(raw,config):validateObservations(raw,config);}
