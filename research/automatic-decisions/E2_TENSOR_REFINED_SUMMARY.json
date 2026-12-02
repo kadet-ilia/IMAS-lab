@@ -1,0 +1,2817 @@
+{
+  "schema": "e2-tensor-pilot-v1",
+  "seed": 20261245,
+  "configurations": 8,
+  "units": 32,
+  "depth": 7,
+  "positiveWitnesses": [
+    {
+      "i": 0,
+      "scenario": "MNAR",
+      "config": {
+        "groups": [
+          2,
+          2
+        ],
+        "u": [
+          [
+            0.12,
+            0.13
+          ],
+          [
+            0.81,
+            0.85
+          ]
+        ],
+        "rho": [
+          0.4,
+          0.4
+        ],
+        "prior": 0.73,
+        "alpha": 0.05,
+        "m": 500,
+        "reps": 1,
+        "seed": 20261125,
+        "b": 6.77,
+        "f": 2.75,
+        "d": 0.25,
+        "c": 0.63,
+        "target": 0.85,
+        "mode": "custom",
+        "series": "fixed",
+        "scenario": 3,
+        "drop": 0.4,
+        "stress": "none",
+        "eta": 0,
+        "family": "l1",
+        "rhoScale": 1,
+        "exactDepth": 5,
+        "tensorDepth": 7,
+        "tensorCross": 0,
+        "tensorPositive": 1,
+        "tensorNegative": 0.4,
+        "rhoFrom": 0.05,
+        "rhoTo": 0.95,
+        "dropFrom": 0.05,
+        "dropTo": 0.9
+      },
+      "cell": {
+        "rhoLo": {
+          "value": 0.05,
+          "numerator": "1",
+          "denominator": "20",
+          "sign": "positive"
+        },
+        "rhoHi": {
+          "value": 0.275,
+          "numerator": "11",
+          "denominator": "40",
+          "sign": "positive"
+        },
+        "from": {
+          "value": 0.05,
+          "numerator": "1",
+          "denominator": "20",
+          "sign": "positive"
+        },
+        "to": {
+          "value": 0.2625,
+          "numerator": "21",
+          "denominator": "80",
+          "sign": "positive"
+        },
+        "weight": {
+          "value": 0.0625,
+          "numerator": "1",
+          "denominator": "16",
+          "sign": "positive"
+        },
+        "depth": 4,
+        "status": "stable_policy",
+        "ambiguous": 0,
+        "loss": {
+          "sign": "positive",
+          "lower": {
+            "value": 0.01794903736224699,
+            "numerator": "1794903736224699177",
+            "denominator": "100000000000000000000",
+            "sign": "positive"
+          },
+          "upper": {
+            "value": 0.27384559368032074,
+            "numerator": "427883740125501279",
+            "denominator": "1562500000000000000",
+            "sign": "positive"
+          }
+        },
+        "coverage": {
+          "sign": "positive",
+          "lower": {
+            "value": 0.010168255806218912,
+            "numerator": "317757993944341",
+            "denominator": "31250000000000000",
+            "sign": "positive"
+          },
+          "upper": {
+            "value": 0.0422842601494382,
+            "numerator": "84568520298876417",
+            "denominator": "2000000000000000000",
+            "sign": "positive"
+          }
+        },
+        "actions": [
+          1,
+          2,
+          1,
+          2,
+          1,
+          1,
+          2,
+          2,
+          1,
+          0,
+          2,
+          1,
+          1,
+          1,
+          1,
+          2,
+          1,
+          1,
+          2,
+          0,
+          2,
+          0,
+          2,
+          2,
+          1,
+          2,
+          1,
+          2,
+          2,
+          1,
+          1,
+          1,
+          1,
+          2,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "i": 0,
+      "scenario": "MNAR",
+      "config": {
+        "groups": [
+          2,
+          2
+        ],
+        "u": [
+          [
+            0.12,
+            0.13
+          ],
+          [
+            0.81,
+            0.85
+          ]
+        ],
+        "rho": [
+          0.4,
+          0.4
+        ],
+        "prior": 0.73,
+        "alpha": 0.05,
+        "m": 500,
+        "reps": 1,
+        "seed": 20261125,
+        "b": 6.77,
+        "f": 2.75,
+        "d": 0.25,
+        "c": 0.63,
+        "target": 0.85,
+        "mode": "custom",
+        "series": "fixed",
+        "scenario": 3,
+        "drop": 0.4,
+        "stress": "none",
+        "eta": 0,
+        "family": "l1",
+        "rhoScale": 1,
+        "exactDepth": 5,
+        "tensorDepth": 7,
+        "tensorCross": 0,
+        "tensorPositive": 1,
+        "tensorNegative": 0.4,
+        "rhoFrom": 0.05,
+        "rhoTo": 0.95,
+        "dropFrom": 0.05,
+        "dropTo": 0.9
+      },
+      "cell": {
+        "rhoLo": {
+          "value": 0.05,
+          "numerator": "1",
+          "denominator": "20",
+          "sign": "positive"
+        },
+        "rhoHi": {
+          "value": 0.10625,
+          "numerator": "17",
+          "denominator": "160",
+          "sign": "positive"
+        },
+        "from": {
+          "value": 0.2625,
+          "numerator": "21",
+          "denominator": "80",
+          "sign": "positive"
+        },
+        "to": {
+          "value": 0.36875,
+          "numerator": "59",
+          "denominator": "160",
+          "sign": "positive"
+        },
+        "weight": {
+          "value": 0.0078125,
+          "numerator": "1",
+          "denominator": "128",
+          "sign": "positive"
+        },
+        "depth": 7,
+        "status": "stable_policy",
+        "ambiguous": 0,
+        "loss": {
+          "sign": "positive",
+          "lower": {
+            "value": 0.014730125697845976,
+            "numerator": "47136402233107128051",
+            "denominator": "3200000000000000000000",
+            "sign": "positive"
+          },
+          "upper": {
+            "value": 0.10315626049999604,
+            "numerator": "5157813024999802047",
+            "denominator": "50000000000000000000",
+            "sign": "positive"
+          }
+        },
+        "coverage": {
+          "sign": "positive",
+          "lower": {
+            "value": 0.03175981991715368,
+            "numerator": "31759819917153687",
+            "denominator": "1000000000000000000",
+            "sign": "positive"
+          },
+          "upper": {
+            "value": 0.05901447318575246,
+            "numerator": "3776926283888157171",
+            "denominator": "64000000000000000000",
+            "sign": "positive"
+          }
+        },
+        "actions": [
+          1,
+          2,
+          1,
+          2,
+          1,
+          1,
+          2,
+          2,
+          1,
+          0,
+          2,
+          1,
+          1,
+          1,
+          1,
+          2,
+          1,
+          1,
+          2,
+          0,
+          2,
+          0,
+          2,
+          2,
+          1,
+          2,
+          1,
+          2,
+          2,
+          1,
+          1,
+          1,
+          1,
+          2,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "i": 0,
+      "scenario": "MNAR",
+      "config": {
+        "groups": [
+          2,
+          2
+        ],
+        "u": [
+          [
+            0.12,
+            0.13
+          ],
+          [
+            0.81,
+            0.85
+          ]
+        ],
+        "rho": [
+          0.4,
+          0.4
+        ],
+        "prior": 0.73,
+        "alpha": 0.05,
+        "m": 500,
+        "reps": 1,
+        "seed": 20261125,
+        "b": 6.77,
+        "f": 2.75,
+        "d": 0.25,
+        "c": 0.63,
+        "target": 0.85,
+        "mode": "custom",
+        "series": "fixed",
+        "scenario": 3,
+        "drop": 0.4,
+        "stress": "none",
+        "eta": 0,
+        "family": "l1",
+        "rhoScale": 1,
+        "exactDepth": 5,
+        "tensorDepth": 7,
+        "tensorCross": 0,
+        "tensorPositive": 1,
+        "tensorNegative": 0.4,
+        "rhoFrom": 0.05,
+        "rhoTo": 0.95,
+        "dropFrom": 0.05,
+        "dropTo": 0.9
+      },
+      "cell": {
+        "rhoLo": {
+          "value": 0.275,
+          "numerator": "11",
+          "denominator": "40",
+          "sign": "positive"
+        },
+        "rhoHi": {
+          "value": 0.3875,
+          "numerator": "31",
+          "denominator": "80",
+          "sign": "positive"
+        },
+        "from": {
+          "value": 0.05,
+          "numerator": "1",
+          "denominator": "20",
+          "sign": "positive"
+        },
+        "to": {
+          "value": 0.15625,
+          "numerator": "5",
+          "denominator": "32",
+          "sign": "positive"
+        },
+        "weight": {
+          "value": 0.015625,
+          "numerator": "1",
+          "denominator": "64",
+          "sign": "positive"
+        },
+        "depth": 6,
+        "status": "stable_policy",
+        "ambiguous": 0,
+        "loss": {
+          "sign": "positive",
+          "lower": {
+            "value": 0.019774186426760536,
+            "numerator": "2024876690100279",
+            "denominator": "102400000000000000",
+            "sign": "positive"
+          },
+          "upper": {
+            "value": 0.13646913920591092,
+            "numerator": "426466060018471689",
+            "denominator": "3125000000000000000",
+            "sign": "positive"
+          }
+        },
+        "coverage": {
+          "sign": "positive",
+          "lower": {
+            "value": 0.017757088970621903,
+            "numerator": "1109818060663869",
+            "denominator": "62500000000000000",
+            "sign": "positive"
+          },
+          "upper": {
+            "value": 0.02911294393747998,
+            "numerator": "59623309183959",
+            "denominator": "2048000000000000",
+            "sign": "positive"
+          }
+        },
+        "actions": [
+          1,
+          2,
+          1,
+          2,
+          1,
+          1,
+          2,
+          2,
+          1,
+          0,
+          2,
+          1,
+          1,
+          1,
+          1,
+          2,
+          1,
+          1,
+          2,
+          0,
+          2,
+          0,
+          2,
+          2,
+          1,
+          2,
+          1,
+          2,
+          2,
+          1,
+          1,
+          1,
+          1,
+          2,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "i": 0,
+      "scenario": "MNAR+cross",
+      "config": {
+        "groups": [
+          2,
+          2
+        ],
+        "u": [
+          [
+            0.12,
+            0.13
+          ],
+          [
+            0.81,
+            0.85
+          ]
+        ],
+        "rho": [
+          0.4,
+          0.4
+        ],
+        "prior": 0.73,
+        "alpha": 0.05,
+        "m": 500,
+        "reps": 1,
+        "seed": 20261125,
+        "b": 6.77,
+        "f": 2.75,
+        "d": 0.25,
+        "c": 0.63,
+        "target": 0.85,
+        "mode": "custom",
+        "series": "fixed",
+        "scenario": 3,
+        "drop": 0.4,
+        "stress": "none",
+        "eta": 0,
+        "family": "l1",
+        "rhoScale": 1,
+        "exactDepth": 5,
+        "tensorDepth": 7,
+        "tensorCross": 0.65,
+        "tensorPositive": 1,
+        "tensorNegative": 0.4,
+        "rhoFrom": 0.05,
+        "rhoTo": 0.95,
+        "dropFrom": 0.05,
+        "dropTo": 0.9
+      },
+      "cell": {
+        "rhoLo": {
+          "value": 0.05,
+          "numerator": "1",
+          "denominator": "20",
+          "sign": "positive"
+        },
+        "rhoHi": {
+          "value": 0.1625,
+          "numerator": "13",
+          "denominator": "80",
+          "sign": "positive"
+        },
+        "from": {
+          "value": 0.05,
+          "numerator": "1",
+          "denominator": "20",
+          "sign": "positive"
+        },
+        "to": {
+          "value": 0.15625,
+          "numerator": "5",
+          "denominator": "32",
+          "sign": "positive"
+        },
+        "weight": {
+          "value": 0.015625,
+          "numerator": "1",
+          "denominator": "64",
+          "sign": "positive"
+        },
+        "depth": 6,
+        "status": "stable_policy",
+        "ambiguous": 0,
+        "loss": {
+          "sign": "positive",
+          "lower": {
+            "value": 0.02251478300538819,
+            "numerator": "46110275595035019",
+            "denominator": "2048000000000000000",
+            "sign": "positive"
+          },
+          "upper": {
+            "value": 0.09525620286358798,
+            "numerator": "2976756339487124283",
+            "denominator": "31250000000000000000",
+            "sign": "positive"
+          }
+        },
+        "coverage": {
+          "sign": "positive",
+          "lower": {
+            "value": 0.019883501944567585,
+            "numerator": "12427188715354743",
+            "denominator": "625000000000000000",
+            "sign": "positive"
+          },
+          "upper": {
+            "value": 0.028893269304186987,
+            "numerator": "1183468310699499",
+            "denominator": "40960000000000000",
+            "sign": "positive"
+          }
+        },
+        "actions": [
+          1,
+          2,
+          1,
+          2,
+          1,
+          1,
+          2,
+          2,
+          1,
+          0,
+          2,
+          1,
+          1,
+          1,
+          1,
+          2,
+          1,
+          1,
+          2,
+          0,
+          2,
+          0,
+          2,
+          2,
+          1,
+          2,
+          1,
+          2,
+          2,
+          1,
+          1,
+          1,
+          1,
+          2,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "i": 0,
+      "scenario": "MNAR+cross",
+      "config": {
+        "groups": [
+          2,
+          2
+        ],
+        "u": [
+          [
+            0.12,
+            0.13
+          ],
+          [
+            0.81,
+            0.85
+          ]
+        ],
+        "rho": [
+          0.4,
+          0.4
+        ],
+        "prior": 0.73,
+        "alpha": 0.05,
+        "m": 500,
+        "reps": 1,
+        "seed": 20261125,
+        "b": 6.77,
+        "f": 2.75,
+        "d": 0.25,
+        "c": 0.63,
+        "target": 0.85,
+        "mode": "custom",
+        "series": "fixed",
+        "scenario": 3,
+        "drop": 0.4,
+        "stress": "none",
+        "eta": 0,
+        "family": "l1",
+        "rhoScale": 1,
+        "exactDepth": 5,
+        "tensorDepth": 7,
+        "tensorCross": 0.65,
+        "tensorPositive": 1,
+        "tensorNegative": 0.4,
+        "rhoFrom": 0.05,
+        "rhoTo": 0.95,
+        "dropFrom": 0.05,
+        "dropTo": 0.9
+      },
+      "cell": {
+        "rhoLo": {
+          "value": 0.1625,
+          "numerator": "13",
+          "denominator": "80",
+          "sign": "positive"
+        },
+        "rhoHi": {
+          "value": 0.275,
+          "numerator": "11",
+          "denominator": "40",
+          "sign": "positive"
+        },
+        "from": {
+          "value": 0.05,
+          "numerator": "1",
+          "denominator": "20",
+          "sign": "positive"
+        },
+        "to": {
+          "value": 0.15625,
+          "numerator": "5",
+          "denominator": "32",
+          "sign": "positive"
+        },
+        "weight": {
+          "value": 0.015625,
+          "numerator": "1",
+          "denominator": "64",
+          "sign": "positive"
+        },
+        "depth": 6,
+        "status": "stable_policy",
+        "ambiguous": 0,
+        "loss": {
+          "sign": "positive",
+          "lower": {
+            "value": 0.0033306069549946023,
+            "numerator": "3410541521914473",
+            "denominator": "1024000000000000000",
+            "sign": "positive"
+          },
+          "upper": {
+            "value": 0.07121532333056625,
+            "numerator": "8901915416320781049",
+            "denominator": "125000000000000000000",
+            "sign": "positive"
+          }
+        },
+        "coverage": {
+          "sign": "positive",
+          "lower": {
+            "value": 0.021123909512702568,
+            "numerator": "52809773781756429",
+            "denominator": "2500000000000000000",
+            "sign": "positive"
+          },
+          "upper": {
+            "value": 0.030430991737237942,
+            "numerator": "623226710778633",
+            "denominator": "20480000000000000",
+            "sign": "positive"
+          }
+        },
+        "actions": [
+          1,
+          2,
+          1,
+          2,
+          1,
+          1,
+          2,
+          2,
+          1,
+          0,
+          2,
+          1,
+          1,
+          1,
+          1,
+          2,
+          1,
+          1,
+          2,
+          0,
+          2,
+          0,
+          2,
+          2,
+          1,
+          2,
+          1,
+          2,
+          2,
+          1,
+          1,
+          1,
+          1,
+          2,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "i": 2,
+      "scenario": "MCAR",
+      "config": {
+        "groups": [
+          2,
+          2
+        ],
+        "u": [
+          [
+            0.12,
+            0.1
+          ],
+          [
+            0.82,
+            0.77
+          ]
+        ],
+        "rho": [
+          0.4,
+          0.4
+        ],
+        "prior": 0.51,
+        "alpha": 0.05,
+        "m": 500,
+        "reps": 1,
+        "seed": 20261125,
+        "b": 5.39,
+        "f": 2,
+        "d": 0.31,
+        "c": 0.78,
+        "target": 0.85,
+        "mode": "custom",
+        "series": "fixed",
+        "scenario": 3,
+        "drop": 0.4,
+        "stress": "none",
+        "eta": 0,
+        "family": "l1",
+        "rhoScale": 1,
+        "exactDepth": 5,
+        "tensorDepth": 7,
+        "tensorCross": 0,
+        "tensorPositive": 1,
+        "tensorNegative": 1,
+        "rhoFrom": 0.05,
+        "rhoTo": 0.95,
+        "dropFrom": 0.05,
+        "dropTo": 0.9
+      },
+      "cell": {
+        "rhoLo": {
+          "value": 0.275,
+          "numerator": "11",
+          "denominator": "40",
+          "sign": "positive"
+        },
+        "rhoHi": {
+          "value": 0.3875,
+          "numerator": "31",
+          "denominator": "80",
+          "sign": "positive"
+        },
+        "from": {
+          "value": 0.05,
+          "numerator": "1",
+          "denominator": "20",
+          "sign": "positive"
+        },
+        "to": {
+          "value": 0.2625,
+          "numerator": "21",
+          "denominator": "80",
+          "sign": "positive"
+        },
+        "weight": {
+          "value": 0.03125,
+          "numerator": "1",
+          "denominator": "32",
+          "sign": "positive"
+        },
+        "depth": 5,
+        "status": "stable_policy",
+        "ambiguous": 0,
+        "loss": {
+          "sign": "positive",
+          "lower": {
+            "value": 0.013523319287741021,
+            "numerator": "8654924344154253",
+            "denominator": "640000000000000000",
+            "sign": "positive"
+          },
+          "upper": {
+            "value": 0.2015812874263746,
+            "numerator": "1007906437131873",
+            "denominator": "5000000000000000",
+            "sign": "positive"
+          }
+        },
+        "coverage": {
+          "sign": "positive",
+          "lower": {
+            "value": 0.19946557385934047,
+            "numerator": "1276579672699779",
+            "denominator": "6400000000000000",
+            "sign": "positive"
+          },
+          "upper": {
+            "value": 0.44211767818878,
+            "numerator": "22105883909439",
+            "denominator": "50000000000000",
+            "sign": "positive"
+          }
+        },
+        "actions": [
+          2,
+          2,
+          1,
+          0,
+          2,
+          1,
+          2,
+          0,
+          2,
+          0,
+          2,
+          1,
+          1,
+          2,
+          1,
+          2,
+          1,
+          1,
+          0,
+          0,
+          2,
+          0,
+          2,
+          2,
+          2,
+          2,
+          1,
+          2,
+          1,
+          1,
+          1,
+          1,
+          1,
+          2,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "i": 2,
+      "scenario": "MCAR",
+      "config": {
+        "groups": [
+          2,
+          2
+        ],
+        "u": [
+          [
+            0.12,
+            0.1
+          ],
+          [
+            0.82,
+            0.77
+          ]
+        ],
+        "rho": [
+          0.4,
+          0.4
+        ],
+        "prior": 0.51,
+        "alpha": 0.05,
+        "m": 500,
+        "reps": 1,
+        "seed": 20261125,
+        "b": 5.39,
+        "f": 2,
+        "d": 0.31,
+        "c": 0.78,
+        "target": 0.85,
+        "mode": "custom",
+        "series": "fixed",
+        "scenario": 3,
+        "drop": 0.4,
+        "stress": "none",
+        "eta": 0,
+        "family": "l1",
+        "rhoScale": 1,
+        "exactDepth": 5,
+        "tensorDepth": 7,
+        "tensorCross": 0,
+        "tensorPositive": 1,
+        "tensorNegative": 1,
+        "rhoFrom": 0.05,
+        "rhoTo": 0.95,
+        "dropFrom": 0.05,
+        "dropTo": 0.9
+      },
+      "cell": {
+        "rhoLo": {
+          "value": 0.3875,
+          "numerator": "31",
+          "denominator": "80",
+          "sign": "positive"
+        },
+        "rhoHi": {
+          "value": 0.44375,
+          "numerator": "71",
+          "denominator": "160",
+          "sign": "positive"
+        },
+        "from": {
+          "value": 0.05,
+          "numerator": "1",
+          "denominator": "20",
+          "sign": "positive"
+        },
+        "to": {
+          "value": 0.2625,
+          "numerator": "21",
+          "denominator": "80",
+          "sign": "positive"
+        },
+        "weight": {
+          "value": 0.015625,
+          "numerator": "1",
+          "denominator": "64",
+          "sign": "positive"
+        },
+        "depth": 6,
+        "status": "stable_policy",
+        "ambiguous": 0,
+        "loss": {
+          "sign": "positive",
+          "lower": {
+            "value": 0.003190814806412604,
+            "numerator": "4084242952208133",
+            "denominator": "1280000000000000000",
+            "sign": "positive"
+          },
+          "upper": {
+            "value": 0.1574120053946613,
+            "numerator": "1574120053946613",
+            "denominator": "10000000000000000",
+            "sign": "positive"
+          }
+        },
+        "coverage": {
+          "sign": "positive",
+          "lower": {
+            "value": 0.19297146354911088,
+            "numerator": "2470034733428619",
+            "denominator": "12800000000000000",
+            "sign": "positive"
+          },
+          "upper": {
+            "value": 0.41435672339259,
+            "numerator": "41435672339259",
+            "denominator": "100000000000000",
+            "sign": "positive"
+          }
+        },
+        "actions": [
+          2,
+          2,
+          1,
+          0,
+          2,
+          1,
+          2,
+          0,
+          2,
+          0,
+          2,
+          1,
+          1,
+          2,
+          1,
+          2,
+          1,
+          1,
+          0,
+          0,
+          2,
+          0,
+          2,
+          2,
+          2,
+          2,
+          1,
+          2,
+          1,
+          1,
+          1,
+          1,
+          1,
+          2,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "i": 2,
+      "scenario": "MNAR",
+      "config": {
+        "groups": [
+          2,
+          2
+        ],
+        "u": [
+          [
+            0.12,
+            0.1
+          ],
+          [
+            0.82,
+            0.77
+          ]
+        ],
+        "rho": [
+          0.4,
+          0.4
+        ],
+        "prior": 0.51,
+        "alpha": 0.05,
+        "m": 500,
+        "reps": 1,
+        "seed": 20261125,
+        "b": 5.39,
+        "f": 2,
+        "d": 0.31,
+        "c": 0.78,
+        "target": 0.85,
+        "mode": "custom",
+        "series": "fixed",
+        "scenario": 3,
+        "drop": 0.4,
+        "stress": "none",
+        "eta": 0,
+        "family": "l1",
+        "rhoScale": 1,
+        "exactDepth": 5,
+        "tensorDepth": 7,
+        "tensorCross": 0,
+        "tensorPositive": 1,
+        "tensorNegative": 0.4,
+        "rhoFrom": 0.05,
+        "rhoTo": 0.95,
+        "dropFrom": 0.05,
+        "dropTo": 0.9
+      },
+      "cell": {
+        "rhoLo": {
+          "value": 0.275,
+          "numerator": "11",
+          "denominator": "40",
+          "sign": "positive"
+        },
+        "rhoHi": {
+          "value": 0.3875,
+          "numerator": "31",
+          "denominator": "80",
+          "sign": "positive"
+        },
+        "from": {
+          "value": 0.05,
+          "numerator": "1",
+          "denominator": "20",
+          "sign": "positive"
+        },
+        "to": {
+          "value": 0.15625,
+          "numerator": "5",
+          "denominator": "32",
+          "sign": "positive"
+        },
+        "weight": {
+          "value": 0.015625,
+          "numerator": "1",
+          "denominator": "64",
+          "sign": "positive"
+        },
+        "depth": 6,
+        "status": "stable_policy",
+        "ambiguous": 0,
+        "loss": {
+          "sign": "positive",
+          "lower": {
+            "value": 0.01669726474748631,
+            "numerator": "854899955071299",
+            "denominator": "51200000000000000",
+            "sign": "positive"
+          },
+          "upper": {
+            "value": 0.13807198321654054,
+            "numerator": "215737473775844649",
+            "denominator": "1562500000000000000",
+            "sign": "positive"
+          }
+        },
+        "coverage": {
+          "sign": "positive",
+          "lower": {
+            "value": 0.10311607339359961,
+            "numerator": "52795429577523",
+            "denominator": "512000000000000",
+            "sign": "positive"
+          },
+          "upper": {
+            "value": 0.2005171691001483,
+            "numerator": "3133080767189817",
+            "denominator": "15625000000000000",
+            "sign": "positive"
+          }
+        },
+        "actions": [
+          1,
+          2,
+          1,
+          2,
+          1,
+          1,
+          2,
+          0,
+          1,
+          0,
+          2,
+          1,
+          1,
+          1,
+          1,
+          2,
+          1,
+          1,
+          2,
+          0,
+          2,
+          0,
+          2,
+          2,
+          1,
+          2,
+          1,
+          2,
+          1,
+          1,
+          1,
+          1,
+          1,
+          2,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "i": 2,
+      "scenario": "MNAR",
+      "config": {
+        "groups": [
+          2,
+          2
+        ],
+        "u": [
+          [
+            0.12,
+            0.1
+          ],
+          [
+            0.82,
+            0.77
+          ]
+        ],
+        "rho": [
+          0.4,
+          0.4
+        ],
+        "prior": 0.51,
+        "alpha": 0.05,
+        "m": 500,
+        "reps": 1,
+        "seed": 20261125,
+        "b": 5.39,
+        "f": 2,
+        "d": 0.31,
+        "c": 0.78,
+        "target": 0.85,
+        "mode": "custom",
+        "series": "fixed",
+        "scenario": 3,
+        "drop": 0.4,
+        "stress": "none",
+        "eta": 0,
+        "family": "l1",
+        "rhoScale": 1,
+        "exactDepth": 5,
+        "tensorDepth": 7,
+        "tensorCross": 0,
+        "tensorPositive": 1,
+        "tensorNegative": 0.4,
+        "rhoFrom": 0.05,
+        "rhoTo": 0.95,
+        "dropFrom": 0.05,
+        "dropTo": 0.9
+      },
+      "cell": {
+        "rhoLo": {
+          "value": 0.3875,
+          "numerator": "31",
+          "denominator": "80",
+          "sign": "positive"
+        },
+        "rhoHi": {
+          "value": 0.44375,
+          "numerator": "71",
+          "denominator": "160",
+          "sign": "positive"
+        },
+        "from": {
+          "value": 0.05,
+          "numerator": "1",
+          "denominator": "20",
+          "sign": "positive"
+        },
+        "to": {
+          "value": 0.15625,
+          "numerator": "5",
+          "denominator": "32",
+          "sign": "positive"
+        },
+        "weight": {
+          "value": 0.0078125,
+          "numerator": "1",
+          "denominator": "128",
+          "sign": "positive"
+        },
+        "depth": 7,
+        "status": "stable_policy",
+        "ambiguous": 0,
+        "loss": {
+          "sign": "positive",
+          "lower": {
+            "value": 0.0004971754662337793,
+            "numerator": "50910767742339",
+            "denominator": "102400000000000000",
+            "sign": "positive"
+          },
+          "upper": {
+            "value": 0.09338862662423224,
+            "numerator": "291839458200725769",
+            "denominator": "3125000000000000000",
+            "sign": "positive"
+          }
+        },
+        "coverage": {
+          "sign": "positive",
+          "lower": {
+            "value": 0.08978700360117481,
+            "numerator": "91941891687603",
+            "denominator": "1024000000000000",
+            "sign": "positive"
+          },
+          "upper": {
+            "value": 0.16370123600124087,
+            "numerator": "5115663625038777",
+            "denominator": "31250000000000000",
+            "sign": "positive"
+          }
+        },
+        "actions": [
+          1,
+          2,
+          1,
+          2,
+          1,
+          1,
+          2,
+          0,
+          1,
+          0,
+          2,
+          1,
+          1,
+          1,
+          1,
+          2,
+          1,
+          1,
+          2,
+          0,
+          2,
+          0,
+          2,
+          2,
+          1,
+          2,
+          1,
+          2,
+          1,
+          1,
+          1,
+          1,
+          1,
+          2,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "i": 5,
+      "scenario": "MNAR",
+      "config": {
+        "groups": [
+          2,
+          3
+        ],
+        "u": [
+          [
+            0.29,
+            0.08
+          ],
+          [
+            0.7,
+            0.85
+          ]
+        ],
+        "rho": [
+          0.4,
+          0.4
+        ],
+        "prior": 0.79,
+        "alpha": 0.05,
+        "m": 500,
+        "reps": 1,
+        "seed": 20261125,
+        "b": 4.46,
+        "f": 2.53,
+        "d": 0.49,
+        "c": 0.76,
+        "target": 0.85,
+        "mode": "custom",
+        "series": "fixed",
+        "scenario": 3,
+        "drop": 0.4,
+        "stress": "none",
+        "eta": 0,
+        "family": "l1",
+        "rhoScale": 1,
+        "exactDepth": 5,
+        "tensorDepth": 7,
+        "tensorCross": 0,
+        "tensorPositive": 1,
+        "tensorNegative": 0.4,
+        "rhoFrom": 0.05,
+        "rhoTo": 0.95,
+        "dropFrom": 0.05,
+        "dropTo": 0.9
+      },
+      "cell": {
+        "rhoLo": {
+          "value": 0.33125,
+          "numerator": "53",
+          "denominator": "160",
+          "sign": "positive"
+        },
+        "rhoHi": {
+          "value": 0.3875,
+          "numerator": "31",
+          "denominator": "80",
+          "sign": "positive"
+        },
+        "from": {
+          "value": 0.05,
+          "numerator": "1",
+          "denominator": "20",
+          "sign": "positive"
+        },
+        "to": {
+          "value": 0.15625,
+          "numerator": "5",
+          "denominator": "32",
+          "sign": "positive"
+        },
+        "weight": {
+          "value": 0.0078125,
+          "numerator": "1",
+          "denominator": "128",
+          "sign": "positive"
+        },
+        "depth": 7,
+        "status": "stable_policy",
+        "ambiguous": 0,
+        "loss": {
+          "sign": "positive",
+          "lower": {
+            "value": 0.018723867526475396,
+            "numerator": "49083495288603664113",
+            "denominator": "2621440000000000000000",
+            "sign": "positive"
+          },
+          "upper": {
+            "value": 0.07636881912618528,
+            "numerator": "7636881912618527987367",
+            "denominator": "100000000000000000000000",
+            "sign": "positive"
+          }
+        },
+        "coverage": {
+          "sign": "negative",
+          "lower": {
+            "value": -0.09305748167888402,
+            "numerator": "-93057481678884020517",
+            "denominator": "1000000000000000000000",
+            "sign": "negative"
+          },
+          "upper": {
+            "value": -0.05211430434820605,
+            "numerator": "-2732290439811225633",
+            "denominator": "52428800000000000000",
+            "sign": "negative"
+          }
+        },
+        "actions": [
+          1,
+          2,
+          1,
+          2,
+          1,
+          1,
+          2,
+          2,
+          1,
+          1,
+          1,
+          2,
+          1,
+          0,
+          1,
+          1,
+          0,
+          2,
+          1,
+          1,
+          1,
+          2,
+          1,
+          2,
+          1,
+          1,
+          2,
+          2,
+          1,
+          1,
+          1,
+          2,
+          1,
+          0,
+          2,
+          1,
+          0,
+          2,
+          1,
+          1,
+          1,
+          2,
+          1,
+          2,
+          1,
+          1,
+          2,
+          2,
+          1,
+          1,
+          1,
+          1,
+          1,
+          2,
+          1,
+          1,
+          2,
+          2,
+          1,
+          1
+        ]
+      }
+    }
+  ],
+  "scenarios": {
+    "MCAR": {
+      "loss": {
+        "n": 8,
+        "positiveContrasts": 0,
+        "negativeContrasts": 8,
+        "zeroContrasts": 0,
+        "mean": {
+          "contrast": -0.1467647443886987,
+          "positive": 0.005859375,
+          "negative": 0.9013671875,
+          "zero": 0,
+          "nonnegative": 0,
+          "nonpositive": 0,
+          "unresolved": 0.0927734375,
+          "stableCells": 68.125,
+          "unresolvedPolicyCells": 6.625,
+          "work": 154.25
+        }
+      },
+      "coverage": {
+        "n": 8,
+        "positiveContrasts": 7,
+        "negativeContrasts": 1,
+        "zeroContrasts": 0,
+        "mean": {
+          "contrast": 0.11293406906391819,
+          "positive": 0.326171875,
+          "negative": 0.38671875,
+          "zero": 0,
+          "nonnegative": 0,
+          "nonpositive": 0,
+          "unresolved": 0.287109375,
+          "stableCells": 68.125,
+          "unresolvedPolicyCells": 6.625,
+          "work": 154.25
+        }
+      }
+    },
+    "MCAR+cross": {
+      "loss": {
+        "n": 8,
+        "positiveContrasts": 0,
+        "negativeContrasts": 8,
+        "zeroContrasts": 0,
+        "mean": {
+          "contrast": -0.14909744329360422,
+          "positive": 0,
+          "negative": 0.93359375,
+          "zero": 0,
+          "nonnegative": 0,
+          "nonpositive": 0,
+          "unresolved": 0.06640625,
+          "stableCells": 61.625,
+          "unresolvedPolicyCells": 6.5,
+          "work": 142
+        }
+      },
+      "coverage": {
+        "n": 8,
+        "positiveContrasts": 6,
+        "negativeContrasts": 2,
+        "zeroContrasts": 0,
+        "mean": {
+          "contrast": 0.08992830369297107,
+          "positive": 0.390625,
+          "negative": 0.34375,
+          "zero": 0,
+          "nonnegative": 0,
+          "nonpositive": 0,
+          "unresolved": 0.265625,
+          "stableCells": 61.625,
+          "unresolvedPolicyCells": 6.5,
+          "work": 142
+        }
+      }
+    },
+    "MNAR": {
+      "loss": {
+        "n": 8,
+        "positiveContrasts": 0,
+        "negativeContrasts": 8,
+        "zeroContrasts": 0,
+        "mean": {
+          "contrast": -0.10979521654269958,
+          "positive": 0.0146484375,
+          "negative": 0.49609375,
+          "zero": 0,
+          "nonnegative": 0,
+          "nonpositive": 0,
+          "unresolved": 0.4892578125,
+          "stableCells": 40,
+          "unresolvedPolicyCells": 60,
+          "work": 510.75
+        }
+      },
+      "coverage": {
+        "n": 8,
+        "positiveContrasts": 7,
+        "negativeContrasts": 1,
+        "zeroContrasts": 0,
+        "mean": {
+          "contrast": 0.13718792314442474,
+          "positive": 0.3544921875,
+          "negative": 0.1396484375,
+          "zero": 0,
+          "nonnegative": 0,
+          "nonpositive": 0,
+          "unresolved": 0.505859375,
+          "stableCells": 40,
+          "unresolvedPolicyCells": 60,
+          "work": 510.75
+        }
+      }
+    },
+    "MNAR+cross": {
+      "loss": {
+        "n": 8,
+        "positiveContrasts": 0,
+        "negativeContrasts": 8,
+        "zeroContrasts": 0,
+        "mean": {
+          "contrast": -0.11184604133646729,
+          "positive": 0.00390625,
+          "negative": 0.5966796875,
+          "zero": 0,
+          "nonnegative": 0,
+          "nonpositive": 0,
+          "unresolved": 0.3994140625,
+          "stableCells": 36.75,
+          "unresolvedPolicyCells": 50,
+          "work": 443.75
+        }
+      },
+      "coverage": {
+        "n": 8,
+        "positiveContrasts": 7,
+        "negativeContrasts": 1,
+        "zeroContrasts": 0,
+        "mean": {
+          "contrast": 0.11209552462826147,
+          "positive": 0.4541015625,
+          "negative": 0.130859375,
+          "zero": 0,
+          "nonnegative": 0,
+          "nonpositive": 0,
+          "unresolved": 0.4150390625,
+          "stableCells": 36.75,
+          "unresolvedPolicyCells": 50,
+          "work": 443.75
+        }
+      }
+    }
+  },
+  "rows": [
+    {
+      "i": 0,
+      "scenario": "MCAR",
+      "policy": "Байес: точная поверхность",
+      "metric": "loss",
+      "contrast": -0.12859634891014213,
+      "sign": "negative",
+      "positive": 0,
+      "negative": 0.8984375,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.1015625,
+      "stableCells": 63,
+      "unresolvedPolicyCells": 3,
+      "work": 78
+    },
+    {
+      "i": 0,
+      "scenario": "MCAR",
+      "policy": "Байес: точная поверхность",
+      "metric": "coverage",
+      "contrast": 0.06418075164602938,
+      "sign": "positive",
+      "positive": 0.5390625,
+      "negative": 0.265625,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.1953125,
+      "stableCells": 63,
+      "unresolvedPolicyCells": 3,
+      "work": 78
+    },
+    {
+      "i": 0,
+      "scenario": "MCAR+cross",
+      "policy": "Байес: точная поверхность",
+      "metric": "loss",
+      "contrast": -0.12859634891014213,
+      "sign": "negative",
+      "positive": 0,
+      "negative": 0.9140625,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.0859375,
+      "stableCells": 62,
+      "unresolvedPolicyCells": 3,
+      "work": 78
+    },
+    {
+      "i": 0,
+      "scenario": "MCAR+cross",
+      "policy": "Байес: точная поверхность",
+      "metric": "coverage",
+      "contrast": 0.06418075164602938,
+      "sign": "positive",
+      "positive": 0.5390625,
+      "negative": 0.265625,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.1953125,
+      "stableCells": 62,
+      "unresolvedPolicyCells": 3,
+      "work": 78
+    },
+    {
+      "i": 0,
+      "scenario": "MNAR",
+      "policy": "Байес: точная поверхность",
+      "metric": "loss",
+      "contrast": -0.09068260746660543,
+      "sign": "negative",
+      "positive": 0.0859375,
+      "negative": 0.515625,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.3984375,
+      "stableCells": 44,
+      "unresolvedPolicyCells": 40,
+      "work": 360
+    },
+    {
+      "i": 0,
+      "scenario": "MNAR",
+      "policy": "Байес: точная поверхность",
+      "metric": "coverage",
+      "contrast": 0.08142295179862115,
+      "sign": "positive",
+      "positive": 0.6875,
+      "negative": 0,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.3125,
+      "stableCells": 44,
+      "unresolvedPolicyCells": 40,
+      "work": 360
+    },
+    {
+      "i": 0,
+      "scenario": "MNAR+cross",
+      "policy": "Байес: точная поверхность",
+      "metric": "loss",
+      "contrast": -0.09068044446285926,
+      "sign": "negative",
+      "positive": 0.03125,
+      "negative": 0.7109375,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.2578125,
+      "stableCells": 44,
+      "unresolvedPolicyCells": 24,
+      "work": 212
+    },
+    {
+      "i": 0,
+      "scenario": "MNAR+cross",
+      "policy": "Байес: точная поверхность",
+      "metric": "coverage",
+      "contrast": 0.08145019795133361,
+      "sign": "positive",
+      "positive": 0.8125,
+      "negative": 0,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.1875,
+      "stableCells": 44,
+      "unresolvedPolicyCells": 24,
+      "work": 212
+    },
+    {
+      "i": 1,
+      "scenario": "MCAR",
+      "policy": "Байес: точная поверхность",
+      "metric": "loss",
+      "contrast": -0.2577010653172664,
+      "sign": "negative",
+      "positive": 0,
+      "negative": 0.9609375,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.0390625,
+      "stableCells": 68,
+      "unresolvedPolicyCells": 5,
+      "work": 134
+    },
+    {
+      "i": 1,
+      "scenario": "MCAR",
+      "policy": "Байес: точная поверхность",
+      "metric": "coverage",
+      "contrast": 0.09991288668507592,
+      "sign": "positive",
+      "positive": 0.4296875,
+      "negative": 0.3046875,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.265625,
+      "stableCells": 68,
+      "unresolvedPolicyCells": 5,
+      "work": 134
+    },
+    {
+      "i": 1,
+      "scenario": "MCAR+cross",
+      "policy": "Байес: точная поверхность",
+      "metric": "loss",
+      "contrast": -0.259319212804744,
+      "sign": "negative",
+      "positive": 0,
+      "negative": 0.96875,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.03125,
+      "stableCells": 53,
+      "unresolvedPolicyCells": 4,
+      "work": 116
+    },
+    {
+      "i": 1,
+      "scenario": "MCAR+cross",
+      "policy": "Байес: точная поверхность",
+      "metric": "coverage",
+      "contrast": -0.07979073139563032,
+      "sign": "negative",
+      "positive": 0.5625,
+      "negative": 0.2265625,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.2109375,
+      "stableCells": 53,
+      "unresolvedPolicyCells": 4,
+      "work": 116
+    },
+    {
+      "i": 1,
+      "scenario": "MNAR",
+      "policy": "Байес: точная поверхность",
+      "metric": "loss",
+      "contrast": -0.14815227806391307,
+      "sign": "negative",
+      "positive": 0,
+      "negative": 0.5625,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.4375,
+      "stableCells": 39,
+      "unresolvedPolicyCells": 56,
+      "work": 718
+    },
+    {
+      "i": 1,
+      "scenario": "MNAR",
+      "policy": "Байес: точная поверхность",
+      "metric": "coverage",
+      "contrast": 0.2628328530521062,
+      "sign": "positive",
+      "positive": 0.4453125,
+      "negative": 0.03125,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.5234375,
+      "stableCells": 39,
+      "unresolvedPolicyCells": 56,
+      "work": 718
+    },
+    {
+      "i": 1,
+      "scenario": "MNAR+cross",
+      "policy": "Байес: точная поверхность",
+      "metric": "loss",
+      "contrast": -0.14923471686528483,
+      "sign": "negative",
+      "positive": 0,
+      "negative": 0.5,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.5,
+      "stableCells": 36,
+      "unresolvedPolicyCells": 64,
+      "work": 586
+    },
+    {
+      "i": 1,
+      "scenario": "MNAR+cross",
+      "policy": "Байес: точная поверхность",
+      "metric": "coverage",
+      "contrast": 0.07155039272875073,
+      "sign": "positive",
+      "positive": 0.421875,
+      "negative": 0,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.578125,
+      "stableCells": 36,
+      "unresolvedPolicyCells": 64,
+      "work": 586
+    },
+    {
+      "i": 2,
+      "scenario": "MCAR",
+      "policy": "Байес: точная поверхность",
+      "metric": "loss",
+      "contrast": -0.1045678702324697,
+      "sign": "negative",
+      "positive": 0.046875,
+      "negative": 0.796875,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.15625,
+      "stableCells": 74,
+      "unresolvedPolicyCells": 7,
+      "work": 134
+    },
+    {
+      "i": 2,
+      "scenario": "MCAR",
+      "policy": "Байес: точная поверхность",
+      "metric": "coverage",
+      "contrast": 0.2095004698140498,
+      "sign": "positive",
+      "positive": 0.453125,
+      "negative": 0.2578125,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.2890625,
+      "stableCells": 74,
+      "unresolvedPolicyCells": 7,
+      "work": 134
+    },
+    {
+      "i": 2,
+      "scenario": "MCAR+cross",
+      "policy": "Байес: точная поверхность",
+      "metric": "loss",
+      "contrast": -0.11039857512225688,
+      "sign": "negative",
+      "positive": 0,
+      "negative": 0.9453125,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.0546875,
+      "stableCells": 61,
+      "unresolvedPolicyCells": 7,
+      "work": 134
+    },
+    {
+      "i": 2,
+      "scenario": "MCAR+cross",
+      "policy": "Байес: точная поверхность",
+      "metric": "coverage",
+      "contrast": 0.20814353058876905,
+      "sign": "positive",
+      "positive": 0.4765625,
+      "negative": 0.25,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.2734375,
+      "stableCells": 61,
+      "unresolvedPolicyCells": 7,
+      "work": 134
+    },
+    {
+      "i": 2,
+      "scenario": "MNAR",
+      "policy": "Байес: точная поверхность",
+      "metric": "loss",
+      "contrast": -0.1280658281368236,
+      "sign": "negative",
+      "positive": 0.0234375,
+      "negative": 0.546875,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.4296875,
+      "stableCells": 35,
+      "unresolvedPolicyCells": 48,
+      "work": 388
+    },
+    {
+      "i": 2,
+      "scenario": "MNAR",
+      "policy": "Байес: точная поверхность",
+      "metric": "coverage",
+      "contrast": 0.3315746430810036,
+      "sign": "positive",
+      "positive": 0.625,
+      "negative": 0,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.375,
+      "stableCells": 35,
+      "unresolvedPolicyCells": 48,
+      "work": 388
+    },
+    {
+      "i": 2,
+      "scenario": "MNAR+cross",
+      "policy": "Байес: точная поверхность",
+      "metric": "loss",
+      "contrast": -0.1334336669319136,
+      "sign": "negative",
+      "positive": 0,
+      "negative": 0.625,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.375,
+      "stableCells": 26,
+      "unresolvedPolicyCells": 48,
+      "work": 388
+    },
+    {
+      "i": 2,
+      "scenario": "MNAR+cross",
+      "policy": "Байес: точная поверхность",
+      "metric": "coverage",
+      "contrast": 0.33041697653276736,
+      "sign": "positive",
+      "positive": 0.625,
+      "negative": 0,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.375,
+      "stableCells": 26,
+      "unresolvedPolicyCells": 48,
+      "work": 388
+    },
+    {
+      "i": 3,
+      "scenario": "MCAR",
+      "policy": "Байес: точная поверхность",
+      "metric": "loss",
+      "contrast": -0.20004614895559636,
+      "sign": "negative",
+      "positive": 0,
+      "negative": 0.9140625,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.0859375,
+      "stableCells": 74,
+      "unresolvedPolicyCells": 11,
+      "work": 252
+    },
+    {
+      "i": 3,
+      "scenario": "MCAR",
+      "policy": "Байес: точная поверхность",
+      "metric": "coverage",
+      "contrast": 0.21856072960508233,
+      "sign": "positive",
+      "positive": 0.4921875,
+      "negative": 0.1484375,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.359375,
+      "stableCells": 74,
+      "unresolvedPolicyCells": 11,
+      "work": 252
+    },
+    {
+      "i": 3,
+      "scenario": "MCAR+cross",
+      "policy": "Байес: точная поверхность",
+      "metric": "loss",
+      "contrast": -0.2043322929275122,
+      "sign": "negative",
+      "positive": 0,
+      "negative": 0.921875,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.078125,
+      "stableCells": 70,
+      "unresolvedPolicyCells": 10,
+      "work": 214
+    },
+    {
+      "i": 3,
+      "scenario": "MCAR+cross",
+      "policy": "Байес: точная поверхность",
+      "metric": "coverage",
+      "contrast": 0.21146254645626497,
+      "sign": "positive",
+      "positive": 0.546875,
+      "negative": 0.140625,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.3125,
+      "stableCells": 70,
+      "unresolvedPolicyCells": 10,
+      "work": 214
+    },
+    {
+      "i": 3,
+      "scenario": "MNAR",
+      "policy": "Байес: точная поверхность",
+      "metric": "loss",
+      "contrast": -0.1455021225039611,
+      "sign": "negative",
+      "positive": 0,
+      "negative": 0.25,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.75,
+      "stableCells": 32,
+      "unresolvedPolicyCells": 96,
+      "work": 668
+    },
+    {
+      "i": 3,
+      "scenario": "MNAR",
+      "policy": "Байес: точная поверхность",
+      "metric": "coverage",
+      "contrast": 0.16472274912129373,
+      "sign": "positive",
+      "positive": 0.2265625,
+      "negative": 0.015625,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.7578125,
+      "stableCells": 32,
+      "unresolvedPolicyCells": 96,
+      "work": 668
+    },
+    {
+      "i": 3,
+      "scenario": "MNAR+cross",
+      "policy": "Байес: точная поверхность",
+      "metric": "loss",
+      "contrast": -0.14996971083287736,
+      "sign": "negative",
+      "positive": 0,
+      "negative": 0.5,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.5,
+      "stableCells": 34,
+      "unresolvedPolicyCells": 64,
+      "work": 544
+    },
+    {
+      "i": 3,
+      "scenario": "MNAR+cross",
+      "policy": "Байес: точная поверхность",
+      "metric": "coverage",
+      "contrast": 0.1577513841751277,
+      "sign": "positive",
+      "positive": 0.5,
+      "negative": 0,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.5,
+      "stableCells": 34,
+      "unresolvedPolicyCells": 64,
+      "work": 544
+    },
+    {
+      "i": 4,
+      "scenario": "MCAR",
+      "policy": "Байес: точная поверхность",
+      "metric": "loss",
+      "contrast": -0.0953356184155435,
+      "sign": "negative",
+      "positive": 0,
+      "negative": 0.9296875,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.0703125,
+      "stableCells": 79,
+      "unresolvedPolicyCells": 5,
+      "work": 102
+    },
+    {
+      "i": 4,
+      "scenario": "MCAR",
+      "policy": "Байес: точная поверхность",
+      "metric": "coverage",
+      "contrast": -0.008949242673625,
+      "sign": "negative",
+      "positive": 0.09375,
+      "negative": 0.5859375,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.3203125,
+      "stableCells": 79,
+      "unresolvedPolicyCells": 5,
+      "work": 102
+    },
+    {
+      "i": 4,
+      "scenario": "MCAR+cross",
+      "policy": "Байес: точная поверхность",
+      "metric": "loss",
+      "contrast": -0.09594929310976,
+      "sign": "negative",
+      "positive": 0,
+      "negative": 0.96875,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.03125,
+      "stableCells": 68,
+      "unresolvedPolicyCells": 3,
+      "work": 74
+    },
+    {
+      "i": 4,
+      "scenario": "MCAR+cross",
+      "policy": "Байес: точная поверхность",
+      "metric": "coverage",
+      "contrast": -0.01641790504,
+      "sign": "negative",
+      "positive": 0.1171875,
+      "negative": 0.59375,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.2890625,
+      "stableCells": 68,
+      "unresolvedPolicyCells": 3,
+      "work": 74
+    },
+    {
+      "i": 4,
+      "scenario": "MNAR",
+      "policy": "Байес: точная поверхность",
+      "metric": "loss",
+      "contrast": -0.07656066377072424,
+      "sign": "negative",
+      "positive": 0,
+      "negative": 0.625,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.375,
+      "stableCells": 36,
+      "unresolvedPolicyCells": 48,
+      "work": 300
+    },
+    {
+      "i": 4,
+      "scenario": "MNAR",
+      "policy": "Байес: точная поверхность",
+      "metric": "coverage",
+      "contrast": -0.054246309399633,
+      "sign": "negative",
+      "positive": 0.140625,
+      "negative": 0.40625,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.453125,
+      "stableCells": 36,
+      "unresolvedPolicyCells": 48,
+      "work": 300
+    },
+    {
+      "i": 4,
+      "scenario": "MNAR+cross",
+      "policy": "Байес: точная поверхность",
+      "metric": "loss",
+      "contrast": -0.07737326623122885,
+      "sign": "negative",
+      "positive": 0,
+      "negative": 0.75,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.25,
+      "stableCells": 42,
+      "unresolvedPolicyCells": 32,
+      "work": 212
+    },
+    {
+      "i": 4,
+      "scenario": "MNAR+cross",
+      "policy": "Байес: точная поверхность",
+      "metric": "coverage",
+      "contrast": -0.06211921670920575,
+      "sign": "negative",
+      "positive": 0.171875,
+      "negative": 0.484375,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.34375,
+      "stableCells": 42,
+      "unresolvedPolicyCells": 32,
+      "work": 212
+    },
+    {
+      "i": 5,
+      "scenario": "MCAR",
+      "policy": "Байес: точная поверхность",
+      "metric": "loss",
+      "contrast": -0.1277918834591638,
+      "sign": "negative",
+      "positive": 0,
+      "negative": 0.859375,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.140625,
+      "stableCells": 84,
+      "unresolvedPolicyCells": 9,
+      "work": 200
+    },
+    {
+      "i": 5,
+      "scenario": "MCAR",
+      "policy": "Байес: точная поверхность",
+      "metric": "coverage",
+      "contrast": 0.2087304272313594,
+      "sign": "positive",
+      "positive": 0.25,
+      "negative": 0.3046875,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.4453125,
+      "stableCells": 84,
+      "unresolvedPolicyCells": 9,
+      "work": 200
+    },
+    {
+      "i": 5,
+      "scenario": "MCAR+cross",
+      "policy": "Байес: точная поверхность",
+      "metric": "loss",
+      "contrast": -0.13066792950159337,
+      "sign": "negative",
+      "positive": 0,
+      "negative": 0.8984375,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.1015625,
+      "stableCells": 81,
+      "unresolvedPolicyCells": 10,
+      "work": 214
+    },
+    {
+      "i": 5,
+      "scenario": "MCAR+cross",
+      "policy": "Байес: точная поверхность",
+      "metric": "coverage",
+      "contrast": 0.22695317757734262,
+      "sign": "positive",
+      "positive": 0.4375,
+      "negative": 0.15625,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.40625,
+      "stableCells": 81,
+      "unresolvedPolicyCells": 10,
+      "work": 214
+    },
+    {
+      "i": 5,
+      "scenario": "MNAR",
+      "policy": "Байес: точная поверхность",
+      "metric": "loss",
+      "contrast": -0.08396492608566417,
+      "sign": "negative",
+      "positive": 0.0078125,
+      "negative": 0.46875,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.5234375,
+      "stableCells": 52,
+      "unresolvedPolicyCells": 64,
+      "work": 544
+    },
+    {
+      "i": 5,
+      "scenario": "MNAR",
+      "policy": "Байес: точная поверхность",
+      "metric": "coverage",
+      "contrast": 0.16000235550801967,
+      "sign": "positive",
+      "positive": 0.40625,
+      "negative": 0.0390625,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.5546875,
+      "stableCells": 52,
+      "unresolvedPolicyCells": 64,
+      "work": 544
+    },
+    {
+      "i": 5,
+      "scenario": "MNAR+cross",
+      "policy": "Байес: точная поверхность",
+      "metric": "loss",
+      "contrast": -0.08648355116710801,
+      "sign": "negative",
+      "positive": 0,
+      "negative": 0.5625,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.4375,
+      "stableCells": 36,
+      "unresolvedPolicyCells": 56,
+      "work": 544
+    },
+    {
+      "i": 5,
+      "scenario": "MNAR+cross",
+      "policy": "Байес: точная поверхность",
+      "metric": "coverage",
+      "contrast": 0.1809726939105953,
+      "sign": "positive",
+      "positive": 0.5625,
+      "negative": 0,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.4375,
+      "stableCells": 36,
+      "unresolvedPolicyCells": 56,
+      "work": 544
+    },
+    {
+      "i": 6,
+      "scenario": "MCAR",
+      "policy": "Байес: точная поверхность",
+      "metric": "loss",
+      "contrast": -0.10096928725813402,
+      "sign": "negative",
+      "positive": 0,
+      "negative": 0.9140625,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.0859375,
+      "stableCells": 39,
+      "unresolvedPolicyCells": 6,
+      "work": 134
+    },
+    {
+      "i": 6,
+      "scenario": "MCAR",
+      "policy": "Байес: точная поверхность",
+      "metric": "coverage",
+      "contrast": 0.0673513609505915,
+      "sign": "positive",
+      "positive": 0.0078125,
+      "negative": 0.8515625,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.140625,
+      "stableCells": 39,
+      "unresolvedPolicyCells": 6,
+      "work": 134
+    },
+    {
+      "i": 6,
+      "scenario": "MCAR+cross",
+      "policy": "Байес: точная поверхность",
+      "metric": "loss",
+      "contrast": -0.10170328151671333,
+      "sign": "negative",
+      "positive": 0,
+      "negative": 0.9453125,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.0546875,
+      "stableCells": 36,
+      "unresolvedPolicyCells": 7,
+      "work": 134
+    },
+    {
+      "i": 6,
+      "scenario": "MCAR+cross",
+      "policy": "Байес: точная поверхность",
+      "metric": "coverage",
+      "contrast": 0.06631160774912952,
+      "sign": "positive",
+      "positive": 0.0078125,
+      "negative": 0.84375,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.1484375,
+      "stableCells": 36,
+      "unresolvedPolicyCells": 7,
+      "work": 134
+    },
+    {
+      "i": 6,
+      "scenario": "MNAR",
+      "policy": "Байес: точная поверхность",
+      "metric": "loss",
+      "contrast": -0.09023326823863713,
+      "sign": "negative",
+      "positive": 0,
+      "negative": 0.5,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.5,
+      "stableCells": 40,
+      "unresolvedPolicyCells": 64,
+      "work": 520
+    },
+    {
+      "i": 6,
+      "scenario": "MNAR",
+      "policy": "Байес: точная поверхность",
+      "metric": "coverage",
+      "contrast": 0.13152396665730823,
+      "sign": "positive",
+      "positive": 0,
+      "negative": 0.5,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.5,
+      "stableCells": 40,
+      "unresolvedPolicyCells": 64,
+      "work": 520
+    },
+    {
+      "i": 6,
+      "scenario": "MNAR+cross",
+      "policy": "Байес: точная поверхность",
+      "metric": "loss",
+      "contrast": -0.09098927789903084,
+      "sign": "negative",
+      "positive": 0,
+      "negative": 0.5625,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.4375,
+      "stableCells": 48,
+      "unresolvedPolicyCells": 56,
+      "work": 520
+    },
+    {
+      "i": 6,
+      "scenario": "MNAR+cross",
+      "policy": "Байес: точная поверхность",
+      "metric": "coverage",
+      "contrast": 0.13020289815521743,
+      "sign": "positive",
+      "positive": 0,
+      "negative": 0.5625,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.4375,
+      "stableCells": 48,
+      "unresolvedPolicyCells": 56,
+      "work": 520
+    },
+    {
+      "i": 7,
+      "scenario": "MCAR",
+      "policy": "Байес: точная поверхность",
+      "metric": "loss",
+      "contrast": -0.1591097325612736,
+      "sign": "negative",
+      "positive": 0,
+      "negative": 0.9375,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.0625,
+      "stableCells": 64,
+      "unresolvedPolicyCells": 7,
+      "work": 200
+    },
+    {
+      "i": 7,
+      "scenario": "MCAR",
+      "policy": "Байес: точная поверхность",
+      "metric": "coverage",
+      "contrast": 0.04418516925278216,
+      "sign": "positive",
+      "positive": 0.34375,
+      "negative": 0.375,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.28125,
+      "stableCells": 64,
+      "unresolvedPolicyCells": 7,
+      "work": 200
+    },
+    {
+      "i": 7,
+      "scenario": "MCAR+cross",
+      "policy": "Байес: точная поверхность",
+      "metric": "loss",
+      "contrast": -0.1618126124561119,
+      "sign": "negative",
+      "positive": 0,
+      "negative": 0.90625,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.09375,
+      "stableCells": 62,
+      "unresolvedPolicyCells": 8,
+      "work": 172
+    },
+    {
+      "i": 7,
+      "scenario": "MCAR+cross",
+      "policy": "Байес: точная поверхность",
+      "metric": "coverage",
+      "contrast": 0.03858345196186341,
+      "sign": "positive",
+      "positive": 0.4375,
+      "negative": 0.2734375,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.2890625,
+      "stableCells": 62,
+      "unresolvedPolicyCells": 8,
+      "work": 172
+    },
+    {
+      "i": 7,
+      "scenario": "MNAR",
+      "policy": "Байес: точная поверхность",
+      "metric": "loss",
+      "contrast": -0.11520003807526794,
+      "sign": "negative",
+      "positive": 0,
+      "negative": 0.5,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.5,
+      "stableCells": 42,
+      "unresolvedPolicyCells": 64,
+      "work": 588
+    },
+    {
+      "i": 7,
+      "scenario": "MNAR",
+      "policy": "Байес: точная поверхность",
+      "metric": "coverage",
+      "contrast": 0.0196701753366784,
+      "sign": "positive",
+      "positive": 0.3046875,
+      "negative": 0.125,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.5703125,
+      "stableCells": 42,
+      "unresolvedPolicyCells": 64,
+      "work": 588
+    },
+    {
+      "i": 7,
+      "scenario": "MNAR+cross",
+      "policy": "Байес: точная поверхность",
+      "metric": "loss",
+      "contrast": -0.11660369630143541,
+      "sign": "negative",
+      "positive": 0,
+      "negative": 0.5625,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.4375,
+      "stableCells": 28,
+      "unresolvedPolicyCells": 56,
+      "work": 544
+    },
+    {
+      "i": 7,
+      "scenario": "MNAR+cross",
+      "policy": "Байес: точная поверхность",
+      "metric": "coverage",
+      "contrast": 0.006538870281505314,
+      "sign": "positive",
+      "positive": 0.5390625,
+      "negative": 0,
+      "zero": 0,
+      "nonnegative": 0,
+      "nonpositive": 0,
+      "unresolved": 0.4609375,
+      "stableCells": 28,
+      "unresolvedPolicyCells": 56,
+      "work": 544
+    }
+  ]
+}
