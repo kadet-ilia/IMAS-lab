@@ -23,15 +23,20 @@ jobs:
           python-version: '3.13'
       - name: Run matched tensor pilot
         working-directory: gui
-        run: node scripts/e2-tensor-pilot.mjs tensor-results
+        run: |
+          node scripts/e2-tensor-pilot.mjs tensor-results 5
+          node scripts/e2-tensor-pilot.mjs tensor-results-refined 7
       - name: Independent rational monomial reference
         run: |
           set -o pipefail
           python research/automatic-decisions/reference/tensor_interaction_reference.py gui/tensor-results/primary.json | tee gui/tensor-results/reference.json
+          python research/automatic-decisions/reference/tensor_interaction_reference.py gui/tensor-results-refined/primary.json | tee gui/tensor-results-refined/reference.json
         shell: bash
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: e2-tensor-evidence
-          path: gui/tensor-results/
+          path: |
+            gui/tensor-results/
+            gui/tensor-results-refined/
           retention-days: 90
