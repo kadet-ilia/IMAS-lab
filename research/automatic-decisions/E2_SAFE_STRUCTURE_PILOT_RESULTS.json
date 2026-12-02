@@ -1,0 +1,105 @@
+{
+  "configurations": 128,
+  "seed": 20261255,
+  "requests": 1664000,
+  "runs": 256,
+  "controls": {
+    "configurations": 3,
+    "runs": 6,
+    "requests": 39000,
+    "status": "passed"
+  },
+  "scope": "Executed fetched JS computational modules in V8; ESM import/export adapted only; no Node filesystem output, no independent Python or browser claim.",
+  "null": {
+    "runs": 128,
+    "requests": 832000,
+    "meanLoss": [
+      2.115278087576591,
+      2.235325698340141,
+      2.1192499212052156,
+      2.1396606747818714,
+      2.108868810525853
+    ],
+    "meanCoverage": [
+      0.21119850061256312,
+      0.11723510208722261,
+      0.1414680517693911,
+      0.1406816410025116,
+      0.14238326035759072
+    ],
+    "economicVsRefit": {
+      "mean": -0.12645688781428954,
+      "sd": 0.2455130823786453,
+      "improved": 49,
+      "worse": 79
+    },
+    "economicVsPareto": {
+      "mean": -0.030791864256019923,
+      "sd": 0.10641043053885606,
+      "improved": 38,
+      "worse": 4,
+      "tied": 86
+    },
+    "economic": {
+      "proposals": 911,
+      "admissions": 49,
+      "positiveRealized": 49,
+      "applicable": 49,
+      "intervalViolations": 0,
+      "nominalRequests": 174230,
+      "applicableRequests": 174230,
+      "violationRequests": 0
+    }
+  },
+  "shift": {
+    "runs": 128,
+    "requests": 832000,
+    "meanLoss": [
+      2.11616803471319,
+      2.2376817897908197,
+      2.1187203052703545,
+      2.137866511795758,
+      2.106670532719863
+    ],
+    "meanCoverage": [
+      0.21042739536043112,
+      0.11524686317376047,
+      0.14131488253977098,
+      0.14072610550847162,
+      0.143744824040583
+    ],
+    "economicVsRefit": {
+      "mean": -0.1310112570709568,
+      "sd": 0.24912014636506802,
+      "improved": 52,
+      "worse": 76
+    },
+    "economicVsPareto": {
+      "mean": -0.031195979075895747,
+      "sd": 0.10434460075872878,
+      "improved": 39,
+      "worse": 7,
+      "tied": 82
+    },
+    "economic": {
+      "proposals": 907,
+      "admissions": 52,
+      "positiveRealized": 52,
+      "applicable": 22,
+      "intervalViolations": 0,
+      "nominalRequests": 175886,
+      "applicableRequests": 118929,
+      "violationRequests": 0
+    }
+  },
+  "ci": {
+    "run": 46974323957,
+    "status": "queued_at_recording"
+  },
+  "limitations": [
+    "Only one paired realization per configuration; heterogeneous configuration means descriptive.",
+    "No raw archive from this V8 execution; workflow is configured to persist run-level records.",
+    "Only 71 of 101 economic commitments satisfied all stated oracle premises throughout; outside them no statistical guarantee.",
+    "The 256×20 planned research campaign and subject validation belong to remaining E2.50 work."
+  ]
+}
