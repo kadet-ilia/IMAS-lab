@@ -99,8 +99,10 @@ def verify(data):
                     # Nonoptimal numerical bounds can be looser, but not inward.
                     assert pr["raw"][0]<=l+5e-8 and pr["raw"][1]>=u-5e-8
                     assert pr["result"][0]<=l+5e-8 and pr["result"][1]>=u-5e-8
-                    if pr["lowerStatus"]=="optimal":close(pr["raw"][0],l)
-                    if pr["upperStatus"]=="optimal":close(pr["raw"][1],u)
+                    if pr["accepted"][0]:close(pr["raw"][0],l,2e-7)
+                    else:assert pr["raw"][0]==0
+                    if pr["accepted"][1]:close(pr["raw"][1],u,2e-7)
+                    else:assert pr["raw"][1]==1
                     compared+=1
                 for l,u in F["lp"]:
                     assert -1e-10<=l<=u<=1+1e-10

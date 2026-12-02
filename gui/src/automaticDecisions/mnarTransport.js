@@ -84,14 +84,15 @@ export function transportFit(I){
   const c=[...Array(M.K).fill(0),...M.cells.map(v=>+(v.i===i)),...Array(S).fill(0)];
   const a=boundedLP(M.A,M.b,c.map(v=>-v)),b=boundedLP(M.A,M.b,c);
   for(const z of [a,b]){statuses[z.status]=(statuses[z.status]??0)+1;runs.push(z);}
-  const raw=[Number.isFinite(a.upper)?clip(-a.upper):0,Number.isFinite(b.upper)?clip(b.upper):1];
+  const accepted=[a.withinTolerance===true&&Number.isFinite(a.upper),b.withinTolerance===true&&Number.isFinite(b.upper)];
+  const raw=[accepted[0]?clip(-a.upper):0,accepted[1]?clip(b.upper):1];
   const l=Math.max(intersection[i][0],raw[0]),u=Math.min(intersection[i][1],raw[1]);
   const result=l<=u?[l,u]:intersection[i];
-  if(probeIndices.has(i))probes.push({i,raw,result,lowerStatus:a.status,upperStatus:b.status});
+  if(probeIndices.has(i))probes.push({i,raw,result,lowerStatus:a.status,upperStatus:b.status,accepted,rawSolverBounds:[Number.isFinite(a.upper)?-a.upper:null,Number.isFinite(b.upper)?b.upper:null],gaps:[a.gap??null,b.gap??null]});
   return result;
  });
  const gaps=runs.filter(v=>Number.isFinite(v.gap)).map(v=>v.gap);
- return {completion,direct,intersection,lp,compatible:true,solves:runs.length+1,maxGap:gaps.length?Math.max(...gaps):null,probes,statuses};
+ return {completion,direct,intersection,lp,compatible:true,solves:runs.length+1,maxGap:gaps.length?Math.max(...gaps):null,acceptedObjectives:runs.filter(v=>v.withinTolerance).length,fallbackObjectives:runs.filter(v=>!v.withinTolerance).length,probes,statuses};
 }
 export function mnarTransportStudy(raw,rep=0){
  const c=validateMNAR(raw),q=lawsExt(c).nominal,G=c.groups.map(groupGeometry),shape=G.map(g=>g.pairs.length),S=spaceSize(c),seeds=[400001,400002].map(i=>seedFor(c.seed,i+rep*7)),r=random(seeds[0]),a=random(seeds[1]);
