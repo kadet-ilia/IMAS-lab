@@ -7,13 +7,13 @@ import {jointState} from "./jointCalibration.js";
 import {featureMonitor} from "./adequacyMonitor.js";
 import {pairedDependenceMonitor} from "./dependenceMonitor.js";
 import {jointSwapMonitor} from "./jointSwapMonitor.js";
-export const ADMISSION_DEFAULTS={admissionTrain:1000,admissionValidation:1200,admissionAttempts:3,admissionAudit:1,admissionRegret:.05,admissionSecond:true,admissionStress:"driftAll",admissionResponse:"legacy",admissionDependence:"full",admissionPartialN:400,admissionPartialTTL:4000,admissionPartialCoverage:.10,admissionPartialMethod:"events"};
+export const ADMISSION_DEFAULTS={admissionTrain:1000,admissionValidation:1200,admissionAttempts:3,admissionAudit:1,admissionRegret:.05,admissionSecond:true,admissionStress:"driftAll",admissionResponse:"legacy",admissionDependence:"full",admissionPartialN:400,admissionPartialTTL:4000,admissionPartialCoverage:.10,admissionPartialMethod:"events",admissionPartialLooks:1};
 const sum=a=>a.reduce((s,v)=>s+v,0),seq=n=>Array.from({length:n},(_,i)=>i),clip=v=>Math.max(0,Math.min(1,v));
 const int=(v,l,h)=>Number.isInteger(v)&&v>=l&&v<=h,real=(v,l,h)=>Number.isFinite(v)&&v>=l&&v<=h;
 export function validateAdmission(raw){
  const c=validateSafe({...SAFE_DEFAULTS,...ADMISSION_DEFAULTS,adaptiveReps:1,updateEvery:100,...raw});
  if(!["legacy","enhanced","tiered","staged"].includes(c.admissionResponse)||!["full","observed"].includes(c.admissionDependence)||spaceSize(c)>216||!int(c.steps,100,20000)||!int(c.updateEvery,1,1000)||!int(c.adaptiveReps,1,30)||!int(c.delay,0,2000)||!int(c.admissionTrain,100,20000)||!int(c.admissionValidation,100,20000)||!int(c.admissionAttempts,1,6)||!real(c.admissionAudit,.05,1)||!real(c.admissionRegret,0,1000)||!real(c.alarmAlpha,1e-6,.5)||!real(c.alpha,1e-6,.5)||!real(c.changeAt,.1,.9)||typeof c.admissionSecond!=="boolean"||!["driftAll","cross","mnar"].includes(c.admissionStress))throw Error("Повторный допуск: до 216 состояний; 1–6 попыток; корректные объёмы и бюджеты");
- if(c.admissionResponse==="staged"&&(!["cells","events"].includes(c.admissionPartialMethod)||!int(c.admissionPartialN,100,c.admissionTrain)||!int(c.admissionPartialTTL,1,20000)||!real(c.admissionPartialCoverage,0,1)))throw Error("Некорректные параметры частичного допуска: блок не больше обучения, положительный срок действия");
+ if(c.admissionResponse==="staged"&&(!["cells","events"].includes(c.admissionPartialMethod)||!int(c.admissionPartialN,100,c.admissionTrain)||!int(c.admissionPartialLooks,1,8)||!int(c.admissionPartialTTL,1,20000)||!real(c.admissionPartialCoverage,0,1)))throw Error("Некорректные параметры частичного допуска: блок не больше обучения, положительный срок действия");
  return c;
 }
 export function boundedRegretAction(c,lo,hi,tol=0){
@@ -42,6 +42,12 @@ export function fitAdmission(c,train,alpha){
   return technicalAllowed(c,a,delivered[i])?a:2;
  })}));
  return {counts,boxes,intervals,candidates,level,alpha};
+}
+// Fixed before each fresh block. Multiple nested looks consume disjoint shares of alpha;
+// no independence between nested prefixes is assumed.
+export function partialLookSizes(c){
+ const first=c.admissionPartialN,last=c.admissionTrain,J=c.admissionPartialLooks??1;
+ return [...new Set(seq(J).map(j=>J===1?first:first+Math.ceil((last-first)*j/(J-1))))];
 }
 export function fitPartialAdmission(c,previous,block,alpha){
  const S=spaceSize(c),N=c.admissionPartialN,G=c.groups.map(groupGeometry),shape=G.map(g=>g.pairs.length);
@@ -142,16 +148,16 @@ export function sequentialAdmissionStudy(raw,unit){
  const initialTrain=initialBlock(c.admissionTrain,seeds[0]),initialValidation=initialBlock(c.admissionValidation,seeds[1]);
  const attempts=[],transitions=[],events=[],trace=[],pending=[],a=[acc(),acc(),acc()];
  const rng=random(seeds[2]),audit=random(seeds[3]),before=sampler(c,q,rng),after=sampler(post,afterQ,rng),switchAt=Math.floor(c.steps*c.changeAt),secondAt=c.admissionSecond?Math.floor((switchAt+c.steps)/2):c.steps;
- let phase="train",start=0,epoch=0,active=null,fixed=null,monitor=null,fit=null,partial=null,partialMonitor=null,partialStart=null,partialCandidate=null,partialChecked=false,partialAdmissions=0,partialN=0,partialGates=[],partialEnds=[],warningActive=false,warningCount=0,firstDiagnostic=null,firstRisk=null,diagnostics=[],guardEvidence=[],limitedN=0,train=[[],[]],validation=[[],[]],trainTimes=[[],[]],valTimes=[[],[]],released=0,firstAlarm=null,alarms=[],admissions=0,score=0,requested=0;
+ let phase="train",start=0,epoch=0,active=null,fixed=null,monitor=null,fit=null,partial=null,partialMonitor=null,partialStart=null,partialCandidate=null,partialLook=0,partialAdmissions=0,partialN=0,partialGates=[],partialEnds=[],warningActive=false,warningCount=0,firstDiagnostic=null,firstRisk=null,diagnostics=[],guardEvidence=[],limitedN=0,train=[[],[]],validation=[[],[]],trainTimes=[[],[]],valTimes=[[],[]],released=0,firstAlarm=null,alarms=[],admissions=0,score=0,requested=0;
  function setPhase(p,t,reason){phase=p;start=t;transitions.push({t,epoch,phase,reason});}
  function closePartial(t,reason){if(partial){partialEnds.push({epoch,t,reason,from:partialStart,guard:partialMonitor.evidence()});partial=null;partialMonitor=null;partialStart=null;}}
  function startAttempt(t,reason,previous=null){
-  closePartial(t,reason);partialCandidate=previous;partialChecked=false;
+  closePartial(t,reason);partialCandidate=previous;partialLook=0;
   if(monitor)guardEvidence.push({epoch,...monitor.evidence()});active=null;monitor=null;warningActive=false;score=0;fit=null;train=[[],[]];validation=[[],[]];trainTimes=[[],[]];valTimes=[[],[]];
   if(epoch>=c.admissionAttempts){setPhase("exhausted",t,reason);return;}
   epoch++;setPhase("train",t,reason);
  }
- const staged=c.admissionResponse==="staged";
+ const staged=c.admissionResponse==="staged",lookSizes=staged?partialLookSizes(c):[];
  const blockAlpha=()=>epochAlpha/(staged&&epoch>1?3:2);
  const fullGuardAlpha=()=>guardAlpha/(staged&&epoch>1?2:1);
  function gate(t,initial=false){
@@ -180,10 +186,11 @@ export function sequentialAdmissionStudy(raw,unit){
     if(partial&&v.time>=partialStart){const z=partialMonitor.push(v.x,v.ix,v.i,v.full,t);if(z.signal){alarms.push({t,epoch,feature:"partial:"+z.signal,generated:v.time});startAttempt(t,"partial_alarm:"+z.signal);continue;}}
     if(phase==="train"){
     if(train[v.x].length<c.admissionTrain){train[v.x].push(v.i);trainTimes[v.x].push(v.time);}
-    if(staged&&partialCandidate&&!partialChecked&&train.every(a=>a.length>=c.admissionPartialN)){
-     partialChecked=true;const block=train.map(a=>a.slice(0,c.admissionPartialN)),g=fitPartialAdmission(c,partialCandidate,block,blockAlpha());
-     partialGates.push({epoch,at:t,trainTimes:trainTimes.map(a=>a.slice(0,c.admissionPartialN)),...g});
-     if(g.feasible){partial=g;partialStart=t;partialAdmissions++;partialMonitor=guard(c,block,g.actions,guardAlpha/2,G,shape,false);}
+    if(staged&&partialCandidate&&partialLook<lookSizes.length&&train.every(a=>a.length>=lookSizes[partialLook])){
+     const N=lookSizes[partialLook],look=++partialLook,block=train.map(a=>a.slice(0,N));
+     const g=fitPartialAdmission({...c,admissionPartialN:N},partialCandidate,block,blockAlpha()/lookSizes.length);
+     partialGates.push({epoch,at:t,look,maxLooks:lookSizes.length,trainTimes:trainTimes.map(a=>a.slice(0,N)),...g});
+     if(g.feasible){partialLook=lookSizes.length;partial=g;partialStart=t;partialAdmissions++;partialMonitor=guard(c,block,g.actions,guardAlpha/2,G,shape,false);}
     }
     if(train.every(a=>a.length===c.admissionTrain)){fit=fitAdmission(c,train,blockAlpha());setPhase("validate",t,"training_complete");}
    }else{

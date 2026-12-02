@@ -33,11 +33,20 @@ def verify(folder):
         transitions=r["transitions"];attempts={v["epoch"]:v for v in r["attempts"]}
         assert len(attempts)<=c["admissionAttempts"]
         starts={v["epoch"]:v["t"] for v in transitions if v["phase"]=="train"}
-        gs={v["epoch"]:v for v in r["partialGates"]};ends={v["epoch"]:v for v in r["partialEnds"]}
-        assert len(gs)==len(r["partialGates"]) and len(ends)==len(r["partialEnds"])
-        if mode!="staged":assert not gs and not ends
-        for epoch,g in gs.items():
-            gates+=1;assert epoch>1;close(g["alpha"],ea/3)
+        gs={v["epoch"]:v for v in r["partialGates"] if v["feasible"]};ends={v["epoch"]:v for v in r["partialEnds"]}
+        assert len(gs)==sum(v["feasible"] for v in r["partialGates"]) and len(ends)==len(r["partialEnds"])
+        J=c.get("admissionPartialLooks",1);first=c["admissionPartialN"];last=c["admissionTrain"]
+        sizes=list(dict.fromkeys(first if J==1 else first+math.ceil((last-first)*j/(J-1)) for j in range(J)))
+        seen={};passed=set()
+        assert set(gs)==set(ends)
+        if mode!="staged":assert not r["partialGates"] and not ends
+        for g in r["partialGates"]:
+            epoch=g["epoch"];look=seen.get(epoch,0)+1
+            assert epoch not in passed and look<=len(sizes)
+            seen[epoch]=look
+            assert g.get("look",1)==look and g.get("maxLooks",1)==len(sizes)
+            N=sizes[look-1];part_alpha=ea/3/len(sizes)
+            gates+=1;assert epoch>1;close(g["alpha"],part_alpha)
             assert g["N"]==N
             old=attempts[epoch-1]["validation"]["selected"]
             assert old is not None and g["previous"]==old["actions"]
@@ -45,7 +54,7 @@ def verify(folder):
             K=len(kept);assert K==g["K"]
             ordered=sorted(kept,key=lambda i:(-sum(k for m,k in obs[i]),sum(m-k for m,k in obs[i]),i))
             regions=list(dict.fromkeys([tuple(sorted(ordered[:j+1])) for j in range(K)]+[(i,) for i in ordered])) if method=="events" else []
-            level=ea/3/(4*K+(3*len(regions) if method=="events" else 1) or 1)
+            level=part_alpha/(4*K+(3*len(regions) if method=="events" else 1) or 1)
             close(level,g["level"])
             counts=np.zeros((2,S),dtype=int)
             for x,ids in enumerate(g["trainTimes"]):
@@ -91,7 +100,7 @@ def verify(folder):
             assert g["selected"]==ids and g["actions"]==[1 if i in ids else 2 for i in range(S)] and g["feasible"]==good
             close([0,fp,cv],[g["fnUpper"],g["fpUpper"],g["coverageLower"]])
             if good:
-                successful+=1;z=ends[epoch];assert z["from"]==g["at"] and g["at"]<=z["t"]<=g["at"]+c["admissionPartialTTL"]
+                passed.add(epoch);successful+=1;z=ends[epoch];assert z["from"]==g["at"] and g["at"]<=z["t"]<=g["at"]+c["admissionPartialTTL"]
                 close(z["guard"]["featureAlpha"],ga/4);close(z["guard"]["capAlpha"],ga/8)
                 assert z["guard"]["paired"] is None and z["guard"]["swap"] is None
                 # Check the independent sequential guard on its precise active interval.
@@ -103,7 +112,7 @@ def verify(folder):
                 ev=[v for v in events if v["audited"] and v["reveal"]<=limit]
                 replay_guard({**c,"admissionValidation":N},{"epoch":epoch,"at":g["at"],"validationHist":g["counts"],"validation":{"selected":{"actions":g["actions"]}}},ev,alarm,f,keys,ga/2)
                 guards+=1
-            else:assert epoch not in ends
+            else:assert not (epoch in ends and ends[epoch]["from"]==g["at"])
         for epoch,a in attempts.items():
             budget=ea/(3 if mode=="staged" and epoch>1 else 2)
             close(a["fit"]["alpha"],budget);close(a["validation"]["alpha"],budget)
