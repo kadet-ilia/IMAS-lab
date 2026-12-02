@@ -2,7 +2,7 @@ name: E2.46 robust information acquisition
 on:
   push:
     branches: [IMAS_Lab_test]
-    paths: ['.github/workflows/e2-robust-voi-acceptance.yml','gui/src/automaticDecisions/robustInformation.js','gui/scripts/e2-robust-voi-campaign.mjs','research/automatic-decisions/reference/robust_voi_reference.py','tests/js/automaticDecisions/e2RobustInformation.test.mjs']
+    paths: ['.github/workflows/e2-robust-voi-acceptance.yml','gui/src/automaticDecisions/robustInformation.js','gui/scripts/e2-robust-voi-campaign.mjs','research/automatic-decisions/reference/robust_voi_reference.py','tests/js/automaticDecisions/e2RobustInformation.test.mjs','gui/src/automaticDecisions/ExtendedStudyPanel.jsx','tests/browser/robustInformation.mjs']
   workflow_dispatch:
 jobs:
   controls:
@@ -25,6 +25,12 @@ jobs:
       - name: Build frontend
         working-directory: gui
         run: npm ci && npm run build
+      - name: Browser acceptance
+        working-directory: gui
+        run: |
+          npm run preview > /tmp/imas-e246-preview.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173 >/dev/null && break || sleep 1; done
+          node ../tests/browser/robustInformation.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

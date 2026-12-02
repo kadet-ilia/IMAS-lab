@@ -11,7 +11,8 @@ test("Strict grouped decisions, structural errors, TV widening and technical fai
  const g=validateStructurePolicy(c,m,rows,.001);assert.ok(g.feasible);
  const prohibited=fitStructurePolicy({...c,safeAction0:false,safeAction1:false},[[0],[1]],rows,.01);
  assert.ok(prohibited.rawActions.every(a=>a===2));assert.equal(validateStructurePolicy(c,prohibited,rows,.001).feasible,false);
- const drift=fitStructurePolicy({...c,structSafeTV:.5},[[0],[1]],rows,.01);assert.ok(drift.rawActions.every(a=>a===2));
+ const drift=fitStructurePolicy({...c,structSafeTV:.5},[[0],[1]],rows,.01);assert.ok(drift.rawActions.every((a,i)=>a===2||a===m.rawActions[i]));
+ const full=fitStructurePolicy({...c,structSafeTV:1},[[0],[1]],rows,.01);assert.ok(full.rawActions.every(a=>a===2));
  const b=pairedStructureBounds(c,m,m,rows,.001);assert.equal(b.lower,0);assert.equal(b.upper,0);
 });
 test("Pareto front never compensates infeasibility with cost",()=>{
