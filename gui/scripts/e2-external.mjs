@@ -1,9 +1,11 @@
 // Frozen external validation: two distinct operations, no test tuning.
 import fs from "node:fs";
-import path from "node:path";
+
 import {createHash} from "node:crypto";
 import {fileURLToPath,pathToFileURL} from "node:url";
 import {parseDataImport,evaluateExternal,EXTERNAL_SCHEMA} from "../src/automaticDecisions/externalValidation.js";
+import {FAMILIES} from "../src/automaticDecisions/extendedModel.js";
+import path from "node:path";
 import {EXTRA_DEFAULTS,STUDY_VERSION} from "../src/automaticDecisions/extendedStudies.js";
 const hash=s=>createHash("sha256").update(s).digest("hex"),json=JSON.stringify,read=p=>JSON.parse(fs.readFileSync(p,"utf8"));
 const kernel=fileURLToPath(new URL("../src/automaticDecisions/",import.meta.url));
@@ -16,7 +18,7 @@ export function freezeExternal(raw){
  const configs=raw.configs.map(v=>{
   if(!v||Object.keys(v).some(k=>!keys.includes(k)))throw Error("Only declared decision parameters can vary");
   const c=Object.fromEntries(keys.map(k=>[k,v[k]??EXTRA_DEFAULTS[k]]));
-  if(![c.alpha,c.b,c.f,c.d,c.c].every(Number.isFinite)||!(c.alpha>0&&c.alpha<1&&c.b>0&&c.b<=1000&&c.f>0&&c.f<=1000&&c.d>=0&&c.d<Math.min(c.b,c.f)&&c.c>=0&&c.c<=1000)||!["l1","box","wasserstein","kl","moment"].includes(c.family))throw Error("Invalid decision parameters");
+  if(![c.alpha,c.b,c.f,c.d,c.c].every(Number.isFinite)||!(c.alpha>=1e-8&&c.alpha<=1-1e-8&&c.b>=1e-8&&c.b<=1000&&c.f>=1e-8&&c.f<=1000&&c.d>=0&&c.d<Math.min(c.b,c.f)&&c.c>=0&&c.c<=1000)||!FAMILIES.includes(c.family))throw Error("Invalid decision parameters");
   return c;
  });
  if(new Set(configs.map(json)).size!==configs.length)throw Error("Duplicate configuration");
@@ -28,8 +30,14 @@ export function runExternal(protocol,raw){
  if(!m||m.schema!=="imas-e2-external-protocol-v1"||m.version!==STUDY_VERSION||m.source!==sourceDigest()||hash(json(m))!==protocol.sha256)throw Error("Protocol/kernel mismatch");
  const f=parseDataImport(raw);
  if(f.schema!==EXTERNAL_SCHEMA)throw Error("Expected external-v1");
- const dataHash=hash(json(f)),results=m.configs.map(config=>evaluateExternal(f,{...EXTRA_DEFAULTS,...config,discoverGroups:false,iidTest:false,calibrationMode:"complete"}));
- return {schema:"imas-e2-external-report-v1",protocol,rawSha256:hash(raw),dataHash,kind:f.provenance.kind,source:f.source,declaredIndependentSource:f.provenance.independentSource,scientificAcceptance:false,externalAuthentication:false,primaryIndex:0,rows:results.map((r,i)=>({i,config:m.configs[i],split:r.split,summary:r.summary,contrasts:r.contrasts,diagnostics:r.externalDiagnostics})),primary:results[0],warning:"Фиксация протокола и хешей не удостоверяет независимость источника, время регистрации, достоверность меток или отсутствие предыдущего доступа к тесту. Все дополнительные конфигурации — описательная чувствительность, не отбор по тесту."};
+ if(f.rows.length*m.configs.length*f.agentIds.flat().length>4e7)throw Error("External evaluation budget: 40 million row-agent-configuration products");
+ const dataHash=hash(json(f)),rows=[];let primary=null;
+ for(const [i,config] of m.configs.entries()){
+  const r=evaluateExternal(f,{...EXTRA_DEFAULTS,...config,discoverGroups:false,iidTest:false,calibrationMode:"complete"});if(i===0)primary=r;
+  const {incidents,agentResults,classDelivery,reliability,...rest}=r.externalDiagnostics;
+  rows.push({i,config,split:r.split,summary:r.summary,contrasts:r.contrasts,diagnostics:{...rest,forecasts:rest.forecasts.map(({reliability,...v})=>v)}});
+ }
+ return {schema:"imas-e2-external-report-v1",protocol,rawSha256:hash(raw),dataHash,kind:f.provenance.kind,source:f.source,declaredIndependentSource:f.provenance.independentSource,scientificAcceptance:false,externalAuthentication:false,primaryIndex:0,rows,primary,warning:"Фиксация протокола и хешей не удостоверяет независимость источника, время регистрации, достоверность меток или отсутствие предыдущего доступа к тесту. Все дополнительные конфигурации — описательная чувствительность, не отбор по тесту."};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href){
  try{
