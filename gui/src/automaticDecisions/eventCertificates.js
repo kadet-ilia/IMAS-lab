@@ -87,12 +87,13 @@ export function eventCertificateStudy(raw,rep=0){
   const A=states.map(s=>candidateAction(c,s,spec)),H=[[0,0,0],[0,0,0]];
   A.forEach((a,i)=>{for(let x=0;x<2;x++)H[x][a]+=V[x][i];});
   let b0,b1,b2,model,base,extra;
-  if(A.every(a=>a===2)){model=base=extra={fn:0,fp:0,cov:[0,0],risk:[c.c,c.c]};b0=b1=b2=combineBounds(c,model);}
+  const structural=A.every(a=>a===2);
+  if(structural){model=base=extra={fn:0,fp:0,cov:[0,0],risk:[c.c,c.c]};b0=b1=b2=combineBounds(c,model);}
   else{
    base=validationBounds(c,H,equal);extra=validationBounds(c,H,weighted,true);model=modelBounds(c,A,boxes);
    b0=combineBounds(c,base);b1=combineBounds(c,base,model);b2=combineBounds(c,base,model,extra);
   }
-  return {...spec,H,model,base,extra,bounds:[b0,b1,b2],feasible:[b0,b1,b2].map(b=>source.compatible&&feasible(c,b)),actual:actualMetrics(c,P,A,states)};
+  return {...spec,structural,H,model,base,extra,bounds:[b0,b1,b2],feasible:[b0,b1,b2].map(b=>source.compatible&&feasible(c,b)),actual:actualMetrics(c,P,A,states)};
  });
  const summary=[{policy:"M12-S: технический допуск",rep,...actualMetrics(c,P,states.map(s=>candidateAction(c,s,{t0:1,t1:0})),states)}];
  const choices=[],feasibleCounts=[];
@@ -104,5 +105,5 @@ export function eventCertificateStudy(raw,rep=0){
  }
  if(feasibleCounts[0]>feasibleCounts[1]||feasibleCounts[1]>feasibleCounts[2])throw Error("Нарушена вложенность допустимых семейств");
  const mismatches=candidates.flatMap(v=>v.bounds.map((b,j)=>({id:v.id,method:j,violation:Math.max(v.actual.fn-b.fnUpper,v.actual.fp-b.fpUpper,b.coverageLower-v.actual.coverage,v.actual.loss-b.lossUpper)}))).filter(v=>v.violation>1e-8);
- return {summary,candidates,trace:candidates.map(v=>({rep,id:v.id,t0:v.t0,t1:v.t1,fnUpper:v.bounds[2].fnUpper,fpUpper:v.bounds[2].fpUpper,coverageLower:v.bounds[2].coverageLower,lossUpper:v.bounds[2].lossUpper,feasible:v.feasible[2]})),choices,feasibleCounts,mismatches,boxes,scope:source.scope,compatible:source.compatible,calibrationIncluded:source.included[2],counts:source.counts,declared:source.declared,calibrationSeed:source.seed,validationSeed:seed,equal,weighted,calibrationAlpha:c.alpha/2,validationAlpha:c.alpha/2,probes:candidates.filter((v,i)=>i===Math.floor(K/2)||i===K-2).map(v=>({id:v.id,actions:states.map(s=>candidateAction(c,s,v)),model:v.model})),appliedModel:c,warning:"E2.41 + M14: известный prior, независимые группы, MCAR, внешние пределы загрязнения; отдельная чистая стратифицированная валидация. Бюджет alpha/2 для калибровки и alpha/4 для каждого из двух семейств валидационных границ. Вес FN задан до валидации. Событийная рекурсия — внешняя релаксация, а не точный глобальный максимум. Отсутствие кандидата не доказывает недостижимость; сквозной результат эскалации неизвестен."};
+ return {summary,candidates,trace:candidates.map(v=>({rep,id:v.id,t0:v.t0,t1:v.t1,fnUpper:v.bounds[2].fnUpper,fpUpper:v.bounds[2].fpUpper,coverageLower:v.bounds[2].coverageLower,lossUpper:v.bounds[2].lossUpper,feasible:v.feasible[2]})),choices,feasibleCounts,mismatches,boxes,scope:source.scope,compatible:source.compatible,calibrationIncluded:source.included[2],counts:source.counts,declared:source.declared,calibrationSeed:source.seed,validationSeed:seed,validationHist:V.map(v=>v.map((n,i)=>[i,n]).filter(a=>a[1]>0)),equal,weighted,calibrationAlpha:c.alpha/2,validationAlpha:c.alpha/2,probes:candidates.filter((v,i)=>i===Math.floor(K/2)||i===K-2).map(v=>({id:v.id,actions:states.map(s=>candidateAction(c,s,v)),model:v.model})),appliedModel:c,warning:"E2.41 + M14: известный prior, независимые группы, MCAR, внешние пределы загрязнения; отдельная чистая стратифицированная валидация. Бюджет alpha/2 для калибровки и alpha/4 для каждого из двух семейств валидационных границ. Вес FN задан до валидации. Событийная рекурсия — внешняя релаксация, а не точный глобальный максимум. Отсутствие кандидата не доказывает недостижимость; сквозной результат эскалации неизвестен."};
 }
