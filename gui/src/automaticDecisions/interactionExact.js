@@ -40,7 +40,7 @@ export function exactInteractionStudy(raw,rep=0){
  // Bayes ties are resolved by smallest action ID; zero mass does not affect risk.
  const risk=Array.from({length:2},()=>Array.from({length:2},()=>Array.from({length:2},()=>[Z,Z]))); // policy endpoint, law endpoint, drop endpoint, [Bayes,M6]
  const cov=Array.from({length:2},()=>Array.from({length:2},()=>Array.from({length:2},()=>[Z,Z])));
- const mass=[[Z,Z],[Z,Z]],switchMass=[Z,Z],A=[[],[]],B=[[],[]];
+ const mass=[[Z,Z],[Z,Z]],switchMass=[Z,Z],switchVariation=[Z,Z],A=[[],[]],B=[[],[]];
  const coef=()=>seq(2).map(()=>seq(2).map(()=>seq(N+1).map(()=>[Z,Z]))),CR=coef(),CC=coef(),CM=seq(2).map(()=>seq(N+1).map(()=>Z));
  const uniform=seq(N+1).map(k=>comb(N,k));
  for(let i=0;i<S;i++){
@@ -48,8 +48,10 @@ export function exactInteractionStudy(raw,rep=0){
   A[0].push(actions[0]);A[1].push(actions[1]);B[0].push(m6[0]);B[1].push(m6[1]);
   const delivered=ix.map((v,g)=>G[g].pairs[v][0]),k=N-delivered.reduce((s,n)=>s+n,0),wConditional=rat(delivered.reduce((s,m,g)=>s*comb(G[g].n,m),1n),uniform[k]);
   for(let l=0;l<2;l++){const z=mul(wConditional,sum(p[l]));CM[l][k]=add(CM[l][k],z);for(let a=0;a<2;a++)for(let j=0;j<2;j++){const act=j?m6[a]:actions[a];CR[a][l][k][j]=add(CR[a][l][k][j],mul(wConditional,r[l][act]));if(act!==2)CC[a][l][k][j]=add(CC[a][l][k][j],z);}}
+  const weights=mask.map(row=>prod(ix.map((v,g)=>row[g][v]))),wd=sub(weights[1],weights[0]),absolute=rat(abs(wd[0]),wd[1]);
+  for(let j=0;j<2;j++)if((j?m6:actions)[0]!== (j?m6:actions)[1])switchVariation[j]=add(switchVariation[j],div(mul(absolute,add(sum(p[0]),sum(p[1]))),rat(2n)));
   for(let d=0;d<2;d++){
-   const w=prod(ix.map((v,g)=>mask[d][g][v]));
+   const w=weights[d];
    for(let l=0;l<2;l++){
     const z=mul(w,sum(p[l]));mass[l][d]=add(mass[l][d],z);
     for(let a=0;a<2;a++)for(let j=0;j<2;j++){
@@ -68,6 +70,10 @@ export function exactInteractionStudy(raw,rep=0){
    const f=(a,l)=>sub(T[a][l][1][j],T[a][l][0][j]),total=sub(f(1,1),f(0,0)),structural=sub(f(0,1),f(0,0)),switching=sub(f(1,1),f(0,1)),reverseStructural=sub(f(1,1),f(1,0)),reverseSwitch=sub(f(1,0),f(0,0));
    if(cmp(total,add(structural,switching))||cmp(total,add(reverseStructural,reverseSwitch)))throw Error("Нарушена декомпозиция");
    const symmetric=div(add(structural,reverseStructural),rat(2n)),policy=div(add(switching,reverseSwitch),rat(2n));
+   const amplitude=metric==="loss"?cost.flat().reduce((a,b)=>cmp(a,b)>0?a:b):O;
+   const switchBound=mul(amplitude,switchVariation[j]),absolutePolicy=rat(abs(policy[0]),policy[1]),absoluteStructural=rat(abs(symmetric[0]),symmetric[1]);
+   if(cmp(absolutePolicy,switchBound)>0)throw Error("Нарушена верхняя граница эффекта переключения");
+   const signStable=cmp(absoluteStructural,switchBound)>0;
    const C=metric==="loss"?CR:CC,D=seq(N+1).map(k=>sub(C[1][1][k][j],C[0][0][k][j])),F=seq(N+1).map(k=>div(add(sub(C[0][1][k][j],C[0][0][k][j]),sub(C[1][1][k][j],C[1][0][k][j])),rat(2n))),P=D.map((v,k)=>sub(v,F[k]));
    const derivative=a=>a.slice(1).map((v,k)=>mul(rat(BigInt(N)),sub(v,a[k])));
    // Independent sufficient sign test for either fixed endpoint policy.
@@ -80,8 +86,8 @@ export function exactInteractionStudy(raw,rep=0){
    }
    const evalAt=(a,t)=>split(a,t)[0].at(-1),contrastOf=a=>sub(evalAt(a,hi),evalAt(a,lo));
    if(cmp(contrastOf(D),total)||cmp(contrastOf(F),symmetric)||cmp(contrastOf(P),policy))throw Error("Контраст и полином не совпадают");
-   const row={rep,policy:name,metric,contrast:number(total),structural:number(symmetric),switching:number(policy),sign:report(total).sign,structuralSign:report(symmetric).sign,switchSign:report(policy).sign,switchMass:number(switchMass[j]),forwardStructural:number(structural),reverseStructural:number(reverseStructural)};
-   summary.push(row);exact.push({...row,total:report(total),structuralExact:report(symmetric),switchExact:report(policy)});
+   const row={rep,policy:name,metric,contrast:number(total),structural:number(symmetric),switching:number(policy),sign:report(total).sign,structuralSign:report(symmetric).sign,switchSign:report(policy).sign,switchMass:number(switchMass[j]),forwardStructural:number(structural),reverseStructural:number(reverseStructural),switchBound:number(switchBound),signStable};
+   summary.push(row);exact.push({...row,total:report(total),structuralExact:report(symmetric),switchExact:report(policy),switchBoundExact:report(switchBound)});
    for(let a=0;a<2;a++)for(let l=0;l<2;l++)for(let d=0;d<2;d++)trace.push({rep,policy:name,metric,policyRho:rho[a],rho:rho[l],drop:drop[d],value:number(T[a][l][d][j]),exact:report(T[a][l][d][j])});
   }
  }

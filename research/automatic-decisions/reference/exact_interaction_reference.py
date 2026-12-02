@@ -40,6 +40,7 @@ def verify(data):
         pols=[r["actions"]["oracle"],r["actions"]["m6"]]
         C={(a,l,j,t):[F(0)]*(N+1) for a,l,j,t in product(range(2),repeat=4)}
         mass=[[F(0)]*(N+1) for _ in range(2)]
+        switch_variation=[F(0),F(0)]
         for idx,o in enumerate(product(*pairs)):
             missing=N-sum(m for m,k in o)
             w=F(1,comb(N,missing))
@@ -55,6 +56,10 @@ def verify(data):
                 risks=[sum(p[x]*costs[x][a] for x in range(2)) for a in range(3)]
                 equal(pols[0][l][idx],min(range(3),key=lambda a:risks[a]))
                 mass[l][missing]+=w*sum(p)
+                # Actual mask probability difference; w allocates conditional missing count.
+                wd=w*abs(binom(N,missing,ds[1])-binom(N,missing,ds[0]))
+                for j in range(2):
+                    if pols[j][0][idx]!=pols[j][1][idx]:switch_variation[j]+=wd*sum(p)/2
                 for a,j in product(range(2),repeat=2):
                     action=pols[j][a][idx]
                     C[a,l,j,0][missing]+=w*risks[action]
@@ -72,6 +77,10 @@ def verify(data):
             structural=[(b-a+e-d)/2 for a,b,d,e in zip(A,B,D,E)]
             switching=[a-b for a,b in zip(total,structural)]
             v=next(v for v in r["exact"] if v["policy"]==names[j] and v["metric"]==metrics[t])
+            bound=switch_variation[j]*(max(max(row) for row in costs) if t==0 else 1)
+            equal(bound,decode(v["switchBoundExact"]))
+            equal(abs(decode(v["structuralExact"]))>bound,v["signStable"])
+            assert abs(decode(v["switchExact"]))<=bound
             for k,a in [("total",total),("structuralExact",structural),("switchExact",switching)]:
                 q=evaluate(a,ds[1])-evaluate(a,ds[0]);equal(q,decode(v[k]));equal(sign(q),v[k]["sign"])
             for component,a in [("total",total),("structural",structural),("switching",switching),("fixed0",[b-a for a,b in zip(A,B)]),("fixed1",[e-d for d,e in zip(D,E)])]:
