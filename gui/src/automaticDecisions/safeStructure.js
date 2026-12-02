@@ -14,7 +14,7 @@ const policies=["Фиксированная (контроль)","Фиксиро�
 export function validateSafeStructure(raw){
  const c=validateSafe({...SAFE_DEFAULTS,...STRUCT_SAFE_DEFAULTS,...raw}),N=sum(c.groups);
  validateEconomics(c);
- if(!int(N,2,6)||!int(c.structMax,Math.max(...c.groups),N)||!["exact","graph","local"].includes(c.structSearch)||!int(c.structBlock,80,4000)||!int(c.structCheck,20,1000)||!int(c.structEvidenceMax,c.structCheck,10000)||!int(c.structPaybackHorizon,1,20000)||!int(c.structPeriod,50,2000)||!int(c.structDwell,0,20000)||!int(c.steps,100,20000)||!int(c.delay,0,2000)||!real(c.changeAt,.1,.9)||!int(c.structReps,1,30)||!real(c.structAuditBase,.05,1)||!real(c.structAuditCost,0,1000)||!real(c.structReconf,0,1000)||!real(c.structSafeTV,0,1)||!real(c.structSafeCommCost,0,1000)||!real(c.structSafeCompCost,0,1000)||!real(c.structSafeRiskLimit,0,1000)||!int(c.structSafeMaxCandidates,4,203)||c.structEconomyDrift!==0||c.structTrigger!=="periodic"||![c.structRiskWeight,c.structCoverageWeight,c.structDependenceWeight,c.structCostWeight,c.structReconfWeight].every(v=>real(v,0,100))||c.structRiskWeight+c.structCoverageWeight+c.structDependenceWeight+c.structCostWeight+c.structReconfWeight<=0)throw Error("E2.45: 2–6 агентов, периодический поиск, фиксированная внешняя TV-область, корректные блоки и бюджеты");
+ if(!int(N,2,6)||!int(c.structMax,Math.max(...c.groups),N)||!["exact","graph","local"].includes(c.structSearch)||!int(c.structBlock,80,4000)||!int(c.structCheck,20,1000)||!int(c.structEvidenceMax,c.structCheck,10000)||!int(c.structPaybackHorizon,1,20000)||!int(c.structPeriod,50,2000)||!int(c.structDwell,0,20000)||!int(c.steps,100,20000)||!int(c.delay,0,2000)||!real(c.changeAt,.1,.9)||!int(c.structReps,1,30)||!real(c.structAuditBase,.05,1)||!real(c.structAuditCost,0,1000)||!real(c.structReconf,0,1000)||!real(c.structSafeTV,0,1)||!real(c.structSafeCommCost,0,1000)||!real(c.structSafeCompCost,0,1000)||!real(c.structSafeRiskLimit,0,1000)||!int(c.structSafeMaxCandidates,4,203)||c.structTrigger!=="periodic"||![c.structRiskWeight,c.structCoverageWeight,c.structDependenceWeight,c.structCostWeight,c.structReconfWeight].every(v=>real(v,0,100))||c.structRiskWeight+c.structCoverageWeight+c.structDependenceWeight+c.structCostWeight+c.structReconfWeight<=0)throw Error("E2.45: 2–6 агентов, периодический поиск, фиксированная внешняя TV-область, корректные блоки и бюджеты");
  if(c.structSearch==="exact"&&structureCandidates({N},originalPartition(c.groups),c).length>c.structSafeMaxCandidates)throw Error("Для точного поиска увеличьте предельное число кандидатов");
  const span=2*c.structBlock+c.structEvidenceMax+2*Math.max(1,c.delay)+Math.min(c.structPaybackHorizon,c.structEconomyStableHorizon);
  if(span>c.steps&&c.steps<2*c.structBlock+c.structCheck+2*Math.max(1,c.delay)+1)throw Error("Горизонт не вмещает ни одной динамической проверки");
@@ -102,11 +102,8 @@ function oracleLaw(c,changed){
 function oracleMetrics(c,model,P){
  const H=P.map((a,x)=>[0,1,2].map(k=>sum(a.map((p,i)=>model.rawActions[i]===k?p:0)))),risk=mix(c,H.map((a,x)=>sum(a.map((p,k)=>p*loss(c,k,x)))));
  let pointRisk=0,strict=true;
- for(let i=0;i<model.rawActions.length;i++){
-  const a=model.rawActions[i],v0=(1-c.prior)*P[0][i],v1=c.prior*P[1][i];if(a===2)continue;
-  // For grouped policies posterior must be evaluated on the actual grouped
-  // observation rather than on the more informative raw identity vector.
- }
+ // For grouped policies posterior is evaluated on the grouped observation,
+ // not the more informative raw identity vector.
  const G=geometry(model.p,sum(c.groups)),Q=P.map(a=>{const z=seq(G.S).map(()=>0);a.forEach((v,i)=>z[G.mapping[i]]+=v);return z;});
  for(let i=0;i<G.S;i++){const a=model.actions[i],z0=(1-c.prior)*Q[0][i],z1=c.prior*Q[1][i],z=z0+z1;if(a===2||!z)continue;
   const r=(z0*loss(c,a,0)+z1*loss(c,a,1))/z,other=(z0*loss(c,1-a,0)+z1*loss(c,1-a,1))/z;
@@ -126,6 +123,7 @@ export function safeStructureStudy(raw,unit){
  // All potential candidates/looks receive a fixed budget. Pair comparisons:
  // at most K candidates versus the old refitted model and its fallback.
  const Kcap=c.structSafeMaxCandidates,trainAlpha=alpha/2/Kcap,validationLevel=alpha/4/(6*Kcap*looks),pairLevel=alpha/4/(2*Kcap*looks*2);
+ if(trainAlpha/(4*3**N)<1e-14||validationLevel<1e-14)throw Error("E2.45: уровень отдельной CP-границы ниже поддерживаемого численного диапазона");
  const historical=seq(3*c.structBlock).map(i=>gen(i-3*c.structBlock)),initialTrain=historical.slice(c.structBlock,2*c.structBlock),initialVal=historical.slice(2*c.structBlock);
  const initial=fitStructurePolicy(c,p0,initialTrain,trainAlpha,cp),initialGate=validateStructurePolicy(c,initial,initialVal,validationLevel,cp);
  const base=initialGate.feasible?initial:fallback(initial);
@@ -146,7 +144,7 @@ export function safeStructureStudy(raw,unit){
  }
  // Initial policy is a frozen descriptive comparator throughout. Other
  // policies share the initial gate until the first prospective look.
- const initialUntil=Math.min(c.steps,starts.length?2*c.structBlock+2*delay+c.structCheck:c.steps);
+ const initialUntil=Math.min(c.steps,h,starts.length?2*c.structBlock+2*delay+c.structCheck:c.steps);
  for(let j=1;j<policies.length;j++)apply(j,base,initialGate,0,initialUntil,0,0,0);
  const jobs=starts.map((start,e)=>({epoch:e+1,start,freeze:start+2*c.structBlock+delay,validationStart:start+2*c.structBlock+delay,end:Math.min(c.steps,start+span),models:null,done:[true,false,false,false,false],checks:[],trainReg:null}));
  const initialEvidence={train:initialTrain.map(r=>({time:r.time,x:r.x,observed:r.observed})),validation:initialVal.map(r=>({time:r.time,x:r.x,observed:r.observed})),model:initial,gate:initialGate,until:initialUntil};
@@ -171,7 +169,7 @@ export function safeStructureStudy(raw,unit){
   if(job&&job.models&&t>=job.validationStart+delay){
    const n=t-job.validationStart-delay+1,finalN=Math.min(c.structEvidenceMax,job.end-job.validationStart-delay-1),atLook=n<=finalN&&(n%c.structCheck===0||n===finalN);
    if(atLook&&job.done.some(v=>!v)){
-    const rows=auditRows(job.validationStart,job.validationStart+n,t),final=n===finalN,valReg=blockRegime(rows),H=job.end-t,A=annuity(H,c.structEconomyDiscount).value;
+    const rows=auditRows(job.validationStart,job.validationStart+n,t),final=n===finalN,valReg=blockRegime(rows),H=Math.min(h,job.end-t),A=annuity(H,c.structEconomyDiscount).value;
     const rs=job.models.map(m=>({...m,...validateStructurePolicy(c,m,rows,validationLevel,cp)})),gates=rs.map(({rawActions,actions,counts,M,first,last,S,alpha,...v})=>v);
     const check={t,n,validationTimes:rows.map(r=>r.time),valReg,final,horizon:H,gates,decisions:[]};job.checks.push(check);
     for(let j=1;j<5;j++){
@@ -181,7 +179,7 @@ export function safeStructureStudy(raw,unit){
      const baseline=old.feasible?old:fallback(old),bg=old.feasible?old:{...old,feasible:false,reason:"fallback"};
      const choose=(m,g,cmp0=null)=>{
       const charge=key(m.p)===key(active)?0:c.structReconf*partitionDistance(active,m.p)+c.structEconomyFixedCost;
-      apply(j,m,g,t,job.end,job.epoch,job.trainReg,valReg,charge,cmp0);job.done[j]=true;
+      apply(j,m,g,t,t+H,job.epoch,job.trainReg,valReg,charge,cmp0);job.done[j]=true;
       check.decisions.push({policy:j,selected:key(m.p),feasible:g.feasible,front:front.map(v=>key(v.p)),baseline:key(old.p),reason:g.reason,comparison:cmp0});
      };
      if(j===1){if(final)choose(baseline,bg);continue;}
@@ -226,7 +224,11 @@ export function safeStructureStudy(raw,unit){
   const e=epochsLog.find(v=>v.epoch===z.epoch),m=e.models.find(v=>key(v.p)===z.partition),old=e.models.find(v=>key(v.p)===e.baseline[z.policy]),b=z.comparison.baselineFallback?fallback(old):old;
   let gain=0,w=1;for(let t=z.start;t<z.endExclusive;t++){const r=input[t];gain+=w*(loss(c,b.rawActions[r.raw],r.x)-loss(c,m.rawActions[r.raw],r.x)+z.comparison.operatingGain);w*=c.structEconomyDiscount;}
   z.realizedNPV=gain-z.comparison.charge;
+  const expected=law.map(P=>mix(c,P.map((row,x)=>sum(row.map((v,i)=>v*(loss(c,b.rawActions[i],x)-loss(c,m.rawActions[i],x)))))));
+  let eg=0,ew=1,applicable=z.valReg!==null&&z.trainReg!==null;
+  for(let t=z.start;t<z.endExclusive;t++){const k=regime(t);eg+=ew*(expected[k]+z.comparison.operatingGain);ew*=c.structEconomyDiscount;applicable&&=(z.valReg===k||tv<=c.structSafeTV+1e-12)&&(z.trainReg===k||tv<=c.structSafeTV+1e-12);}
+  z.oracleExpectedNPV=eg-z.comparison.charge;z.oracleApplicable=applicable;z.oracleIntervalViolation=applicable&&(z.oracleExpectedNPV<z.comparison.lowerNPV-1e-8||z.oracleExpectedNPV>z.comparison.upperNPV+1e-8);
  }
  const summary=ledger.map((z,j)=>({policy:policies[j],rep:unit.rep,shift:unit.shift,coverage:z.auto/c.steps,loss:(z.decision+z.operating+z.search+z.switch+z.audit)/c.steps,decisionLoss:z.decision/c.steps,miss:z.miss/c.steps,false:z.fp/c.steps,fn:totalX[1]?z.miss/totalX[1]:null,fp:totalX[0]?z.fp/totalX[0]:null,changes:z.changes,reconfCost:z.switch,searchCost:z.search,operatingCost:z.operating,auditCost:z.audit,certifiedRequests:z.certifiedRequests,applicableRequests:z.applicableRequests,violationRequests:z.violationRequests,certified:false}));
- return {unit,appliedModel:c,summary,trace,updates,events,proposals,commits,epochs:epochsLog,initialEvidence,seed,testSeed,auditSeed,switchAt,oracleTV:tv,budget:{epochs,alpha,trainAlpha,validationLevel,pairLevel,looks,Kcap},warning:"E2.45: прямые наблюдаемые совместные законы для фиксированного семейства разбиений; все политики получают одинаковые физические наблюдения и случайные аудиты. Жёсткие FN/FP, риск, автоматизация, технический допуск; Парето среди подтверждённых кандидатов. Условные гарантии при независимости и однородности блоков, известном prior и внешней TV-границе между каждым блоком и будущим законом. При отсутствии допуска — эскалация. Фиксированный контроль описательный и не получает новой гарантии. Нестационарность проверяется только послерасчётным оракулом, не используется управляющим алгоритмом. Гарантия сквозной обработки оператором не заявляется. Экономическое сравнение с замороженной перекалиброванной старой структурой, а не с глобально оптимальной политикой."};
+ return {unit,appliedModel:c,ignoredParameters:["structHysteresis","structAuditDisagree","structEconomyDrift"],summary,trace,updates,events,proposals,commits,epochs:epochsLog,initialEvidence,seed,testSeed,auditSeed,switchAt,oracleTV:tv,budget:{epochs,alpha,trainAlpha,validationLevel,pairLevel,looks,Kcap},warning:"E2.45: прямые наблюдаемые совместные законы для фиксированного семейства разбиений; все политики получают одинаковые физические наблюдения и случайные аудиты. Жёсткие FN/FP, риск, автоматизация, технический допуск; Парето среди подтверждённых кандидатов. Условные гарантии при независимости и однородности блоков, известном prior и внешней TV-границе между каждым блоком и будущим законом. При отсутствии допуска — эскалация. Фиксированный контроль описательный и не получает новой гарантии. Нестационарность проверяется только послерасчётным оракулом, не используется управляющим алгоритмом. Гарантия сквозной обработки оператором не заявляется. Экономическое сравнение с замороженной перекалиброванной старой структурой, а не с глобально оптимальной политикой."};
 }
