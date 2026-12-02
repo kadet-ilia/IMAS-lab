@@ -898,6 +898,15 @@ if(exactE2.tables.rows.length!==4||exactE2.records[0].coefficients.length!==20||
 await page.getByRole("heading",{name:"Точные области знака по доле пропусков",exact:true}).waitFor();
 extensionEvidence["Точное взаимодействие"]={policies:2,coefficients:20,exact:true};
 
+await page.getByRole("combobox",{name:"Вид анализа"}).selectOption("pairedInteraction");
+await page.getByRole("spinbutton",{name:"Глубина точной классификации"}).fill("1");
+await runE2();
+const pairedE2=await downloadE2();
+if(pairedE2.tables.rows.length!==20||pairedE2.records[0].results.map(v=>v.appliedModel.m).join(",")!=="500,2000,5000,20000,100000")throw Error("E2.43 paired calibration export missing");
+await page.getByRole("heading",{name:"Парная серия объёмов калибровки",exact:true}).waitFor();
+extensionEvidence["Парная калибровка"]={levels:5,policies:2,nested:true};
+
+
 
 
 

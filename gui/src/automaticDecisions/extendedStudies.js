@@ -1,3 +1,4 @@
+import {PAIRED_SIZES,pairedInteraction} from "./interactionPaired.js";
 import {EXACT_INTERACTION_DEFAULTS,validateExactInteraction,exactInteractionStudy} from "./interactionExact.js";
 import {EVENT_DEFAULTS,validateEvent,eventCertificateStudy} from "./eventCertificates.js";
 import {SOURCE_DEFAULTS,validateSources,robustSourceStudy} from "./robustSources.js";
@@ -49,7 +50,7 @@ export function validateStudy(mode,raw){
  if(mode==="mcExtended"&&c.mcVariant==="rare")return validateRare({...c,...base,stress:c.stress});
  if(mode==="mcExtended")return validateAdvancedMC({...c,stress:c.stress==="all"?"none":c.stress});
  if(mode==="sensitivity"){
-  if(!["grid","two","sobol","morris","families","scale","alternatives","interaction","interactionRegions","riskBounds","safeDecision","priorShift","hierarchy","mnarTransport","robustSources","eventCertificates","exactInteraction"].includes(c.experiment))fail();
+  if(!["grid","two","sobol","morris","families","scale","alternatives","interaction","interactionRegions","riskBounds","safeDecision","priorShift","hierarchy","mnarTransport","robustSources","eventCertificates","exactInteraction","pairedInteraction"].includes(c.experiment))fail();
   if(["grid","two"].includes(c.experiment)){range(c.from,c.to,c.levels,c.factor);if(c.experiment==="two"){if(c.factor===c.factor2)fail();range(c.from2,c.to2,c.levels2,c.factor2);if(c.levels*c.levels2*c.reps>450)throw Error("Не более 450 расчётов за серию");}}
   if(["sobol","morris"].includes(c.experiment)&&!integer(c.sobolN,4,64))fail();
   if(["alternatives","riskBounds"].includes(c.experiment))validateAlternatives(c);
@@ -59,7 +60,7 @@ export function validateStudy(mode,raw){
   if(c.experiment==="mnarTransport")validateMNAR(c);
   if(c.experiment==="robustSources")validateSources(c);
   if(c.experiment==="eventCertificates")validateEvent(c);
-  if(c.experiment==="exactInteraction")validateExactInteraction(c);
+  if(["exactInteraction","pairedInteraction"].includes(c.experiment))validateExactInteraction(c);
   if(c.experiment==="interaction")validateInteraction(c);
   if(c.experiment==="interactionRegions")validateRegions(c);
   if(c.experiment==="scale"&&(!integer(c.mcN,1000,50000)||!integer(c.groupsMax,1,20)||!integer(c.agentsMax,2,50)))fail();
@@ -88,6 +89,7 @@ export function studyPlan(mode,raw){
  else if(mode==="sensitivity"){
   if(c.experiment==="interactionRegions")units.push(...regionPlan(c));
   else if(c.experiment==="interaction")units.push(...interactionPlan(c));
+  else if(c.experiment==="pairedInteraction"){for(let rep=0;rep<c.reps;rep++)units.push({kind:"pairedInteraction",rep});}
   else if(c.experiment==="exactInteraction"){for(let rep=0;rep<c.reps;rep++)units.push({kind:"exactInteraction",rep});}
   else if(c.experiment==="eventCertificates"){for(let rep=0;rep<c.reps;rep++)units.push({kind:"eventCertificates",rep});}
   else if(c.experiment==="robustSources"){for(let rep=0;rep<c.reps;rep++)units.push({kind:"robustSources",rep});}
@@ -151,6 +153,7 @@ export function evaluateUnit(mode,raw,unit,total=1){
  if(unit.kind==="queue"){const r=queueStudy(c,unit.rep);return {unit,...r,ms:performance.now()-t0};}
  if(unit.kind==="interactionRegion")return {...(c.interactionRegionMode==="surface"?surfaceStudy(base,unit):regionPoint(base,unit)),ms:performance.now()-t0};
  if(unit.kind==="interaction")return {...interactionPoint(base,unit),ms:performance.now()-t0};
+ if(unit.kind==="pairedInteraction"){const results=pairedInteraction(base,PAIRED_SIZES,unit.rep);return {unit,results,summary:results.flatMap((r,i)=>r.summary.map(v=>({...v,m:PAIRED_SIZES[i]}))),trace:results.flatMap((r,i)=>r.trace.map(v=>({...v,m:PAIRED_SIZES[i]}))),warning:"Вложенные калибровочные выборки 500–100000; внутри повтора неизменные параметры и общий поток случайных чисел. M в общих настройках не влияет на размеры серии.",ms:performance.now()-t0};}
  if(unit.kind==="exactInteraction")return {unit,...exactInteractionStudy(base,unit.rep),ms:performance.now()-t0};
  if(unit.kind==="eventCertificates")return {unit,...eventCertificateStudy(base,unit.rep),ms:performance.now()-t0};
  if(unit.kind==="robustSources")return {unit,...robustSourceStudy(base,unit.rep),ms:performance.now()-t0};
@@ -185,6 +188,7 @@ export function summarizeStudy(mode,c,records){
  if(mode==="robustness"&&c.stress==="dependenceRobust")return {rows:records.flatMap(r=>r.summary),aux:records.map(r=>({...r.scope,x:r.unit.x,rep:r.unit.rep}))};
  if(mode==="sensitivity"&&c.experiment==="interactionRegions")return regionSummary(records);
  if(mode==="sensitivity"&&c.experiment==="interaction")return interactionSummary(records);
+ if(mode==="sensitivity"&&c.experiment==="pairedInteraction")return {rows:records.flatMap(r=>r.summary),aux:records.flatMap(r=>r.trace)};
  if(mode==="sensitivity"&&c.experiment==="exactInteraction")return {rows:records.flatMap(r=>r.summary),aux:records.flatMap(r=>r.trace)};
  if(mode==="sensitivity"&&c.experiment==="eventCertificates")return {rows:records.flatMap(r=>r.summary),aux:records.flatMap(r=>r.trace)};
  if(mode==="sensitivity"&&c.experiment==="robustSources")return {rows:records.flatMap(r=>r.summary),aux:records.flatMap(r=>r.trace)};

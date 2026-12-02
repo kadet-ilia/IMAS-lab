@@ -31,3 +31,5 @@ test("Nested calibration frequencies and sharper exact switch bounds",()=>{
  }
  assert.throws(()=>exactInteractionStudy(c,0,[]));
 });
+
+test("Paired dispatcher exports all five levels",()=>{const raw={...EXTRA_DEFAULTS,...c,experiment:"pairedInteraction"},p=studyPlan("sensitivity",raw);assert.equal(p.length,1);const r=evaluateUnit("sensitivity",raw,p[0],1),o=summarizeStudy("sensitivity",raw,[r]);assert.equal(o.rows.length,20);assert.equal(o.aux.length,160);assert.deepEqual(r.results.map(v=>v.appliedModel.m),[500,2000,5000,20000,100000]);});
