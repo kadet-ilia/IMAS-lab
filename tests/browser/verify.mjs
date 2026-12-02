@@ -1055,6 +1055,22 @@ if(monitorE2.records.length!==2||monitorE2.tables.rows.length!==8||monitorE2.rec
 await page.getByRole("heading",{name:"Сигналы контроля адекватности",exact:true}).waitFor();
 extensionEvidence["Контроль адекватности"]={runs:2,policies:4,requests:200};
 
+await page.getByRole("combobox",{name:"Вид динамического исследования"}).selectOption("admission");
+await page.getByRole("spinbutton",{name:"Количество запросов"}).fill("200");
+await page.getByRole("spinbutton",{name:"Обучение на каждый класс"}).fill("100");
+await page.getByRole("spinbutton",{name:"Проверка на каждый класс"}).fill("100");
+await page.getByRole("spinbutton",{name:"Максимум попыток допуска"}).fill("1");
+await page.getByRole("spinbutton",{name:"Повторов на режим"}).fill("1");
+await page.getByRole("combobox",{name:"Технический допуск a0"}).selectOption("false");
+await page.getByRole("combobox",{name:"Технический допуск a1"}).selectOption("false");
+await runE2();
+const admissionE2=await downloadE2();
+if(admissionE2.tables.rows.length<3||admissionE2.records.some(r=>r.attempts[0].selected!==null||r.events.some(v=>v.actions[2]!==2)))throw Error("E2.44 fail-closed regression");
+await page.getByRole("heading",{name:"Независимые проверки кандидатов",exact:true}).waitFor();
+extensionEvidence["Повторный допуск"]={policies:3,failClosed:true};
+await page.getByRole("combobox",{name:"Технический допуск a0"}).selectOption("true");
+await page.getByRole("combobox",{name:"Технический допуск a1"}).selectOption("true");
+
 await modesE2.getByRole("button",{name:"Чувствительность",exact:true}).click();
 await page.getByRole("combobox",{name:"Вид анализа"}).selectOption("riskBounds");
 await page.getByRole("textbox",{name:"Размеры групп (через запятую)"}).fill("2,2,2");

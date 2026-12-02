@@ -1,0 +1,37 @@
+name: E2.44 sequential admission and independent reference
+on:
+  push:
+    branches: [IMAS_Lab_test]
+    paths:
+      - 'gui/scripts/e2-admission-pilot.mjs'
+      - 'gui/src/automaticDecisions/sequentialAdmission.js'
+      - 'research/automatic-decisions/reference/sequential_admission_reference.py'
+      - '.github/workflows/e2-admission-pilot.yml'
+  workflow_dispatch:
+jobs:
+  pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -r research/automatic-decisions/reference/requirements.txt
+      - name: Run matched null and shift trajectories plus return control
+        working-directory: gui
+        run: node scripts/e2-admission-pilot.mjs admission-results
+      - name: Independent statistical reference and sequential replay
+        shell: bash
+        run: |
+          set -o pipefail
+          python research/automatic-decisions/reference/sequential_admission_reference.py gui/admission-results/primary.json | tee gui/admission-results/reference.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2-admission-evidence
+          path: gui/admission-results/
+          retention-days: 90
