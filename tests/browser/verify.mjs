@@ -879,6 +879,18 @@ if(sourceE2.tables.rows.length!==5||sourceE2.records[0].trace.length!==5||!sourc
 await page.getByRole("heading",{name:"Робастная калибровка по источникам",exact:true}).waitFor();
 extensionEvidence["Робастная калибровка"]={policies:5,sources:5,scope:true};
 
+await page.getByRole("combobox",{name:"Вид анализа"}).selectOption("eventCertificates");
+await page.getByRole("spinbutton",{name:"Валидация на каждый класс"}).fill("100");
+await page.getByRole("spinbutton",{name:"Уровней каждого порога"}).fill("3");
+await page.getByRole("combobox",{name:"Технический допуск a0"}).selectOption("false");
+await page.getByRole("combobox",{name:"Технический допуск a1"}).selectOption("false");
+await runE2();
+const eventE2=await downloadE2();
+if(eventE2.tables.rows.length!==4||eventE2.records[0].candidates.length!==10||eventE2.records[0].choices.some(v=>v!==null)||eventE2.records[0].feasibleCounts.some(v=>v!==0))throw Error("E2.42 event certificate fail-closed regression");
+await page.getByRole("heading",{name:"Событийные сертификаты безопасного допуска",exact:true}).waitFor();
+extensionEvidence["Событийные сертификаты"]={policies:4,candidates:10,failClosed:true};
+
+
 
 await modesE2.getByRole("button",{name:"Данные",exact:true}).click();
 await page.getByRole("combobox",{name:"Вид калибровочных наблюдений"}).selectOption("partial");
