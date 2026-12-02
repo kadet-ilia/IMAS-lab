@@ -22,7 +22,7 @@ const kernel = (function kernel(){
   if(c.mode==="custom"&&c.series==="validation"&&![2,3,4,5].includes(c.scenario))throw Error("Валидационная серия предусмотрена для S2–S5");
   if(c.d>=c.b)throw Error("Требуется b>d для двухпороговой модели");
   if(c.mode==="article"&&c.scenarioParameters!=null)throw Error("Параметры сценария статьи фиксированы");
-  if(c.mode==="custom"){c.scenarioParameters=resolveScenario(c,c.scenario);}
+  if(c.mode==="custom")resolveScenario(c,c.scenario);
   if(c.mode==="article")for(const k of ["groups","u","rho","prior","alpha","m","reps","seed","b","f","d","c","target"])if(JSON.stringify(c[k])!==JSON.stringify(DEFAULTS[k]))throw Error("Параметры статьи фиксированы: "+k);
   return c;
  }
