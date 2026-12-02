@@ -110,3 +110,6 @@ export function exactInteractionStudy(raw,rep=0,providedCounts=null){
  }
  return {summary,trace,exact,regions,coefficients,counts,seed,calibrationDesign:providedCounts?"provided_nested":"standard",actions:{oracle:A,m6:B},size:S,N,appliedModel:c,warning:"Точный рациональный знак для десятичных параметров, общий шок с неотрицательной ρ, независимые группы, MCAR. Политика M6 формируется Float64 и затем фиксируется как дискретный массив действий; точность знака относится к оценке этой политики, не к её калибровке. Симметричная декомпозиция усредняет два порядка замены. Точная классификация производной по δ для фиксированной пары ρ; нулевые и неразрешённые области сохраняются. Не является классификацией смешанной производной по всем ρ внутри прямоугольника."};
 }
+
+// Shared exact arithmetic for E2.43 tensor certificates.
+export const rationalOps={add,sub,mul,div,cmp,Z,O,sum,prod,seq,pow,comb,bin,split,restrict,report};
