@@ -20,7 +20,7 @@ test("Chronological staged recovery and hard expiry on the paired cross scenario
  assert.ok(r.partialGates.some(g=>g.feasible));
  assert.ok(r.partialEnds.some(g=>g.reason==="expiry"));
  for(const v of r.events){
-  if(v.partialActive){const g=r.partialGates.find(z=>z.epoch===v.epoch);assert.ok(g.feasible&&v.t>=g.at&&v.t<g.at+500);assert.equal(v.actions[2],g.actions[v.i]);assert.notEqual(v.actions[2],0);assert.equal(v.certificateStatus,"partial");}
+  if(v.partialActive){const g=r.partialGates.find(z=>z.epoch===v.epoch&&z.feasible);assert.ok(g.feasible&&v.t>=g.at&&v.t<g.at+500);assert.equal(v.actions[2],g.actions[v.i]);assert.notEqual(v.actions[2],0);assert.equal(v.certificateStatus,"partial");}
   else if(v.phase!=="active")assert.equal(v.actions[2],2);
  }
  for(const g of r.partialGates){assert.equal(g.alpha,r.epochAlpha/3);const t=g.trainTimes.flat();assert.ok(t.every(i=>r.events[i].audited&&r.events[i].reveal<=g.at));}

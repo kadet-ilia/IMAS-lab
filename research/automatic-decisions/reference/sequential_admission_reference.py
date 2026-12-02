@@ -44,16 +44,16 @@ def feature_matrix(c):
         F.append(values);keys=names
     return np.column_stack([np.asarray(F),np.eye(len(obs))]),keys+["cell"+str(i) for i in range(len(obs))],[sum(m for m,k in o) for o in obs]
 
-def replay_guard(c,a,events,alarm,features,keys,alpha):
+def replay_guard(c,a,events,alarm,features,keys,alpha,feature_alpha=None,stop=None,competing=None):
     # Reference feature bounds are fixed across policies. Replay starts only
     # after gate and uses audited labels in order of reveal.
-    N=c["admissionValidation"];H=c["steps"];F=2*len(keys);fa=alpha/2
+    N=c["admissionValidation"];H=c["steps"];F=2*len(keys);fa=alpha/2 if feature_alpha is None else feature_alpha
     means=np.asarray(a["validationHist"])@features/N
     rad=math.sqrt(math.log(4*F/fa)/(2*N));lo=np.maximum(0,means-rad);hi=np.minimum(1,means+rad)
     bets=np.repeat([.25,.5,1,2,4,8],2);threshold=math.log(2*F/fa)
     logs=np.full((2,len(keys),12),-np.inf);caps=np.full((2,6),-np.inf);count=[0,0]
     p0=[c["safeFP"],c["safeFN"]];alts=np.array([p+(1-p)*np.array([.02,.05,.1,.25,.5,.9]) for p in p0])
-    capthreshold=math.log(4/alpha);end=alarm["t"] if alarm else H-1
+    capthreshold=math.log(4/alpha);end=stop if stop is not None else alarm["t"] if alarm else H-1
     selected=a["validation"]["selected"]["actions"];logH=math.log(H)
     for v in events:
         if v["t"]<a["at"] or not v["audited"] or v["reveal"]>end:continue

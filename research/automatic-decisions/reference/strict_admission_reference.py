@@ -41,7 +41,7 @@ def verify(data):
             orders=[];sizes=[]
             for a in range(2):
                 wrong=1-a;cap=c["safeFN" if a==0 else "safeFP"]
-                order=sorted([i for i in range(S) if strict[i]==a],key=lambda i:((counts[wrong,i]+.5)/(weights@(counts[:,i]+.5)),i))
+                order=sorted([i for i in range(S) if strict[i]==a],key=lambda i:((counts[wrong,i]+.5)/((1-pi)*(counts[0,i]+.5)+pi*(counts[1,i]+.5)),i))
                 orders.append(order);k=0;total=0.
                 for i in order:
                     total+=counts[wrong,i]/N

@@ -9,8 +9,8 @@ from itertools import product
 import numpy as np
 from sequential_admission_reference import cp, feature_matrix, replay_guard
 
-def verify(folder):
-    checks=0;worst=0.;gates=0;successful=0;events_count=0;guards=0;matched={}
+def verify(folder,expected_trajectories=48,expected_events=1440000,replay_every=1,expected_runs=144):
+    checks=0;worst=0.;gates=0;successful=0;events_count=0;guards=0;matched={};runs=0
     def close(a,b,tol=5e-8):
         nonlocal checks,worst
         a=np.asarray(a,dtype=float);b=np.asarray(b,dtype=float)
@@ -19,7 +19,7 @@ def verify(folder):
         e=float(np.max(np.abs(a-b)));checks+=a.size;worst=max(worst,e)
         assert math.isfinite(e) and e<=tol,(e,a,b)
     for file in sorted(Path(folder).glob("run-*.json")):
-        r=json.loads(file.read_text(encoding="utf-8"));c=r["appliedModel"];H=c["steps"]
+        r=json.loads(file.read_text(encoding="utf-8"));c=r["appliedModel"];H=c["steps"];runs+=1
         S=math.prod((n+1)*(n+2)//2 for n in c["groups"]);pi=c["prior"];N=c["admissionPartialN"]
         mode=c["admissionResponse"];method=c["admissionPartialMethod"]
         ea=c["alpha"]/c["admissionAttempts"];ga=c["alarmAlpha"]/c["admissionAttempts"]
@@ -132,7 +132,7 @@ def verify(folder):
             if good:
                 passed.add(epoch);successful+=1;z=ends[epoch];assert z["from"]==g["at"] and g["at"]<=z["t"]<=g["at"]+ttl
                 if z["reason"]=="expiry":assert z["t"]==g["at"]+ttl
-                close(z["guard"]["featureAlpha"],ga/4);close(z["guard"]["capAlpha"],ga/8)
+                close(z["guard"]["featureAlpha"],ga/(4*len(sizes)));close(z["guard"]["capAlpha"],ga/(8*len(sizes)))
                 assert z["guard"]["paired"] is None and z["guard"]["swap"] is None
                 # Check the independent sequential guard on its precise active interval.
                 f,keys,_=feature_matrix(c);alarm=None
@@ -141,8 +141,9 @@ def verify(folder):
                     alarm["feature"]=alarm["feature"].removeprefix("partial:")
                 limit=z["t"] if z["reason"]=="full_gate" or alarm else z["t"]-1
                 ev=[v for v in events if v["audited"] and v["reveal"]<=limit]
-                replay_guard({**c,"admissionValidation":N},{"epoch":epoch,"at":g["at"],"validationHist":g["counts"],"validation":{"selected":{"actions":g["actions"]}}},ev,alarm,f,keys,ga/2)
-                guards+=1
+                if (runs-1)%replay_every==0:
+                    replay_guard({**c,"admissionValidation":N},{"epoch":epoch,"at":g["at"],"validationHist":g["counts"],"validation":{"selected":{"actions":g["actions"]}}},ev,alarm,f,keys,ga/(2*len(sizes)))
+                    guards+=1
             else:assert not (epoch in ends and ends[epoch]["from"]==g["at"])
         for epoch,a in attempts.items():
             budget=ea/(3 if mode=="staged" and epoch>1 else 2)
@@ -169,7 +170,10 @@ def verify(folder):
         close([1-A[:,2].sum()/H,(A*cost).sum()/H,partial/H,revoked/H],[z["coverage"],z["loss"],z["partialCertified"],z["revoked"]])
         if A[1].sum():close(A[1,0]/A[1].sum(),z["fn"])
         if A[0].sum():close(A[0,1]/A[0].sum(),z["fp"])
-    assert len(matched)==48 and events_count==1440000
-    return {"runs":144,"input_trajectories":len(matched),"events":events_count,"partial_gates":gates,"successful_gates":successful,"guard_replays":guards,"numeric_checks":checks,"max_absolute_error":worst,"scope":"Independent CP, simultaneous cell/event bounds, fixed candidate family, audit chronology, partial guard and action/metric reconstruction. Not a field safety guarantee."}
+    if expected_trajectories is not None:assert len(matched)==expected_trajectories
+    if expected_events is not None:assert events_count==expected_events
+    if expected_runs is not None:assert runs==expected_runs
+    assert runs>0
+    return {"runs":runs,"input_trajectories":len(matched),"events":events_count,"partial_gates":gates,"successful_gates":successful,"guard_replays":guards,"numeric_checks":checks,"max_absolute_error":worst,"scope":"Independent CP, simultaneous cell/event bounds, fixed candidate family, audit chronology, partial guard and action/metric reconstruction. Not a field safety guarantee."}
 if __name__=="__main__":
     print(json.dumps(verify(sys.argv[1]),indent=2))

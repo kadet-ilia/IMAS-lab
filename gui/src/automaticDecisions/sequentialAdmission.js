@@ -222,7 +222,7 @@ export function sequentialAdmissionStudy(raw,unit){
  function closePartial(t,reason){if(partial){partialEnds.push({epoch,t,reason,from:partialStart,guard:partialMonitor.evidence()});partial=null;partialMonitor=null;partialStart=null;}}
  function startAttempt(t,reason,previous=null){
   closePartial(t,reason);partialCandidate=previous;partialLook=0;
-  if(monitor)guardEvidence.push({epoch,...monitor.evidence()});active=null;monitor=null;warningActive=false;score=0;fit=null;train=[[],[]];validation=[[],[]];trainTimes=[[],[]];valTimes=[[],[]];
+  if(monitor)guardEvidence.push({epoch,end:t,reason,...monitor.evidence()});active=null;monitor=null;warningActive=false;score=0;fit=null;train=[[],[]];validation=[[],[]];trainTimes=[[],[]];valTimes=[[],[]];
   if(epoch>=c.admissionAttempts){setPhase("exhausted",t,reason);return;}
   epoch++;setPhase("train",t,reason);
  }
@@ -258,8 +258,8 @@ export function sequentialAdmissionStudy(raw,unit){
     if(staged&&partialCandidate&&partialLook<lookSizes.length&&train.every(a=>a.length>=lookSizes[partialLook])){
      const N=lookSizes[partialLook],look=++partialLook,block=train.map(a=>a.slice(0,N));
      const g=fitPartialAdmission({...c,admissionPartialN:N},partialCandidate,block,blockAlpha()/lookSizes.length);
-     partialGates.push({epoch,at:t,look,maxLooks:lookSizes.length,trainTimes:trainTimes.map(a=>a.slice(0,N)),...g});
-     if(g.feasible){partialLook=lookSizes.length;partial=g;partialStart=t;partialAdmissions++;partialMonitor=guard(c,block,g.actions,guardAlpha/2,G,shape,false);}
+     partialGates.push({epoch,at:t,look,maxLooks:lookSizes.length,guardBudget:guardAlpha/(2*lookSizes.length),trainTimes:trainTimes.map(a=>a.slice(0,N)),...g});
+     if(g.feasible){partialLook=lookSizes.length;partial=g;partialStart=t;partialAdmissions++;partialMonitor=guard(c,block,g.actions,guardAlpha/(2*lookSizes.length),G,shape,false);}
     }
     if(train.every(a=>a.length===c.admissionTrain)){fit=fitAdmission(c,train,blockAlpha());setPhase("validate",t,"training_complete");}
    }else{
@@ -278,7 +278,7 @@ export function sequentialAdmissionStudy(raw,unit){
   if((t+1)%c.updateEvery===0||t===c.steps-1)trace.push({t:t+1,phase,epoch,partialActive,score,threshold:1,train0:train[0].length,train1:train[1].length,val0:validation[0].length,val1:validation[1].length,fixedLoss:a[0].loss/(t+1),permanentLoss:a[1].loss/(t+1),recoveryLoss:a[2].loss/(t+1),audits:requested});
  }
  closePartial(c.steps,"horizon");
- if(monitor)guardEvidence.push({epoch,...monitor.evidence()});
+ if(monitor)guardEvidence.push({epoch,end:c.steps,reason:"horizon",...monitor.evidence()});
  const diagnosticAt=firstDiagnostic===null?firstRisk:firstRisk===null?firstDiagnostic:Math.min(firstDiagnostic,firstRisk);
  const names=["Фиксированный допуск","Однократный отзыв","Повторный допуск"],preAlarm=firstAlarm!==null&&(shift===0||firstAlarm<switchAt),detected=shift>0&&firstAlarm!==null&&firstAlarm>=switchAt&&firstAlarm<secondAt;
  return {unit,summary:names.map((policy,i)=>({policy,rep:unit.rep,shift,...finish(a[i],c),initialAccepted:!!fixed,firstAlarm:i?firstAlarm:null,falseAlarm:i?+preAlarm:0,detected:i?+detected:0,alarmDelay:i&&detected?firstAlarm-switchAt:null,admissions:i===2?admissions:+!!fixed,alarms:i===2?alarms.length:i===1?+(firstAlarm!==null):0,auditRate:requested/c.steps,finalPhase:i===2?phase:null,diagnosticAt:i===2?diagnosticAt:null,diagnosticDetected:i===2?+(shift>0&&diagnosticAt!==null&&diagnosticAt>=switchAt&&diagnosticAt<secondAt):0,diagnosticFalseAlarm:i===2?+(diagnosticAt!==null&&(shift===0||diagnosticAt<switchAt)):0,diagnosticDelay:i===2&&shift>0&&diagnosticAt!==null&&diagnosticAt>=switchAt&&diagnosticAt<secondAt?diagnosticAt-switchAt:null,limited:i===2?limitedN/c.steps:0,warningCount:i===2?warningCount:0,partialAdmissions:i===2?partialAdmissions:0,partialCertified:i===2?partialN/c.steps:0})),attempts,transitions,alarms,diagnostics,guardEvidence,partialGates,partialEnds,trace,events,seeds,switchAt,secondAt,epochAlpha,guardAlpha,appliedModel:c,warning:"Повторный допуск по наблюдаемому совместному закону, известный prior, независимые случайные аудиты и задержанные метки. Бюджет alpha на все попытки; alarmAlpha отдельно на все охранные процессы. Гарантии только при стационарности соответствующих блоков и будущего режима. Нет гарантии обнаружения каждого сдвига, отсутствия ошибок до сигнала или безопасного смешанного блока. Допуск проверяет условные автоматические FN/FP и автоматизацию, не исход эксперта. В strict_grid все кандидаты сохраняют строгое поточечное предпочтение; диагностика недостижимости ограничена построенным семейством и текущим объёмом данных. regret разрешает ограниченное отклонение от лучшего автоматического действия; исходная M6 сохранена. Дополнительные тесты независимости действуют только для первоначального независимого режима. Трёхуровневый режим: при структурном сигнале отзыв исходного сертификата, запрет a0, a1 остаётся экспериментальным без текущей гарантии; полный отзыв по сигналу превышения FN/FP теневой фиксированной политики. Режим staged: до свежего частичного гейта только эскалация; сохраняются лишь подтверждённые a1, действует конечный срок и отдельный контроль; полная перекалибровка продолжается. Срок частичного допуска ограничен внешней TV-областью относительно стационарного калибровочного закона; заданная граница дрейфа не выводится из наблюдений. Сертификат частичного допуска не подтверждает полный целевой уровень автоматизации. Нулевые тревоги при дрейфе не гарантируются."};
