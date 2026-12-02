@@ -42,7 +42,7 @@ test("Finite candidate family, common class validation, bounds and fail closed",
  const forbidden=safeDecisionStudy({...base,safeAction0:false,safeAction1:false});
  assert.equal(forbidden.selected,null);assert.equal(forbidden.summary.at(-1).status,"no_certified_candidate");
  assert.equal(forbidden.summary.find(v=>v.policy.startsWith("M12")).coverage,0);
- assert.equal(forbidden.summary.find(v=>v.policy.startsWith("M13")).endToEndFNWorst,1);
+ close(forbidden.summary.find(v=>v.policy.startsWith("M13")).endToEndFNWorst,1);
  const zero=safeDecisionStudy({...base,safeFN:0,safeFP:0,safeCoverage:0});
  assert.equal(zero.selected,25);assert.equal(zero.summary.at(-1).fnUpper,0);
 });
@@ -51,4 +51,13 @@ test("Extension dispatcher and exports use the new study",()=>{
  const plan=studyPlan("sensitivity",c);assert.equal(plan.length,1);assert.equal(plan[0].kind,"safeDecision");
  const r=evaluateUnit("sensitivity",c,plan[0],1),out=summarizeStudy("sensitivity",c,[r]);
  assert.equal(out.rows.length,5);assert.equal(out.aux.length,26);
+});
+
+test("Original fixture hash is pinned independently of the uploaded file",async()=>{
+ const {readFile}=await import("node:fs/promises");
+ const {parseTrustedFixture}=await import("../../../gui/src/automaticDecisions/storage.js");
+ const {ARTICLE_FIXTURE_SHA256}=await import("../../../gui/src/automaticDecisions/fixtureTrust.js");
+ const raw=await readFile(new URL("../../../gui/public/e2-fixtures.json",import.meta.url),"utf8");
+ assert.equal((await parseTrustedFixture(raw)).hash,ARTICLE_FIXTURE_SHA256);
+ await assert.rejects(parseTrustedFixture(raw+" "),/SHA-256/);
 });

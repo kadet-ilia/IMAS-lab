@@ -829,6 +829,20 @@ await runE2();
 const alternativeE2=await downloadE2();
 if(alternativeE2.tables.rows.length!==5||alternativeE2.records[0].riskRows.length!==100||new Set(alternativeE2.tables.rows.map(r=>r.guarantee)).size!==5)throw Error("E2.17 alternatives missing");
 extensionEvidence["Байес и конформный риск"]={policies:5,calibration:100,test:1000};
+
+// E2.37: the actual UI must not convert infeasibility to permission.
+await page.getByRole("combobox",{name:"Вид анализа"}).selectOption("safeDecision");
+await page.getByRole("spinbutton",{name:"Валидация на каждый класс"}).fill("100");
+await page.getByRole("spinbutton",{name:"Уровней каждого порога"}).fill("3");
+await page.getByRole("spinbutton",{name:"Минимум гарантируемой автоматизации"}).fill("0.85");
+await page.getByRole("combobox",{name:"Технический допуск a0"}).selectOption("false");
+await page.getByRole("combobox",{name:"Технический допуск a1"}).selectOption("false");
+await runE2();
+const safeE2=await downloadE2();
+if(safeE2.tables.rows.length!==5||safeE2.records[0].candidates.length!==10||safeE2.records[0].selected!==null||safeE2.tables.rows.at(-1).status!=="no_certified_candidate")throw Error("E2.37 unsafe feasibility result");
+await page.getByRole("heading",{name:"Совместные ограничения безопасного допуска",exact:true}).waitFor();
+extensionEvidence["Многокритериальный безопасный допуск"]={policies:5,candidates:10,failClosed:true};
+
 await modesE2.getByRole("button",{name:"Данные",exact:true}).click();
 await page.getByRole("combobox",{name:"Вид калибровочных наблюдений"}).selectOption("partial");
 await page.getByRole("button",{name:"Загрузить синтетический пример",exact:true}).click();
