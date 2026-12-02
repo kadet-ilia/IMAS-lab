@@ -1,0 +1,35 @@
+name: E2.43 exact rational interaction
+on:
+  push:
+    branches: [IMAS_Lab_test]
+    paths:
+      - 'gui/scripts/e2-exact-interaction-pilot.mjs'
+      - 'gui/src/automaticDecisions/interactionExact.js'
+      - 'research/automatic-decisions/reference/exact_interaction_reference.py'
+      - '.github/workflows/e2-exact-interaction.yml'
+  workflow_dispatch:
+jobs:
+  pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Run 128 configurations
+        working-directory: gui
+        run: node scripts/e2-exact-interaction-pilot.mjs exact-interaction-results
+      - name: Independent rational reference
+        run: |
+          set -o pipefail
+          python research/automatic-decisions/reference/exact_interaction_reference.py gui/exact-interaction-results/primary.json | tee gui/exact-interaction-results/reference.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2-exact-interaction-evidence
+          path: gui/exact-interaction-results/
+          retention-days: 90

@@ -890,6 +890,15 @@ if(eventE2.tables.rows.length!==4||eventE2.records[0].candidates.length!==10||ev
 await page.getByRole("heading",{name:"Событийные сертификаты безопасного допуска",exact:true}).waitFor();
 extensionEvidence["Событийные сертификаты"]={policies:4,candidates:10,failClosed:true};
 
+await page.getByRole("combobox",{name:"Вид анализа"}).selectOption("exactInteraction");
+await page.getByRole("spinbutton",{name:"M — объём калибровки на закон"}).fill("500");
+await runE2();
+const exactE2=await downloadE2();
+if(exactE2.tables.rows.length!==4||exactE2.records[0].coefficients.length!==20||!exactE2.records[0].regions.length)throw Error("E2.43 exact interaction export missing");
+await page.getByRole("heading",{name:"Точные области знака по доле пропусков",exact:true}).waitFor();
+extensionEvidence["Точное взаимодействие"]={policies:2,coefficients:20,exact:true};
+
+
 
 
 await modesE2.getByRole("button",{name:"Данные",exact:true}).click();
