@@ -5,12 +5,14 @@ import {groupGeometry,spaceSize,point,select,loss,sampler,lawsExt,mixLaw,seedFor
 import {random} from "./kernel.js";
 import {jointState} from "./jointCalibration.js";
 import {featureMonitor} from "./adequacyMonitor.js";
-export const ADMISSION_DEFAULTS={admissionTrain:1000,admissionValidation:1200,admissionAttempts:3,admissionAudit:1,admissionRegret:.05,admissionSecond:true,admissionStress:"driftAll"};
+import {pairedDependenceMonitor} from "./dependenceMonitor.js";
+import {jointSwapMonitor} from "./jointSwapMonitor.js";
+export const ADMISSION_DEFAULTS={admissionTrain:1000,admissionValidation:1200,admissionAttempts:3,admissionAudit:1,admissionRegret:.05,admissionSecond:true,admissionStress:"driftAll",admissionResponse:"legacy",admissionDependence:"full"};
 const sum=a=>a.reduce((s,v)=>s+v,0),seq=n=>Array.from({length:n},(_,i)=>i),clip=v=>Math.max(0,Math.min(1,v));
 const int=(v,l,h)=>Number.isInteger(v)&&v>=l&&v<=h,real=(v,l,h)=>Number.isFinite(v)&&v>=l&&v<=h;
 export function validateAdmission(raw){
  const c=validateSafe({...SAFE_DEFAULTS,...ADMISSION_DEFAULTS,adaptiveReps:1,updateEvery:100,...raw});
- if(spaceSize(c)>216||!int(c.steps,100,20000)||!int(c.updateEvery,1,1000)||!int(c.adaptiveReps,1,30)||!int(c.delay,0,2000)||!int(c.admissionTrain,100,20000)||!int(c.admissionValidation,100,20000)||!int(c.admissionAttempts,1,6)||!real(c.admissionAudit,.05,1)||!real(c.admissionRegret,0,1000)||!real(c.alarmAlpha,1e-6,.5)||!real(c.alpha,1e-6,.5)||!real(c.changeAt,.1,.9)||typeof c.admissionSecond!=="boolean"||!["driftAll","cross","mnar"].includes(c.admissionStress))throw Error("Повторный допуск: до 216 состояний; 1–6 попыток; корректные объёмы и бюджеты");
+ if(!["legacy","enhanced","tiered"].includes(c.admissionResponse)||!["full","observed"].includes(c.admissionDependence)||spaceSize(c)>216||!int(c.steps,100,20000)||!int(c.updateEvery,1,1000)||!int(c.adaptiveReps,1,30)||!int(c.delay,0,2000)||!int(c.admissionTrain,100,20000)||!int(c.admissionValidation,100,20000)||!int(c.admissionAttempts,1,6)||!real(c.admissionAudit,.05,1)||!real(c.admissionRegret,0,1000)||!real(c.alarmAlpha,1e-6,.5)||!real(c.alpha,1e-6,.5)||!real(c.changeAt,.1,.9)||typeof c.admissionSecond!=="boolean"||!["driftAll","cross","mnar"].includes(c.admissionStress))throw Error("Повторный допуск: до 216 состояний; 1–6 попыток; корректные объёмы и бюджеты");
  return c;
 }
 export function boundedRegretAction(c,lo,hi,tol=0){
@@ -74,23 +76,27 @@ function features(c,G,ix){
  for(let g=0;g<k.length;g++)for(let j=g+1;j<k.length;j++)v.push(["pair"+g+"_"+j,k[g]*k[j]]);
  return v;
 }
-function guard(c,validation,actions,alpha,G,shape){
+function guard(c,validation,actions,alpha,G,shape,initial){
+ const extra=c.admissionResponse!=="legacy"&&initial&&shape.length>1,featureAlpha=extra?alpha/4:alpha/2;
+ const depShape=c.admissionDependence==="full"?c.groups.map(n=>n+1):shape;
+ const paired=extra?pairedDependenceMonitor(depShape.map(n=>n-1),c.steps,alpha/8):null,swap=extra?jointSwapMonitor(depShape,c.steps,alpha/8):null;
  const S=spaceSize(c),keys=features(c,G,shape.map(()=>0)).map(v=>v[0]),F=2*(keys.length+S);
  const refs=validation.map(rows=>{const a=Object.fromEntries(keys.map(k=>[k,[]]));for(const i of rows)for(const [k,v] of features(c,G,jointState(shape,i)))a[k].push(v);return a;});
  const cell=validation.map(rows=>hist(rows,S));
  // Each reference feature is fixed before data. Reuse validation for reference,
  // not for a conditional-on-admission probability statement.
- const mon=refs.map((a,x)=>Object.fromEntries([...keys.map(k=>[k,featureMonitor(a[k],F,c.steps,[10],alpha/2)]),...seq(S).map(i=>["cell"+i,featureMonitor(seq(validation[x].length).map(k=>+(k<cell[x][i])),F,c.steps,[10],alpha/2)])]));
+ const mon=refs.map((a,x)=>Object.fromEntries([...keys.map(k=>[k,featureMonitor(a[k],F,c.steps,[10],featureAlpha)]),...seq(S).map(i=>["cell"+i,featureMonitor(seq(validation[x].length).map(k=>+(k<cell[x][i])),F,c.steps,[10],featureAlpha)])]));
  const caps=[capMonitor(c.safeFP,c.steps,alpha/4),capMonitor(c.safeFN,c.steps,alpha/4)];
- let score=0,signal=null;
- return {push(x,ix,i){
-  const v=caps[x].push(+(actions[i]===(x?0:1)));score=Math.max(score,v.score);if(v.hit&&!signal)signal="x"+x+":absolute_error_cap";
+ let score=0,signal=null,diagnostic=null,riskSignal=null;
+ return {push(x,ix,i,full,t){
+  const v=caps[x].push(+(actions[i]===(x?0:1)));score=Math.max(score,v.score);if(v.hit&&!riskSignal)riskSignal="x"+x+":absolute_error_cap";if(riskSignal&&!signal)signal=riskSignal;
   for(const [k,z] of [...features(c,G,ix),...seq(S).map(j=>["cell"+j,+(j===i)])]){
-   const w=mon[x][k].push(z);score=Math.max(score,w.logE/Math.log(2*F/(alpha/2)));
-   if(w.eHit&&!signal)signal="x"+x+":"+k;
+   const w=mon[x][k].push(z);score=Math.max(score,w.logE/Math.log(2*F/featureAlpha));
+   if(w.eHit&&!diagnostic)diagnostic="x"+x+":"+k;if(diagnostic&&!signal)signal=diagnostic;
   }
-  return {signal,score};
- }};
+  if(extra){const z=c.admissionDependence==="full"?full:ix;for(const m of [paired,swap]){const r=m.push(x,z,t);score=Math.max(score,r.score);if(r.alarm!==null&&!diagnostic)diagnostic=r.feature;if(diagnostic&&!signal)signal=diagnostic;}}
+  return {signal,diagnostic,riskSignal,score};
+ },evidence(){return {featureAlpha,capAlpha:alpha/4,paired:paired?.summary()??null,swap:swap?.summary()??null};}};
 }
 function acc(){return {N:[0,0],H:[[0,0,0],[0,0,0]],loss:0,revoked:0,postLoss:0,postN:0};}
 function update(a,c,x,d,revoked,post){a.N[x]++;a.H[x][d]++;const l=loss(c,d,x);a.loss+=l;a.revoked+=+revoked;if(post){a.postN++;a.postLoss+=l;}}
@@ -106,10 +112,10 @@ export function sequentialAdmissionStudy(raw,unit){
  const initialTrain=initialBlock(c.admissionTrain,seeds[0]),initialValidation=initialBlock(c.admissionValidation,seeds[1]);
  const attempts=[],transitions=[],events=[],trace=[],pending=[],a=[acc(),acc(),acc()];
  const rng=random(seeds[2]),audit=random(seeds[3]),before=sampler(c,q,rng),after=sampler(post,afterQ,rng),switchAt=Math.floor(c.steps*c.changeAt),secondAt=c.admissionSecond?Math.floor((switchAt+c.steps)/2):c.steps;
- let phase="train",start=0,epoch=0,active=null,fixed=null,monitor=null,fit=null,train=[[],[]],validation=[[],[]],trainTimes=[[],[]],valTimes=[[],[]],released=0,firstAlarm=null,alarms=[],admissions=0,score=0,requested=0;
+ let phase="train",start=0,epoch=0,active=null,fixed=null,monitor=null,fit=null,warningActive=false,warningCount=0,firstDiagnostic=null,firstRisk=null,diagnostics=[],guardEvidence=[],limitedN=0,train=[[],[]],validation=[[],[]],trainTimes=[[],[]],valTimes=[[],[]],released=0,firstAlarm=null,alarms=[],admissions=0,score=0,requested=0;
  function setPhase(p,t,reason){phase=p;start=t;transitions.push({t,epoch,phase,reason});}
  function startAttempt(t,reason){
-  active=null;monitor=null;score=0;fit=null;train=[[],[]];validation=[[],[]];trainTimes=[[],[]];valTimes=[[],[]];
+  if(monitor)guardEvidence.push({epoch,...monitor.evidence()});active=null;monitor=null;warningActive=false;score=0;fit=null;train=[[],[]];validation=[[],[]];trainTimes=[[],[]];valTimes=[[],[]];
   if(epoch>=c.admissionAttempts){setPhase("exhausted",t,reason);return;}
   epoch++;setPhase("train",t,reason);
  }
@@ -118,7 +124,7 @@ export function sequentialAdmissionStudy(raw,unit){
   attempts.push({epoch,at:t,initial,fit,validationHist:validation.map(r=>hist(r,S)),trainTimes,valTimes,validation:v,selected:v.selected?.name??null,alpha:epochAlpha});
   if(initial)fixed=v.selected;
   if(v.selected){
-   active=v.selected;monitor=guard(c,validation,active.actions,guardAlpha,G,shape);admissions++;score=0;setPhase("active",t,"validation_passed");
+   active=v.selected;monitor=guard(c,validation,active.actions,guardAlpha,G,shape,initial);admissions++;score=0;setPhase("active",t,"validation_passed");
   }else startAttempt(t,"validation_rejected");
  }
  startAttempt(0,"initial");train=initialTrain;fit=fitAdmission(c,train,epochAlpha/2);validation=initialValidation;gate(0,true);
@@ -127,8 +133,11 @@ export function sequentialAdmissionStudy(raw,unit){
    const v=pending[released++];
    if(v.time<start)continue; // exclude pending labels from previous phases/epochs
    if(phase==="active"){
-    const z=monitor.push(v.x,v.ix,v.i);score=Math.max(score,z.score);
-    if(z.signal){alarms.push({t,epoch,feature:z.signal,generated:v.time});firstAlarm??=t;startAttempt(t,"alarm:"+z.signal);}
+    const z=monitor.push(v.x,v.ix,v.i,v.full,t);score=Math.max(score,z.score);
+    if(z.diagnostic&&!warningActive){warningActive=true;warningCount++;firstDiagnostic??=t;diagnostics.push({t,epoch,feature:z.diagnostic,generated:v.time,type:"model_change"});}
+    if(z.riskSignal&&firstRisk===null)firstRisk=t;
+    const signal=c.admissionResponse==="tiered"?z.riskSignal:z.signal;
+    if(signal){alarms.push({t,epoch,feature:signal,generated:v.time});firstAlarm??=t;startAttempt(t,"alarm:"+signal);}
    }else if(phase==="train"){
     if(train[v.x].length<c.admissionTrain){train[v.x].push(v.i);trainTimes[v.x].push(v.time);}
     if(train.every(a=>a.length===c.admissionTrain)){fit=fitAdmission(c,train,epochAlpha/2);setPhase("validate",t,"training_complete");}
@@ -137,13 +146,16 @@ export function sequentialAdmissionStudy(raw,unit){
     if(validation.every(a=>a.length===c.admissionValidation))gate(t);
    }
   }
-  const changed=shift>0&&t>=switchAt&&t<secondAt,row=changed?after():before(),i=index(row.ix,shape),d0=fixed?.actions[i]??2,d1=firstAlarm===null?d0:2,d2=phase==="active"?active.actions[i]:2;
+  const changed=shift>0&&t>=switchAt&&t<secondAt,row=changed?after():before(),i=index(row.ix,shape),d0=fixed?.actions[i]??2,d1=firstAlarm===null?d0:2,d2=phase==="active"?c.admissionResponse==="tiered"&&warningActive&&active.actions[i]===0?2:active.actions[i]:2;
+  const limited=phase==="active"&&warningActive&&c.admissionResponse==="tiered";if(limited)limitedN++;
   const audited=audit()<c.admissionAudit;if(audited){pending.push({...row,i,time:t,reveal:t+Math.max(1,c.delay)});requested++;}
   const postChange=shift>0&&t>=switchAt;
   [d0,d1,d2].forEach((d,j)=>update(a[j],c,row.x,d,j===1?firstAlarm!==null:j===2?phase!=="active":false,postChange));
-  events.push({t,x:row.x,i,actions:[d0,d1,d2],phase,epoch,audited,reveal:audited?t+Math.max(1,c.delay):null,score});
+  events.push({t,x:row.x,i,actions:[d0,d1,d2],phase,epoch,limited,certificateStatus:phase==="active"&&!limited?"nominal":"withdrawn",audited,reveal:audited?t+Math.max(1,c.delay):null,score});
   if((t+1)%c.updateEvery===0||t===c.steps-1)trace.push({t:t+1,phase,epoch,score,threshold:1,train0:train[0].length,train1:train[1].length,val0:validation[0].length,val1:validation[1].length,fixedLoss:a[0].loss/(t+1),permanentLoss:a[1].loss/(t+1),recoveryLoss:a[2].loss/(t+1),audits:requested});
  }
+ if(monitor)guardEvidence.push({epoch,...monitor.evidence()});
+ const diagnosticAt=firstDiagnostic===null?firstRisk:firstRisk===null?firstDiagnostic:Math.min(firstDiagnostic,firstRisk);
  const names=["Фиксированный допуск","Однократный отзыв","Повторный допуск"],preAlarm=firstAlarm!==null&&(shift===0||firstAlarm<switchAt),detected=shift>0&&firstAlarm!==null&&firstAlarm>=switchAt&&firstAlarm<secondAt;
- return {unit,summary:names.map((policy,i)=>({policy,rep:unit.rep,shift,...finish(a[i],c),initialAccepted:!!fixed,firstAlarm:i?firstAlarm:null,falseAlarm:i?+preAlarm:0,detected:i?+detected:0,alarmDelay:i&&detected?firstAlarm-switchAt:null,admissions:i===2?admissions:+!!fixed,alarms:i===2?alarms.length:i===1?+(firstAlarm!==null):0,auditRate:requested/c.steps,finalPhase:i===2?phase:null})),attempts,transitions,alarms,trace,events,seeds,switchAt,secondAt,epochAlpha,guardAlpha,appliedModel:c,warning:"Повторный допуск по наблюдаемому совместному закону, известный prior, независимые случайные аудиты и задержанные метки. Бюджет alpha на все попытки; alarmAlpha отдельно на все охранные процессы. Гарантии только при стационарности соответствующих блоков и будущего режима. Нет гарантии обнаружения каждого сдвига, отсутствия ошибок до сигнала или безопасного смешанного блока. Допуск проверяет условные автоматические FN/FP и автоматизацию, не исход эксперта. regret разрешает ограниченное отклонение от лучшего автоматического действия; исходная M6 сохранена."};
+ return {unit,summary:names.map((policy,i)=>({policy,rep:unit.rep,shift,...finish(a[i],c),initialAccepted:!!fixed,firstAlarm:i?firstAlarm:null,falseAlarm:i?+preAlarm:0,detected:i?+detected:0,alarmDelay:i&&detected?firstAlarm-switchAt:null,admissions:i===2?admissions:+!!fixed,alarms:i===2?alarms.length:i===1?+(firstAlarm!==null):0,auditRate:requested/c.steps,finalPhase:i===2?phase:null,diagnosticAt:i===2?diagnosticAt:null,diagnosticDetected:i===2?+(shift>0&&diagnosticAt!==null&&diagnosticAt>=switchAt&&diagnosticAt<secondAt):0,diagnosticFalseAlarm:i===2?+(diagnosticAt!==null&&(shift===0||diagnosticAt<switchAt)):0,diagnosticDelay:i===2&&shift>0&&diagnosticAt!==null&&diagnosticAt>=switchAt&&diagnosticAt<secondAt?diagnosticAt-switchAt:null,limited:i===2?limitedN/c.steps:0,warningCount:i===2?warningCount:0})),attempts,transitions,alarms,diagnostics,guardEvidence,trace,events,seeds,switchAt,secondAt,epochAlpha,guardAlpha,appliedModel:c,warning:"Повторный допуск по наблюдаемому совместному закону, известный prior, независимые случайные аудиты и задержанные метки. Бюджет alpha на все попытки; alarmAlpha отдельно на все охранные процессы. Гарантии только при стационарности соответствующих блоков и будущего режима. Нет гарантии обнаружения каждого сдвига, отсутствия ошибок до сигнала или безопасного смешанного блока. Допуск проверяет условные автоматические FN/FP и автоматизацию, не исход эксперта. regret разрешает ограниченное отклонение от лучшего автоматического действия; исходная M6 сохранена. Дополнительные тесты независимости действуют только для первоначального независимого режима. Трёхуровневый режим: при структурном сигнале отзыв исходного сертификата, запрет a0, a1 остаётся экспериментальным без текущей гарантии; полный отзыв по сигналу превышения FN/FP теневой фиксированной политики."};
 }
