@@ -23,7 +23,7 @@ export function nestedCalibration(raw,sizes=PAIRED_SIZES,rep=0){
  return out;
 }
 export function pairedInteraction(raw,sizes=PAIRED_SIZES,rep=0){
- const counts=nestedCalibration(raw,sizes,rep);
- const streamSeeds=pairedStreamSeeds(raw,rep);
- return sizes.map((m,i)=>({...exactInteractionStudy({...raw,m},rep,counts[i]),streamSeeds}));
+ const c=validateExactInteraction(raw),counts=nestedCalibration(c,sizes,rep);
+ const streamSeeds=pairedStreamSeeds(c,rep);
+ return sizes.map((m,i)=>({...exactInteractionStudy({...c,m},rep,counts[i]),streamSeeds}));
 }
