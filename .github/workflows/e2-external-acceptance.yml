@@ -1,0 +1,57 @@
+name: E2.34 final external validation acceptance
+on:
+  push:
+    branches: [IMAS_Lab_test]
+    paths: ['.github/workflows/e2-external-acceptance.yml']
+  workflow_dispatch:
+jobs:
+  software:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Final external validation acceptance
+        run: |
+          node --test tests/js/automaticDecisions/externalDiagnostics.test.mjs tests/js/automaticDecisions/externalValidation.test.mjs
+          python -m unittest -v tests.python.test_iot23_adapter tests.python.test_convert_external_csv
+      - name: Build and verify external diagnostics interface
+        working-directory: gui
+        run: |
+          npm ci
+          npm run build
+          npm run preview > /tmp/imas-e2-external.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173 >/dev/null && break || sleep 1; done
+          node ../tests/browser/externalDiagnostics.mjs
+  public-benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Freeze plan before downloading data
+        run: |
+          mkdir -p e2-external-results
+          node gui/scripts/e2-external.mjs freeze research/automatic-decisions/iot23_external_plan.json e2-external-results/protocol.json
+      - name: Obtain official IoT-23 text captures and transform
+        run: python research/automatic-decisions/reference/prepare_iot23.py raw-iot23 derived.jsonl e2-external-results/provenance.json --download
+      - name: Execute frozen 128-case benchmark
+        run: node gui/scripts/e2-external.mjs run e2-external-results/protocol.json derived.jsonl e2-external-results/report.json
+      - name: Independent primary model audit
+        run: python research/automatic-decisions/reference/audit_external_report.py derived.jsonl e2-external-results/report.json e2-external-results/provenance.json e2-external-results/summary.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2-34-external-validation
+          path: e2-external-results/
+          retention-days: 90
