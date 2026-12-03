@@ -115,6 +115,7 @@ export default function TrustAnalyticsPanel({data,start,end,tick,onStep,trustFie
  const errors=useMemo(()=>errorSeries(series),[series]);
  const phase=useMemo(()=>phaseMetrics(series,c.correctness_tolerance),[series,c.correctness_tolerance]);
  useEffect(()=>setPhasePage(0),[start,end,data]);
+ const checks=useMemo(()=>data.analytics?scientificChecks(data,criteria):[],[data,criteria]),ablation=useMemo(()=>data.scientific?.operator_ablation||(data.analytics?traceAblation(data):null),[data]);
  if(!a)return <Panel title="Аналитическая панель E1"><p>Архив не содержит промежуточной трассировки P1. Выполните новый прогон.</p></Panel>;
  const audit=data.isolation_audit,det=a.detection_timeline.find(s=>s.step===tick),detection=within(a.detection_timeline,start,end),agg=within(a.aggregation_series,start,end),snapshot=a.snapshots.find(s=>s.step===tick);
  const metrics=IDS.map(m=>traceMetric(series,m,c.correctness_tolerance)),m4=metrics.find(m=>m.method===M4),effect=pairedEffect(series,c.correctness_tolerance);
@@ -129,7 +130,7 @@ export default function TrustAnalyticsPanel({data,start,end,tick,onStep,trustFie
  const lines=IDS.map(m=>({key:m+(relative?"_relative":""),label:LABELS[m],color:COLORS[m]}));
  const snapshotOptions=a.snapshot_steps.filter(s=>s>=start&&s<=end);
  const nph=Math.max(1,Math.ceil(phase.length/20)),page=Math.min(phasePage,nph-1);
- const checks=scientificChecks(data,criteria),ablation=data.scientific?.operator_ablation||traceAblation(data);
+
  const cumulative= c.trust_model==="T2"?series.map(s=>{const r=(groups.get(s.step)||[]).filter(x=>x.active_before&&finite(x.cusum));const h=r.filter(x=>!x.byzantine),b=r.filter(x=>x.byzantine);return {step:s.step,h:h.length?Math.max(...h.map(x=>x.cusum)):null,b:b.length?Math.max(...b.map(x=>x.cusum)):null,excluded:s.admission_excluded};}):[];
  const exportCsv=(name,rows,cols)=>{const u=URL.createObjectURL(new Blob([csvTable(rows,cols)],{type:"text/csv;charset=utf-8"}));const el=document.createElement("a");el.href=u;el.download=name;el.click();setTimeout(()=>URL.revokeObjectURL(u),1000);};
  return <section aria-label="Аналитическая панель E1" data-analytics-start={start} data-analytics-end={end} data-analytics-tick={tick}>
