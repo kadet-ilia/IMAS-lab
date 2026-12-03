@@ -3,7 +3,7 @@
  * experiments. These definitions describe the implemented estimators, not
  * theoretical guarantees or empirically calibrated reliability.
  */
-export const METRIC_PASSPORT_VERSION="metric-passport-1.0";
+export const METRIC_PASSPORT_VERSION="metric-passport-1.1";
 const metric=(code,title,unit,formula,denominator,missing,source,scope="result")=>Object.freeze({
  code,title,unit,formula,denominator,missing,source,scope
 });
@@ -12,6 +12,9 @@ export const METRIC_PASSPORTS=Object.freeze({
   metric("probability_correct","Доля правильных автоматических решений","fraction","sum_t 1(решение принято и |x_t−x*|≤δ) / T","T — все шаги, включая отказы","0 при отсутствии правильных решений","rows","method/run"),
   metric("decision_coverage","Доля принятых решений","fraction","sum_t 1(x_t определено)/T","T — все шаги","0 при всех отказах","rows","method/run"),
   metric("accuracy_accepted","Условная точность при выдаче решения","fraction","sum_t 1(правильное решение)/N_accepted","N_accepted — число выданных решений","null, если N_accepted=0","rows","method/run"),
+  metric("probability_incorrect","Безусловная доля ошибочных оценок","fraction","(N_accepted−N_correct)/T","T — все шаги","0 при отсутствии ошибок","runs","method/run"),
+  metric("p95_abs_error","P95 абсолютной ошибки","native_action","Q_.95(|x_t−x*|)","принятые оценки одного прогона","null при отсутствии оценок","runs","method/run"),
+  metric("es95_abs_error","Среднее верхних 5% абсолютных ошибок","native_action","дробно-взвешенная верхняя 5%-я масса / (0.05 N_accepted)","принятые оценки одного прогона","null при отсутствии оценок; малый хвост ненадёжен","runs","method/run"),
   metric("rmse_to_truth","RMSE среди принятых решений","native_action","sqrt(sum_{accepted}(x_t−x*)²/N_accepted)","N_accepted","null при отсутствии решений","rows","method/run"),
   metric("detection_rate","Доля выявленных нарушителей","fraction","N_detected/N_eligible","Нарушители с хотя бы одним атакующим тактом после активации идентичности, независимо от управляющей изоляции","null при N_eligible=0; 0 при отсутствии выявлений в оцениваемой группе","rows;isolation_audit","run"),
    metric("mean_detection_delay_steps","Средняя задержка выявления","ticks","mean_{detected}(firstAttackIsolationAt−attack_opportunity_step)","только выявленные; начало отсчёта индивидуально для Sybil","null при отсутствии обнаруженных нарушителей","rows;isolation_audit","run"),

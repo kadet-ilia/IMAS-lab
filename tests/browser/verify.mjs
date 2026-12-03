@@ -1737,6 +1737,24 @@ if(t2Trace.configuration.trust_model!=="T2"||!t2Trace.experiment_passport.articl
  t2Trace.scientific.hypotheses.length!==9||!t2Trace.trace_integrity.valid||
  !t2Trace.reputation.some(r=>Number.isFinite(r.cusum)))throw Error("E1 P2: wrong T2 trace export");
 report.t2Trace={profile:t2Trace.configuration.trust_model,criteria:t2Trace.scientific.hypotheses.length,steps:t2Trace.series.length};
+// E1 MC P1: actual worker, shared range, statistics and primary export.
+await field("Число шагов (T)",20);
+await field("Время начала атаки (шаг)",5);
+await field("Число прогонов",3);
+await page.getByRole("group",{name:"Режим эксперимента"}).getByRole("button",{name:"Монте-Карло",exact:true}).click();
+await page.getByRole("button",{name:"Выполнить серию",exact:true}).click();
+await page.getByRole("heading",{name:"Паспорт экспериментального исследования E1",exact:true}).waitFor({timeout:60000});
+for(const label of ["Основной контраст RMSE M3−M4","RMSE на такте","Накопленные TPR и FPR","RMSE M3 против RMSE M4"])await page.getByRole("img",{name:label,exact:true}).waitFor();
+await page.getByRole("combobox",{name:"Статистическая область Монте-Карло"}).selectOption("mean_ci");
+await page.getByRole("spinbutton",{name:"Начальный такт Монте-Карло"}).fill("3");
+await page.getByRole("combobox",{name:"Индекс доверия E1"}).selectOption("isolation");
+await page.getByRole("img",{name:"Индекс управляющей изоляции",exact:true}).waitFor();
+const [e1MCFile]=await Promise.all([page.waitForEvent("download",{timeout:15000}),page.getByRole("button",{name:"Полный JSON E1",exact:true}).click()]);
+const e1MC=JSON.parse(fs.readFileSync(await e1MCFile.path(),"utf8"));
+if(e1MC.completed_runs!==3||e1MC.analytical_panel.primary_archive.runs.length!==3||e1MC.analytical_panel.ticks.length!==20)throw Error("E1 MC P1: incomplete primary data");
+const [e1MCcsv]=await Promise.all([page.waitForEvent("download",{timeout:15000}),page.getByRole("button",{name:"Траектория прогона CSV",exact:true}).click()]);
+if(fs.readFileSync(await e1MCcsv.path(),"utf8").trim().split(/\r?\n/).length!==21)throw Error("E1 MC P1: invalid per-run export");
+report.e1MCPanel={runs:e1MC.completed_runs,ticks:e1MC.analytical_panel.ticks.length,primaryArchive:true,sharedRange:true};
 report.unifiedFourMethods={oneRun:trustNames.length,stability:lyapunovVerification.methods,
  ablation:report.ablationRows,dataRegistry:true,monteCarloVerifiedByNodeTests:true};
 report.lyapunovStudy=lyapunovVerification;

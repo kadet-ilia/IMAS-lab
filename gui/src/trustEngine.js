@@ -1,5 +1,6 @@
 import {robustnessStep,isolationAudit,traceMetric,auditTrace} from "./trustTraceDiagnostics.js";
 import {monteCarloAudit,E1_SHARED_METRICS} from "./e1MonteCarlo.js";
+import {groupTelemetry,absoluteTail,buildE1Panel} from "./e1MonteCarloPanelData.js";
 import {T2_DEFAULTS,createT2,updateT2,t2Admission} from "./trustArticleModel.js";
 import {scientificChecks,traceAblation} from "./trustScientific.js";
 import {ANALYTICS_SCHEMA,snapshotSteps,aggregationTrace,phaseMetrics,detectionTimeline} from "./trustAnalytics.js";
@@ -70,7 +71,7 @@ export function exogenousEventRng(seed,run,stage,step,source=0,target=0){
  return createRng(seed,run,EXOGENOUS_STAGES[stage],step,source,target);
 }
 export const EXOGENOUS_EVENT_STAGES=Object.keys(EXOGENOUS_STAGES);
-export const TRUST_MODEL_VERSION="trust-js-2.17.1-e1-mc-p0";
+export const TRUST_MODEL_VERSION="trust-js-2.18.0-e1-mc-p1";
 const integerRanges={
  seed:[-2147483648,2147483647],n_agents:[3,160],n_byzantine:[0,159],n_sybil_agents:[0,160],
  sybil_activation_step:[1,MAX_STABILITY_STEPS],n_steps:[1,MAX_STABILITY_STEPS],n_runs:[1,10000],n_sensitivity_runs:[1,100],
@@ -391,7 +392,7 @@ function configDetail(c){return {...c,modelVersion:TRUST_MODEL_VERSION,
  topology_semantics:c.network_enabled&&c.n_sybil_agents>0&&c.network_topology!=="complete"?
   "base_"+c.network_topology+"+forced_sybil_clique_and_index_anchors":
   c.network_enabled?c.network_topology:"complete_without_transport_constraints"};}
-export function simulateRun(rawConfig={},scenario="collusion",runIndex=0,scenarioIndex=0,detail=false,onStep=null){
+export function simulateRun(rawConfig={},scenario="collusion",runIndex=0,scenarioIndex=0,detail=false,onStep=null,collectMc=false){
  const c=validateConfig(rawConfig),startWall=performance.now(),n=c.n_agents+c.n_sybil_agents,r=createRng(c.seed,scenarioIndex,runIndex);
  const sybil=all(n).map(i=>i>=c.n_agents),bad=sybil.slice(),badIds=r.choice(all(c.n_agents),c.n_byzantine);badIds.forEach(i=>bad[i]=true);
  const a=buildAdjacency(c,r,bad),groups=Array(n).fill(0);
@@ -487,6 +488,7 @@ export function simulateRun(rawConfig={},scenario="collusion",runIndex=0,scenari
   const row={step:t+1,truth:c.desired_action,delivered_available_agents:deliveredAvailable,admission_excluded:deliveredAvailable-tx.available.filter(Boolean).length,robustness:robustnessStep(tx.values,tx.available,bad,c.trim_each_side),honest_active_after_isolation:all(n).filter(i=>!bad[i]&&active[i]).length,proposal_delivery_count:tx.stats.delivered,evidence_attempted:evidence.stats.attempted,evidence_delivered:evidence.stats.delivered,active_agents:running.filter((x,i)=>x&&active[i]).length,available_agents:tx.available.filter(Boolean).length,isolated_agents:eligible.filter((x,i)=>x&&!active[i]).length,
     largest_component:tx.stats.component_size,messages_delivered:tx.stats.delivered+evidence.stats.delivered,messages_lost:tx.stats.lost+evidence.stats.lost,messages_bandwidth_dropped:tx.stats.bandwidth_dropped+evidence.stats.bandwidth_dropped,messages_expired:tx.stats.expired,messages_backlogged:tx.stats.backlogged,messages_queued:tx.stats.queued,
     partition_active:Number(partition),attack_active:Number(activeAttack(t,scenario,c)),attack_intensity:attackIntensity(t,scenario,c),...decisions};
+  if(collectMc)row.mc=groupTelemetry({rep,newScores,running,active,eligible,bad,isolatedAt,firstAttackIsolationAt,attackOpportunity,step:t+1,robustness:row.robustness});
   series.push(row);
   if(detail){
    network_series.push({...row,component_count:comps.length,proposal_attempted:tx.stats.attempted,proposal_queue:tx.stats.queued,mean_message_delay:tx.stats.delivered?tx.stats.mean_delay:null,delivery_ratio:attempted?delivered/attempted:null,message_balance:communicationState.total.balance,proposal_message_balance:communicationState.proposal.balance,evidence_message_balance:communicationState.evidence.balance});
@@ -511,7 +513,7 @@ export function simulateRun(rawConfig={},scenario="collusion",runIndex=0,scenari
       probability_incorrect:mean(availableDecision[method])-mean(correct[method]),
       accuracy_accepted:e.length?sum(correct[method])/e.length:null,
       mae_to_truth:e.length?mean(e):null,rmse_to_truth:e.length?Math.sqrt(mean(e.map(x=>x*x))):null,
-      bias:sgn.length?mean(sgn):null,nominal_band_rate:cover[method].length?mean(cover[method]):null,
+      bias:sgn.length?mean(sgn):null,...(collectMc?absoluteTail(e):{}),nominal_band_rate:cover[method].length?mean(cover[method]):null,
       consensus_error:consensus[method].length?mean(consensus[method]):null,
       isolation_enabled:c.isolation_enabled,first_attack_step:firstAttackStep,attack_eligible_count:detection.attack_eligible_count,detected_count:detection.detected_count,false_honest_count:detection.false_honest_count,false_honest_rate:detection.false_honest_rate,right_censored_count:detection.right_censored_count,detection_rate:detectionRate,mean_detection_time_steps:meanTime,mean_detection_delay_steps:meanTime,premature_byzantine_isolations:prematureBad,false_isolations:fp,preserved_functionality:preserved,
       communication_messages:delivered,communication_attempted:attempted,communication_lost:lost,communication_bandwidth_dropped:dropped,communication_expired:expired,communication_queued:queued,
@@ -537,7 +539,7 @@ export function simulateRun(rawConfig={},scenario="collusion",runIndex=0,scenari
  result.scientific={schemaVersion:1,operator_ablation:traceAblation(result),hypotheses:scientificChecks(result),criteria:{},scope:"single_trace_descriptive_only"};
  return {rows,trajectory:series,result};
 }
-const metrics=["probability_correct","probability_incorrect","decision_coverage","abstention_probability","accuracy_accepted","false_honest_rate","false_honest_count","attack_eligible_count","detected_count","right_censored_count","mae_to_truth","rmse_to_truth","bias","nominal_band_rate","consensus_error","detection_rate","mean_detection_time_steps","mean_detection_delay_steps","premature_byzantine_isolations","false_isolations","preserved_functionality","communication_messages","communication_attempted","communication_lost","communication_bandwidth_dropped","communication_expired","communication_queued","delivery_ratio","simulation_wall_ms","aggregation_bundle_wall_ms","trust_evidence_wall_ms","transport_wall_ms","completed_steps"];
+const metrics=["p95_abs_error","es95_abs_error","max_abs_error","tail_accepted_n","probability_correct","probability_incorrect","decision_coverage","abstention_probability","accuracy_accepted","false_honest_rate","false_honest_count","attack_eligible_count","detected_count","right_censored_count","mae_to_truth","rmse_to_truth","bias","nominal_band_rate","consensus_error","detection_rate","mean_detection_time_steps","mean_detection_delay_steps","premature_byzantine_isolations","false_isolations","preserved_functionality","communication_messages","communication_attempted","communication_lost","communication_bandwidth_dropped","communication_expired","communication_queued","delivery_ratio","simulation_wall_ms","aggregation_bundle_wall_ms","trust_evidence_wall_ms","transport_wall_ms","completed_steps"];
 export function summaryFromRuns(rows){
  const out=[];for(const method of METHODS){const group=rows.filter(x=>x.method===method);if(!group.length)continue;
  const row={scenario:group[0].scenario,method};for(const m of metrics){const v=valid(group.map(x=>x[m]));row[m+"_mean"]=v.length?mean(v):null;row[m+"_std"]=v.length>1?stdev(v):null;row[m+"_ci95"]=v.length>1?1.96*stdev(v)/Math.sqrt(v.length):null;row[m+"_n"]=v.length;}out.push(row);}
@@ -553,7 +555,7 @@ export function trajectoryStats(paths,c){
    const q=p=>a.length?quantile(a,p):null;
    const band=k=>a.length>1?[mu-k*sd,mu+k*sd]:null;
    Object.assign(row,{[method+"_mean"]:mu,[method+"_std"]:sd,[method+"_available_runs"]:a.length,
-     [method+"_band1"]:band(1),[method+"_band2"]:band(2),
+     [method+"_band1"]:band(1),[method+"_band2"]:band(2),[method+"_mean_ci95"]:a.length>1?[mu-1.959963984540054*sd/Math.sqrt(a.length),mu+1.959963984540054*sd/Math.sqrt(a.length)]:null,
      [method+"_q05"]:q(.05),[method+"_q25"]:q(.25),[method+"_median"]:q(.5),
      [method+"_q75"]:q(.75),[method+"_q95"]:q(.95),
      [method+"_band50"]:a.length?[q(.25),q(.75)]:null,
@@ -773,7 +775,7 @@ export function assembleResult(plan,completed){
   const mc=monteCarloAudit(rows,paths,c,partial,scenario);
   return withMetricPassport({summary:summaryFromRuns(rows),runs:rows,trajectory_statistics:trajectoryStats(paths,c),
   trajectory_statistics_definition:{center:"sample_mean_and_median",dispersion:"sample_standard_deviation",ddof:1,run_count:completed.length,requested_run_count:c.n_runs,bands:["mean ± 1s","mean ± 2s","P25–P75","P5–P95"],quantiles:[.05,.25,.5,.75,.95]},
-  bootstrap_comparisons:bootstrapComparisons(rows,c,partial),monte_carlo_audit:mc,distributions:distributionPayload(rows).filter(x=>!E1_SHARED_METRICS.includes(x.metric)&&x.metric!=="mean_detection_time_steps"),configuration:configDetail(c),scenario,partial,completed_runs:completed.length,requested_runs:c.n_runs,resumed_runs:0,parallel_workers_used:1});
+  bootstrap_comparisons:bootstrapComparisons(rows,c,partial),monte_carlo_audit:mc,analytical_panel:buildE1Panel(completed,rows,c),distributions:distributionPayload(rows).filter(x=>!E1_SHARED_METRICS.includes(x.metric)&&x.metric!=="mean_detection_time_steps"),configuration:configDetail(c),scenario,partial,completed_runs:completed.length,requested_runs:c.n_runs,resumed_runs:0,parallel_workers_used:1});
  }
  if(mode==="ablation")
   return withMetricPassport(summarizeAblation(plan,rows,partial,completed.length));
@@ -814,7 +816,7 @@ export function assembleResult(plan,completed){
 }
 export function runTask(plan,task){
  const scenarioIndex=plan.action==="sensitivity"&&plan.mode==="factorial"?task.index:0;
- const value=simulateRun(task.c,task.scenario||plan.scenario,task.run,scenarioIndex,plan.action==="trace");
+ const value=simulateRun(task.c,task.scenario||plan.scenario,task.run,scenarioIndex,plan.action==="trace",null,plan.action==="monte_carlo");
  if(plan.action==="trace")return{detail:value.result,rows:value.rows,trajectory:value.trajectory};
  const rows=value.rows.map(row=>{
   if(plan.action==="sensitivity"&&plan.mode==="ablation"){
