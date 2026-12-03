@@ -28,3 +28,9 @@ test("P1 grid retains P0 results, tornado has common baseline and five factors",
  const raw=q.map(u=>({unit:u,comparison:[{method:6,loss:2+(u.axis==="c"?u.x:0)}],modelConfig:t}));
  const z=summarizeStudy("sensitivity",t,raw);assert.equal(tornadoRows(z.analytics.effects,6,"loss").length,5);
 });
+
+test("P1 switch baseline is independent of point order; all matched losses obey action decomposition",()=>{
+ const z={...c,experiment:"two",factor:"rhoScale",factor2:"drop",from:0,to:1,levels:2,from2:0,to2:.5,levels2:2,reps:1},p=studyPlan("sensitivity",z),r=p.map(u=>evaluateUnit("sensitivity",z,u,p.length));
+ for(const v of r){const a=v.analytical;near(a.switching.matrix.flat().reduce((s,x)=>s+x,0),1);near(a.switching.mass,a.switching.matrix.flat().reduce((s,x,i)=>s+(i%4===0?0:x),0));for(const m of a.matched){near(m.coverage,a.target);near(m.loss,z.b*m.miss+z.f*m.false+z.d*m.true_positive+z.c*(1-m.coverage));}}
+ const s=summarizeStudy("sensitivity",z,r),q=summarizeStudy("sensitivity",z,r.slice().reverse());assert.deepEqual(s.analytics.switching,q.analytics.switching);
+});

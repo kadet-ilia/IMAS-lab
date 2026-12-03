@@ -43,6 +43,7 @@ export function buildSensitivityAnalytics(c,records,planned){
  const groups=group(records),plan=group(planned.map(unit=>({unit}))),expected=k=>plan.get(k)?.length??0,ids=unique(records.flatMap(r=>(r.comparison??[]).map(v=>v.method))).sort((a,b)=>a-b);
  const effects=[],points=[],matched=[],switching=[];
  if(!["grid","two","families","tornado"].includes(c.experiment))return {version:ANALYTICS_VERSION,effects,points,matched,switching};
+ if(!planned.length)return {version:ANALYTICS_VERSION,effects,points,matched,switching};
  const baseUnit=planned[0],base=groups.get(key(baseUnit))??[];
  for(const [k,p] of plan){
   const a=groups.get(k)??[],u=p[0].unit,n=expected(k),loc={axis:u.axis??null,x:u.x??null,y:u.y??null,family:u.family??null};

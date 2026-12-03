@@ -821,6 +821,13 @@ for(const name of ["Чувствительность","Робастность","
   if(!payload.tables.contrasts.some(v=>v.kind==="interaction"&&v.method===6&&v.metric==="loss"&&v.n===1&&v.low===null))throw Error("E2 sensitivity paired contrast missing");
   await page.getByRole("heading",{name:"Сравнение методов на общей калибровке",exact:true}).waitFor();
   await page.getByRole("heading",{name:"Парные эффекты и интервалы",exact:true}).waitFor();
+  if(payload.sensitivityAnalyticsSchema!=="sensitivity-p1-1"||!payload.tables.analytics.effects.length||payload.tables.analytics.switching.length!==4||!payload.tables.analytics.matched.length)throw Error("E2 sensitivity P1 export incomplete");
+  await page.getByTestId("sensitivity-analytics").waitFor();
+  await page.getByRole("heading",{name:"Абсолютная и относительная чувствительность",exact:true}).waitFor();
+  await page.getByRole("heading",{name:"Карта взаимодействия факторов",exact:true}).waitFor();
+  await page.getByRole("heading",{name:"Карта условной допустимости",exact:true}).waitFor();
+  await page.getByRole("heading",{name:"Переключение политики M6",exact:true}).waitFor();
+  await page.getByRole("heading",{name:"Сравнение при равной автоматизации",exact:true}).waitFor();
  }
  if(name==="Робастность"&&payload.tables.rows.length!==2)throw Error("E2 stress grid incomplete");
  if(name==="Оптимизация"&&payload.tables.rows.length!==2)throw Error("E2 candidate grid incomplete");
