@@ -11,6 +11,7 @@ import {MAX_STABILITY_STEPS} from "./phaseScheduling.js";
 import {pairedDifference95,pairedSignFlipP,holmAdjusted} from "./statistics2027.js";
 import {auditFactorialDesign,estimateFactorialContrasts,FACTORIAL_AUDIT_VERSION} from "./factorialAudit.js";
 import {METRIC_PASSPORT_VERSION,passportForStudy,auditResultMetrics} from "./metricPassport.js";
+import {SENSITIVITY_VERSION,CONTROLLER,PAIR,AGGREGATOR_METRICS,CONTROLLER_METRICS,PAIR_METRICS,sensitivityRunDiagnostics,scopedSensitivityRows,sensitivityPointSummaries,sensitivityContrasts,sensitivityPassport} from "./e1SensitivityP0.js";
 /**
  * IMAS_LaB_test — browser-only JavaScript port of experiment.py.
  *
@@ -72,7 +73,7 @@ export function exogenousEventRng(seed,run,stage,step,source=0,target=0){
  return createRng(seed,run,EXOGENOUS_STAGES[stage],step,source,target);
 }
 export const EXOGENOUS_EVENT_STAGES=Object.keys(EXOGENOUS_STAGES);
-export const TRUST_MODEL_VERSION="trust-js-2.19.0-e1-mc-p2";
+export const TRUST_MODEL_VERSION="trust-js-2.20.0-e1-sensitivity-p0";
 const integerRanges={
  seed:[-2147483648,2147483647],n_agents:[3,160],n_byzantine:[0,159],n_sybil_agents:[0,160],
  sybil_activation_step:[1,MAX_STABILITY_STEPS],n_steps:[1,MAX_STABILITY_STEPS],n_runs:[1,10000],n_sensitivity_runs:[1,100],
@@ -622,13 +623,32 @@ export function distributionPayload(rows){
   out.push({method,metric,count:x.length,min:lo,q05:quantile(x,.05),q25:quantile(x,.25),median:median(x),q75:quantile(x,.75),q95:quantile(x,.95),max:hi,mean:mean(x),std:stdev(x),histogram:bins});
  }return out;
 }
-function factorialRanges(c){
- const maxF=Math.floor((c.n_agents-1)/2),lo=Math.max(0,Math.round(c.n_byzantine*.5)),hi=Math.min(maxF,Math.max(lo+1,Math.round(c.n_byzantine*1.5)));
- return {n_byzantine:[lo,hi],isolation_threshold:[Math.max(.05,c.isolation_threshold-.10),Math.min(.9,c.isolation_threshold+.10)],trust_window_steps:[Math.max(2,Math.round(c.trust_window_steps*.6)),Math.min(100,Math.max(3,Math.round(c.trust_window_steps*1.4)))],
-  forgetting_factor:[Math.max(.60,c.forgetting_factor-.05),Math.min(1,c.forgetting_factor+.04)],attack_intensity_multiplier:[.6,1.4],honest_noise_sigma:[Math.max(.01,c.honest_noise_sigma*.6),Math.min(2,c.honest_noise_sigma*1.4)]};
+export function factorialRanges(c){
+ const maxF=Math.floor((c.n_agents-1)/2);
+ const lo=Math.max(0,Math.min(maxF-1,Math.round(c.n_byzantine*.5)));
+ const hi=Math.min(maxF,Math.max(lo+1,Math.round(c.n_byzantine*1.5)));
+ const thresholdMax=c.trust_model==="T2"?c.t2_admission_threshold:1;
+ if(thresholdMax<=0)throw Error("Для факторного плана T2 нужен положительный порог допуска");
+ const range=(x,lo,hi,h1,h2)=>[Math.max(lo,x-h1),Math.min(hi,x+h2)];
+ const memory=c.trust_model==="T2"?
+  {t2_lambda:range(c.t2_lambda,0,.999999,.1,.04),t2_alpha:range(c.t2_alpha,0,1,.2,.2)}:
+  {trust_window_steps:[Math.max(2,Math.min(99,Math.round(c.trust_window_steps*.6))),Math.min(100,Math.max(3,Math.round(c.trust_window_steps*1.4)))],
+   forgetting_factor:range(c.forgetting_factor,1e-6,1,.05,.04)};
+ const maxBias=Math.max(c.static_bias,c.subtle_bias,c.collusion_bias);
+ return {n_byzantine:[lo,hi],isolation_threshold:range(c.isolation_threshold,0,thresholdMax,.1,.1),...memory,
+  attack_intensity_multiplier:[.6,Math.min(1.4,maxBias>0?100/maxBias:1.4)],
+  honest_noise_sigma:range(c.honest_noise_sigma,0,10,Math.max(.05,c.honest_noise_sigma*.4),Math.max(.05,c.honest_noise_sigma*.4))};
 }
 function factorialDesign(c,rawRanges){
- const ranges={...factorialRanges(c)};for(const [k,v] of Object.entries(rawRanges||{}))if(k in ranges&&Array.isArray(v)&&v.length===2)ranges[k]=v;
+ const ranges={...factorialRanges(c)};
+ if(rawRanges!==undefined&&(!rawRanges||typeof rawRanges!=="object"||Array.isArray(rawRanges)))throw Error("factor_ranges: ожидается объект диапазонов");
+ for(const [k,v] of Object.entries(rawRanges||{})){
+  if(!(k in ranges))throw Error("Неактивный или неизвестный фактор "+k);
+  if(!Array.isArray(v)||v.length!==2||!v.every(good)||v[0]>=v[1])throw Error("Фактор "+k+": требуется два строго возрастающих конечных уровня");
+  if(["n_byzantine","trust_window_steps"].includes(k)&&!v.every(Number.isInteger))throw Error("Фактор "+k+": уровни должны быть целыми");
+  if(k==="attack_intensity_multiplier"&&v[0]<0)throw Error("Множитель амплитуды не может быть отрицательным");
+  ranges[k]=v;
+ }
  const factors=Object.keys(ranges),full=Array.from({length:2**factors.length},(_,i)=>factors.map((_,j)=>i&(1<<(factors.length-j-1))?1:-1));
  // The regular half-fraction I=ABCDEF (resolution VI) preserves orthogonality
  // of main and two-factor columns. Arbitrary random subsets do not.
@@ -636,13 +656,16 @@ function factorialDesign(c,rawRanges){
    full.filter(coded=>coded[5]===coded.slice(0,5).reduce((p,v)=>p*v,1));
  if(selected.length!==c.factorial_max_points)throw Error("Нарушена структура регулярного факторного плана");
  const designs=selected.map((coded,index)=>{
-  const settings={...c},values={};factors.forEach((f,j)=>{const v=ranges[f][coded[j]>0?1:0];values[f]=v;if(f==="attack_intensity_multiplier"){settings.static_bias=c.static_bias*v;settings.subtle_bias=c.subtle_bias*v;settings.collusion_bias=c.collusion_bias*v;}else settings[f]=["n_byzantine","trust_window_steps"].includes(f)?Math.round(v):v;});
+  const settings={...c,seed:c.paired_exogenous_events?rngSeed(c.seed,20271203,index):c.seed},values={};factors.forEach((f,j)=>{const v=ranges[f][coded[j]>0?1:0];values[f]=v;if(f==="attack_intensity_multiplier"){settings.static_bias=c.static_bias*v;settings.subtle_bias=c.subtle_bias*v;settings.collusion_bias=c.collusion_bias*v;}else settings[f]=["n_byzantine","trust_window_steps"].includes(f)?Math.round(v):v;});
   // Keep the aggregation rule fixed when varying f.
   return{index,coded,values,settings:validateConfig(settings)};
  });
  const audit=auditFactorialDesign(factors,ranges,designs);
  return{factors,ranges,designs,designMetadata:{...audit,methodologyVersion:FACTORIAL_AUDIT_VERSION,
   type:c.factorial_max_points===64?"complete-2^6":"regular-2^(6-1)",
+  trust_model:c.trust_model,cell_rng:c.paired_exogenous_events?"independent-cell-keyed-seeds":"cell-indexed-stateful",
+  inactive_factors:!c.isolation_enabled?["isolation_threshold"]:[],
+  amplitude_semantics:"Множитель смещения предложений; не изменяет непосредственно вероятность свидетельств качества",
   points:c.factorial_max_points,designResolution:c.factorial_max_points===64?"full":"VI",
   definingRelation:c.factorial_max_points===64?"none":"I=ABCDEF",
   inferenceLimit:c.factorial_max_points===64?
@@ -716,13 +739,16 @@ function summarizeAblation(plan,rows,partial,completed){
   add("attack_schedule","on_off_"+iso,method,"persistent_"+iso,method,
    "probability_correct","On–off минус постоянное смещение при равном максимальном сдвиге");
  const validIndices=contrasts.map((row,index)=>row.pRaw===null?null:index).filter(index=>index!==null);
- const adjusted=holmAdjusted(validIndices.map(index=>contrasts[index].pRaw));
- validIndices.forEach((index,i)=>{
-  contrasts[index].pHolm=adjusted[i];
-  contrasts[index].holmReject05=adjusted[i]<.05;
+ const adjusted=holmAdjusted(contrasts.map(row=>partial?1:row.pRaw??1));
+ if(!partial)validIndices.forEach(index=>{
+  contrasts[index].pHolm=adjusted[index];
+  contrasts[index].holmReject05=adjusted[index]<=.05;
  });
- return {mode:"ablation",ablation_rows,ablation_contrasts:contrasts,raw_runs:rows,
-  multipleTesting:{family:"all-confirmable-ablation-contrasts",tested:validIndices.length,
+ if(partial)for(const row of contrasts){row.pRaw=null;row.pMethod=null;}
+ const scoped=scopedSensitivityRows(rows,"arm_id",plan.c.network_enabled);
+ const ablation_controller_rows=ABLATION_ARMS.flatMap(arm=>sensitivityPointSummaries(scoped.shared,"arm_id",[arm.id],CONTROLLER_METRICS,CONTROLLER,plan.c.n_sensitivity_runs));
+ return {mode:"ablation",ablation_rows,ablation_controller_rows,shared_runs:scoped.shared,paired_runs:scoped.pairs,sensitivityPassport:sensitivityPassport(plan.c),ablation_contrasts:contrasts,raw_runs:rows,
+  multipleTesting:{family:"all-planned-ablation-contrasts",tested:partial?0:validIndices.length,
    planned:contrasts.length,correction:"Holm-FWER-0.05",
    pMethod:"two-sided paired sign-flip (exact n≤14, seeded randomisation n>14)",
    unadjustedCI:true,limitation:"Holm относится к p-значениям, а не к показываемым 95%-м percentile-bootstrap интервалам. Требуется допущение попарной обменности знаков при нулевой гипотезе."},
@@ -747,8 +773,11 @@ export function makePlan(payload){
  if(action==="sensitivity"){
   const mode=payload.sensitivity_mode||"one_factor";
   if(mode==="one_factor"){
-   const fValues=[...new Set((payload.f_values||[0,2,4,6,8,10]).map(Number).filter(x=>Number.isInteger(x)&&x>=0&&x<c.n_agents/2))].sort((a,b)=>a-b);
-   const tasks=fValues.flatMap(f=>all(c.n_sensitivity_runs).map(run=>({index:f,c:{...c,n_byzantine:f},run})));
+   const maxF=Math.floor((c.n_agents-1)/2);
+   const requested=payload.f_values??Array.from({length:6},(_,i)=>Math.round(maxF*i/5));
+   if(!Array.isArray(requested)||!requested.length||requested.some(f=>!Number.isInteger(f)||f<0||f>maxF))throw Error("f_values: непустой список целых значений 0≤f<N/2");
+   const fValues=[...new Set(requested)].sort((a,b)=>a-b);
+   const tasks=fValues.flatMap(f=>all(c.n_sensitivity_runs).map(run=>({index:f,c:validateConfig({...c,n_byzantine:f}),run})));
    return{action,c,scenario,mode,tasks,total:tasks.length};
   }
   if(mode==="ablation"){
@@ -787,48 +816,51 @@ export function assembleResult(plan,completed){
  }
  if(mode==="ablation")
   return withMetricPassport(summarizeAblation(plan,rows,partial,completed.length));
+ const pointKey=mode==="one_factor"?"n_byzantine":"design_index";
+ const scoped=scopedSensitivityRows(rows,pointKey,c.network_enabled);
+ const sharedKeys=[...CONTROLLER_METRICS,...(c.network_enabled?["delivery_ratio"]:[])];
+ const scopeSummary=(points,expected)=>({
+  aggregate_points:METHODS.flatMap(method=>sensitivityPointSummaries(scoped.aggregators,pointKey,points,AGGREGATOR_METRICS,method,expected)),
+  controller_points:sensitivityPointSummaries(scoped.shared,pointKey,points,sharedKeys,CONTROLLER,expected),
+  paired_points:sensitivityPointSummaries(scoped.pairs,pointKey,points,PAIR_METRICS,PAIR,expected)
+ });
+ const base={mode,raw_runs:rows,shared_runs:scoped.shared,paired_runs:scoped.pairs,sensitivityPassport:sensitivityPassport(c),
+  configuration:configDetail(c),partial,completed_tasks:completed.length,requested_tasks:total,parallel_workers_used:1,modelVersion:TRUST_MODEL_VERSION};
  if(mode==="one_factor"){
-  const result=[];for(const f of [...new Set(tasks.map(x=>x.index))])for(const method of METHODS){const rr=rows.filter(x=>x.n_byzantine===f&&x.method===method);if(!rr.length)continue;
-   result.push({n_byzantine:f,method,probability_correct:finiteMean(rr.map(x=>x.probability_correct)),rmse:rr.some(x=>good(x.rmse_to_truth))?finiteMean(rr.map(x=>x.rmse_to_truth)):null,detection_rate:finiteMean(rr.map(x=>x.detection_rate)),delivery_ratio:finiteMean(rr.map(x=>x.delivery_ratio))});}
-  return withMetricPassport({mode,sensitivity:result,raw_runs:rows,configuration:configDetail(c),partial,completed_tasks:completed.length,requested_tasks:total,parallel_workers_used:1});
+  const points=[...new Set(tasks.map(x=>x.index))],summary=scopeSummary(points,c.n_sensitivity_runs);
+  // rmse alias retained for compatibility; controller/paired results are separate.
+  return withMetricPassport({...base,...summary,sensitivity:summary.aggregate_points.map(x=>({...x,rmse:x.rmse_to_truth})),f_values:points});
  }
- const results=[];for(const d of plan.designs)for(const method of METHODS){
-  const rr=rows.filter(x=>x.design_index===d.index&&x.method===method);if(!rr.length)continue;
-  const x={design_index:d.index,method,probability_correct:mean(rr.map(x=>x.probability_correct)),rmse_to_truth:rr.some(x=>good(x.rmse_to_truth))?finiteMean(rr.map(x=>x.rmse_to_truth)):null,detection_rate:finiteMean(rr.map(x=>x.detection_rate)),delivery_ratio:finiteMean(rr.map(x=>x.delivery_ratio))};
+ const points=plan.designs.map(d=>d.index),summary=scopeSummary(points,c.factorial_runs_per_point);
+ const results=[...summary.aggregate_points,...summary.controller_points,...summary.paired_points];
+ for(const x of results){
+  const d=plan.designs.find(d=>d.index===x.design_index);
   for(let i=0;i<plan.factors.length;i++){x["factor_"+plan.factors[i]]=d.values[plan.factors[i]];x["coded_"+plan.factors[i]]=d.coded[i];}
-  results.push(x);
  }
- const keys=["probability_correct","rmse_to_truth","detection_rate","delivery_ratio"];
- const analysed={
-  effects:METHODS.flatMap(method=>estimateFactorialContrasts(plan.designs,rows,keys,method).effects.map(e=>({...e,method}))),
-  interactions:METHODS.flatMap(method=>estimateFactorialContrasts(plan.designs,rows,keys,method).interactions.map(e=>({...e,method})))
- };
+ const analysed=sensitivityContrasts(plan.designs,scoped,c.network_enabled,partial,c.factorial_runs_per_point);
  const effects=analysed.effects.map(e=>({
   ...e,factor:plan.factors[e.factorIndex],effect_high_minus_low:e.effect,
-  benefit_effect:e.effect===null?null:(e.metric==="rmse_to_truth"?-e.effect:e.effect),
+  benefit_effect:e.effect===null?null:((e.method===PAIR?["rmse_to_truth","mae_to_truth","attack_rmse"].includes(e.metric):["probability_correct","decision_coverage","attack_coverage","detection_rate","preserved_functionality","trust_separation","trim_guarantee_rate"].includes(e.metric))?e.effect:-e.effect),
   low_value:plan.ranges[plan.factors[e.factorIndex]][0],
   high_value:plan.ranges[plan.factors[e.factorIndex]][1]
  }));
- const interactions=analysed.interactions.map(e=>({
-  ...e,factors:e.factorIndices.map(j=>plan.factors[j])
- }));
- const estimable=effects.filter(e=>e.estimable).length;
- const withCI=effects.filter(e=>e.ci95_low!==null).length;
- const factorialUncertainty={
-  method:"within-cell-replicate-independent-normal-approx-95",metrics:keys,
-  expectedMainEffects:METHODS.length*6*keys.length,estimableMainEffects:estimable,
-  mainEffectsWithCI:withCI,confidenceLevel:.95,
-  caveat:"Точечные эффекты оцениваются только при полном наборе ячеек. Интервал рассчитывается по вариации отдельных повторов внутри каждой ячейки (≥2 на ячейку), без учёта неопределённости самой модели, смешения высших взаимодействий или поправки на множественные сравнения."
- };
- return withMetricPassport({mode:"factorial",factors:plan.factors,factor_ranges:plan.ranges,designMetadata:plan.designMetadata,factorialUncertainty,design_points:results,main_effects:effects,interaction_effects:interactions.sort((a,b)=>(b.absolute_effect??-1)-(a.absolute_effect??-1)),raw_runs:rows,configuration:configDetail(c),partial,completed_tasks:completed.length,requested_tasks:total,parallel_workers_used:1});
+ const interactions=analysed.interactions.map(e=>({...e,factors:e.factorIndices.map(j=>plan.factors[j])}));
+ const factorialUncertainty={method:"within-cell-replicate-independent-normal-approx-95",metrics:[...new Set(effects.map(e=>e.metric))],
+  expectedMainEffects:effects.length,estimableMainEffects:effects.filter(e=>e.estimable).length,
+  mainEffectsWithCI:effects.filter(e=>e.ci95_low!==null).length,confidenceLevel:.95,
+  caveat:"Интервалы 95% нескорректированные; p-значения приближённые, поправка Холма на всю запланированную семью. Нулевые дисперсии и неполные повторы не тестируются."};
+ return withMetricPassport({...base,...summary,factors:plan.factors,factor_ranges:plan.ranges,designMetadata:plan.designMetadata,factorialUncertainty,
+  multipleTesting:analysed.multipleTesting,design_points:results,main_effects:effects,interaction_effects:interactions.sort((a,b)=>(b.absolute_effect??-1)-(a.absolute_effect??-1))});
 }
 export function runTask(plan,task){
  const scenarioIndex=plan.action==="sensitivity"&&plan.mode==="factorial"?task.index:0;
  const science=plan.action==="e1_campaign"||plan.action==="e1_pilot";
- const value=simulateRun(task.c,task.scenario||plan.scenario,task.run,scenarioIndex,plan.action==="trace",null,plan.action==="monte_carlo"||science,science);
+ const value=simulateRun(task.c,task.scenario||plan.scenario,task.run,scenarioIndex,plan.action==="trace",null,plan.action==="monte_carlo"||plan.action==="sensitivity"||science,science);
  if(science)return campaignTask(value,task);
  if(plan.action==="trace")return{detail:value.result,rows:value.rows,trajectory:value.trajectory};
- const rows=value.rows.map(row=>{
+ const sensitivity=plan.action==="sensitivity"?sensitivityRunDiagnostics(value.trajectory,task.c):null;
+ const rows=value.rows.map(raw=>{
+  const row=sensitivity?{...raw,...sensitivity.shared,...sensitivity.methods[raw.method]}:raw;
   if(plan.action==="sensitivity"&&plan.mode==="ablation"){
    const activeSteps=value.trajectory.filter(step=>step.attack_active);
    const pauseSteps=value.trajectory.filter(step=>step.step>=task.c.attack_start_step&&!step.attack_active);
