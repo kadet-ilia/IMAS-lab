@@ -1,6 +1,6 @@
 import React,{useEffect,useRef,useState} from "react";
 import {ExperimentPanel} from "../ExperimentLayout.jsx";
-import {acceptancePlan,summarizeAcceptance,acceptanceProtocol,sufficientN} from "./mcAcceptance.js";
+import {acceptancePlan,summarizeAcceptance,acceptanceProtocol,sufficientN,allSuccessAuditRequirement} from "./mcAcceptance.js";
 import {heatmapSVG,csvRows,downloadMC,svgPNG} from "./mcAcceptanceExport.js";
 import {MC_LABELS} from "./mcResults.js";
 import {ResponsiveContainer,LineChart,Line,XAxis,YAxis,Tooltip,Legend,CartesianGrid,ReferenceLine} from "recharts";
@@ -16,9 +16,9 @@ export default function MCAcceptancePanel({config,disabled=false}){
  const exportJSON=()=>downloadMC("imas_mc_acceptance.json",JSON.stringify(protocol??acceptanceProtocol(plan,records,{scope:"partial browser series"}),null,2),"application/json");
  return <ExperimentPanel title="Научная приёмка MC: пакет S1–S8" subtitle="Отдельная заранее заданная серия; точный эталон обязателен">
  <p>Используются текущие параметры групп, prior, M и N классического MC; для каждого S применяются штатные параметры сценария. Повторы имеют разные зерна. Критерий точности не меняет N.</p>
- <label className="field"><span>Повторов на сценарий</span><input aria-label="Повторов на сценарий MC" type="number" min="1" max="100" value={reps} disabled={running} onChange={e=>setReps(+e.target.value)}/></label>
+ <label className="field"><span>Повторов на сценарий</span><input aria-label="Повторов на сценарий MC" type="number" min="1" max="1000" value={reps} disabled={running} onChange={e=>setReps(+e.target.value)}/></label>
  <label className="field"><span>Целевая нормированная погрешность</span><input aria-label="Целевая погрешность MC" type="number" min=".0001" max="1" step=".001" value={epsilon} disabled={running} onChange={e=>setEpsilon(+e.target.value)}/></label>
- <p>Достаточный N: {fmt(requirement?.N)}; контрольных точек: {fmt(requirement?.looks)}. {requirement&&!requirement.feasible?"За пределами лимита ядра.":""} Это верхняя оценка достаточного объёма, не эмпирический минимум.</p>
+ <p>Достаточный N: {fmt(requirement?.N)}; контрольных точек: {fmt(requirement?.looks)}. {requirement&&!requirement.feasible?"За пределами лимита ядра.":""} Это верхняя оценка достаточного объёма, не эмпирический минимум.</p><p>Для нижней границы фактического покрытия не ниже 95% даже при отсутствии всех промахов требуется не менее {allSuccessAuditRequirement(.95,.05,16)} повторов на сценарий. Это условный ориентир, а не расчёт мощности при наличии промахов; ограничения общего бюджета сохраняются.</p>
  <div className="r27-result-tools"><button disabled={disabled||running} onClick={run}>Запустить пакет S1–S8</button>{running?<button onClick={stop}>Остановить пакет MC</button>:null}</div>
  {error?<p role="alert">{error}</p>:null}{plan?<p role="status">Завершено {records.length} / {plan.units.length}. {summary.complete?"Серия завершена":"Неполная серия; результаты предварительные"}.</p>:null}
  {summary?.rows.length?<><h3>Межсценарная карта ошибок и точности</h3><label className="field"><span>Показатель</span><select aria-label="Показатель пакетной карты MC" value={metric} onChange={e=>setMetric(e.target.value)}>{["coverage","loss","miss","false","fn","fp"].map(k=><option key={k} value={k}>{MC_LABELS[k]}</option>)}</select></label><label className="field"><span>Статистика</span><select aria-label="Статистика пакетной карты MC" value={kind} onChange={e=>setKind(e.target.value)}>{["RMSE","MAE","radius"].map(k=><option key={k} value={k}>{k}</option>)}</select></label><img alt="Межсценарная тепловая карта MC" style={{width:"100%",maxWidth:650}} src={"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg)}/>
