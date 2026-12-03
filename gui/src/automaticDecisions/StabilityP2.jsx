@@ -4,7 +4,7 @@ import {ExperimentPanel,ExperimentKpi} from "../ExperimentLayout.jsx";
 import {BASE,validateExt} from "./extendedModel.js";
 import {runP2,P2_DEFAULTS} from "./stabilityP2.js";
 const colors=["#2474ac","#15846c","#b65f24","#8855a2"],fmt=x=>x==null?"—":typeof x==="number"?x.toLocaleString("ru-RU",{maximumSignificantDigits:6}):String(x);
-const classes={asymptotic:"Асимптотическая",stable_not_asymptotic:"Без сходимости",boundary_not_asymptotic:"Граница (численный допуск)",unstable:"Неустойчивая"};
+const classes={asymptotic:"Асимптотическая",stable_not_asymptotic:"Без сходимости",near_boundary_unclassified:"Граница (численный допуск)",unstable:"Неустойчивая"};
 function Plot({rows,fields,x="t",zero=false}){return <ResponsiveContainer width="100%" height={260}><LineChart data={rows}><CartesianGrid strokeDasharray="3 3"/><XAxis type="number" dataKey={x} domain={["dataMin","dataMax"]}/><YAxis tickFormatter={fmt}/><Tooltip formatter={fmt}/><Legend/>{zero?<ReferenceLine y={0} stroke="#a03642" strokeDasharray="4 3"/>:null}{fields.map(([k,n],i)=><Line key={k} dataKey={k} name={n} stroke={colors[i%colors.length]} dot={false} connectNulls={false} isAnimationActive={false}/>)}</LineChart></ResponsiveContainer>}
 export function StabilityP2({base}){
  const [d,setD]=useState({...P2_DEFAULTS,gain:base.mode==="simplex"?base.gain:P2_DEFAULTS.gain,steps:Math.min(base.steps,100)}),[r,setR]=useState(null),[error,setError]=useState("");

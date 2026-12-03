@@ -738,7 +738,7 @@ await page.getByRole("button",{name:"Выполнить исследования
 await page.getByRole("heading",{name:"Стохастическая адаптация по наблюдаемым частотам",exact:true}).waitFor();
 const [p2Download]=await Promise.all([page.waitForEvent("download"),page.getByRole("button",{name:"Экспорт P2 JSON",exact:true}).click()]);
 const p2Result=JSON.parse(fs.readFileSync(await p2Download.path(),"utf8"));
-if(p2Result.stochastic.raw.length!==2||p2Result.stochastic.rows.length!==5||p2Result.acceptance.operationalStability!==false||p2Result.delay.rows.length!==5)throw Error("E2 P2 export incomplete");
+if(p2Result.stochastic.raw.length!==2||p2Result.stochastic.rows.length!==5||p2Result.acceptance.operationalStability!==false||p2Result.delay.rows.length!==5||p2Result.certificate.status!=="exact")throw Error("E2 P2 export incomplete");
 
 await page.locator(".sidebar").getByRole("spinbutton",{name:"Коэффициент адаптации k"}).fill("2.2");
 await page.locator(".topbar").getByRole("button",{name:"Запустить",exact:true}).click();

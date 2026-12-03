@@ -3,6 +3,7 @@ import json
 import math
 import sys
 import statistics
+import numpy as np
 
 def near(a,b):
     assert math.isclose(a,b,rel_tol=1e-9,abs_tol=1e-10),(a,b)
@@ -34,6 +35,17 @@ def verify(d):
                     near(states[t+1][i][j],(1-gain)*states[t][i][j]+gain*count/c["noiseBatch"])
     lag=c["delay"]; g=c["linearGain"]; history=d["delay"]["initialHistory"][:]
     near(d["delay"]["certificate"]["critical"],2*math.sin(math.pi/(4*lag+2)))
+    # Independent polynomial roots, not another application of the threshold.
+    for row in d["delay"]["map"]:
+        lag0=row["delay"]
+        for cell in row["cells"]:
+            gain=cell["gain"]
+            if cell["status"] in ("near_boundary_unclassified","stable_not_asymptotic"):
+                continue
+            coeff=[1.,-1.]+[0.]*lag0
+            coeff[-1]+=gain
+            rho=max(abs(np.roots(coeff)))
+            assert (rho<1 if cell["status"]=="asymptotic" else rho>1),(lag0,gain,rho)
     for row in d["delay"]["rows"]:
         near(row["e"],history[-1]);near(row["V"],sum(x*x for x in history))
         history=history[1:]+[history[-1]-g*history[0]]

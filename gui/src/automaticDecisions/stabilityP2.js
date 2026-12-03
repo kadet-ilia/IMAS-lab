@@ -24,7 +24,7 @@ export function issStudy(base,c){
 export function delayCertificate(k,d){
  if(!finite(k,0,3)||!integer(d,0,20))throw Error("Invalid delay configuration");
  const critical=2*Math.sin(Math.PI/(4*d+2)),margin=critical-k;
- return {delay:d,gain:k,critical,margin,status:k===0?"stable_not_asymptotic":Math.abs(margin)<=1e-10?"boundary_not_asymptotic":margin>0?"asymptotic":"unstable"};
+ return {delay:d,gain:k,critical,margin,status:k===0?"stable_not_asymptotic":Math.abs(margin)<=1e-10?"near_boundary_unclassified":margin>0?"asymptotic":"unstable"};
 }
 export function delayStudy(c){
  const {linearGain:k,delay:d,steps}=c,certificate=delayCertificate(k,d),history=Array(d+1).fill(1),rows=[{t:0,e:1,V:1}];
@@ -89,7 +89,7 @@ export function certificateStudy(base,model,stochastic,c){
  const times=[...new Set(Array.from({length:c.certificatePoints},(_,i)=>Math.round(i*c.steps/(c.certificatePoints-1))))];
  const meta={scope:"sufficient_M6_agreement_with_true_point_policy_fixed_product_law_MCAR",size,radius:r,D,checkpoints:times};
  if(base.mode!=="simplex")return {...meta,status:"not_applicable_linear",rows:[],curve:[]};
- if(!finite(r,0,2)||size*(times.length+12)>350000)return {...meta,status:"work_limit",rows:[],curve:[]};
+ if(!finite(r,0,2)||size*(times.length+11)>800000)return {...meta,status:"work_limit",rows:[],curve:[]};
  const target=split(base.target,B),G=model.groups.map(groupGeometry),T=transform(model,G),f=marginal(T,target),shape=G.map(g=>g.pairs.length);
  const obs=Array.from({length:size},(_,i)=>{const ix=indices(shape,i),z0=(1-model.prior)*prod(f[0],ix),z1=model.prior*prod(f[1],ix);return {ix,z0,z1,z:z0+z1};}).filter(o=>o.z>0);
  if(!close(sum(obs.map(o=>o.z)),1))throw Error("Control observation law not normalized");
@@ -114,7 +114,9 @@ export function certificateStudy(base,model,stochastic,c){
 }
 export function runP2(base,model,raw={}){
  const c={...P2_DEFAULTS,...raw};
- if(!base||!simplex(base.target)||!simplex(base.initial)||!finite(c.gain,0,1)||!finite(c.compareGain,0,1)||!integer(c.steps,1,100)||!finite(c.amplitude,0,1)||!integer(c.noiseBatch,1,500)||!integer(c.reps,2,100)||!integer(c.seed,1,4294967295)||!finite(c.alpha,1e-6,.5)||!integer(c.delay,0,20)||!finite(c.linearGain,0,3)||!finite(c.switchGain,0,3)||!finite(c.switchGain2,0,3)||!integer(c.certificatePoints,2,11))throw Error("Invalid P2 configuration");
+ const sizes=model?.groups?.map(n=>n+1)??[],shape=[...sizes,...sizes];
+ const validShape=a=>Array.isArray(a)&&a.length===shape.length&&a.length>0&&a.every((b,i)=>Array.isArray(b)&&b.length===shape[i]);
+ if(!base||!validShape(base.target)||!validShape(base.initial)||!simplex(base.target)||!simplex(base.initial)||!finite(c.gain,0,1)||!finite(c.compareGain,0,1)||!integer(c.steps,1,100)||!finite(c.amplitude,0,1)||!integer(c.noiseBatch,1,500)||!integer(c.reps,2,100)||!integer(c.seed,1,4294967295)||!finite(c.alpha,1e-6,.5)||!integer(c.delay,0,20)||!finite(c.linearGain,0,3)||!finite(c.switchGain,0,3)||!finite(c.switchGain2,0,3)||!integer(c.certificatePoints,2,11))throw Error("Invalid P2 configuration");
  if(c.steps*c.reps*c.noiseBatch*base.target.length>5e6||c.steps*c.reps*sum(base.target.map(b=>b.length))>2e6)throw Error("P2 work limit; reduce repetitions, batch, steps or groups");
  const iss=issStudy(base,c),delay=delayStudy(c),switching=switchingStudy(c),stochastic=stochasticStudy(base,c),certificate=certificateStudy(base,model,stochastic,c);
  return {version:P2_VERSION,scope:"synthetic_declared_models_not_operational_IMAS",config:c,baseConfig:base.config,target:base.target,initial:base.initial,iss,delay,switching,stochastic,certificate,acceptance:{status:"model_conditional_only",operationalStability:false,fieldValidation:false,independentCI:"see_GitHub_Actions"}};
