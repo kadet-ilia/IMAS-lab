@@ -1,0 +1,40 @@
+{
+  "schema": "imas-e2-field-evidence-v1",
+  "nativeAgentObservations": false,
+  "actualLabelAvailabilityKnown": false,
+  "independentCollection": false,
+  "evidence": {
+    "dataset": {
+      "path": "",
+      "sha256": ""
+    },
+    "protocol": {
+      "path": "",
+      "sha256": ""
+    },
+    "collectionRecord": {
+      "path": "",
+      "sha256": ""
+    },
+    "labelAudit": {
+      "path": "",
+      "sha256": ""
+    },
+    "operatorOutcomes": {
+      "path": "",
+      "sha256": ""
+    },
+    "lossJustification": {
+      "path": "",
+      "sha256": ""
+    },
+    "assumptionAudit": {
+      "path": "",
+      "sha256": ""
+    },
+    "independentReview": {
+      "path": "",
+      "sha256": ""
+    }
+  }
+}

@@ -1,0 +1,44 @@
+name: E2.50 external evidence and frozen benchmark
+on:
+  push:
+    branches: [IMAS_Lab_test]
+    paths: ['.github/workflows/e2-final-field.yml','gui/scripts/e2-field-readiness.mjs','research/automatic-decisions/reference/verify_iot23_replay.py','tests/js/automaticDecisions/e2FieldReadiness.test.mjs']
+  workflow_dispatch:
+jobs:
+  readiness:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/js/automaticDecisions/e2FieldReadiness.test.mjs
+      - run: node gui/scripts/e2-field-readiness.mjs research/automatic-decisions/E2_50_FIELD_MANIFEST.template.json readiness.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: e250-field-readiness
+          path: readiness.json
+  frozen-benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: mkdir evidence && node gui/scripts/e2-external.mjs freeze research/automatic-decisions/iot23_external_plan.json evidence/protocol.json
+      - run: python research/automatic-decisions/reference/prepare_iot23.py raw-iot23 derived.jsonl evidence/provenance.json --download
+      - run: node gui/scripts/e2-external.mjs run evidence/protocol.json derived.jsonl evidence/report.json
+      - run: python research/automatic-decisions/reference/audit_external_report.py derived.jsonl evidence/report.json evidence/provenance.json evidence/summary.json
+      - run: |
+          set -o pipefail
+          python research/automatic-decisions/reference/verify_iot23_replay.py research/automatic-decisions/E2_IOT23_RESULTS.json evidence/provenance.json evidence/summary.json | tee evidence/replay.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e250-frozen-benchmark
+          path: evidence/
+          retention-days: 90
