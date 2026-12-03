@@ -2,9 +2,9 @@
  * No confidence level or time-uniform statistical certificate is inferred. */
 import {linearCertificate} from "./lyapunov.js";
 import {groupGeometry,transform,marginal,point,select,loss,mixLaw,spaceSize} from "./extendedModel.js";
-import {extrem,boxExt} from "./kernel.js";
-export const ANALYTICS_VERSION="E2-lyapunov-p1.1";
-export const METHODS_P1=[3,4,6,7,9,10];
+import {extrem,boxExt,estimate} from "./kernel.js";
+export const ANALYTICS_VERSION="E2-lyapunov-p1.2";
+export const METHODS_P1=[3,4,6,7,8,9,10,11];
 const sum=a=>a.reduce((s,v)=>s+v,0),dot=(a,b)=>sum(a.map((v,i)=>v*b[i])),clip=x=>Math.max(0,Math.min(1,x));
 const split=(a,B)=>[a.slice(0,B),a.slice(B)];
 const prod=(a,ix)=>a.reduce((s,b,g)=>s*b[ix[g]],1);
@@ -39,20 +39,33 @@ function table(c,G,q,kind,radius){
 function indices(shape,i){const ix=[];for(let g=shape.length-1;g>=0;g--){ix[g]=i%shape[g];i=Math.floor(i/shape[g]);}return ix;}
 function binomial(c,q){return q.map(row=>row.map((p,g)=>mixLaw(c.groups[g],clip(sum(p.map((v,j)=>v*j))/c.groups[g]),0)));}
 function evalState(c,G,T,q,truth,observations,radius,boxRadius,reference,previous){
- const l1=table(c,G,q,"l1",radius),box=table(c,G,q,"box",boxRadius),p4=table(c,G,q,"point",0),p3=table(c,G,binomial(c,q),"point",0),p10=table(c,G,truth,"point",0),nom=marginal(T,q),theta=c.f/(c.b+c.f-c.d),B=c.groups.length;
+ const l1=table(c,G,q,"l1",radius),box=table(c,G,q,"box",boxRadius),theta=c.f/(c.b+c.f-c.d),B=c.groups.length;
+ const laws={3:binomial(c,q),4:q,6:q,7:q,8:estimate(c,q,8),9:q,10:truth,11:estimate(c,q,11)};
+ const nom=Object.fromEntries(METHODS_P1.map(m=>[m,marginal(T,laws[m])]));
+ const pt=Object.fromEntries([3,4,8,10,11].map(m=>[m,table(c,G,laws[m],"point",0)]));
+ const first=[0,1].map(()=>G.map(g=>new Float64Array(g.pairs.length)));
+ const m6index=METHODS_P1.indexOf(6);
  const l1Included=q.every((row,x)=>row.every((p,g)=>sum(p.map((v,j)=>Math.abs(v-truth[x][g][j])))<=radius+1e-12));
  const acc=METHODS_P1.map(method=>({method,coverage:0,loss:0,miss:0,false:0,violation:0,unsafePreference:0,nominal:0,preferenceMargin:null,riskMargin:null,switchEq:reference?0:null,switchPrev:previous?0:null}));
  const actions=METHODS_P1.map(()=>new Uint8Array(observations.length));
  for(let i=0;i<observations.length;i++){
-  const {ix,z0,z1}=observations[i],z=z0+z1;if(!z)continue;
-  const p=z1/z,nomMass=(1-c.prior)*prod(nom[0],ix)+c.prior*prod(nom[1],ix);
+  const {ix,z0,z1}=observations[i],z=z0+z1;
+  const p=z>0?z1/z:null;
   for(let m=0;m<acc.length;m++){
-   const a=acc[m],method=a.method,[lo,hi]=point(c,method===3?p3:method===4?p4:method===9?box:method===10?p10:l1,ix),act=select(c,lo,hi,method===7?7:6);
+   const a=acc[m],method=a.method,N=nom[method];
+   const p0=(1-c.prior)*prod(N[0],ix),p1=c.prior*prod(N[1],ix),nomMass=p0+p1;
+   let [lo,hi]=point(c,pt[method]??(method===9?box:l1),ix);
+   // Point policies use the article kernel fallback prior on impossible observations.
+   if(pt[method]&&nomMass===0)lo=hi=c.prior;
+   const act=select(c,lo,hi,method===7?7:6);
    actions[m][i]=act;a.loss+=z0*loss(c,act,0)+z1*loss(c,act,1);
    if(reference&&act!==reference[m][i])a.switchEq+=z;
    if(previous&&act!==previous[m][i])a.switchPrev+=z;
    if(act===2)continue;
-   a.coverage+=z;a.nominal+=nomMass;if(act===0)a.miss+=z1;else a.false+=z0;
+   a.nominal+=nomMass;
+   if(m===m6index)for(let x=0;x<2;x++)for(let g=0;g<B;g++){let v=1;for(let j=0;j<B;j++)if(j!==g)v*=N[x][j][ix[j]];first[x][g][ix[g]]+=v;}
+   if(z===0)continue;
+   a.coverage+=z;if(act===0)a.miss+=z1;else a.false+=z0;
    const pm=act===0?theta-hi:lo-theta,rm=c.c-(act===0?c.b*hi:c.f+(c.d-c.f)*lo);
    a.preferenceMargin=a.preferenceMargin===null?pm:Math.min(a.preferenceMargin,pm);
    a.riskMargin=a.riskMargin===null?rm:Math.min(a.riskMargin,rm);
@@ -63,7 +76,21 @@ function evalState(c,G,T,q,truth,observations,radius,boxRadius,reference,previou
  for(const a of acc){
   a.miss_given_threat=a.miss/c.prior;a.false_given_no_threat=a.false/(1-c.prior);a.error_given_auto=ratio(a.miss+a.false,a.coverage);
   a.lower=a.method===6&&l1Included?Math.max(0,a.nominal-(1-(1-radius/2)**B)):null;
-  a.lower_tight=null; // event-specific tightened bound needs a separately justified construction
+  a.lower_tight=null;
+  if(a.method===6&&l1Included){
+   // Same event-specific first-order + product remainder bound as exactExt.
+   const rem=Math.max(0,((1+radius)**B-1-B*radius)/2);
+   let penalty=0;
+   for(let x=0;x<2;x++){
+    let d=0;
+    for(let g=0;g<B;g++){
+     const h=q[x][g].map((_,j)=>dot(first[x][g],T[g].map(row=>row[j])));
+     d+=dot(h,q[x][g])+extrem(h.map(v=>-v),q[x][g],radius);
+    }
+    penalty+=(x?c.prior:1-c.prior)*(Math.max(0,d)+rem);
+   }
+   a.lower_tight=Math.max(a.lower,a.nominal-penalty,0);
+  }
   a.intervalIncluded=a.method===6||a.method===7?l1Included:a.method===9?q.every((row,x)=>row.every((p,g)=>p.every((v,j)=>Math.abs(v-truth[x][g][j])<=boxRadius+1e-12))):null;
  }
  return {metrics:acc,actions};
@@ -71,7 +98,7 @@ function evalState(c,G,T,q,truth,observations,radius,boxRadius,reference,previou
 export function decisionAnalytics(result,c,{radius=.1,boxRadius=.05,checkpoints=9}={}){
  if(!Number.isFinite(radius)||radius<0||radius>2||!Number.isFinite(boxRadius)||boxRadius<0||boxRadius>1||!Number.isInteger(checkpoints)||checkpoints<2||checkpoints>21)throw Error("Некорректные параметры анализа решений");
  const size=spaceSize(c),times=[...new Set([...Array.from({length:checkpoints},(_,i)=>Math.round(i*result.steps/(checkpoints-1))),...(result.pulse?[result.pulse.at,result.pulse.at+1]:[])])].sort((a,b)=>a-b);
- const meta={scope:"exact_fixed_synthetic_law_deterministic_radii",radius,boxRadius,size,checkpoints:times,methods:METHODS_P1,excluded:[8,11],statisticalIntervals:null};
+ const meta={scope:"exact_fixed_synthetic_law_deterministic_radii",radius,boxRadius,size,checkpoints:times,methods:METHODS_P1,excluded:[],statisticalIntervals:null};
  if(result.mode!=="simplex")return {...meta,status:"not_applicable_linear",rows:[]};
  if(!result.rows.every(r=>r.simplexValid))return {...meta,status:"invalid_probability",rows:[]};
  if(size*(times.length+1)>600000)return {...meta,status:"work_limit",rows:[]};
