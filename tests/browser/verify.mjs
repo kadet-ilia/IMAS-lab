@@ -496,6 +496,8 @@ for(let i=0;i<3;i++){
 }
 const e1Confusion=analyticsPanel.locator(".e1-confusion-wrap"),confusionBox=await e1Confusion.boundingBox();
 if(!confusionBox||Math.abs(confusionBox.width-confusionBox.height)>2)throw Error("E1 confusion matrix wrapper not square");
+const confusionTableBox=await e1Confusion.locator("table").boundingBox();
+if(!confusionTableBox||Math.abs(confusionTableBox.width-confusionTableBox.height)>3)throw Error("E1 confusion matrix table not square");
 if(await e1Confusion.locator("td.e1-confusion-good").count()!==2||await e1Confusion.locator("td.e1-confusion-error").count()!==2)throw Error("E1 confusion matrix requires four classified cells");
 const colors=await e1Confusion.locator("td").evaluateAll(cells=>cells.map(c=>getComputedStyle(c).backgroundColor));
 if(colors[0]!==colors[3]||colors[1]!==colors[2]||colors[0]===colors[1])throw Error("E1 confusion colors inconsistent");
