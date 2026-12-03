@@ -101,8 +101,10 @@ export function jointSafeFit(c,input,states,alpha){
   const A=decision.map(s=>candidateAction(c,s,spec)),b=combine(c,A,compatible?boxes:[0,1].map(()=>seq(K).map(()=>[0,1])),validation,level,P);
   return {...spec,actions:A,...b,feasible:compatible&&b.feasible};
  });
+ const consistent=compatible&&candidates.every(v=>v.compatible);
+ if(!consistent)candidates.forEach(v=>{v.feasible=false;});
  const eligible=candidates.filter(v=>v.feasible).sort((a,b)=>a.bounds.totalUpper-b.bounds.totalUpper||b.bounds.coverageLower-a.bounds.coverageLower||a.id-b.id);
- return {alpha,sourceAlpha:alpha/3,priorAlpha:alpha/6,level,fit,source,boxes,P0,P,compatible,decision,candidates,selected:eligible[0]?.id??null};
+ return {alpha,sourceAlpha:alpha/3,priorAlpha:alpha/6,level,fit,source,boxes,P0,P,compatible:consistent,sourceCompatible:compatible,decision,candidates,selected:eligible[0]?.id??null};
 }
 export function jointSafeActual(c,A,law,p){
  const V=[0,1].map(x=>classVectors(c,A,x).map(v=>sum(v.map((z,i)=>z*law[x][i])))),s=j=>(1-p)*V[0][j]+p*V[1][j];
