@@ -631,6 +631,16 @@ await page.getByRole("combobox",{name:"Экспериментальная сер
 await page.locator(".topbar").getByRole("button",{name:"Запустить",exact:true}).click();
 await page.locator(".progress-strip").getByText(/Завершено калибровок: [1-9]/).waitFor({timeout:90000});
 await page.locator(".topbar").getByRole("button",{name:"Остановить",exact:true}).click();
+await page.locator('[data-e2-phase="stopped"]').waitFor({timeout:15000});
+const e2PartialCount=Number(await page.locator('[data-e2-phase="stopped"]').getAttribute("data-e2-completed"));
+if(!(e2PartialCount>0&&e2PartialCount<30))throw Error("E2 P2: stopping must retain a nonempty incomplete durable prefix");
+const [e2PartialFile]=await Promise.all([page.waitForEvent("download",{timeout:15000}),page.getByRole("button",{name:"Скачать JSON",exact:true}).click()]);
+const e2Partial=JSON.parse(fs.readFileSync(await e2PartialFile.path(),"utf8"));
+if(e2Partial.complete||e2Partial.resultStatus!=="stopped"||e2Partial.runEvidence.completed!==e2PartialCount||e2Partial.records.length!==e2PartialCount||e2Partial.tables.paired||e2Partial.scientificAcceptance!==false||e2Partial.scientificConclusions.findings.some(f=>f.status==="statistical"||f.status==="conditional"))throw Error("E2 P2: incomplete export must be explicitly preliminary");
+await page.locator(".topbar").getByRole("button",{name:"Запустить",exact:true}).click();
+await page.waitForFunction(n=>{const el=document.querySelector('[data-e2-phase="running"],[data-e2-phase="complete"]');return el&&Number(el.dataset.e2Completed)>=n;},e2PartialCount,{timeout:45000});
+const resumed=await page.locator('[data-e2-phase]').getAttribute("data-e2-phase");
+if(resumed==="running")await page.locator(".topbar").getByRole("button",{name:"Остановить",exact:true}).click();
 await page.locator(".topbar").getByRole("button",{name:"Сбросить",exact:true}).click();
 const firstSeed = await seedInput.inputValue();
 await page.locator(".topbar").getByRole("button",{name:"Новый сид",exact:true}).click();
@@ -640,6 +650,7 @@ await page.getByRole("combobox",{name:"Режим исследования"}).se
 await page.getByRole("spinbutton",{name:"R — число калибровок"}).fill("2");
 await page.getByRole("spinbutton",{name:"M — наблюдений на условный закон"}).fill("500");
 await page.locator(".topbar").getByRole("button", { name: "Запустить", exact: true }).click();
+await page.locator('[data-e2-phase="complete"]').waitFor({timeout:45000});
 await page.locator(".r27-summary-panel .r27-table tbody tr").first().waitFor({timeout:45000});
 await page.getByRole("combobox",{name:"Метод KPI"}).selectOption("3");
 await page.getByRole("combobox",{name:"Калибровка KPI"}).selectOption("0");
@@ -665,6 +676,13 @@ if(!(await passportPanel.innerText()).includes("пройден"))throw Error("E2
 const [e2Download]=await Promise.all([page.waitForEvent("download",{timeout:15000}),page.getByRole("button",{name:"Скачать JSON",exact:true}).click()]);
 const e2Result=JSON.parse(fs.readFileSync(await e2Download.path(),"utf8"));
 if(e2Result.records.length!==2||e2Result.raw.fixed.length!==16||e2Result.tables.fixed.length!==8||e2Result.config.m!==500)throw Error("E2: raw result incomplete");
+if(!e2Result.complete||e2Result.resultStatus!=="complete"||!e2Result.runEvidence.integrity||e2Result.runEvidence.completed!==2||e2Result.scientificAcceptance!==false||e2Result.operationalApproval!==false||!e2Result.scientificConclusions.findings.some(f=>f.id==="field"))throw Error("E2 P2: complete computation and field acceptance must remain distinct");
+await page.getByText("Реестр всех 50 этапов, источники и ограничения",{exact:true}).click();
+if(await page.locator(".e2-research-table tbody tr").count()!==50)throw Error("E2 P2: incomplete historical catalog");
+await page.getByRole("textbox",{name:"Поиск по результатам E2"}).fill("E2.50");
+if(await page.locator(".e2-research-table tbody tr").count()!==1||!await page.locator('[data-stage="E2.50"]').getByRole("link",{name:"CI 47107133631"}).count())throw Error("E2 P2: E2.50 closure source absent");
+await page.getByRole("textbox",{name:"Поиск по результатам E2"}).fill("");
+await page.getByText("Реестр всех 50 этапов, источники и ограничения",{exact:true}).click();
 if(e2Result.selectedContext?.series!=="fixed"||e2Result.selectedContext.method!==6||!e2Result.raw.fixed.every(r=>Number.isFinite(r.escalation)&&Number.isFinite(r.correct_auto)))throw Error("E2 P0: selected scope or additional metrics absent from export");
 const comparisonGrid=page.locator(".r27-study-topline");
 const plotBox=await comparisonGrid.locator(":scope > .r27-topology-full").boundingBox();

@@ -47,8 +47,8 @@ export function auditRecord(config,record,unit){
  return {valid:errors.length===0,errors};
 }
 export function runEvidence(config,records,phase){
- let plan=[];try{plan=units(validate(config));}catch(e){return {status:"invalid",completed:0,total:0,integrity:false,errors:[String(e.message)],scientificAcceptance:false,operationalApproval:false};}
- const data=records||[],errors=[];
+ let plan=[];try{plan=units(validate(config));}catch(e){return {status:"invalid",complete:false,completed:0,total:0,integrity:false,errors:[String(e.message)],scientificAcceptance:false,operationalApproval:false};}
+ const data=Array.isArray(records)?records:[],errors=[];if(records!=null&&!Array.isArray(records))errors.push("Некорректный массив записей");
  if(data.length>plan.length)errors.push("Превышен размер плана");
  for(let i=0;i<Math.min(data.length,plan.length);i++){const a=auditRecord(config,data[i],plan[i]);if(!a.valid)errors.push("Единица "+(i+1)+": "+a.errors.join("; "));}
  const complete=phase==="complete"&&plan.length>0&&data.length===plan.length&&errors.length===0;
@@ -57,10 +57,8 @@ export function runEvidence(config,records,phase){
 }
 export function presentationResults(records,alpha,evidence){
  if(!records?.length||!evidence.integrity)return null;
- const result=summarize(records,alpha);
  // No sequential inference, no partial Bonferroni family or interim CI.
- if(!evidence.complete)delete result.tables.paired;
- return result;
+ return summarize(records,alpha,{includePaired:evidence.complete});
 }
 const fmt=v=>finite(v)?v.toLocaleString("ru-RU",{maximumFractionDigits:6}):"—";
 const pct=v=>finite(v)?(100*v).toLocaleString("ru-RU",{maximumFractionDigits:4})+"%":"—";
@@ -70,7 +68,19 @@ export function scientificConclusions({result,active,config,evidence}){
  if(!evidence.integrity){add("integrity","invalid","Нарушена целостность результатов.","Интерпретация заблокирована: "+evidence.errors.join("; "));return {scope,findings};}
  if(!evidence.complete){add("completeness","preliminary","Предварительные результаты: "+evidence.completed+" / "+evidence.total+" единиц.","Окончательные статистические выводы и подтверждение требований заблокированы до завершения полного предзаданного плана.");}
  const k=active.kpi,c=active.certificate;
- if(!k){add("metrics","unknown","В выбранном контексте нет показателей политики.","Контрольные таблицы и парные контрасты не подменяются результатами другой серии.");return {scope,findings};}
+ if(!k){
+  add("metrics","unknown","В выбранном контексте нет показателей политики.","Контрольные таблицы и парные контрасты не подменяются результатами другой серии.");
+ if(evidence.complete&&["matched","paired"].includes(active.series)&&active.rep===null){
+  const contrasts=(result?.tables?.paired||[]).filter(r=>r.scenario===active.scenario&&(active.series==="paired"||active.method===6||r.baseline===active.method));
+  for(const r of contrasts){
+   const valid=finite(r.lower)&&finite(r.upper),sign=valid&&r.lower>0?1:valid&&r.upper<0?-1:0;
+   add("contrast-"+r.baseline,sign?"statistical":"unknown",sign===1?"M6 имеет меньшие потери, чем M"+r.baseline+" в данной серии.":sign===-1?"M6 уступает M"+r.baseline+" по потерям в данной серии.":"Преимущество M6 относительно M"+r.baseline+" по потерям не установлено.","Парный контраст R(M"+r.baseline+") − R(M6): "+fmt(r.difference)+"; ДИ ["+fmt(r.lower)+"; "+fmt(r.upper)+"]; n="+r.reps+"; семейство "+r.family+"; приближённый критерий Стьюдента с Бонферрони, при предпосылках независимых повторностей.");
+  }
+ }
+
+ add("field","unknown","Научно-эксплуатационная приёмка не подтверждена.","Нужны независимые нативные наблюдения, предметная матрица потерь, регламент оператора и внешняя экспертиза. Ни расчёт, ни CI не заменяют эти данные.");
+  return {scope,findings};
+ }
  add("coverage","descriptive",(k.coverage>=config.target?"Фактическая автоматизация достигает":"Фактическая автоматизация ниже")+" цели: "+pct(k.coverage)+" при цели "+pct(config.target)+".","Это "+(active.rep===null?"среднее по доступным калибровкам":"значение отдельной калибровки")+" на синтетическом тестовом законе, не гарантированная автоматизация.");
  if(c?.status==="conditional_on_calibration_event"&&finite(c.lower_tight)){
   if(evidence.complete&&active.rep!==null&&c.count===1&&c.calibrationIncluded===1&&c.lower_tight>=config.target)add("certificate","conditional","Цель подтверждена условной нижней границей "+pct(c.lower_tight)+".","Только эта политика и калибровка, при принятых предпосылках и событии включения; не эксплуатационная гарантия.");
@@ -80,8 +90,10 @@ export function scientificConclusions({result,active,config,evidence}){
  add("errors","descriptive","Условная ошибка среди автоматических решений: "+pct(k.error_given_auto)+".","Пропуск при X=1: "+pct(k.miss_given_threat)+"; ложное реагирование при X=0: "+pct(k.false_given_no_threat)+". Оператор не моделируется. Независимые предельные FN/FP и верхняя граница совокупного риска в этой постановке не заданы.");
  if(c&&finite(c.risk_violation_mass))add("pointRisk",c.risk_violation_mass>1e-12?"observed_violation":"descriptive",c.risk_violation_mass>1e-12?"Обнаружена масса нарушений поточечного ограничения риска "+pct(c.risk_violation_mass)+".":"В доступных данных масса нарушений поточечного ограничения риска равна нулю в пределах допуска 1e-12.","Синтетический контроль истинного условного риска относительно цены эскалации, не верхняя граница совокупного риска.");
  if(active.effects&&finite(active.effects.loss_reduction_vs_m3))add("baseline","descriptive","Разность потерь M3 − M"+active.method+": "+fmt(active.effects.loss_reduction_vs_m3)+".","Один контекст и одинаковые повторности. Без отдельного интервала эффект не является доказанным преимуществом.");
- if(evidence.complete&&active.series==="matched"&&active.rep===null){
-  const contrasts=(result?.tables?.paired||[]).filter(r=>r.scenario===active.scenario&&(active.method===6||r.baseline===active.method));
+
+ if(active.effects&&finite(active.effects.loss_gap_vs_m10))add("oracle","descriptive","Разрыв потерь относительно M10: "+fmt(active.effects.loss_gap_vs_m10)+".","M10 — идеализированный эталон, а не доступная альтернатива.");
+ if(evidence.complete&&["matched","paired"].includes(active.series)&&active.rep===null){
+  const contrasts=(result?.tables?.paired||[]).filter(r=>r.scenario===active.scenario&&(active.series==="paired"||active.method===6||r.baseline===active.method));
   for(const r of contrasts){
    const valid=finite(r.lower)&&finite(r.upper),sign=valid&&r.lower>0?1:valid&&r.upper<0?-1:0;
    add("contrast-"+r.baseline,sign?"statistical":"unknown",sign===1?"M6 имеет меньшие потери, чем M"+r.baseline+" в данной серии.":sign===-1?"M6 уступает M"+r.baseline+" по потерям в данной серии.":"Преимущество M6 относительно M"+r.baseline+" по потерям не установлено.","Парный контраст R(M"+r.baseline+") − R(M6): "+fmt(r.difference)+"; ДИ ["+fmt(r.lower)+"; "+fmt(r.upper)+"]; n="+r.reps+"; семейство "+r.family+"; приближённый критерий Стьюдента с Бонферрони, при предпосылках независимых повторностей.");

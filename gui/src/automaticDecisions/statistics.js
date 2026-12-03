@@ -17,9 +17,9 @@ export function deriveMetrics(row){
  const ratio=(n,d)=>d>0?n/d:null;
  return {...row,escalation:Math.max(0,1-row.coverage),correct_auto:row.true_positive+row.true_negative,error_given_auto:ratio(row.miss+row.false,row.coverage),miss_given_threat:ratio(row.miss,row.threat_prior),false_given_no_threat:ratio(row.false,1-row.threat_prior)};
 }
-export function summarize(records,alpha=.05){const raw={};for(const r of records)for(const [key,rows] of Object.entries(r.rows))(raw[key]??=[]).push(...rows.map(deriveMetrics));
+export function summarize(records,alpha=.05,{includePaired=true}={}){const raw={};for(const r of records)for(const [key,rows] of Object.entries(r.rows))(raw[key]??=[]).push(...rows.map(deriveMetrics));
  const keys={fixed:["scenario","method"],matched:["scenario","method"],validity:["scenario","method"],sensitivity:["scenario","method","n"],cost:["scenario","cost","method"],validation:["scenario","method"],monte_carlo:["scenario"],certificate_checks:["scenario"]};
- const tables=Object.fromEntries(Object.entries(raw).map(([key,rows])=>[key,aggregate(rows,keys[key]||[]).map(deriveMetrics)]));if(raw.matched)tables.paired=paired(raw.matched,alpha);
+ const tables=Object.fromEntries(Object.entries(raw).map(([key,rows])=>[key,aggregate(rows,keys[key]||[]).map(deriveMetrics)]));if(includePaired&&raw.matched)tables.paired=paired(raw.matched,alpha);
  return {raw,tables};}
 
  // Conservative numerical bracket for a beta quantile. The returned endpoints
