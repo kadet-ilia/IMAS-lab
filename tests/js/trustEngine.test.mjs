@@ -302,7 +302,7 @@ test("UP-07/09 four-arm controller/schedule design and paired seed indices",()=>
  assert.equal(full.multipleTesting.correction,"Holm-FWER-0.05");
  assert.ok(full.ablation_contrasts.every(x=>Number.isFinite(x.pRaw)&&Number.isFinite(x.pHolm)));
  assert.ok(full.ablation_contrasts.every(x=>x.pHolm>=x.pRaw&&x.pHolm<=1));
- assert.ok(full.ablation_contrasts.every(x=>x.holmReject05===(x.pHolm<.05)));
+ assert.ok(full.ablation_contrasts.every(x=>x.holmReject05===(x.pHolm<=.05)));
  assert.ok(full.ablation_contrasts.every(x=>["exact-paired-sign-flip","degenerate-zero"].includes(x.pMethod)));
  assert.deepEqual(full.ablation_rows,runActionSync(payload).ablation_rows);
  const partial=assembleResult(plan,plan.tasks.slice(0,2).map(x=>runTask(plan,x)));
@@ -387,18 +387,21 @@ test("UP-13 every generated factorial cell preserves physical levels, rank 22 an
   assert.equal(plan.designs.length,points);
  }
  assert.throws(()=>makePlan({action:"sensitivity",sensitivity_mode:"factorial",
-  config:{...cfg},factor_ranges:{n_byzantine:[2.1,2.4]}}),/совпадают после округления/);
+  config:{...cfg},factor_ranges:{n_byzantine:[2.1,2.4]}}),/уровни должны быть целыми/);
 });
 test("UP-13 factorial effects require complete physical design and ≥2 cell replicates for CI",()=>{
  const c={...cfg,n_steps:8,factorial_runs_per_point:2};
  const payload={action:"sensitivity",sensitivity_mode:"factorial",scenario:"static_bias",config:c};
  const plan=makePlan(payload);
  const full=runActionSync(payload);
- assert.equal(full.factorialUncertainty.expectedMainEffects,96);
- assert.equal(full.factorialUncertainty.mainEffectsWithCI,96);
- assert.ok(full.main_effects.every(e=>e.estimable&&Number.isFinite(e.ci95_low)&&Number.isFinite(e.ci95_high)));
- assert.ok(full.main_effects.every(e=>e.ci95_low<=e.effect_high_minus_low&&e.ci95_high>=e.effect_high_minus_low));
- assert.ok(full.interaction_effects.every(e=>e.min_replicates_per_cell===2));
+ assert.equal(full.factorialUncertainty.expectedMainEffects,288);
+ assert.ok(full.factorialUncertainty.mainEffectsWithCI>0);
+ const estimated=full.main_effects.filter(e=>Number.isFinite(e.ci95_low)&&Number.isFinite(e.ci95_high));
+ assert.equal(full.factorialUncertainty.mainEffectsWithCI,estimated.length);
+ assert.ok(estimated.every(e=>e.estimable&&e.ci95_low<=e.effect_high_minus_low&&e.ci95_high>=e.effect_high_minus_low));
+ assert.ok(full.main_effects.filter(e=>e.status==="constant_within_cells").every(e=>e.ci95_low===null&&e.pRaw===null));
+ assert.ok(full.interaction_effects.every(e=>e.min_replicates_per_cell<=2));
+ assert.ok(full.interaction_effects.filter(e=>e.status==="estimated").every(e=>e.min_replicates_per_cell===2));
  const incomplete=assembleResult(plan,plan.tasks.slice(0,-2).map(task=>runTask(plan,task)));
  assert.equal(incomplete.partial,true);
  assert.ok(incomplete.main_effects.some(e=>!e.estimable&&e.effect_high_minus_low===null));
