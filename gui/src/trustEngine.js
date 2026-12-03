@@ -105,6 +105,7 @@ export function validateConfig(value={}){
  for(const [k,[lo,hi]] of Object.entries(numericRanges))
   requireField(c[k]>=lo&&c[k]<=hi,k,"допустимо ["+lo+"; "+hi+"]");
  requireField(["T1","T2"].includes(c.trust_model),"trust_model","неизвестный профиль");
+ requireField(c.trust_model!=="T2"||c.t2_lambda<1,"t2_lambda","для модели статьи требуется 0≤λ<1");
  requireField(c.trust_model!=="T2"||c.t2_admission_threshold>=c.isolation_threshold,"t2_admission_threshold","порог допуска не ниже порога изоляции");
  requireField(c.n_byzantine<c.n_agents/2,"n_byzantine","необходимо N>2f");
  requireField(c.n_agents+c.n_sybil_agents<=160,"n_sybil_agents","число агентов не более 160");
