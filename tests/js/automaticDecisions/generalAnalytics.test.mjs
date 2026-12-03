@@ -1,0 +1,13 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {DEFAULTS,compute} from "../../../gui/src/automaticDecisions/kernel.js";
+import {summarize} from "../../../gui/src/automaticDecisions/statistics.js";
+import {distribution,pointDistributions,scopedRows,decisionBreakdown,lossBreakdown,paretoRows,heatScore} from "../../../gui/src/automaticDecisions/generalAnalytics.js";
+const c={...DEFAULTS,mode:"custom",groups:[2,2,2],m:40,reps:2,series:"all",scenario:3};
+const records=[0,1].map(rep=>compute(c,{s:3,rep,m:c.m,series:"all"})),result=summarize(records,c.alpha);
+const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,a+" != "+b);
+test("P1 descriptive intervals and box quantiles preserve missingness",()=>{const a=distribution([1,2,3,4,null,NaN]);assert.equal(a.n,4);close(a.median,2.5);close(a.q1,1.75);close(a.q3,3.25);assert.ok(a.lower<a.mean&&a.upper>a.mean);assert.equal(distribution([2]).lower,null);assert.equal(distribution([null]),null);});
+test("P1 series and point scope",()=>{const a={series:"cost",scenario:3,rep:0,pointKey:"cost",point:2};const rows=scopedRows(result,a);assert.equal(rows.length,2);assert.ok(rows.every(r=>r.cost===2&&r.rep===0));assert.ok(pointDistributions(scopedRows(result,a,{allPoints:true}),"cost","loss",.05).length>2);assert.equal(scopedRows(result,{...a,series:"unavailable"}).length,0);});
+test("P1 decision and loss mass conservation",()=>{for(const rows of Object.values(result.raw))for(const r of rows.filter(r=>Number.isFinite(r.coverage)&&Number.isFinite(r.method))){const parts=decisionBreakdown(r);assert.ok(parts);close(parts.reduce((s,p)=>s+p.value,0),1);const losses=lossBreakdown(r,c,r.cost??c.c);assert.ok(losses);close(losses.reduce((s,p)=>s+p.value,0),r.loss);}assert.equal(decisionBreakdown({coverage:1}),null);});
+test("P1 Pareto excludes oracle, preserves ties, rejects mismatched repeats",()=>{const rows=[{method:3,coverage:.8,loss:2},{method:6,coverage:.9,loss:1},{method:7,coverage:.9,loss:1},{method:10,coverage:1,loss:0}];const raw=rows.map(r=>({...r,rep:0}));const p=paretoRows(raw,rows,.85);assert.equal(p.comparable,true);assert.deepEqual(p.points.filter(r=>r.frontier).map(r=>r.method),[6,7]);assert.equal(paretoRows([...raw,{...raw[0],rep:1}],rows,.85).comparable,false);});
+test("P1 heat map ranks lower loss and higher coverage in opposite directions",()=>{assert.equal(heatScore([1,2],1,"loss").score,1);assert.equal(heatScore([.1,.9],.9,"coverage").score,1);assert.equal(heatScore([0,1],null,"loss"),null);assert.equal(heatScore([0,1],1,"escalation").direction,0);});
