@@ -54,6 +54,7 @@ export function validateStudy(mode,raw){
  const c={...EXTRA_DEFAULTS,...(mode==="sensitivity"&&raw.experiment==="interactionRegions"?{interactionRegionMode:"fixed",interactionDepth:7,interactionCross:0,interactionCases:32}:{}),...(raw.depCalibration==="graph"?{depGraphTopology:"learned",depGraphStress:"quantile",depGraphResidual:.2}:{}),...(raw.depCalibration==="residualGlobal"?{depGlobalNodes:7}:{}),...raw},base=baseFor(c);
  if(!["sensitivity","robustness","optimization","dynamics","queue","data","mcExtended","batch"].includes(mode))fail();
  if(mode==="batch"){batchPlan(c);return {...c,...base};}
+ if(mode==="mcExtended"&&(!Number.isFinite(c.mcTolerance)||c.mcTolerance<0||c.mcTolerance>1))throw Error("Порог точности должен принадлежать [0,1]");
  if(mode==="mcExtended"&&c.mcVariant==="multiRare")return validateMultiRare({...c,...base,stress:c.stress,eta:c.eta});
  if(mode==="mcExtended"&&c.mcVariant==="equalWork")return validateEqualWork({...c,...base,stress:c.stress});
  if(mode==="mcExtended"&&c.mcVariant==="splitting")return validateSplitting({...c,...base,stress:c.stress});
