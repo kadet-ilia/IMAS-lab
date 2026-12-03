@@ -9,7 +9,7 @@ const sum=a=>a.reduce((s,v)=>s+v,0),mean=a=>a.length?sum(a)/a.length:null;
 export function acceptancePlan(raw,opts={}){
  const c=validateMC({...raw,scenario:1,scenarioParameters:{},exact:true}),reps=opts.reps??5;
  const scenarios=opts.scenarios??seq(8).map(i=>i+1);
- if(!Number.isInteger(reps)||reps<1||reps>100||!Array.isArray(scenarios)||!scenarios.length||new Set(scenarios).size!==scenarios.length||scenarios.some(s=>!Number.isInteger(s)||s<1||s>8))throw Error("Некорректный план S1–S8");
+ if(!Number.isInteger(reps)||reps<1||reps>1000||!Array.isArray(scenarios)||!scenarios.length||new Set(scenarios).size!==scenarios.length||scenarios.some(s=>!Number.isInteger(s)||s<1||s>8))throw Error("Некорректный план S1–S8");
  if(reps*scenarios.length*c.samples>20000000||reps*scenarios.length*c.m>4000000||reps*scenarios.length*c.groups.reduce((p,n)=>p*(n+1)*(n+2)/2,1)>30000000)throw Error("Превышен бюджет серии");
  // Distinct nonzero seeds by an injective affine map modulo 2^32, reject collision.
  const seeds=new Set();let index=0;
@@ -18,6 +18,10 @@ export function acceptancePlan(raw,opts={}){
  const next=()=>{let v;do{v=(root+Math.imul(++index,0x9e3779b9))>>>0;}while(!v||seeds.has(v));seeds.add(v);return v;};
  const units=scenarios.flatMap(s=>seq(reps).map(rep=>({scenario:s,rep,seed:next(),mcSeed:next()})));
  return {version:ACCEPT_VERSION,kernel:MC_VERSION,config:c,reps,scenarios,units,alphaAudit,scope:"Per-run MC family; independent pseudorandom streams, no joint cross-scenario guarantee"};
+}
+export function allSuccessAuditRequirement(target=.95,alpha=.05,families=16){
+ if(!(target>0&&target<1&&alpha>0&&alpha<1&&Number.isInteger(families)&&families>0))throw Error("Некорректный план покрытия");
+ return Math.ceil(Math.log(2*families/alpha)/(-Math.log(target)));
 }
 export function sufficientN(c,epsilon){
  if(!finite(epsilon)||epsilon<=0||epsilon>1)throw Error("Точность должна быть в (0,1]");
