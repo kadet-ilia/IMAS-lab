@@ -186,7 +186,7 @@ export function prospectiveCampaignSize(pilotSD,margin,expectedEffect,hypothesis
  const zJoint=power===.95?1.959963984540054:power===.9?1.6448536269514722:1.2815515655446004;
  const gap=finite(expectedEffect)?hypothesis==="superiority"?expectedEffect-margin:margin-Math.abs(expectedEffect):null;
  const powerR=finite(gap)&&gap>0?n(((1.6448536269514722+(hypothesis==="equivalence"?zJoint:z))*pilotSD/gap)**2):null;
- return {requiredRunsForPrecision:precision,requiredPairsForComparison:powerR,recommendedRuns:precision!==null&&powerR!==null?Math.max(precision,powerR):null,expectedEffect,margin,power,gap,hypothesis,method:"normal prospective planning; equivalence uses conservative union bound"};
+ return {requiredRunsForPrecision:precision,requiredPairsForComparison:powerR,recommendedRuns:precision!==null&&powerR!==null?Math.max(30,precision,powerR):null,expectedEffect,margin,power,gap,hypothesis,method:"normal prospective planning; equivalence uses conservative union bound"};
 }
 export function primaryDecision(values,coverage,protocol,complete){
  const s=summarizeSample(values),n=s.n,se=n>1?s.std/Math.sqrt(n):null;
@@ -278,7 +278,7 @@ export function verifyPanelArchive(result){
  check(trajectory.length===(paths.length?c.n_steps:0),"P1 trajectory horizon");
  for(const [i,t] of trajectory.entries())for(const m of METHODS){
   const v=paths.map(p=>p[i][m]).filter(finite).sort((a,b)=>a-b),s=summarizeSample(v),q=p=>{if(!v.length)return null;const k=(v.length-1)*p,j=Math.floor(k);return v[j]+(v[Math.min(j+1,v.length-1)]-v[j])*(k-j);};
-  check(t.step===i+1&&near(t.attack_intensity,paths[0][i].attack_intensity)&&near(avg(v),t[m+"_mean"])&&v.length===t[m+"_available_runs"]&&near(s.std,t[m+"_std"]),"P1 trajectory mean/count");
+  check(t.step===i+1&&near(t.truth,c.desired_action)&&near(t.tolerance_band?.[0],c.desired_action-c.correctness_tolerance)&&near(t.tolerance_band?.[1],c.desired_action+c.correctness_tolerance)&&near(t.attack_intensity,paths[0][i].attack_intensity)&&near(avg(v),t[m+"_mean"])&&v.length===t[m+"_available_runs"]&&near(s.std,t[m+"_std"]),"P1 trajectory mean/count");
   for(const [name,p] of [["q05",.05],["q25",.25],["median",.5],["q75",.75],["q95",.95]])check(near(q(p),t[m+"_"+name]),"P1 quantile "+name);
   for(const [name,band] of [["band1",s.n>1?[s.mean-s.std,s.mean+s.std]:null],["band2",s.n>1?[s.mean-2*s.std,s.mean+2*s.std]:null],["mean_ci95",s.n>1?[s.mean-s.ci95,s.mean+s.ci95]:null],["band50",s.n?[q(.25),q(.75)]:null],["band90",s.n?[q(.05),q(.95)]:null]])compare(band,t[m+"_"+name],"P1 band "+name);
  }

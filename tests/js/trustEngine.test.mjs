@@ -60,7 +60,9 @@ test("Monte Carlo contract, confidence bands, distributions and bootstrap",()=>{
  assert.equal(result.summary.length,4);
  assert.equal(result.trajectory_statistics.length,18);
  assert.ok(result.trajectory_statistics[0].proposed_robust_band90.length===2);
- assert.equal(result.distributions.length,20);
+ assert.equal(result.distributions.length,12); // three aggregator metrics x four methods; controller metrics are shared
+ assert.equal(result.analytical_panel.distributions.length,10);
+ assert.equal(result.panel_integrity.valid,true);
  assert.equal(result.bootstrap_comparisons.length,12);
  assert.equal(result.completed_runs,4);
 });

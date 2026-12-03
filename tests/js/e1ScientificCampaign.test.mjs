@@ -51,7 +51,7 @@ test("E1 P2: Student critical values and prospective superiority/TOST planning",
  assert.ok(Math.abs(studentCritical95(1)-6.3137515147)<1e-8);
  assert.ok(Math.abs(studentCritical95(29)-1.6991270265)<1e-8);
  const a=prospectiveCampaignSize(.02,.01,.03,"superiority",.8);
- assert.equal(a.requiredPairsForComparison,7);
+ assert.equal(a.requiredPairsForComparison,7);assert.ok(a.recommendedRuns>=30);
  const b=prospectiveCampaignSize(.02,.01,0,"equivalence",.8);
  assert.equal(b.requiredPairsForComparison,35);
  assert.equal(prospectiveCampaignSize(.02,.01,.005,"superiority").requiredPairsForComparison,null);

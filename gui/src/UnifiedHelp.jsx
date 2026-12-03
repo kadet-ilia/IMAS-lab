@@ -8,7 +8,7 @@ const LEGACY_GROUPS={
  "Доверие и безопасность":["trust","reputation","isolation","aggregation","network","sybil"],
  "Статистика и оценивание":["statistics","bootstrap","distributions","sensitivity","ablation"],
  "Устойчивость и точность":["lyapunov"],
- "Реализация и применение":["provenance-new","parallel","process","up34-parity","software","interpretation","glossary","limits"]
+ "Реализация и применение":["provenance-new","mc-panel","mc-p2","parallel","process","up34-parity","software","interpretation","glossary","limits"]
 };
 const INTRO=[
  {id:"guide-purpose",title:"Назначение комплекса",group:"Общая документация",paragraphs:["IMAS-lab — локальный исследовательский комплекс для воспроизводимой оценки интеллектуальной мультиагентной системы поддержки принятия решений при частичной компрометации агентов и недостоверности информации.","Шесть вычислительных исследований выбираются через единый выпадающий список. Каждое имеет отдельную математическую постановку, численные показатели и инструменты визуализации."]},
