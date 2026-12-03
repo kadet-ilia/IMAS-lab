@@ -91,15 +91,74 @@ const kernel = (function kernel(){
  function validateCounts(c,counts,m){if(!Array.isArray(counts)||counts.length!==2||counts.some(row=>!Array.isArray(row)||row.length!==3||row.some((a,g)=>!Array.isArray(a)||a.length!==c.groups[g]+1||a.some(v=>!Number.isSafeInteger(v)||v<0)||sum(a)!==m)))throw Error("Некорректные первичные частоты");return counts.map(row=>row.map(a=>a.map(v=>v/m)));}
  function fixtureRecord(f,s,rep,m,series){return f?.records?.find(a=>a.s===s&&a.rep===rep&&a.m===m&&Boolean(a.sensitivity)===(series==="sensitivity"));}
  function units(c){const ss=c.mode==="article"?seq(8).map(i=>i+1):[c.scenario],o=[];if(c.series==="sensitivity"||c.series==="all")for(const m of [500,2000,5000,20000,100000])for(let rep=0;rep<c.reps;rep++)o.push({s:c.mode==="article"?3:c.scenario,rep,m,series:"sensitivity"});if(c.series!=="sensitivity"){let scen=c.series==="cost"?[c.mode==="article"?3:c.scenario]:c.series==="validation"?ss.filter(s=>[2,3,4,5].includes(s)):c.series==="control"?ss: ss;for(const s of scen)for(let rep=0;rep<(c.series==="control"?1:c.reps);rep++)o.push({s,rep,m:c.m,series:c.series==="all"?"all":c.series});}return o;}
+ function policyState(c,G,s,hat,m,P,ptrue=post(c,P)){
+  const [lo,hi]=bounds(c,G,hat,m),[blo,bhi]=bounds(c,G,hat,m,true),Pnom=joint(c,G,hat,s,true);
+  const pm={3:post(c,joint(c,G,estimate(c,hat,3),s,true)),4:post(c,Pnom),8:post(c,joint(c,G,estimate(c,hat,8),s,true)),10:ptrue,11:post(c,joint(c,G,estimate(c,hat,11),s,true))};
+  const aa=Object.fromEntries(Object.entries(pm).map(([j,p])=>[j,decisions(c,p,p)]));aa[6]=decisions(c,lo,hi);aa[7]=decisions(c,lo,hi,c.c,false);aa[9]=decisions(c,blo,bhi);
+  return {lo,hi,blo,bhi,pm,aa};
+ }
+ // Replay from immutable calibration counts. No fresh draw, control MC or LP.
+ function inspectCalibration(raw,record,request,validationCounts=null){
+  const c=validate(raw),{s,rep,m}=record.unit,{table,method,point,mode="likely",index}=request;
+  if(!["fixed","matched","validation","validity","cost","sensitivity"].includes(table))throw Error("Серия не содержит политики");
+  const actual=record.rows?.[table]?.filter(r=>table!=="cost"||r.cost===point);
+  if(!actual?.some(r=>r.method===method))throw Error("Метод отсутствует в выбранной точке");
+  const G=geometry(c),{test}=laws(c,s),P=joint(c,G,test,s),ptrue=post(c,P),z=masses(c,P),hat=validateCounts(c,record.counts,m);
+  const {lo,hi,blo,bhi,pm,aa}=policyState(c,G,s,hat,m,P,ptrue);
+  const cost=table==="cost"?point:c.c,policies={};
+  let v=null;
+  if(table==="validation"){
+   const counts=record.validation||validationCounts;if(!Array.isArray(counts))throw Error("Нет первичных данных независимой валидации");
+   v=new Float64Array(G.size);const seen=new Set();let total=0;
+   for(const [i,n] of counts){if(!Number.isInteger(i)||i<0||i>=G.size||!Number.isSafeInteger(n)||n<0||seen.has(i))throw Error("Повреждена выборка валидации");seen.add(i);v[i]=n/m;total+=n;}
+   if(total!==m)throw Error("Неверный объём валидации");
+  }
+  const target=table==="validation"?dot(v,aa[6].map(a=>+(a!==2))):table==="matched"?metrics(c,P,aa[6]).coverage:null;
+  for(const id of [...new Set(actual.map(r=>r.method))]){
+   const l=id===9?blo:id===6||id===7?lo:pm[id],h=id===9?bhi:id===6||id===7?hi:pm[id];
+   let a=aa[id],acc=null;
+   if(table==="cost")a=decisions(c,l,h,cost,id===6);
+   if(["matched","validation"].includes(table)&&id!==6){a=pm[id].map(p=>+(p>theta(c)));acc=match(c,pm[id],v||z,target);}
+   const expected=actual.find(r=>r.method===id),got=metrics(c,P,a,cost,acc);
+   for(const key of ["coverage","loss","miss","false"])if(!Number.isFinite(expected[key])||Math.abs(expected[key]-got[key])>1e-8*Math.max(1,Math.abs(expected[key])))throw Error("Повторное вычисление не совпало с сохранённой метрикой "+key+" M"+id);
+   policies[id]={l,h,a,acc};
+  }
+  const p=policies[method],admit=(policy,i)=>policy.a[i]===2?0:policy.acc?policy.acc[i]:1,th=theta(c);
+  const bins=24,cells=new Map(),best={likely:null,boundary:null,escalated:null,miss:null,false:null,disagree:null},scores={};
+  const consider=(key,i,score)=>{if(best[key]===null||score>scores[key]){best[key]=i;scores[key]=score;}};
+  for(let i=0;i<G.size;i++){
+   const mass=z[i];if(!(mass>0))continue;
+   const a=p.a[i],prob=admit(p,i),x=Math.min(bins-1,Math.floor(clamp(p.l[i],0,1)*bins)),y=Math.min(bins-1,Math.floor(clamp(p.h[i],0,1)*bins)),key=x+":"+y;
+   if(!cells.has(key))cells.set(key,{x,y,mass:0,observe:0,respond:0,escalate:0,count:0,representative:i,representativeMass:mass});
+   const cell=cells.get(key);cell.mass+=mass;cell.count++;cell.observe+=a===0?mass*prob:0;cell.respond+=a===1?mass*prob:0;cell.escalate+=mass*(1-prob);if(mass>cell.representativeMass){cell.representative=i;cell.representativeMass=mass;}
+   consider("likely",i,mass);consider("boundary",i,-Math.min(Math.abs(p.l[i]-th),Math.abs(p.h[i]-th)));
+   if(prob<1)consider("escalated",i,mass*(1-prob));
+   if(a===0&&prob>0&&P[1][i]>0)consider("miss",i,c.prior*P[1][i]*prob);
+   if(a===1&&prob>0&&P[0][i]>0)consider("false",i,(1-c.prior)*P[0][i]*prob);
+   if(method!==6&&policies[6]){const other=policies[6],q=admit(other,i);if(Math.abs(prob-q)>1e-12||(prob>0&&q>0&&a!==other.a[i]))consider("disagree",i,mass);}
+  }
+  if(mode!=="index"&&!Object.hasOwn(best,mode))throw Error("Неизвестный тип наблюдения");
+  const chosen=mode==="index"?index:best[mode];
+  if(mode==="index"&&(!Number.isInteger(index)||index<0||index>=G.size))throw Error("Индекс наблюдения вне диапазона");
+  const totals=[...cells.values()].reduce((v,a)=>[v[0]+a.mass,v[1]+a.observe+a.respond,v[2]+a.escalate],[0,0,0]);
+  if(Math.abs(totals[0]-1)>1e-8||Math.abs(totals[1]-actual.find(r=>r.method===method).coverage)>1e-8||Math.abs(totals[1]+totals[2]-1)>1e-8)throw Error("Нарушена нормировка карты решений");
+  const base={bins,cells:[...cells.values()],best,size:G.size,threshold:th,cost,totals,method,table,scenario:s,rep};
+  if(chosen==null)return {...base,sample:null,comparison:[]};
+  const i=chosen,ix=[Math.floor(i/(G.shape[1]*G.shape[2])),Math.floor(i/G.shape[2])%G.shape[1],i%G.shape[2]],pairs=ix.map((j,g)=>G.pairs[g][j]);
+  const comparison=Object.entries(policies).map(([id,policy])=>{
+   const prob=admit(policy,i),a=policy.a[i],l=policy.l[i],h=policy.h[i],risk0=c.b*h,risk1=c.f+(c.d-c.f)*l;
+   const reason=prob===0?(policy.acc?"Ранжирование по риску: отказ в допуске":+id===7?"Минимальный наихудший риск выше цены":l<=th&&h>=th?"Интервал пересекает или касается порога":"Наихудший риск выше цены эскалации"):prob<1?"Случайный допуск на границе ранжирования":policy.acc?"Допуск по ранжированию риска":"Условия политики выполнены";
+   return {table,scenario:s,rep,method:+id,cost,n:m,index:i,pairs,lo:l,hi:h,mass:z[i],risk0,risk1,admissionProbability:prob,automaticAction:a===2?null:a,action:prob===0?2:prob===1?a:null,reason,truePosterior:z[i]>0?ptrue[i]:null,groupLikelihoods:hat.map(row=>row.map((q,g)=>dot(G.H[g][ix[g]],q)))};
+  });
+  return {...base,sample:comparison.find(r=>r.method===method),comparison};
+ }
  function compute(raw,unit,fixture=null,prepared=null){
   const c=validate(raw),{s,rep,m,series}=unit,G=prepared?.G||geometry(c),{q,test}=laws(c,s),P=prepared?.P||joint(c,G,test,s),ptrue=post(c,P),z=masses(c,P);
   const fr=c.mode==="article"?fixtureRecord(fixture,s,rep,m,series):null;
   if(c.mode==="article"&&!fr)throw Error("Не найдены первичные частоты NumPy: S"+s+", повтор "+rep+", M="+m);
   const r=random((c.seed^Math.imul(s,0x9e3779b9)^Math.imul(rep+1,0x85ebca6b)^Math.imul(m,0xc2b2ae35)^(series==="sensitivity"?0x27d4eb2f:0))>>>0);
   const counts=fr?.counts||q.map(row=>row.map(a=>multinomial(m,a,r))),hat=validateCounts(c,counts,m);
-  const [lo,hi]=bounds(c,G,hat,m),[blo,bhi]=bounds(c,G,hat,m,true),Pnom=joint(c,G,hat,s,true);
-  const pm={3:post(c,joint(c,G,estimate(c,hat,3),s,true)),4:post(c,Pnom),8:post(c,joint(c,G,estimate(c,hat,8),s,true)),10:ptrue,11:post(c,joint(c,G,estimate(c,hat,11),s,true))};
-  const aa=Object.fromEntries(Object.entries(pm).map(([j,p])=>[j,decisions(c,p,p)]));aa[6]=decisions(c,lo,hi);aa[7]=decisions(c,lo,hi,c.c,false);aa[9]=decisions(c,blo,bhi);
+  const {lo,hi,blo,bhi,pm,aa}=policyState(c,G,s,hat,m,P,ptrue);
   // The representative observation is identical across methods, but the policy is not.
   let idx=0;for(let i=1;i<z.length;i++)if(z[i]>z[idx])idx=i;
   const ix=[Math.floor(idx/(G.shape[1]*G.shape[2])),Math.floor(idx/G.shape[2])%G.shape[1],idx%G.shape[2]];
@@ -160,6 +219,6 @@ const kernel = (function kernel(){
   return result;
  }
  function aggregate(rows,keys){const map=new Map();for(const row of rows){const key=JSON.stringify(keys.map(k=>row[k]));if(!map.has(key))map.set(key,{first:row,count:0,sums:{}});const a=map.get(key);a.count++;for(const [k,v] of Object.entries(row))if(!keys.includes(k)&&k!=="rep"&&typeof v==="number")a.sums[k]=(a.sums[k]||0)+v;}return [...map.values()].map(a=>({...Object.fromEntries(keys.map(k=>[k,a.first[k]])),...Object.fromEntries(Object.entries(a.sums).map(([k,v])=>[k,v/a.count])),...(a.first.assumptionsValid===undefined?{}:{assumptionsValid:a.first.assumptionsValid}),reps:a.count}));}
- return {VERSION,DEFAULTS,METHODS,SCENARIOS,validate,resolveScenario,appliedModel,laws,geometry,transforms,joint,radius,boxRadius,extrem,boxExt,bounds,post,theta,decisions,metrics,masses,match,cert,random,multinomial,units,compute,aggregate};
+ return {VERSION,DEFAULTS,METHODS,SCENARIOS,validate,resolveScenario,appliedModel,laws,geometry,transforms,joint,radius,boxRadius,extrem,boxExt,bounds,post,theta,decisions,metrics,masses,match,cert,random,multinomial,units,compute,aggregate,inspectCalibration};
 })();
-export const {VERSION,DEFAULTS,METHODS,SCENARIOS,validate,resolveScenario,appliedModel,laws,geometry,transforms,joint,radius,boxRadius,extrem,boxExt,bounds,post,theta,decisions,metrics,masses,match,cert,random,multinomial,units,compute,aggregate}=kernel;
+export const {VERSION,DEFAULTS,METHODS,SCENARIOS,validate,resolveScenario,appliedModel,laws,geometry,transforms,joint,radius,boxRadius,extrem,boxExt,bounds,post,theta,decisions,metrics,masses,match,cert,random,multinomial,units,compute,aggregate,inspectCalibration}=kernel;
