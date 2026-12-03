@@ -731,6 +731,15 @@ const [lyapunovDownload]=await Promise.all([page.waitForEvent("download"),page.g
 const lyapunovResult=JSON.parse(fs.readFileSync(await lyapunovDownload.path(),"utf8"));
 if(lyapunovResult.decisions.status!=="exact"||lyapunovResult.decisions.rows.length===0||lyapunovResult.analytics.trace.length!==41)throw Error("E2 P1 analytics export incomplete");
 if(lyapunovResult.certificate.rho!==0||lyapunovResult.summary.settlingSteps!==1||lyapunovResult.summary.finalNorm!==0||!lyapunovResult.summary.simplexValidAll)throw Error("E2 Lyapunov exact reference failed");
+await page.getByRole("spinbutton",{name:"P2: горизонт",exact:true}).fill("4");
+await page.getByRole("spinbutton",{name:"P2: парных повторов",exact:true}).fill("2");
+await page.getByRole("spinbutton",{name:"P2: контрольных моментов",exact:true}).fill("2");
+await page.getByRole("button",{name:"Выполнить исследования P2",exact:true}).click();
+await page.getByRole("heading",{name:"Стохастическая адаптация по наблюдаемым частотам",exact:true}).waitFor();
+const [p2Download]=await Promise.all([page.waitForEvent("download"),page.getByRole("button",{name:"Экспорт P2 JSON",exact:true}).click()]);
+const p2Result=JSON.parse(fs.readFileSync(await p2Download.path(),"utf8"));
+if(p2Result.stochastic.raw.length!==2||p2Result.stochastic.rows.length!==5||p2Result.acceptance.operationalStability!==false||p2Result.delay.rows.length!==5)throw Error("E2 P2 export incomplete");
+
 await page.locator(".sidebar").getByRole("spinbutton",{name:"Коэффициент адаптации k"}).fill("2.2");
 await page.locator(".topbar").getByRole("button",{name:"Запустить",exact:true}).click();
 await page.getByRole("alert").filter({hasText:"Probability adaptation requires"}).waitFor();
