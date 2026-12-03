@@ -1,7 +1,7 @@
 /* P2: declared synthetic feedback models, not operational IMAS stability. */
 import {random,multinomial,extrem} from "./kernel.js";
 import {groupGeometry,transform,marginal,point,select,spaceSize,seedFor} from "./extendedModel.js";
-export const P2_VERSION="E2-lyapunov-p2.1";
+export const P2_VERSION="E2-lyapunov-p2.2";
 const sum=a=>a.reduce((s,v)=>s+v,0),sq=a=>sum(a.flat().map(v=>v*v)),diff=(a,b)=>a.map((v,i)=>v.map((x,j)=>x-b[i][j]));
 const step=(q,u,k)=>q.map((v,i)=>v.map((x,j)=>(1-k)*x+k*u[i][j]));
 const simplex=a=>a.every(b=>b.every(x=>Number.isFinite(x)&&x>=-1e-10)&&Math.abs(sum(b)-1)<1e-10);
@@ -81,7 +81,7 @@ function conservativeAction(c,lo,hi){
  return hi<theta-1e-12&&c.b*hi<c.c-eps?0:lo>theta+1e-12&&c.f+(c.d-c.f)*lo<c.c-eps?1:2;
 }
 function currentTable(G,q,r){
- const side=(sign)=>q.map(row=>row.map((b,g)=>G[g].H.map(h=>clip(sign*extrem(h.map(v=>sign*v),b,r)))));
+ const side=(sign)=>q.map(row=>row.map((b,g)=>G[g].H.map(h=>clip(sign*extrem(h.map(v=>sign*v),b,typeof r==="function"?r(g):r)))));
  return {low:side(-1),high:side(1)};
 }
 export function certificateStudy(base,model,stochastic,c){
@@ -94,9 +94,14 @@ export function certificateStudy(base,model,stochastic,c){
  const obs=Array.from({length:size},(_,i)=>{const ix=indices(shape,i),z0=(1-model.prior)*prod(f[0],ix),z1=model.prior*prod(f[1],ix);return {ix,z0,z1,z:z0+z1};}).filter(o=>o.z>0);
  if(!close(sum(obs.map(o=>o.z)),1))throw Error("Control observation law not normalized");
  const evaluate=(E,state,t)=>{
-  const table=state?currentTable(G,split(state,B),r):null;let certified=0,actual=0,violation=0,disagreement=0;
+  const table=state?currentTable(G,split(state,B),r):null;
+  // Per-group inflated L1 balls centered at the equilibrium contain the current balls.
+  const local=currentTable(G,target,g=>Math.min(2,r+Math.sqrt(model.groups[g]+1)*E));
+  let certified=0,globalCertified=0,actual=0,violation=0,disagreement=0;
   for(const o of obs){
-   const [lo,hi]=posteriorEnvelope(o.z0,o.z1,E,r,B,D,model.prior),a=conservativeAction(model,lo,hi);
+   const [lo,hi]=posteriorEnvelope(o.z0,o.z1,E,r,B,D,model.prior),[l0,h0]=point(model,local,o.ix);
+   const globalAction=conservativeAction(model,lo,hi),a=conservativeAction(model,Math.max(lo,clip(l0-1e-12)),Math.min(hi,clip(h0+1e-12)));
+   if(globalAction!==2){globalCertified+=o.z;if(a!==globalAction)throw Error("Intersection lost a global certificate");}
    const p=o.z1/o.z,oracle=select(model,p,p);
    if(a!==2){certified+=o.z;if(a!==oracle)throw Error("Envelope certificate contradicts oracle");}
    if(table){const [l,h]=point(model,table,o.ix),act=select(model,l,h);if(act!==2)actual+=o.z;
@@ -105,12 +110,12 @@ export function certificateStudy(base,model,stochastic,c){
    }
   }
   if(disagreement>1e-9||table&&certified>actual+1e-9)throw Error("M6 sufficient certificate failed");
-  return {t,errorNorm:E,certifiedMass:certified,actualCoverage:table?actual:null,actualRiskViolation:table?violation:null,certifiedDisagreement:table?disagreement:null};
+  return {t,errorNorm:E,certifiedMass:certified,globalCertifiedMass:globalCertified,actualCoverage:table?actual:null,actualRiskViolation:table?violation:null,certifiedDisagreement:table?disagreement:null};
  };
  const rows=times.map(t=>{const state=stochastic.first.states[t];return evaluate(norm(state,base.target),state,t);});
  const maxE=Math.max(norm(base.initial,base.target),...rows.map(x=>x.errorNorm));
- const curve=Array.from({length:11},(_,i)=>evaluate(maxE*i/10,null,null));
- return {...meta,status:"exact",rows,curve,trajectory:"first_paired_stochastic_replication",statisticalClaim:false};
+ const curve=Array.from({length:11},(_,i)=>evaluate(maxE*(i/10)**2,null,null));
+ return {...meta,status:"exact",rows,curve,trajectory:"first_paired_stochastic_replication",certificateMethod:"intersection_global_TV_and_inflated_group_L1_envelopes",statisticalClaim:false};
 }
 export function runP2(base,model,raw={}){
  const c={...P2_DEFAULTS,...raw};

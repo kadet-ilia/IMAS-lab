@@ -31,3 +31,10 @@ test("P2 deterministic certificate with a nonzero radius and multiple groups",()
  assert.equal(r.certificate.status,"exact");assert.ok(r.certificate.curve[0].certifiedMass>0);
  for(const row of r.certificate.rows){assert.ok(row.certifiedMass<=row.actualCoverage+1e-9);near(row.certifiedDisagreement,0);}
 });
+
+test("P2 refined envelope dominates global TV and is informative at equilibrium for default E2",()=>{
+ const m=validateExt(BASE),q=lawsExt(m).nominal.flat(),b={...runStability({target:q,initial:q,steps:2}),config:{radius:.1}};
+ const r=runP2(b,m,{steps:2,reps:2,noiseBatch:20,certificatePoints:2});
+ assert.equal(r.certificate.status,"exact");assert.ok(r.certificate.curve[0].certifiedMass>0);
+ for(const x of [...r.certificate.rows,...r.certificate.curve])assert.ok(x.certifiedMass>=x.globalCertifiedMass-1e-9);
+});
