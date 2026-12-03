@@ -11,7 +11,7 @@ import {MAX_STABILITY_STEPS} from "./phaseScheduling.js";
 import {pairedDifference95,pairedSignFlipP,holmAdjusted} from "./statistics2027.js";
 import {auditFactorialDesign,estimateFactorialContrasts,FACTORIAL_AUDIT_VERSION} from "./factorialAudit.js";
 import {METRIC_PASSPORT_VERSION,passportForStudy,auditResultMetrics} from "./metricPassport.js";
-import {SENSITIVITY_VERSION,CONTROLLER,PAIR,AGGREGATOR_METRICS,CONTROLLER_METRICS,PAIR_METRICS,sensitivityRunDiagnostics,scopedSensitivityRows,sensitivityPointSummaries,sensitivityContrasts,sensitivityPassport} from "./e1SensitivityP0.js";
+import {CONTROLLER,PAIR,AGGREGATOR_METRICS,CONTROLLER_METRICS,PAIR_METRICS,sensitivityRunDiagnostics,scopedSensitivityRows,sensitivityPointSummaries,sensitivityContrasts,sensitivityPassport} from "./e1SensitivityP0.js";
 /**
  * IMAS_LaB_test — browser-only JavaScript port of experiment.py.
  *
@@ -639,7 +639,7 @@ export function factorialRanges(c){
   attack_intensity_multiplier:[.6,Math.min(1.4,maxBias>0?100/maxBias:1.4)],
   honest_noise_sigma:range(c.honest_noise_sigma,0,10,Math.max(.05,c.honest_noise_sigma*.4),Math.max(.05,c.honest_noise_sigma*.4))};
 }
-function factorialDesign(c,rawRanges){
+function factorialDesign(c,rawRanges,scenario){
  const ranges={...factorialRanges(c)};
  if(rawRanges!==undefined&&(!rawRanges||typeof rawRanges!=="object"||Array.isArray(rawRanges)))throw Error("factor_ranges: ожидается объект диапазонов");
  for(const [k,v] of Object.entries(rawRanges||{})){
@@ -664,7 +664,7 @@ function factorialDesign(c,rawRanges){
  return{factors,ranges,designs,designMetadata:{...audit,methodologyVersion:FACTORIAL_AUDIT_VERSION,
   type:c.factorial_max_points===64?"complete-2^6":"regular-2^(6-1)",
   trust_model:c.trust_model,cell_rng:c.paired_exogenous_events?"independent-cell-keyed-seeds":"cell-indexed-stateful",
-  inactive_factors:!c.isolation_enabled?["isolation_threshold"]:[],
+  inactive_factors:[...(!c.isolation_enabled?["isolation_threshold"]:[]),...((scenario==="collusion"?c.collusion_bias:scenario==="subtle_bias"?c.subtle_bias:c.static_bias)===0?["attack_intensity_multiplier"]:[])],
   amplitude_semantics:"Множитель смещения предложений; не изменяет непосредственно вероятность свидетельств качества",
   points:c.factorial_max_points,designResolution:c.factorial_max_points===64?"full":"VI",
   definingRelation:c.factorial_max_points===64?"none":"I=ABCDEF",
@@ -696,8 +696,6 @@ function summarizeAblation(plan,rows,partial,completed){
    method,runs:group.length,unconditional_correct:finiteMean(group.map(x=>x.probability_correct)),
    decision_coverage:finiteMean(group.map(x=>x.decision_coverage)),
    conditional_rmse:possible.length?mean(possible):null,conditional_rmse_n:possible.length,
-   detection_rate:finiteMean(group.map(x=>x.detection_rate)),
-   false_isolations:finiteMean(group.map(x=>x.false_isolations)),
    attack_active_steps:finiteMean(group.map(x=>x.attack_active_steps)),
    attack_on_correct:group.some(x=>good(x.attack_on_correct))?finiteMean(group.map(x=>x.attack_on_correct)):null,
    attack_off_correct:group.some(x=>good(x.attack_off_correct))?finiteMean(group.map(x=>x.attack_off_correct)):null,
@@ -746,7 +744,7 @@ function summarizeAblation(plan,rows,partial,completed){
  });
  if(partial)for(const row of contrasts){row.pRaw=null;row.pMethod=null;}
  const scoped=scopedSensitivityRows(rows,"arm_id",plan.c.network_enabled);
- const ablation_controller_rows=ABLATION_ARMS.flatMap(arm=>sensitivityPointSummaries(scoped.shared,"arm_id",[arm.id],CONTROLLER_METRICS,CONTROLLER,plan.c.n_sensitivity_runs));
+ const ablation_controller_rows=ABLATION_ARMS.flatMap(arm=>sensitivityPointSummaries(scoped.shared,"arm_id",[arm.id],[...CONTROLLER_METRICS,...(plan.c.network_enabled?["delivery_ratio"]:[])],CONTROLLER,plan.c.n_sensitivity_runs));
  return {mode:"ablation",ablation_rows,ablation_controller_rows,shared_runs:scoped.shared,paired_runs:scoped.pairs,sensitivityPassport:sensitivityPassport(plan.c),ablation_contrasts:contrasts,raw_runs:rows,
   multipleTesting:{family:"all-planned-ablation-contrasts",tested:partial?0:validIndices.length,
    planned:contrasts.length,correction:"Holm-FWER-0.05",
@@ -759,7 +757,7 @@ function summarizeAblation(plan,rows,partial,completed){
    sameSeed:true,sameInitialBadAgents:true,strictCommonRandomNumbers:true,
    exogenousEventScheme:"keyed-by-seed-run-stage-step-source-target-v1",
    scope:"Внешние шумы, транспортные решения и свидетельства для совпадающих адресов событий; распределения эндогенных состояний могут различаться.",
-   disclaimer:"Экзогенные случайные события привязаны к фиксированным адресам (seed, run, стадия, такт, агент, цель) и совпадают между ветвями при одинаковых адресах. При этом активные множества и история изоляции закономерно различаются. Парная оценка условна по модели; для набора доступных контрастов двусторонние p-значения корректируются по Холму (FWER 0,05), но показанные 95%-е bootstrap-интервалы остаются нескорректированными. Ни проверка обменности знаков при нулевой гипотезе, ни перенос на реальные ИМАС без калибровки не подтверждены."}};
+   disclaimer:"Экзогенные случайные события привязаны к фиксированным адресам (seed, run, стадия, такт, агент, цель) и совпадают между ветвями при одинаковых адресах. При этом активные множества и история изоляции закономерно различаются. Парная оценка условна по модели; для всей запланированной семьи контрастов двусторонние p-значения корректируются по Холму (FWER 0,05), но показанные 95%-е bootstrap-интервалы остаются нескорректированными. Ни проверка обменности знаков при нулевой гипотезе, ни перенос на реальные ИМАС без калибровки не подтверждены."}};
 }
 export function makePlan(payload){
  const c=validateConfig(payload.config),scenario=payload.scenario||"collusion";
@@ -788,7 +786,7 @@ export function makePlan(payload){
     return {action,c,scenario,mode,tasks,total:tasks.length};
   }
   if(mode==="factorial"){
-    const {factors,ranges,designs,designMetadata}=factorialDesign(c,payload.factor_ranges);
+    const {factors,ranges,designs,designMetadata}=factorialDesign(c,payload.factor_ranges,scenario);
     const tasks=designs.flatMap(d=>all(c.factorial_runs_per_point).map(run=>({index:d.index,c:d.settings,run,design:d})));
     return{action,c,scenario,mode,tasks,total:tasks.length,factors,ranges,designs,designMetadata};
   }
@@ -837,20 +835,25 @@ export function assembleResult(plan,completed){
   const d=plan.designs.find(d=>d.index===x.design_index);
   for(let i=0;i<plan.factors.length;i++){x["factor_"+plan.factors[i]]=d.values[plan.factors[i]];x["coded_"+plan.factors[i]]=d.coded[i];}
  }
- const analysed=sensitivityContrasts(plan.designs,scoped,c.network_enabled,partial,c.factorial_runs_per_point);
+ const analysed=sensitivityContrasts(plan.designs,scoped,c.network_enabled,partial,c.factorial_runs_per_point,(plan.designMetadata.inactive_factors||[]).map(k=>plan.factors.indexOf(k)));
+ const benefitSign=e=>{
+  const smaller=["rmse_to_truth","mae_to_truth","attack_rmse","false_honest_rate","mean_detection_delay_steps","right_censored_count"].includes(e.metric);
+  const larger=["probability_correct","decision_coverage","attack_coverage","detection_rate","preserved_functionality","trust_separation","trim_guarantee_rate","delivery_ratio"].includes(e.metric);
+  return smaller?(e.method===PAIR?1:-1):larger?(e.method===PAIR?-1:1):null;
+ };
  const effects=analysed.effects.map(e=>({
   ...e,factor:plan.factors[e.factorIndex],effect_high_minus_low:e.effect,
-  benefit_effect:e.effect===null?null:((e.method===PAIR?["rmse_to_truth","mae_to_truth","attack_rmse"].includes(e.metric):["probability_correct","decision_coverage","attack_coverage","detection_rate","preserved_functionality","trust_separation","trim_guarantee_rate"].includes(e.metric))?e.effect:-e.effect),
+  benefit_effect:e.effect===null||benefitSign(e)===null?null:benefitSign(e)*e.effect,
   low_value:plan.ranges[plan.factors[e.factorIndex]][0],
   high_value:plan.ranges[plan.factors[e.factorIndex]][1]
  }));
  const interactions=analysed.interactions.map(e=>({...e,factors:e.factorIndices.map(j=>plan.factors[j])}));
- const factorialUncertainty={method:"within-cell-replicate-independent-normal-approx-95",metrics:[...new Set(effects.map(e=>e.metric))],
+ const factorialUncertainty={method:"within-cell-independent-Welch-Satterthwaite-t-95",metrics:[...new Set(effects.map(e=>e.metric))],
   expectedMainEffects:effects.length,estimableMainEffects:effects.filter(e=>e.estimable).length,
   mainEffectsWithCI:effects.filter(e=>e.ci95_low!==null).length,confidenceLevel:.95,
-  caveat:"Интервалы 95% нескорректированные; p-значения приближённые, поправка Холма на всю запланированную семью. Нулевые дисперсии и неполные повторы не тестируются."};
+  caveat:"Интервалы 95% Уэлча–Саттертуэйта нескорректированные; p-значения приближённые, поправка Холма на всю запланированную семью. Нулевые дисперсии, неактивные факторы и неполные повторы не тестируются."};
  return withMetricPassport({...base,...summary,factors:plan.factors,factor_ranges:plan.ranges,designMetadata:plan.designMetadata,factorialUncertainty,
-  multipleTesting:analysed.multipleTesting,design_points:results,main_effects:effects,interaction_effects:interactions.sort((a,b)=>(b.absolute_effect??-1)-(a.absolute_effect??-1))});
+  multipleTesting:analysed.multipleTesting,design_points:summary.aggregate_points,main_effects:effects,interaction_effects:interactions.sort((a,b)=>(b.absolute_effect??-1)-(a.absolute_effect??-1))});
 }
 export function runTask(plan,task){
  const scenarioIndex=plan.action==="sensitivity"&&plan.mode==="factorial"?task.index:0;
@@ -860,7 +863,7 @@ export function runTask(plan,task){
  if(plan.action==="trace")return{detail:value.result,rows:value.rows,trajectory:value.trajectory};
  const sensitivity=plan.action==="sensitivity"?sensitivityRunDiagnostics(value.trajectory,task.c):null;
  const rows=value.rows.map(raw=>{
-  const row=sensitivity?{...raw,...sensitivity.shared,...sensitivity.methods[raw.method]}:raw;
+  const row=sensitivity?{...raw,...sensitivity.shared,...sensitivity.methods[raw.method],delivery_ratio:raw.communication_attempted>0?raw.delivery_ratio:null}:raw;
   if(plan.action==="sensitivity"&&plan.mode==="ablation"){
    const activeSteps=value.trajectory.filter(step=>step.attack_active);
    const pauseSteps=value.trajectory.filter(step=>step.step>=task.c.attack_start_step&&!step.attack_active);
