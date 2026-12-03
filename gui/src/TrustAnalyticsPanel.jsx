@@ -13,7 +13,7 @@ const within=(rows,a,b)=>rows.filter(r=>r.step>=a&&r.step<=b);
 const sample=(rows,tick,max=1500)=>{if(rows.length<=max)return rows;const stride=Math.ceil(rows.length/max);return rows.filter((r,i)=>i===0||i===rows.length-1||i%stride===0||r.step===tick);};
 
 function Chart({rows,lines,tick,onStep,domain,reference,step=false}){
- const plot=sample(rows,tick);
+ const plot=step?rows:sample(rows,tick);
  return <><ResponsiveContainer width="100%" height={250}><ComposedChart data={plot} syncId="e1-analytics" syncMethod="value" margin={{top:12,right:18,left:0,bottom:8}} onClick={s=>{const x=Number(s?.activeLabel);if(Number.isInteger(x))onStep(x);}}>
  <CartesianGrid stroke="#e6eaef" strokeDasharray="3 3" vertical={false}/><XAxis dataKey="step" type="number" domain={["dataMin","dataMax"]} tick={{fontSize:10}}/><YAxis domain={domain||["auto","auto"]} tick={{fontSize:10}}/><Tooltip formatter={(v,n)=>[fmt(v),n]}/><Legend wrapperStyle={{fontSize:10}}/>
  {reference!==undefined&&<ReferenceLine y={reference} stroke={U} strokeDasharray="4 3"/>}<ReferenceLine x={tick} stroke="#64748b" strokeDasharray="4 3"/>
@@ -42,7 +42,7 @@ function StagePlot({snapshot}){
  const x=v=>35+(v-lo)/Math.max(hi-lo,1e-12)*530;
  return <><svg viewBox="0 0 600 200" role="img" aria-label="Исходные, ограниченные и оставшиеся после усечения предложения" style={{width:"100%"}}>
  {["Исходные предложения","Медианное ограничение","После усечения","Итог M3 / M4"].map((s,i)=><g key={s}><text x="12" y={15+i*46} fontSize="12" fill="currentColor">{s}</text><line x1="35" x2="565" y1={28+i*46} y2={28+i*46} stroke="#94a3b8"/></g>)}
- {a.points.map((p,i)=><g key={p.agent}>{[p.raw,p.clipped,p.clipped].map((v,j)=><circle key={j} cx={x(v)} cy={28+j*46+(i%3-1)*4} r={j===2&&p.retained?3+Math.sqrt(p.normalized_weight)*6:3} fill={p.byzantine?B:H} opacity={j===2&&!p.retained?.15:.85}><title>Агент {p.agent}: {fmt(v)}; {p.retained?"оставлен":"удалён"}</title></circle>)}</g>)}
+ {a.points.map((p,i)=><g key={p.agent}>{[p.raw,p.clipped,p.clipped].map((v,j)=><circle key={j} cx={x(v)} cy={28+j*46+(i%3-1)*4} r={j===2&&p.retained?3+Math.sqrt(p.normalized_weight)*6:3} fill={p.byzantine?B:H} opacity={j===2&&!p.retained ? .15 : .85}><title>Агент {p.agent}: {fmt(v)}; {p.retained?"оставлен":"удалён"}</title></circle>)}</g>)}
  <circle cx={x(a.m3)} cy="166" r="5" fill={COLORS[M3]}/><circle cx={x(a.m4)} cy="174" r="5" fill={COLORS[M4]}/><text x="35" y="195" fontSize="11" fill="currentColor">{fmt(lo,3)}</text><text x="565" y="195" textAnchor="end" fontSize="11" fill="currentColor">{fmt(hi,3)}</text></svg>
  <p>Медиана {fmt(a.center)}; ограничение [{fmt(a.clip_low)}; {fmt(a.clip_high)}]; k={a.k}; M3 до проекции {fmt(a.m3_before_projection)}, после {fmt(a.m3)}; M4 до проекции {fmt(a.m4_before_projection)}, после {fmt(a.m4)}. {a.weight_fallback?"Нулевая сумма весов: равновесное усреднение.":""}</p>
  <details><summary>Предложения, веса и вклады агентов</summary><div className="table-wrap"><table><thead><tr>{["Агент","Истинный класс","Исходное","Ограниченное","Оставлен","Вес","Норм. вес M4","Вклад до проекции"].map(t=><th key={t}>{t}</th>)}</tr></thead><tbody>{a.points.map(p=><tr key={p.agent}><td>{p.agent}</td><td>{p.byzantine?"Нарушитель":"Корректный"}</td><td>{fmt(p.raw)}</td><td>{fmt(p.clipped)}</td><td>{p.retained?"Да":"Нет"}</td><td>{fmt(p.weight)}</td><td>{fmt(p.normalized_weight)}</td><td>{fmt(p.contribution)}</td></tr>)}</tbody></table></div></details></>;
@@ -81,13 +81,9 @@ export default function TrustAnalyticsPanel({data,start,end,tick,onStep,trustFie
  const lines=IDS.map(m=>({key:m+(relative?"_relative":""),label:LABELS[m],color:COLORS[m]}));
  const snapshotOptions=a.snapshot_steps.filter(s=>s>=start&&s<=end);
  const nph=Math.max(1,Math.ceil(phase.length/20)),page=Math.min(phasePage,nph-1);
- return <section aria-label="Аналитическая панель E1">
- <Panel title="Ключевые результаты выбранного интервала" subtitle={`Такты ${start}–${end}; изоляция — накопленная история от начала прогона до такта ${tick}, а не только видимый интервал.`}>
+ return <section aria-label="Аналитическая панель E1" data-analytics-start={start} data-analytics-end={end} data-analytics-tick={tick}>
+ <Panel title="Дополнительные показатели выбранного интервала" subtitle={`Такты ${start}–${end}; изоляция — накопленная история от начала прогона до такта ${tick}, а не только видимый интервал.`}>
  <div className="kpi-grid">
- <Kpi label="RMSE M4" value={fmt(m4.rmse)} note="По выданным оценкам"/>
- <Kpi label="Парный эффект M4/M3" value={pct(effect.relative)} note={`Общие такты: ${effect.paired_steps}; отрицательное — ухудшение`}/>
- <Kpi label="Выявлено нарушителей" value={det?det.tp+" / "+det.eligible:"Н/Д"} note={"TPR: "+pct(det?.tpr)}/>
- <Kpi label="Ложные изоляции" value={det?det.fp+" / "+audit.honest_count:"Н/Д"} note={"FPR: "+pct(det?.fpr)}/>
  <Kpi label="Задержка обнаружения" value={delay.length?fmt(delay.reduce((s,v)=>s+v,0)/delay.length,2):"Н/Д"} note="Такты, только выявленные"/>
  <Kpi label="Правильность M4" value={pct(m4.probability_correct)} note="По всем тактам интервала"/>
  <Kpi label="Покрытие M4" value={pct(m4.decision_coverage)} note="Доля выданных оценок"/>
@@ -107,7 +103,7 @@ export default function TrustAnalyticsPanel({data,start,end,tick,onStep,trustFie
  </Panel></div>
  <div className="main-grid"><Panel title="Матрица ошибок обнаружения" subtitle="Накопленные уникальные идентичности к выбранному такту; неактивированные по расписанию нарушители исключены из положительного класса.">
  <div className="table-wrap"><table><thead><tr><th>Истинный класс</th><th>Обнаружен</th><th>Не обнаружен</th></tr></thead><tbody><tr><th>Нарушитель</th><td>TP: {det?.tp??"Н/Д"}</td><td>FN: {det?.fn??"Н/Д"}</td></tr><tr><th>Корректный</th><td>FP: {det?.fp??"Н/Д"}</td><td>TN: {det?.tn??"Н/Д"}</td></tr></tbody></table></div>
- <p>PPV: {det&&det.tp+det.fp?pct(det.tp/(det.tp+det.fp)):"Н/Д"}; F1: {det&&2*det.tp+det.fp+det.fn?fmt(2*det.tp/(2*det.tp+det.fp+det.fn),3):"Н/Д"}; вне положительного класса: {audit.total_byzantine-(det?.eligible||0)}.</p>
+ <p>PPV: {det&&det.tp+det.fp?pct(det.tp/(det.tp+det.fp)):"Н/Д"}; F1: {det&&2*det.tp+det.fp+det.fn?fmt(2*det.tp/(2*det.tp+det.fp+det.fn),3):"Н/Д"}; вне положительного класса: {audit.total_byzantine-(det?.eligible||0)}; преждевременно изолировано нарушителей: {new Set(data.events.filter(e=>e.step<=tick&&e.prematureByzantineIsolation).map(e=>e.agent)).size} (отдельно от TP/FP).</p>
  <details><summary>Задержки и цензурирование по нарушителям</summary><div className="table-wrap"><table><thead><tr><th>Агент</th><th>Начало возможности</th><th>Задержка</th><th>Статус</th></tr></thead><tbody>{eligible.map(r=>{const detected=r.detected&&r.attack_opportunity_step+r.delay_steps<=tick;return <tr key={r.agent}><td>{r.agent}</td><td>{r.attack_opportunity_step}</td><td>{detected?r.delay_steps:"Н/Д"}</td><td>{detected?"Выявлен":"Не выявлен к такту "+tick}</td></tr>;})}</tbody></table></div></details>
  </Panel><Panel title="Динамика обнаружения и ложных изоляций" subtitle="Знаменатель TPR изменяется при наступлении возможности атаки новых идентичностей; история накопленная.">
  <Chart rows={detection} lines={[{key:"tpr",label:"TPR",color:H},{key:"fpr",label:"FPR",color:B}]} tick={tick} onStep={onStep} domain={[0,1]} step/>
@@ -125,6 +121,7 @@ export default function TrustAnalyticsPanel({data,start,end,tick,onStep,trustFie
  </Panel><Panel title="Концентрация доверительных весов" subtitle="Нормированные веса до/после отбора; N_eff — эффективный размер по концентрации, не число независимых измерений.">
  <Chart rows={agg} lines={[{key:"weight_bad_before",label:"Доля веса до",color:B},{key:"weight_bad_after",label:"Доля веса после",color:H}]} tick={tick} onStep={onStep} domain={[0,1]}/>
  <p>N_eff на такте {tick}: {fmt(agg.find(s=>s.step===tick)?.effective_n,2)}.</p>
+ <Chart rows={agg} lines={[{key:"effective_n",label:"N_eff",color:"#3266ac"},{key:"retained",label:"Остаток",color:H}]} tick={tick} onStep={onStep}/>
  </Panel></div>
  <Panel title="Выполнение достаточных условий робастности" subtitle="1 — выполнено, 0 — нарушено, пропуск — неопределённость. Гарантия только для ограниченных корректных значений до проекции.">
  <Chart rows={robust} lines={[{key:"honest_majority",label:"n > 2f",color:H},{key:"sufficient_trim",label:"k ≥ f",color:B},{key:"nonempty_remainder",label:"n > 2k",color:"#a37b35"},{key:"conditional_trim_guarantee",label:"Совместно",color:"#3266ac"}]} tick={tick} onStep={onStep} domain={[0,1]} step/>
@@ -134,6 +131,7 @@ export default function TrustAnalyticsPanel({data,start,end,tick,onStep,trustFie
  </Panel><Panel title="Доступность свидетельств и корректных агентов" subtitle="Свидетельства — доля доставленных среди попыток текущего такта; общая доставка — накопленная; агентская доступность после изоляции.">
  <Chart rows={net} lines={[{key:"evidence_ratio",label:"Свидетельства",color:B},{key:"delivery_ratio",label:"Общая доставка",color:"#3266ac"},{key:"honest_ratio",label:"Корректные активны",color:H}]} tick={tick} onStep={onStep} domain={[0,1]}/>
  <p>Очередь предложений {net.find(r=>r.step===tick)?.proposal_queue??"Н/Д"}; средняя задержка доставленных предложений {fmt(net.find(r=>r.step===tick)?.mean_message_delay,2)} такта.</p>
+ <Chart rows={net} lines={[{key:"proposal_queue",label:"Очередь",color:"#3266ac"},{key:"messages_lost",label:"Потери",color:B},{key:"messages_bandwidth_dropped",label:"Отброшено по лимиту",color:"#a37b35"},{key:"messages_expired",label:"Просрочено",color:U}]} tick={tick} onStep={onStep}/>
  </Panel></div>
  <Panel title="Сравнительная таблица по фазам" subtitle="Непрерывные интервалы одинаковой фактической интенсивности в выбранном диапазоне. RMSE условна по выданным оценкам; правильность — по всем тактам.">
  <div className="table-wrap"><table><thead><tr><th>Такты</th><th>Интенсивность</th><th>Метод</th><th>RMSE</th><th>MAE</th><th>Смещение</th><th>Правильность</th><th>Покрытие</th><th>Выдано / всего</th></tr></thead><tbody>{phase.slice(page*20,page*20+20).flatMap(p=>p.methods.map(m=><tr key={p.start+"-"+m.method}><td>{p.start}–{p.end}</td><td>{fmt(p.intensity,2)}</td><td>{LABELS[m.method]}</td><td>{fmt(m.rmse)}</td><td>{fmt(m.mae)}</td><td>{fmt(m.bias)}</td><td>{pct(m.probability_correct)}</td><td>{pct(m.decision_coverage)}</td><td>{m.accepted_steps} / {m.step_count}</td></tr>))}</tbody></table></div>
