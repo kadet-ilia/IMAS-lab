@@ -60,7 +60,7 @@ def oracle(c,A,cost):
             for z in range(2):
                 pred=(1-p[:,None])*a["T"][2*z]+p[:,None]*a["T"][2*z+1]
                 for n in range(q,Q+1):
-                    v=np.full(G+1,price)
+                    v=np.full(G+1,price,dtype=float)
                     for zz in range(2):
                         for y in range(a["O"].shape[1]):
                             pair=pred[:,2*zz:2*zz+2]*a["O"][2*zz:2*zz+2,y]
