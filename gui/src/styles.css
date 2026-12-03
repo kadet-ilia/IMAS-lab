@@ -660,7 +660,7 @@ th, td { padding: 7px 7px; border-bottom: 1px solid #edf0f3; white-space: nowrap
  width:100%;height:100%;table-layout:fixed;border-collapse:separate;
  border-spacing:5px;font-size:12px;
 }
-.e1-confusion-table caption{caption-side:top;font-size:11px;color:#526373;padding:0 0 4px}
+.e1-confusion-tick{text-align:center;font-size:11px;color:#526373;margin:8px 0 0}
 .e1-confusion-table th{
  position:static;white-space:normal;overflow-wrap:anywhere;vertical-align:middle;
  text-align:center;background:#edf2f7;border:0;border-radius:4px;padding:5px;
@@ -698,3 +698,7 @@ th, td { padding: 7px 7px; border-bottom: 1px solid #edf0f3; white-space: nowrap
 @media(max-width:800px){
  .trust-overview-grid.e1-overview-ratio,.e1-equal-grid{grid-template-columns:minmax(0,1fr)}
 }
+
+/* Topology controls may wrap inside the narrower four-part column. */
+.trust-overview-grid.e1-overview-ratio .r27-playback-controls{display:flex;flex-wrap:wrap}
+.trust-overview-grid.e1-overview-ratio .r27-playback-controls input[type=range]{flex:1 1 85px;min-width:70px;width:auto}
