@@ -1,8 +1,11 @@
 import React,{useMemo,useState} from "react";
-import {planMonteCarlo} from "./monteCarloPlanning.js";
+import {planMonteCarlo,planE1PairedRMSE} from "./monteCarloPlanning.js";
 
 /** Statistical planning only: changes R on explicit click, never re-runs a model. */
-export function MonteCarloPlanner({studyId,runs,onChangeRuns,maxRuns=10000}){
+export function MonteCarloPlanner(props){
+ return props.studyId==="trust"?<E1Planner {...props}/>:<BinaryMonteCarloPlanner {...props}/>;
+}
+function BinaryMonteCarloPlanner({studyId,runs,onChangeRuns,maxRuns=10000}){
  const [halfWidth,setHalfWidth]=useState(.05),[delta,setDelta]=useState(.05),[discordance,setDiscordance]=useState(.2);
  const planning=useMemo(()=>{try{return {value:planMonteCarlo({studyId,runs,targetHalfWidth:halfWidth,minimumEffect:delta,discordance})};}
   catch(e){return {error:e.message||String(e)};}},[studyId,runs,halfWidth,delta,discordance]);
@@ -41,4 +44,17 @@ export function MonteCarloPlanner({studyId,runs,onChangeRuns,maxRuns=10000}){
   </>}
   <p className="r27-note">Оценки предполагают независимость полных прогонов, α=0,05, мощность 0,8 и заданную до расчёта дискордантность; не обосновывают частоту реальных угроз и не гарантируют точность редких событий.</p>
  </section>;
+}
+
+function E1Planner({runs,onChangeRuns,maxRuns=10000}){
+ const [sd,setSD]=useState(""),[half,setHalf]=useState(""),[effect,setEffect]=useState(""),[power,setPower]=useState(.8);
+ let data=null,error=null;
+ if(sd!==""&&half!==""&&effect!=="")try{data=planE1PairedRMSE({pilotSD:Number(sd),targetHalfWidth:Number(half),minimumEffect:Number(effect),power});}catch(e){error=e.message;}
+ return <section className="r27-mc-planner" aria-label="Планирование Монте-Карло"><h3>Планирование Монте-Карло E1</h3><p>Основной контраст: RMSE M3 − RMSE M4. Введите параметры отдельной пилотной серии до контрольного исследования.</p>
+ <label>СКО парных разностей RMSE<input type="number" step="any" min="0" value={sd} onChange={e=>setSD(e.target.value)}/></label>
+ <label>Полуширина 95% ДИ<input type="number" step="any" min="0" value={half} onChange={e=>setHalf(e.target.value)}/></label>
+ <label>Минимальный практически значимый эффект<input type="number" step="any" min="0" value={effect} onChange={e=>setEffect(e.target.value)}/></label>
+ <label>Мощность<select value={power} onChange={e=>setPower(Number(e.target.value))}><option value=".8">80%</option><option value=".9">90%</option><option value=".95">95%</option></select></label>
+ {error&&<p role="alert">{error}</p>}{data&&<><p>Текущее R={runs}; по точности R={data.requiredRunsForPrecision}; по мощности R={data.requiredPairsForComparison}. Нормальная аппроксимация, двустороннее консервативное планирование.</p><button type="button" disabled={data.recommendedRuns>maxRuns||data.recommendedRuns===runs} onClick={()=>onChangeRuns(data.recommendedRuns)}>Применить R={data.recommendedRuns}</button>{data.recommendedRuns>maxRuns&&<p>Превышен предел R={maxRuns}; автоматически не сокращается.</p>}</>}
+ <p>Параметры планирования не являются доказательством практической значимости и не изменяют статистику выполненной серии.</p></section>;
 }

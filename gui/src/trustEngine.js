@@ -1,4 +1,5 @@
 import {robustnessStep,isolationAudit,traceMetric,auditTrace} from "./trustTraceDiagnostics.js";
+import {monteCarloAudit,E1_SHARED_METRICS} from "./e1MonteCarlo.js";
 import {T2_DEFAULTS,createT2,updateT2,t2Admission} from "./trustArticleModel.js";
 import {scientificChecks,traceAblation} from "./trustScientific.js";
 import {ANALYTICS_SCHEMA,snapshotSteps,aggregationTrace,phaseMetrics,detectionTimeline} from "./trustAnalytics.js";
@@ -44,7 +45,7 @@ export const DEFAULTS={
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const sum=a=>a.reduce((p,x)=>p+x,0);
 const mean=a=>a.length?sum(a)/a.length:NaN;
-const variance=a=>a.length>1?a.reduce((v,x)=>v+(x-mean(a))**2,0)/(a.length-1):0;
+const variance=a=>{if(a.length<2)return 0;const m=mean(a);return a.reduce((v,x)=>v+(x-m)**2,0)/(a.length-1);};
 const stdev=a=>Math.sqrt(variance(a));
 const good=x=>Number.isFinite(x);
 const valid=a=>a.filter(good);
@@ -69,7 +70,7 @@ export function exogenousEventRng(seed,run,stage,step,source=0,target=0){
  return createRng(seed,run,EXOGENOUS_STAGES[stage],step,source,target);
 }
 export const EXOGENOUS_EVENT_STAGES=Object.keys(EXOGENOUS_STAGES);
-export const TRUST_MODEL_VERSION="trust-js-2.16.0-t2";
+export const TRUST_MODEL_VERSION="trust-js-2.17.0-e1-mc-p0";
 const integerRanges={
  seed:[-2147483648,2147483647],n_agents:[3,160],n_byzantine:[0,159],n_sybil_agents:[0,160],
  sybil_activation_step:[1,MAX_STABILITY_STEPS],n_steps:[1,MAX_STABILITY_STEPS],n_runs:[1,10000],n_sensitivity_runs:[1,100],
@@ -507,6 +508,7 @@ export function simulateRun(rawConfig={},scenario="collusion",runIndex=0,scenari
    return{scenario,run:runIndex,method,modelVersion:TRUST_MODEL_VERSION,trust_model:c.trust_model,
       probability_correct:mean(correct[method]),decision_coverage:mean(availableDecision[method]),
       abstention_probability:1-mean(availableDecision[method]),
+      probability_incorrect:mean(availableDecision[method])-mean(correct[method]),
       accuracy_accepted:e.length?sum(correct[method])/e.length:null,
       mae_to_truth:e.length?mean(e):null,rmse_to_truth:e.length?Math.sqrt(mean(e.map(x=>x*x))):null,
       bias:sgn.length?mean(sgn):null,nominal_band_rate:cover[method].length?mean(cover[method]):null,
@@ -535,7 +537,7 @@ export function simulateRun(rawConfig={},scenario="collusion",runIndex=0,scenari
  result.scientific={schemaVersion:1,operator_ablation:traceAblation(result),hypotheses:scientificChecks(result),criteria:{},scope:"single_trace_descriptive_only"};
  return {rows,trajectory:series,result};
 }
-const metrics=["probability_correct","decision_coverage","abstention_probability","accuracy_accepted","false_honest_rate","false_honest_count","attack_eligible_count","detected_count","right_censored_count","mae_to_truth","rmse_to_truth","bias","nominal_band_rate","consensus_error","detection_rate","mean_detection_time_steps","mean_detection_delay_steps","premature_byzantine_isolations","false_isolations","preserved_functionality","communication_messages","communication_attempted","communication_lost","communication_bandwidth_dropped","communication_expired","communication_queued","delivery_ratio","simulation_wall_ms","aggregation_bundle_wall_ms","trust_evidence_wall_ms","transport_wall_ms","completed_steps"];
+const metrics=["probability_correct","probability_incorrect","decision_coverage","abstention_probability","accuracy_accepted","false_honest_rate","false_honest_count","attack_eligible_count","detected_count","right_censored_count","mae_to_truth","rmse_to_truth","bias","nominal_band_rate","consensus_error","detection_rate","mean_detection_time_steps","mean_detection_delay_steps","premature_byzantine_isolations","false_isolations","preserved_functionality","communication_messages","communication_attempted","communication_lost","communication_bandwidth_dropped","communication_expired","communication_queued","delivery_ratio","simulation_wall_ms","aggregation_bundle_wall_ms","trust_evidence_wall_ms","transport_wall_ms","completed_steps"];
 export function summaryFromRuns(rows){
  const out=[];for(const method of METHODS){const group=rows.filter(x=>x.method===method);if(!group.length)continue;
  const row={scenario:group[0].scenario,method};for(const m of metrics){const v=valid(group.map(x=>x[m]));row[m+"_mean"]=v.length?mean(v):null;row[m+"_std"]=v.length>1?stdev(v):null;row[m+"_ci95"]=v.length>1?1.96*stdev(v)/Math.sqrt(v.length):null;row[m+"_n"]=v.length;}out.push(row);}
@@ -545,11 +547,11 @@ export function trajectoryStats(paths,c){
  if(!paths.length)return [];const length=Math.min(...paths.map(x=>x.length));const out=[];
  for(let t=0;t<length;t++){
   const values=k=>paths.map(x=>x[t][k]),v=values("active_agents");
-  const row={step:t+1,truth:c.desired_action,run_count:paths.length,active_agents_mean:mean(v),active_agents_std:stdev(v),available_agents_mean:mean(values("available_agents")),largest_component_mean:mean(values("largest_component")),tolerance_band:[c.desired_action-c.correctness_tolerance,c.desired_action+c.correctness_tolerance]};
+  const row={step:t+1,truth:c.desired_action,run_count:paths.length,attack_intensity:paths[0][t].attack_intensity,attack_active:paths[0][t].attack_active,active_agents_mean:mean(v),active_agents_std:stdev(v),available_agents_mean:mean(values("available_agents")),largest_component_mean:mean(values("largest_component")),tolerance_band:[c.desired_action-c.correctness_tolerance,c.desired_action+c.correctness_tolerance]};
   for(const method of METHODS){
-   const a=valid(values(method)),mu=a.length?mean(a):null,sd=a.length>1?stdev(a):a.length?0:null;
+   const a=valid(values(method)),mu=a.length?mean(a):null,sd=a.length>1?stdev(a):null;
    const q=p=>a.length?quantile(a,p):null;
-   const band=k=>a.length?[mu-k*sd,mu+k*sd]:null;
+   const band=k=>a.length>1?[mu-k*sd,mu+k*sd]:null;
    Object.assign(row,{[method+"_mean"]:mu,[method+"_std"]:sd,[method+"_available_runs"]:a.length,
      [method+"_band1"]:band(1),[method+"_band2"]:band(2),
      [method+"_q05"]:q(.05),[method+"_q25"]:q(.25),[method+"_median"]:q(.5),
@@ -560,18 +562,50 @@ export function trajectoryStats(paths,c){
   out.push(row);
  }return out;
 }
-export function bootstrapComparisons(rows,c){
+function pairedUpperTailSignFlip(differences,rng,replicates){
+ const n=differences.length,observed=sum(differences);
+ const tolerance=1e-12*Math.max(1,Math.abs(observed),sum(differences.map(Math.abs)));
+ if(differences.every(v=>Math.abs(v)<=tolerance))return {p:1,method:"degenerate-zero"};
+ const exact=n<=14,limit=exact?2**n:replicates;
+ let extreme=0;
+ for(let b=0;b<limit;b++){
+  let v=0;
+  for(let i=0;i<n;i++)v+=(exact?(b&(1<<i)?1:-1):(rng.random()<.5?1:-1))*differences[i];
+  if(v+tolerance>=observed)extreme++;
+ }
+ return {p:exact?extreme/limit:(extreme+1)/(limit+1),method:exact?"exact-upper-tail-sign-flip":"monte-carlo-upper-tail-sign-flip"};
+}
+export function bootstrapComparisons(rows,c,partial=false){
  const r=createRng(c.seed,99173),result=[];
- for(const metric of ["rmse_to_truth","mae_to_truth","probability_correct","consensus_error"]){
+ const primaryMetric="rmse_to_truth",primaryBaseline="trimmed_unweighted";
+ const metrics=["rmse_to_truth","mae_to_truth","probability_correct","consensus_error"];
+ const byRun=new Map();for(const x of rows){const v=byRun.get(x.run)||{};if(Object.hasOwn(v,x.method))throw Error("E1 MC: duplicate pair");v[x.method]=x;byRun.set(x.run,v);}
+ for(const metric of metrics){
   for(const baseline of METHODS.filter(method=>method!=="proposed_robust")){
-   const byRun=new Map();for(const x of rows){const v=byRun.get(x.run)||{};v[x.method]=x[metric];byRun.set(x.run,v);}
-   const differences=[...byRun.values()].filter(v=>good(v.proposed_robust)&&good(v[baseline])).map(v=>v.proposed_robust-v[baseline]);
-   if(!differences.length)continue;const sign=["rmse_to_truth","mae_to_truth","consensus_error"].includes(metric)?-1:1,benefit=differences.map(x=>sign*x),boot=[];
-   for(let b=0;b<c.bootstrap_samples;b++){let total=0;for(let j=0;j<benefit.length;j++)total+=benefit[r.integer(0,benefit.length-1)];boot.push(total/benefit.length);}
-   const lo=quantile(boot,.025),hi=quantile(boot,.975);
-   result.push({metric,baseline,proposed:"proposed_robust",n_pairs:differences.length,raw_difference_mean:mean(differences),benefit_mean:mean(benefit),benefit_ci_low:lo,benefit_ci_high:hi,probability_better:boot.filter(x=>x>0).length/boot.length,interval_excludes_zero_unadjusted:lo>0||hi<0,direction:"positive_benefit_means_proposed_is_better",bootstrap_samples:c.bootstrap_samples});
+   const paired=[...byRun.values()].filter(v=>good(v.proposed_robust?.[metric])&&good(v[baseline]?.[metric]));
+   const differences=paired.map(v=>v.proposed_robust[metric]-v[baseline][metric]);
+   const primary=metric===primaryMetric&&baseline===primaryBaseline;
+   const sign=metric==="probability_correct"?1:-1,benefit=differences.map(x=>sign*x),boot=[];
+   const n=benefit.length,mu=n?mean(benefit):null,sd=n>1?stdev(benefit):null;
+   const baselineMean=n?mean(paired.map(v=>v[baseline][metric])):null;
+   if(n>1)for(let b=0;b<c.bootstrap_samples;b++){let total=0;for(let j=0;j<n;j++)total+=benefit[r.integer(0,n-1)];boot.push(total/n);}
+   const lo=boot.length?quantile(boot,.025):null,hi=boot.length?quantile(boot,.975):null;
+   // Conditional sign-flip reference test; exchangeability is not implied by pairing.
+   const test=!partial&&n>1?(primary?pairedUpperTailSignFlip(benefit,createRng(c.seed,99174),999):pairedSignFlipP(benefit,c.seed+result.length+99173,999)):null;
+   const p=test?test.p:null;
+   result.push({metric,baseline,proposed:"proposed_robust",primary,n_pairs:n,n_completed:byRun.size,n_missing:byRun.size-n,
+    raw_difference_mean:n?mean(differences):null,benefit_mean:mu,benefit_std:sd,benefit_relative:baselineMean>0?mu/baselineMean:null,
+    benefit_ci_low:lo,benefit_ci_high:hi,probability_better:boot.length?boot.filter(x=>x>0).length/boot.length:null,
+    interval_excludes_zero_unadjusted:lo!==null&&(lo>0||hi<0),p_value:p,p_adjusted:null,
+    p_method:test?test.method:null,partial,degenerate:sd===0,
+    direction:"positive_benefit_means_proposed_is_better",bootstrap_samples:boot.length});
   }
- }return result;
+ }
+ const secondary=result.filter(x=>!x.primary);
+ // Preserve the prespecified family size even for unavailable contrasts.
+ const adjusted=holmAdjusted(secondary.map(x=>x.p_value??1));
+ secondary.forEach((x,i)=>{x.p_adjusted=x.p_value===null?null:adjusted[i];});
+ return result.sort((a,b)=>Number(b.primary)-Number(a.primary));
 }
 export function distributionPayload(rows){
  const out=[];for(const method of METHODS)for(const metric of ["rmse_to_truth","mae_to_truth","probability_correct","detection_rate","mean_detection_time_steps"]){
@@ -735,9 +769,10 @@ export function assembleResult(plan,completed){
  const rows=completed.flatMap(x=>x.rows);
  if(action==="monte_carlo"){
   const paths=completed.map(x=>x.trajectory);
+  const mc=monteCarloAudit(rows,paths,c,partial);
   return withMetricPassport({summary:summaryFromRuns(rows),runs:rows,trajectory_statistics:trajectoryStats(paths,c),
   trajectory_statistics_definition:{center:"sample_mean_and_median",dispersion:"sample_standard_deviation",ddof:1,run_count:completed.length,requested_run_count:c.n_runs,bands:["mean ± 1s","mean ± 2s","P25–P75","P5–P95"],quantiles:[.05,.25,.5,.75,.95]},
-  bootstrap_comparisons:bootstrapComparisons(rows,c),distributions:distributionPayload(rows),configuration:configDetail(c),scenario,partial,completed_runs:completed.length,requested_runs:c.n_runs,resumed_runs:0,parallel_workers_used:1});
+  bootstrap_comparisons:bootstrapComparisons(rows,c,partial),monte_carlo_audit:mc,distributions:distributionPayload(rows).filter(x=>!E1_SHARED_METRICS.includes(x.metric)&&x.metric!=="mean_detection_time_steps"),configuration:configDetail(c),scenario,partial,completed_runs:completed.length,requested_runs:c.n_runs,resumed_runs:0,parallel_workers_used:1});
  }
  if(mode==="ablation")
   return withMetricPassport(summarizeAblation(plan,rows,partial,completed.length));
