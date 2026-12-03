@@ -4,6 +4,7 @@
 import {validateExt,loss} from "./extendedModel.js";
 import {validateControlled,controlledPomdp} from "./controlledPomdp.js";
 import {validateResourcePomdp,resourcePomdp} from "./resourcePomdp.js";
+import {validateLongPomdp,longPomdp} from "./longPomdp.js";
 const clip=x=>Math.max(0,Math.min(1,x)),sum=a=>a.reduce((s,v)=>s+v,0),int=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b,real=(v,a,b)=>Number.isFinite(v)&&v>=a&&v<=b;
 export const DEFAULT_AGENTS=[
  {name:"IDS",u0:.12,u1:.86,availability:.95,delay:1,cost:.035,radius:.03},
@@ -14,6 +15,7 @@ export const DEFAULT_AGENTS=[
 export const POLICIES=["Немедленная робастная","Случайный запрос","Циклический DP","Жадный робастный","Номинальный DP","Робастный DP"];
 const band=(v,r)=>[clip(v-r),clip(v+r)];
 export function validateDynamicPomdp(c){
+ if(c.pomdpAmbiguity==="long")return validateLongPomdp(c);
  if(c.pomdpAmbiguity==="resources")return validateResourcePomdp(c);
  if(c.pomdpAmbiguity==="controlled")return validateControlled(c);
  if(!int(c.pomdpHorizon,1,5)||!real(c.p01,0,1)||!real(c.p10,0,1)||!real(c.transitionRadius,0,1)||!real(c.waitCost,0,1000)||!real(c.safetyRisk,0,1000)||!Array.isArray(c.pomdpAgents)||c.pomdpAgents.length<1||c.pomdpAgents.length>6)throw Error("POMDP: горизонт 1–5, от 1 до 6 источников, вероятности в [0,1]");
@@ -74,6 +76,7 @@ function robustExpectation(values,weights,lo1,hi1,av){
  return (1-av)*values[2]+Math.max((av-lo1)*values[0]+lo1*values[1],(av-hi1)*values[0]+hi1*values[1]);
 }
 export function dynamicPomdp(raw,unit={kind:"pomdp"}){
+ if(raw.pomdpAmbiguity==="long")return longPomdp(validateExt({...raw,stress:"none",eta:0}),unit);
  if(raw.pomdpAmbiguity==="resources")return resourcePomdp(validateExt({...raw,stress:"none",eta:0}),unit);
  if(raw.pomdpAmbiguity==="controlled")return controlledPomdp(validateExt({...raw,stress:"none",eta:0}),unit);
  const c=validateDynamicPomdp(validateExt({...raw,stress:"none",eta:0})),A=band(c.p01,c.transitionRadius),B=band(c.p10,c.transitionRadius),agents=c.pomdpAgents,stressAgents=agents.map(a=>({...a,u0:band(a.u0,a.radius)[1],u1:band(a.u1,a.radius)[0]})),stressTransition=[A[1],B[0]];
