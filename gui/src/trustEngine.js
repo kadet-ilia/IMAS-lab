@@ -1,3 +1,4 @@
+import {robustnessStep,isolationAudit,traceMetric,auditTrace} from "./trustTraceDiagnostics.js";
 import {attackIntensityAt,validateAttackPhases} from "./attackProfiles.js";
 import {TRUST_METHOD_IDS,TRUST_METHOD_DEFINITIONS} from "./trustMethods.js";
 import {MAX_STABILITY_STEPS} from "./phaseScheduling.js";
@@ -64,7 +65,7 @@ export function exogenousEventRng(seed,run,stage,step,source=0,target=0){
  return createRng(seed,run,EXOGENOUS_STAGES[stage],step,source,target);
 }
 export const EXOGENOUS_EVENT_STAGES=Object.keys(EXOGENOUS_STAGES);
-export const TRUST_MODEL_VERSION="trust-js-2.13.0-unified-four-aggregators";
+export const TRUST_MODEL_VERSION="trust-js-2.14.0-trace-contract";
 const integerRanges={
  seed:[-2147483648,2147483647],n_agents:[3,160],n_byzantine:[0,159],n_sybil_agents:[0,160],
  sybil_activation_step:[1,MAX_STABILITY_STEPS],n_steps:[1,MAX_STABILITY_STEPS],n_runs:[1,10000],n_sensitivity_runs:[1,100],
@@ -377,7 +378,7 @@ const finiteMean=a=>{const numbers=valid(a);return numbers.length?mean(numbers):
 function configDetail(c){return {...c,modelVersion:TRUST_MODEL_VERSION,
  effective_agent_count:c.n_agents+c.n_sybil_agents,
  effective_byzantine_count:c.n_byzantine+c.n_sybil_agents,
- methods:TRUST_METHOD_DEFINITIONS,
+ methods:TRUST_METHOD_DEFINITIONS,trust_model_id:"T1-beta-eigentrust",article_model_implemented:false,
  topology_semantics:c.network_enabled&&c.n_sybil_agents>0&&c.network_topology!=="complete"?
   "base_"+c.network_topology+"+forced_sybil_clique_and_index_anchors":
   c.network_enabled?c.network_topology:"complete_without_transport_constraints"};}
@@ -390,9 +391,8 @@ export function simulateRun(rawConfig={},scenario="collusion",runIndex=0,scenari
  const firstAttackIsolationAt=Array(n).fill(null);
  // In dynamic profiles the sidebar attack-start parameter controls minimum
  // phase spacing; the actual first attack is the first nonzero-intensity tick.
- const firstAttackStep=scenario==="dynamic"
-  ?(all(c.n_steps).map(i=>i+1).find(step=>attackIntensityAt(step,c.attack_schedule,c.n_steps)>0)??null)
-  :c.attack_start_step;
+ const firstAttackStep=all(c.n_steps).map(i=>i+1).find(step=>attackIntensity(step-1,scenario,c)>0)??null;
+ const attackOpportunity=all(n).map(i=>bad[i]?all(c.n_steps).map(t=>t+1).find(step=>(!sybil[i]||step>=c.sybil_activation_step)&&attackIntensity(step-1,scenario,c)>0)??null:null);
  const hist=[],queue=[],lastValues=Array(n).fill(NaN),lastSteps=Array(n).fill(-1e9);
  
  const errors=Object.fromEntries(METHODS.map(m=>[m,[]])),signed=Object.fromEntries(METHODS.map(m=>[m,[]])),correct=Object.fromEntries(METHODS.map(m=>[m,[]])),consensus=Object.fromEntries(METHODS.map(m=>[m,[]])),cover=Object.fromEntries(METHODS.map(m=>[m,[]])),availableDecision=Object.fromEntries(METHODS.map(m=>[m,[]]));
@@ -452,14 +452,14 @@ export function simulateRun(rawConfig={},scenario="collusion",runIndex=0,scenari
     low[i]=running[i]&&newScores[i]<c.isolation_threshold?low[i]+1:0;
     if(running[i]&&low[i]>=c.isolation_patience){
      if(isolatedAt[i]===null)isolatedAt[i]=t+1;
-     const postAttack=firstAttackStep!==null&&t+1>=firstAttackStep;
+     const postAttack=attackOpportunity[i]!==null&&t+1>=attackOpportunity[i];
      if(bad[i]&&postAttack&&firstAttackIsolationAt[i]===null)firstAttackIsolationAt[i]=t+1;
      if(detail)events.push({step:t+1,agent:i+1,type:bad[i]&&postAttack?(sybil[i]?"sybil":"byzantine"):"false_positive",prematureByzantineIsolation:Boolean(bad[i]&&!postAttack),reason:"local_post_evidence_below_threshold",confirmations:low[i],duration:c.isolation_cooldown_steps,reputation:rep[i],isolationScore:newScores[i],threshold:c.isolation_threshold});
      active[i]=false;until[i]=t+c.isolation_cooldown_steps;
     }
    }
   }
-  const row={step:t+1,truth:c.desired_action,active_agents:running.filter((x,i)=>x&&active[i]).length,available_agents:tx.available.filter(Boolean).length,isolated_agents:eligible.filter((x,i)=>x&&!active[i]).length,
+  const row={step:t+1,truth:c.desired_action,robustness:robustnessStep(tx.values,tx.available,bad,c.trim_each_side),honest_active_after_isolation:all(n).filter(i=>!bad[i]&&active[i]).length,proposal_delivery_count:tx.stats.delivered,evidence_attempted:evidence.stats.attempted,evidence_delivered:evidence.stats.delivered,active_agents:running.filter((x,i)=>x&&active[i]).length,available_agents:tx.available.filter(Boolean).length,isolated_agents:eligible.filter((x,i)=>x&&!active[i]).length,
     largest_component:tx.stats.component_size,messages_delivered:tx.stats.delivered+evidence.stats.delivered,messages_lost:tx.stats.lost+evidence.stats.lost,messages_bandwidth_dropped:tx.stats.bandwidth_dropped+evidence.stats.bandwidth_dropped,messages_expired:tx.stats.expired,messages_backlogged:tx.stats.backlogged,messages_queued:tx.stats.queued,
     partition_active:Number(partition),attack_active:Number(activeAttack(t,scenario,c)),attack_intensity:attackIntensity(t,scenario,c),...decisions};
   series.push(row);
@@ -473,12 +473,10 @@ export function simulateRun(rawConfig={},scenario="collusion",runIndex=0,scenari
   if(onStep&&((t+1)%Math.max(1,Math.ceil(c.n_steps/100))===0||t+1===c.n_steps))onStep(t+1,c.n_steps);
  }
  // A pre-attack isolation of a latent Byzantine identity is not attack detection.
- const found=all(n).filter(i=>firstAttackIsolationAt[i]!==null),allBad=bad.filter(Boolean).length;
- const detectionRate=allBad>0&&firstAttackStep!==null?found.length/allBad:null;
- const meanTime=found.length?mean(found.map(i=>firstAttackIsolationAt[i]-firstAttackStep)):null;
- const prematureBad=all(n).filter(i=>bad[i]&&isolatedAt[i]!==null&&
-  (firstAttackStep===null||isolatedAt[i]<firstAttackStep)).length;
- const fp=all(n).filter(i=>isolatedAt[i]!==null&&!bad[i]).length+prematureBad;
+ const agents=all(n).map(i=>({agent:i+1,byzantine:bad[i],sybil:sybil[i],active:active[i],isolated_at:isolatedAt[i],first_attack_isolation_at:firstAttackIsolationAt[i]}));
+ const detection=isolationAudit(agents,series,c),allBad=bad.filter(Boolean).length;
+ const detectionRate=detection.detection_rate,meanTime=detection.mean_detection_delay_steps,prematureBad=detection.premature_byzantine_count;
+ const fp=detection.false_honest_count+prematureBad; // legacy combined count
  const preserved=all(n).filter(i=>active[i]&&!bad[i]).length/Math.max(1,bad.filter(x=>!x).length),ratio=delivered/Math.max(1,attempted);
  const rows=METHODS.map(method=>{
    const e=errors[method],sgn=signed[method];
@@ -489,7 +487,7 @@ export function simulateRun(rawConfig={},scenario="collusion",runIndex=0,scenari
       mae_to_truth:e.length?mean(e):null,rmse_to_truth:e.length?Math.sqrt(mean(e.map(x=>x*x))):null,
       bias:sgn.length?mean(sgn):null,nominal_band_rate:cover[method].length?mean(cover[method]):null,
       consensus_error:consensus[method].length?mean(consensus[method]):null,
-      isolation_enabled:c.isolation_enabled,first_attack_step:firstAttackStep,detection_rate:detectionRate,mean_detection_time_steps:meanTime,mean_detection_delay_steps:meanTime,premature_byzantine_isolations:prematureBad,false_isolations:fp,preserved_functionality:preserved,
+      isolation_enabled:c.isolation_enabled,first_attack_step:firstAttackStep,attack_eligible_count:detection.attack_eligible_count,detected_count:detection.detected_count,false_honest_count:detection.false_honest_count,false_honest_rate:detection.false_honest_rate,right_censored_count:detection.right_censored_count,detection_rate:detectionRate,mean_detection_time_steps:meanTime,mean_detection_delay_steps:meanTime,premature_byzantine_isolations:prematureBad,false_isolations:fp,preserved_functionality:preserved,
       communication_messages:delivered,communication_attempted:attempted,communication_lost:lost,communication_bandwidth_dropped:dropped,communication_expired:expired,communication_queued:queued,
       delivery_ratio:ratio,simulation_wall_ms:performance.now()-startWall,aggregation_bundle_wall_ms:aggregateBundleWallMs,trust_evidence_wall_ms:trustWallMs,transport_wall_ms:transportWallMs,completed_steps:c.n_steps};
  });
@@ -502,11 +500,14 @@ export function simulateRun(rawConfig={},scenario="collusion",runIndex=0,scenari
     audit:auditSourceEventJournal(sourceJournal.events,messageLedger)}:null;
  if(sourceEventLog&&!sourceEventLog.audit.valid)
   throw Error("Сбой проверки журнала исходных событий: "+sourceEventLog.audit.issues.join(", "));
- return{rows,trajectory:series,result:{modelVersion:TRUST_MODEL_VERSION,series,network_series,message_ledger:messageLedger,source_event_log:sourceEventLog,reputation:reputationHistory,states,events,
-   metrics:METHODS.map((method,i)=>({method,probability_correct:rows[i].probability_correct,mae:rows[i].mae_to_truth,rmse:rows[i].rmse_to_truth,bias:rows[i].bias,nominal_band_rate:rows[i].nominal_band_rate})),
-   agents:all(n).map(i=>({agent:i+1,byzantine:bad[i],sybil:sybil[i],active:active[i],isolated_at:isolatedAt[i],first_attack_isolation_at:firstAttackIsolationAt[i]})),
+ const result={modelVersion:TRUST_MODEL_VERSION,traceSchemaVersion:2,experiment_passport:{modelVersion:TRUST_MODEL_VERSION,trust_model:"T1: discounted Beta + regularized EigenTrust",article_model_implemented:false,seed:c.seed,scenario,run_index:runIndex,scenario_index:scenarioIndex,rng_scheme:c.paired_exogenous_events?"keyed-exogenous-v1":"stateful-xorshift32",controller_scope:"shared_by_M1_M2_M3_M4",decision_timing:"pre_evidence",isolation_timing:"post_evidence",robustness_scope:"pre_projection_clipped_values; true labels for offline audit only"},isolation_audit:detection,series,network_series,message_ledger:messageLedger,source_event_log:sourceEventLog,reputation:reputationHistory,states,events,
+   metrics:METHODS.map((method,i)=>({...traceMetric(series,method,c.correctness_tolerance),nominal_band_rate:rows[i].nominal_band_rate,consensus_error:rows[i].consensus_error})),
+   agents,
    summary:{first_attack_step:firstAttackStep,detection_rate:detectionRate,mean_detection_time:meanTime,mean_detection_delay_steps:meanTime,premature_byzantine_isolations:prematureBad,false_isolations:fp,preserved_functionality:preserved,delivery_ratio:ratio,communication_attempted:attempted,communication_delivered:delivered,communication_lost:lost,communication_bandwidth_dropped:dropped,communication_expired:expired,communication_queued:queued,message_balance:communicationState.total.balance,communication_channel_ledger:communicationState,honest_majority_with_sybils:n>2*allBad,completed_steps:c.n_steps},
-   configuration:configDetail(c),scenario,run_index:runIndex,partial:false}};
+   configuration:configDetail(c),scenario,run_index:runIndex,partial:false};
+ result.trace_integrity=auditTrace(result,METHODS);
+ if(!result.trace_integrity.valid)throw Error("E1 trace integrity: "+result.trace_integrity.issues.join(", "));
+ return {rows,trajectory:series,result};
 }
 const metrics=["probability_correct","mae_to_truth","rmse_to_truth","bias","nominal_band_rate","consensus_error","detection_rate","mean_detection_time_steps","mean_detection_delay_steps","premature_byzantine_isolations","false_isolations","preserved_functionality","communication_messages","communication_attempted","communication_lost","communication_bandwidth_dropped","communication_expired","communication_queued","delivery_ratio","simulation_wall_ms","aggregation_bundle_wall_ms","trust_evidence_wall_ms","transport_wall_ms","completed_steps"];
 export function summaryFromRuns(rows){
