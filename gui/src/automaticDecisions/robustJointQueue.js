@@ -6,11 +6,11 @@ import {technicalAllowed,SAFE_DEFAULTS} from "./safeDecision.js";
 const seq=n=>Array.from({length:n},(_,i)=>i),sum=a=>a.reduce((s,v)=>s+v,0),dot=(a,b)=>sum(a.map((v,i)=>v*b[i])),int=(v,l,h)=>Number.isInteger(v)&&v>=l&&v<=h,real=(v,l,h)=>Number.isFinite(v)&&v>=l&&v<=h;
 const EPS=1e-10;
 const sampleLaw=(u0,u1,drop,fn,fp,success)=>({u0,u1,drop0:drop,drop1:drop,operators:[{fn,fp,success,cost:.15},{fn:fn/2,fp:fp/2,success,cost:.25}]});
-export const JQ_DEFAULTS={jqHorizon:4,jqBudget:2,jqQueue:2,jqQueryCost:.04,jqStaffCost:.3,jqPenalty:4,jqMaxNodes:50000,jqEndFN:.1,jqEndFP:.1,jqJobs:JSON.stringify([{arrival:0,deadline:2,p:[.3,.4]},{arrival:0,deadline:3,p:[.7,.8]},{arrival:1,deadline:4,p:[.5,.6]}],null,2),jqLaws:JSON.stringify([sampleLaw(.1,.9,.05,.04,.05,.95),sampleLaw(.2,.8,.15,.1,.1,.85)],null,2),jqCalendar:""};
+export const JQ_DEFAULTS={jqHorizon:4,jqBudget:2,jqQueue:2,jqQueryCost:.04,jqStaffCost:.3,jqPenalty:4,jqMaxNodes:50000,jqExact:true,jqEndFN:.1,jqEndFP:.1,jqJobs:JSON.stringify([{arrival:0,deadline:2,p:[.3,.4]},{arrival:0,deadline:3,p:[.7,.8]},{arrival:1,deadline:4,p:[.5,.6]}],null,2),jqLaws:JSON.stringify([sampleLaw(.1,.9,.05,.04,.05,.95),sampleLaw(.2,.8,.15,.1,.1,.85)],null,2),jqCalendar:""};
 const parse=(a,label)=>{try{return typeof a==="string"?JSON.parse(a):a;}catch{throw Error("E2.48: некорректный JSON "+label);}};
 export function validateJointRobust(raw){
  const c={...SAFE_DEFAULTS,...JQ_DEFAULTS,...raw},H=c.jqHorizon,J=parse(c.jqJobs,"заявок"),L=parse(c.jqLaws,"законов");
- if(!int(H,1,6)||!int(c.jqBudget,0,6)||!int(c.jqQueue,0,3)||!int(c.jqMaxNodes,1000,250000)||![c.jqQueryCost,c.jqStaffCost,c.jqPenalty,c.queueWaitCost,c.failureCost,c.safetyRisk,c.safeRiskCap,c.riskLimit].every(v=>real(v,0,1000))||![c.safeFN,c.safeFP,c.jqEndFN,c.jqEndFP,c.requiredCoverage,c.failureLimit].every(v=>real(v,0,1))||!int(c.safeMinDelivered,0,1)||typeof c.safeAction0!=="boolean"||typeof c.safeAction1!=="boolean"||!real(c.d,0,c.f)||!real(c.f,1e-8,1000)||!real(c.b,1e-8,1000)||!real(c.c,0,1000))throw Error("E2.48: некорректные пределы риска, ресурсы или цены");
+ if(!int(H,1,6)||!int(c.jqBudget,0,6)||!int(c.jqQueue,0,3)||!int(c.jqMaxNodes,1000,250000)||![c.jqQueryCost,c.jqStaffCost,c.jqPenalty,c.queueWaitCost,c.failureCost,c.safetyRisk,c.safeRiskCap,c.riskLimit].every(v=>real(v,0,1000))||![c.safeFN,c.safeFP,c.jqEndFN,c.jqEndFP,c.requiredCoverage,c.failureLimit].every(v=>real(v,0,1))||!int(c.safeMinDelivered,0,1)||typeof c.jqExact!=="boolean"||typeof c.safeAction0!=="boolean"||typeof c.safeAction1!=="boolean"||!real(c.d,0,c.f)||!real(c.f,1e-8,1000)||!real(c.b,1e-8,1000)||!real(c.c,0,1000))throw Error("E2.48: некорректные пределы риска, ресурсы или цены");
  if(!Array.isArray(J)||!int(J.length,1,3)||J.some(j=>!int(j.arrival,0,H-1)||!int(j.deadline,j.arrival+1,H)||!Array.isArray(j.p)||j.p.length!==2||j.p.some(p=>!real(p,1e-8,1-1e-8))))throw Error("E2.48: 1–3 заявки, arrival < deadline ≤ H, два prior строго между 0 и 1");
  if(!Array.isArray(L)||L.length!==2||L.some(l=>![l.u0,l.u1,l.drop0,l.drop1].every(v=>real(v,0,1))||!Array.isArray(l.operators)||l.operators.length!==2||l.operators.some(o=>![o.fn,o.fp,o.success].every(v=>real(v,0,1))||!real(o.cost,0,1000))))throw Error("E2.48: два закона; два оператора в каждом; u0,u1,drop0,drop1,fn,fp,success в [0,1]");
  const cal=c.jqCalendar===""||c.jqCalendar===null?seq(H).map(()=>[true,true,true]):parse(c.jqCalendar,"календаря");
@@ -108,6 +108,33 @@ function solve(c,C,mode,w=[.5,.5],penalty=0){
  });
  return {mode,w,penalty,reserve:C.reserve,states,transitions,plan,vertices,value:(r.value+staff)/C.N};
 }
+// Exact small deterministic constrained frontier; component dominance
+// holds after addition and nonnegative branch probability multiplication.
+// Use path-specific trees to allow history-dependent continuation.
+function exactJointFront(c,C){
+ let nodes=0,comb=0,peak=0;const memo=new Map(),budget=c.jqMaxNodes;
+ const dims=["loss","autoMiss","autoFalse","miss","false","failed","coverage"];
+ const vec=v=>v.flatMap(a=>dims.map(k=>(k==="coverage"?-1:1)*a[ix[k]]));
+ const dom=(a,b)=>a.every((x,i)=>x<=b[i]);
+ function add(F,z){if(++comb>budget*20)throw Error("front_budget");const w=vec(z.v);if(F.some(a=>dom(a.w,w)))return;for(let i=F.length-1;i>=0;i--)if(dom(w,F[i].w))F.splice(i,1);if(F.length>=1024)throw Error("front_budget");F.push({...z,w});peak=Math.max(peak,F.length);}
+ function rec(s){
+  if(C.terminal(s))return [{v:[zero(),zero()],tree:null}];
+  const id=key(s);if(memo.has(id))return memo.get(id);if(++nodes>budget)throw Error("front_budget");
+  const I=C.info(s),F=[];
+  for(const a of C.actions(s,I)){
+   const e=C.edge(s,I,a);let G=[{v:e.v,tree:{a,children:[]}}];
+   for(const z of e.kids){const H=[];for(const x of G)for(const y of rec(z.s))add(H,{v:x.v.map((r,k)=>r.map((v,j)=>v+z.prob[k]*y.v[k][j])),tree:{a,children:[...x.tree.children,y.tree]}});G=H;}
+   for(const z of G)add(F,z);
+  }
+  memo.set(id,F);return F;
+ }
+ try{
+  const F=rec(C.root),staff=C.reserve?c.jqStaffCost:0;
+  const P=F.map(({v,tree})=>{const vertices=v.map((a,k)=>{const z=Object.fromEntries(JQ_METRICS.map((x,j)=>[x,a[j]/C.N]));z.staffCost=staff/C.N;z.loss+=staff/C.N;return {...z,fn:a[ix.miss]/C.threat[k],fp:a[ix.false]/C.normal[k],autoFN:a[ix.autoMiss]/C.threat[k],autoFP:a[ix.autoFalse]/C.normal[k]};});return {name:(C.reserve?"reserve/":"base/")+"exact_M15",reserve:C.reserve,mode:"exact",vertices,tree,states:nodes,transitions:comb};});
+  const rows=P.map(p=>row(c,p)),best=rows.reduce((i,v,j)=>v.upperRisk<rows[i].upperRisk?j:i,0),feasible=rows.map((v,i)=>v.feasible?i:-1).filter(i=>i>=0),selected=feasible.length?feasible.reduce((i,j)=>rows[j].upperRisk<rows[i].upperRisk?j:i):null;
+  return {status:"exact",nodes,combinations:comb,peak,front:F.length,lower:rows[best].upperRisk,constrained:selected===null?null:rows[selected].upperRisk,best:{...P[best],name:(C.reserve?"reserve/":"base/")+"exact_risk"},selected:selected===null?null:P[selected]};
+ }catch(e){if(e.message!=="front_budget")throw e;return {status:"budget",nodes,combinations:comb,peak};}
+}
 function row(c,p){
  const v=p.vertices,worst=k=>Math.max(...v.map(a=>a[k])),min=k=>Math.min(...v.map(a=>a[k])),mean=k=>sum(v.map(a=>a[k]))/2;
  const gates={autoFN:worst("autoFN")<=c.safeFN+EPS,autoFP:worst("autoFP")<=c.safeFP+EPS,fn:worst("fn")<=c.jqEndFN+EPS,fp:worst("fp")<=c.jqEndFP+EPS,failed:worst("failed")<=c.failureLimit+EPS,coverage:min("coverage")>=c.requiredCoverage-EPS,loss:worst("loss")<=c.riskLimit+EPS};
@@ -118,13 +145,23 @@ export function robustJointQueue(raw,unit={kind:"robustJoint"}){
  for(const reserve of [false,true]){
   const C=context(c,reserve),specs=[["EDF","edf",[.5,.5],0],["rect","rect",[.5,.5],0],["base","scalar",[1,0],0],["stress","scalar",[0,1],0],["mix","scalar",[.5,.5],0],["penalty","scalar",[.5,.5],c.jqPenalty],["penalty_high","scalar",[.5,.5],4*c.jqPenalty]];
   const P=specs.map(([name,mode,w,p])=>({...solve(c,C,mode,w,p),name:(reserve?"reserve/":"base/")+name}));
-  const lower=Math.max(...P.filter(p=>p.mode==="scalar"&&p.penalty===0).map(p=>p.value)),rows=P.map(p=>row(c,p)),upper=Math.min(...rows.map(p=>p.upperRisk));
+  const pad=2e-9*Math.max(1,c.b,c.f,c.c,c.failureCost,c.jqStaffCost,c.jqPenalty,c.jqHorizon*c.queueWaitCost);
+  let lower=Math.max(0,Math.max(...P.filter(p=>p.mode==="scalar"&&p.penalty===0).map(p=>p.value))-pad);
+  // Lagrangian lower bound on constrained loss for each staffing design.
+  const g=c.safeFN+c.safeFP+c.jqEndFN+c.jqEndFP+c.failureLimit-c.requiredCoverage;
+  let constrainedLower=Math.max(lower,...P.filter(p=>p.mode==="scalar"&&p.penalty>0).map(p=>p.value-p.penalty*g/C.N-pad));
+  const exact=c.jqExact&&C.N<=2&&c.jqHorizon<=3?exactJointFront(c,C):{status:"not_requested"};
+  if(exact.status==="exact"){lower=Math.max(0,exact.lower-pad);if(exact.constrained!==null)constrainedLower=Math.max(0,exact.constrained-pad);P.push(exact.best);if(exact.selected)P.push(exact.selected);}
+  const rows=P.map(p=>row(c,p)),upper=Math.min(...rows.map(p=>p.upperRisk));
   if(lower>upper+1e-8)throw Error("E2.48: нарушена нижняя граница минимакса");
   if(P[1].value+1e-8<rows[1].upperRisk)throw Error("E2.48: прямоугольная верхняя оценка нарушена");
-  designs.push({reserve,lower,upper,gap:Math.max(0,upper-lower),rectangularUpper:P[1].value,feasible:rows.filter(v=>v.feasible).length});policies.push(...P);
+  const admissible=rows.filter(v=>v.feasible),infeasible=exact.status==="exact"&&exact.constrained===null||constrainedLower>c.riskLimit+1e-8;
+  if(infeasible&&admissible.length)throw Error("E2.48: несовместимый вывод о недопустимости");
+  if(admissible.some(v=>v.upperRisk<constrainedLower-1e-8))throw Error("E2.48: нарушена нижняя граница M15");
+  designs.push({reserve,lower,upper,gap:Math.max(0,upper-lower),constrainedLower,pad,rectangularUpper:P[1].value,feasible:admissible.length,provenInfeasible:infeasible,exact:{status:exact.status,nodes:exact.nodes??0,front:exact.front??null,combinations:exact.combinations??0,peak:exact.peak??0,constrained:exact.constrained??null}});policies.push(...P);
  }
- const summary=policies.map(p=>row(c,p)),best=summary.reduce((a,b)=>b.upperRisk<a.upperRisk-EPS?b:a),F=summary.filter(v=>v.feasible),selected=F.length?F.reduce((a,b)=>b.upperRisk<a.upperRisk-EPS?b:a):null,lb=Math.min(...designs.map(v=>v.lower));
+ const summary=policies.map(p=>row(c,p)),best=summary.reduce((a,b)=>b.upperRisk<a.upperRisk-EPS?b:a),F=summary.filter(v=>v.feasible),selected=F.length?F.reduce((a,b)=>b.upperRisk<a.upperRisk-EPS?b:a):null,lb=Math.min(...designs.map(v=>v.lower)),possible=designs.filter(v=>!v.provenInfeasible),clb=possible.length?Math.min(...possible.map(v=>v.constrainedLower)):null;
  summary.forEach(v=>{v.selected=selected?.policy===v.policy;v.unconstrained=best.policy===v.policy;});
  const pareto=summary.filter(v=>v.feasible&&!summary.some(u=>u.feasible&&u!==v&&u.upperRisk<=v.upperRisk+EPS&&u.failed<=v.failed+EPS&&u.coverageLower>=v.coverageLower-EPS&&(u.upperRisk<v.upperRisk-EPS||u.failed<v.failed-EPS||u.coverageLower>v.coverageLower+EPS))).map(v=>v.policy);
- return {unit,appliedModel:c,summary,trace:designs,designs,policies,pareto,selected:selected?.policy??null,best:best.policy,lowerBound:lb,upperBound:best.upperRisk,optimalityGap:Math.max(0,best.upperRisk-lb),constrainedUpper:selected?.upperRisk??null,constrainedGap:selected?Math.max(0,selected.upperRisk-lb):null,status:selected?"feasible_library":"no_feasible_candidate",warning:"E2.48: точная дискретная когорта до 3 заявок; 1 канал, 1 оператор и опциональный резерв; статические классы, фиксированный неизвестный закон на всю когорту. Границы M15 действуют в выпуклой оболочке заданных законов. FN/FP — отношения ожидаемых чисел ошибок и классов; отказ по угрозе включён в FN. Не отсутствие риска в отдельной реализации. Нет гарантии существования допустимой политики вне библиотеки, непрерывновременной глобальной оптимальности или статистической калибровки."};
+ return {unit,appliedModel:c,summary,trace:designs,designs,policies,pareto,selected:selected?.policy??null,best:best.policy,lowerBound:lb,upperBound:best.upperRisk,optimalityGap:Math.max(0,best.upperRisk-lb),constrainedLower:clb,constrainedUpper:selected?.upperRisk??null,constrainedGap:selected&&clb!==null?Math.max(0,selected.upperRisk-clb):null,status:selected?"feasible_library":possible.length?"no_feasible_candidate":"proven_infeasible",warning:"E2.48: точная дискретная когорта до 3 заявок; 1 канал, 1 оператор и опциональный резерв; статические классы, фиксированный неизвестный закон на всю когорту. Границы M15 действуют в выпуклой оболочке заданных законов. FN/FP — отношения ожидаемых чисел ошибок и классов; отказ по угрозе включён в FN. Не отсутствие риска в отдельной реализации. Нет гарантии существования допустимой политики вне библиотеки, непрерывновременной глобальной оптимальности или статистической калибровки."};
 }
