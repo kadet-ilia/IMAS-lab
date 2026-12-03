@@ -55,9 +55,10 @@ export function summarizeAcceptance(plan,records){
  if(!n)continue;
  const interval=(k)=>{const hits=a.filter(r=>r.audit[k]).length;return {hits,n,rate:hits/n,interval:n===plan.reps?bernoulliBounds(hits,n,plan.alphaAudit/(2*plan.scenarios.length)):null};};
  coverage.push({scenario,planned:plan.reps,complete:n===plan.reps,marginalFamily:interval("covered"),pairedFinal:interval("pairedFinalCovered"),structuralPass:a.filter(r=>r.audit.structural).length});
- for(const m of [6,7])for(const k of KEYS){
- const q=a.map(r=>r.result.checkpoints.find(v=>v.n===r.result.n&&v.method===m&&v.metric===k)),err=q.map(v=>v.estimate-v.exact);
- rows.push({scenario,method:m,metric:k,reps:n,estimate:mean(q.map(v=>v.estimate)),exact:mean(q.map(v=>v.exact)),bias:mean(err),MAE:mean(err.map(Math.abs)),RMSE:Math.sqrt(mean(err.map(v=>v*v))),radius:mean(q.map(v=>Math.max(v.estimate-v.lower,v.upper-v.estimate)))});
+ for(const m of [6,7])for(const k of [...KEYS,"fn","fp"]){
+ const source=k==="fn"?"miss":k==="fp"?"false":k,p=k==="fn"?plan.config.prior:k==="fp"?1-plan.config.prior:1;
+ const q=a.map(r=>{const v=r.result.checkpoints.find(v=>v.n===r.result.n&&v.method===m&&v.metric===source);return k===source?v:{...v,estimate:v.estimate/p,exact:v.exact/p,lower:Math.max(0,Math.min(1,v.lower/p)),upper:Math.max(0,Math.min(1,v.upper/p))};}),err=q.map(v=>v.estimate-v.exact);
+ rows.push({scenario,method:m,metric:k,reps:n,estimate:mean(q.map(v=>v.estimate)),exact:mean(q.map(v=>v.exact)),bias:mean(err),MAE:mean(err.map(Math.abs)),RMSE:Math.sqrt(mean(err.map(v=>v*v))),radius:mean(q.map(v=>Math.max(Math.abs(v.estimate-v.lower),Math.abs(v.upper-v.estimate))))});
  }
  for(const N of a[0].result.plannedLooks){const maxes=a.map(r=>Math.max(...r.result.checkpoints.filter(v=>v.n===N).map(v=>Math.max(v.estimate-v.lower,v.upper-v.estimate)/(v.metric==="loss"?Math.max(plan.config.b,plan.config.f,plan.config.d,plan.config.c):1))));
  precision.push({scenario,N,reps:n,meanRadius:mean(maxes),maxRadius:Math.max(...maxes),attained:plan.config.mcTolerance>0?maxes.filter(v=>v<=plan.config.mcTolerance).length:null});}
