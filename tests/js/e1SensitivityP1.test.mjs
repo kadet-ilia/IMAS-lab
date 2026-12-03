@@ -37,7 +37,7 @@ test("P1: factorial rank and matrix include all 15 distinct pairs, sorted main e
  const avg=(cells.filter(x=>x.x===d.factor_ranges[a][1]).reduce((s,x)=>s+x.mean,0)-cells.filter(x=>x.x===d.factor_ranges[a][0]).reduce((s,x)=>s+x.mean,0))/2;
  close(avg,d.main_effects.find(x=>x.method===PAIR&&x.metric==="rmse_to_truth"&&x.factor===a).effect);
  const exp=panelExport(d,PAIR,"rmse_to_truth",a,b,0,{trustUnit:"agent"});
- assert.equal(exp.schema,"e1-sensitivity-p1-1");assert.deepEqual(exp.advantage,cells);assert.equal(exp.matrix.cells.length,15);assert.equal(exp.selection.point,0);
+ assert.equal(exp.schema,"e1-sensitivity-p1-1");assert.deepEqual(exp.advantage.map(({baseline,relative,...c})=>c),cells);assert.ok(exp.advantage.every(c=>c.baseline>0&&Math.abs(c.relative-100*c.mean/c.baseline)<1e-10));assert.equal(exp.matrix.cells.length,15);assert.equal(exp.selection.point,0);
 });
 test("P1: marginal estimates are not fabricated for missing cells or missing responses",()=>{
  const p=makePlan({...payload,sensitivity_mode:"factorial"});
