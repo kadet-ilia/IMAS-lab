@@ -9,7 +9,7 @@ export function normalizeMCRow(row,prior,variant){
  const out={...row,decisionMethod:row.method??6,algorithm:row.policy??(variant==="classic"?"Прямой MC":"Стандартный / адаптивный MC")};
  const conditional=variant==="multiRare";
  for(const [mass,rate,p] of [["miss","fn",prior],["false","fp",1-prior]]){
-  const valid=Number.isFinite(p)&&p>0&&p<=1;
+  const valid=Number.isFinite(prior)&&prior>=0&&prior<=1&&Number.isFinite(p)&&p>0&&p<=1;
   const src=conditional?rate:mass,dst=conditional?mass:rate;
   const factor=conditional?p:1/p,physical=conditional?p:1;
   for(const suffix of ["","Low","High","SE"]){
@@ -46,9 +46,10 @@ export function summarizeMCRows(rows){
 // Diagnostic inclusion of the known synthetic full-count TEST law in the
 // chosen calibration family. This is not a test of the observation mask or
 // independence, and does not establish a certificate for operational data.
-export function calibrationDiagnostic(c,counts){
+export function calibrationDiagnostic(c,counts,law="test"){
  if(!c||!counts)return null;
- const q=lawsExt(c).test;
+ const q=lawsExt(c)[law];
+ if(!q)return null;
  if(!["l1","box","wasserstein","kl","moments"].includes(c.family))return null;
  return q.every((row,x)=>row.every((a,g)=>{
   const n=c.groups[g],h=counts[x]?.[g],M=h?.reduce((s,v)=>s+v,0);
@@ -64,8 +65,20 @@ export function calibrationDiagnostic(c,counts){
 export function mcStatus(c,record,row,variant){
  if(!record||!row)return {assumptions:null,calibration:null,certificate:"Не оценён",precision:"Нет результатов"};
  const assumptions=variant==="classic"?record.assumptionsValid:(record.nominalAssumptions??(c.stress==="none"||c.eta===0));
- const calibration=variant==="classic"?record.calibrationIncluded:calibrationDiagnostic(record.appliedModel??c,record.counts);
- const certificate=row.decisionMethod!==6?"Не заявляется для M7":assumptions===false||calibration===false?"Предпосылки / доверительное событие не выполнены":assumptions===true&&calibration===true?"Условия синтетического контроля выполнены; MC не выдаёт сертификат":"Применимость не установлена";
- const precision=variant==="standard"&&c.mcTolerance>0?(record.achieved===true?"Достигнута по четырём исходным метрикам":record.achieved===false?"Не достигнута":"Не оценена"):"Не задан критерий остановки по точности";
- return {assumptions,calibration,certificate,precision};
+ const calibration=variant==="classic"?record.calibrationIncluded:calibrationDiagnostic(record.appliedModel??c,record.counts,"cal");
+ const testLaw=variant==="classic"?record.testLawIncluded??null:calibrationDiagnostic(record.appliedModel??c,record.counts,"test");
+ const certificate=row.decisionMethod!==6?"Не заявляется для M7":assumptions===false||calibration===false||testLaw===false?"Предпосылки / доверительное событие не выполнены":assumptions===true&&calibration===true&&testLaw===true?"Условия синтетического контроля выполнены; MC не выдаёт сертификат":"Применимость не установлена";
+ const precision=variant==="standard"&&c.mcTolerance>0?(record.achieved===true?"Достигнута по четырём исходным метрикам обеих политик":record.achieved===false?"Не достигнута":"Не оценена"):reportPrecision(c,row,variant);
+ const checks=MC_METRICS.flatMap(k=>{const e=row["exact"+cap(k)],lo=row[k+"Low"],hi=row[k+"High"];return [e,lo,hi].every(Number.isFinite)?[lo-1e-10<=e&&e<=hi+1e-10]:[];});
+ return {assumptions,calibration,testLaw,certificate,precision,exactAgreement:checks.length?checks.every(Boolean):null};
+}
+
+// Fixed-N reporting threshold; never changes the stopping rule or the interval family.
+export function reportPrecision(c,row,variant){
+ const tol=c?.mcTolerance;
+ if(!Number.isFinite(tol)||tol<=0)return "Не задан порог статистической точности";
+ const L=Math.max(c.b,c.f,c.d,c.c),keys=variant==="multiRare"?["coverage","loss","fn","fp"]:["coverage","loss","miss","false"];
+ if(!(L>0)||!row||!keys.every(k=>[row[k],row[k+"Low"],row[k+"High"]].every(Number.isFinite)))return "Не оценена";
+ const radius=Math.max(...keys.map(k=>Math.max(Math.abs(row[k]-row[k+"Low"]),Math.abs(row[k+"High"]-row[k]))/(k==="loss"?L:1)));
+ return radius<=tol?"Достигнута по четырём исходным метрикам (фиксированный N)":"Не достигнута по четырём исходным метрикам (фиксированный N)";
 }
