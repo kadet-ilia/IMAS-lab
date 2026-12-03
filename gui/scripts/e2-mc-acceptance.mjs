@@ -1,3 +1,5 @@
+import {extendedCoverageAudit} from "../src/automaticDecisions/mcExtendedAudit.js";
+import {EXTRA_DEFAULTS} from "../src/automaticDecisions/extendedStudies.js";
 // Usage: node scripts/e2-mc-acceptance.mjs output.json [config.json]
 import fs from "node:fs";
 import os from "node:os";
@@ -23,6 +25,7 @@ protocol.scale={rows:scale,scope:"Sequential process; RSS snapshots and cumulati
 protocol.policy=policyStudy(config,raw.policy??{});
 protocol.timedPolicies=timedPolicyStudy(config,raw.timing??{});
 protocol.timedEstimators=timedEstimatorStudy(config,raw.timing??{});
+protocol.extendedCoverage=extendedCoverageAudit({...EXTRA_DEFAULTS,groups:[2,2,2],m:500,mcN:1000,mcBatch:1000,mcTolerance:0,workParticles:4,workPilotBlocks:8,mrPilot:200,mrGrid:2,seed:config.seed,...raw.extended},raw.extendedReps??10);
 fs.writeFileSync(output,JSON.stringify(protocol,null,2));
 console.log(JSON.stringify({output,units:records.length,structural:protocol.summary.structuralPass,scaleRuns:scale.length,environment},null,2));
 if(!protocol.summary.structuralPass)process.exitCode=1;
