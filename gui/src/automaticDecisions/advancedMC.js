@@ -1,3 +1,4 @@
+import {makePairHist,pairedStats} from "./mcAnalytics.js";
 // E2.10: arbitrary groups, importance sampling by true class,
 // predeclared sequential looks and simultaneous finite-sample bounds.
 import {validateExt,lawsExt,calibration,tables,point,select,loss,seedFor,sampler,spaceSize,exactExt} from "./extendedModel.js";
@@ -24,12 +25,12 @@ export function bernoulliBounds(k,n,alpha){
 }
 export function advancedMC(raw,rep){
  const c=validateAdvancedMC(raw),q=lawsExt(c),calSeed=seedFor(c.seed,2*rep+100000),testSeed=seedFor(c.seed,2*rep+100001),counts=calibration(c,q.cal,calSeed),T=tables(c,counts);
- const proposal=c.mcImportance?c.mcProposal:c.prior,w=[(1-c.prior)/(1-proposal),c.prior/proposal],wmax=Math.max(...w),Lmax=Math.max(c.b,c.f,c.d,c.c),next=sampler({...c,prior:proposal},q.test,random(testSeed)),looks=Math.ceil(c.mcN/c.mcBatch),alpha=c.mcAlpha/(c.reps*methods.length*keys.length*looks),hist=methods.map(()=>[[0,0,0],[0,0,0]]),checkpoints=[];
+ const proposal=c.mcImportance?c.mcProposal:c.prior,w=[(1-c.prior)/(1-proposal),c.prior/proposal],wmax=Math.max(...w),Lmax=Math.max(c.b,c.f,c.d,c.c),next=sampler({...c,prior:proposal},q.test,random(testSeed)),looks=Math.ceil(c.mcN/c.mcBatch),alpha=c.mcAlpha/(c.reps*methods.length*keys.length*looks),hist=methods.map(()=>[[0,0,0],[0,0,0]]),pairHist=makePairHist(),checkpoints=[];
  let n=0,achieved=false;
  const exact=c.mcExact?exactExt(c,counts,true):null;
  while(n<c.mcN){
   const end=Math.min(c.mcN,n+c.mcBatch);
-  for(;n<end;n++){const {x,ix}=next(),[lo,hi]=point(c,T,ix);methods.forEach((m,i)=>hist[i][x][select(c,lo,hi,m)]++);}
+  for(;n<end;n++){const {x,ix}=next(),[lo,hi]=point(c,T,ix);const a=select(c,lo,hi,6),b=select(c,lo,hi,7);hist[0][x][a]++;hist[1][x][b]++;pairHist[x][a][b]++;}
   const h=Math.sqrt(Math.log(2/alpha)/(2*n));
   const rows=methods.map((method,i)=>{
    const H=hist[i],cov=sum(H.map((a,x)=>w[x]*(a[0]+a[1])))/n,L=sum(H.map((a,x)=>w[x]*sum(a.map((v,j)=>v*loss(c,j,x)))))/n,miss=w[1]*H[1][0]/n,fp=w[0]*H[0][1]/n;
@@ -41,5 +42,5 @@ export function advancedMC(raw,rep){
   achieved=c.mcTolerance>0&&rows.every(r=>Math.max(Math.abs(r.coverage-r.coverageLow),Math.abs(r.coverageHigh-r.coverage),Math.abs(r.loss-r.lossLow)/Lmax,Math.abs(r.lossHigh-r.loss)/Lmax,Math.abs(r.miss-r.missLow),Math.abs(r.missHigh-r.miss),Math.abs(r.false-r.falseLow),Math.abs(r.falseHigh-r.false))<=c.mcTolerance);
   if(achieved)break;
  }
- return {summary:checkpoints.slice(-2).map(r=>({...r,rep,achieved})),trace:checkpoints,counts,hist,calSeed,testSeed,proposal,weights:w,alphaPerLook:alpha,looks,maxN:c.mcN,n,achieved,nominalAssumptions:c.stress==="none"||c.eta===0,tolerance:c.mcTolerance,warning:"Условные интервалы при фиксированной калибровке, совместные по повторам, методам, показателям и заранее заданным проверкам. Оценка средних по калибровкам не заменяет неопределённость генерального распределения калибровок."};
+ return {summary:checkpoints.slice(-2).map(r=>({...r,rep,achieved})),trace:checkpoints,counts,hist,pairHist,paired:pairedStats(c,pairHist,n,w,looks,c.reps,exact?{6:exact,7:exact.m7}:null),calSeed,testSeed,proposal,weights:w,alphaPerLook:alpha,looks,maxN:c.mcN,n,achieved,nominalAssumptions:c.stress==="none"||c.eta===0,tolerance:c.mcTolerance,warning:"Условные интервалы при фиксированной калибровке, совместные по повторам, методам, показателям и заранее заданным проверкам. Оценка средних по калибровкам не заменяет неопределённость генерального распределения калибровок."};
 }
