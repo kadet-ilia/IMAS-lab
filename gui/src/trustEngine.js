@@ -1,4 +1,5 @@
 import {robustnessStep,isolationAudit,traceMetric,auditTrace} from "./trustTraceDiagnostics.js";
+import {T2_DEFAULTS,createT2,updateT2,t2Admission} from "./trustArticleModel.js";
 import {ANALYTICS_SCHEMA,snapshotSteps,aggregationTrace,phaseMetrics,detectionTimeline} from "./trustAnalytics.js";
 import {attackIntensityAt,validateAttackPhases} from "./attackProfiles.js";
 import {TRUST_METHOD_IDS,TRUST_METHOD_DEFINITIONS} from "./trustMethods.js";
@@ -21,6 +22,7 @@ export const METHODS=TRUST_METHOD_IDS;
 export const STABILITY_METHODS=METHODS; // Backward-compatible alias; all five E1 tabs use exactly these four.
 export const SCENARIOS=["static_bias","subtle_bias","on_off","collusion"];
 export const DEFAULTS={
+ ...T2_DEFAULTS,
  seed:20260716,n_agents:50,n_byzantine:10,n_sybil_agents:0,sybil_activation_step:20,
  n_steps:200,n_runs:100,n_sensitivity_runs:20,factorial_runs_per_point:6,
  factorial_max_points:64,bootstrap_samples:1000,parallel_workers:0,
@@ -66,7 +68,7 @@ export function exogenousEventRng(seed,run,stage,step,source=0,target=0){
  return createRng(seed,run,EXOGENOUS_STAGES[stage],step,source,target);
 }
 export const EXOGENOUS_EVENT_STAGES=Object.keys(EXOGENOUS_STAGES);
-export const TRUST_MODEL_VERSION="trust-js-2.15.0-analytics";
+export const TRUST_MODEL_VERSION="trust-js-2.16.0-t2";
 const integerRanges={
  seed:[-2147483648,2147483647],n_agents:[3,160],n_byzantine:[0,159],n_sybil_agents:[0,160],
  sybil_activation_step:[1,MAX_STABILITY_STEPS],n_steps:[1,MAX_STABILITY_STEPS],n_runs:[1,10000],n_sensitivity_runs:[1,100],
@@ -77,6 +79,7 @@ const integerRanges={
  max_message_staleness_steps:[0,500],bandwidth_messages_per_step:[0,1000000],partition_start_step:[1,MAX_STABILITY_STEPS],partition_end_step:[1,MAX_STABILITY_STEPS],source_event_limit:[1,250000]
 };
 const numericRanges={
+ t2_lambda:[0,1],t2_alpha:[0,1],t2_epsilon:[1e-12,1],t2_admission_threshold:[0,1],t2_quality_floor:[0,1],t2_cusum_limit:[0,100000],
  desired_action:[-2,2],honest_quality:[0,1],byzantine_quality:[0,1],honest_noise_sigma:[0,10],
  observer_noise_sigma:[0,10],static_bias:[0,100],subtle_bias:[0,100],collusion_bias:[0,100],
  forgetting_factor:[0,1],initial_trust:[0,1],trust_prior_strength:[0,1000000],minimum_weight:[0,1],
@@ -100,6 +103,8 @@ export function validateConfig(value={}){
  }
  for(const [k,[lo,hi]] of Object.entries(numericRanges))
   requireField(c[k]>=lo&&c[k]<=hi,k,"допустимо ["+lo+"; "+hi+"]");
+ requireField(["T1","T2"].includes(c.trust_model),"trust_model","неизвестный профиль");
+ requireField(c.trust_model!=="T2"||c.t2_admission_threshold>=c.isolation_threshold,"t2_admission_threshold","порог допуска не ниже порога изоляции");
  requireField(c.n_byzantine<c.n_agents/2,"n_byzantine","необходимо N>2f");
  requireField(c.n_agents+c.n_sybil_agents<=160,"n_sybil_agents","число агентов не более 160");
  requireField(c.attack_start_step<=c.n_steps,"attack_start_step","превышает горизонт T");
@@ -379,7 +384,7 @@ const finiteMean=a=>{const numbers=valid(a);return numbers.length?mean(numbers):
 function configDetail(c){return {...c,modelVersion:TRUST_MODEL_VERSION,
  effective_agent_count:c.n_agents+c.n_sybil_agents,
  effective_byzantine_count:c.n_byzantine+c.n_sybil_agents,
- methods:TRUST_METHOD_DEFINITIONS,trust_model_id:"T1-beta-eigentrust",article_model_implemented:false,
+ methods:TRUST_METHOD_DEFINITIONS,trust_model_id:c.trust_model==="T2"?"T2-article-core":"T1-beta-eigentrust",article_model_implemented:false,article_trust_core_implemented:c.trust_model==="T2",
  topology_semantics:c.network_enabled&&c.n_sybil_agents>0&&c.network_topology!=="complete"?
   "base_"+c.network_topology+"+forced_sybil_clique_and_index_anchors":
   c.network_enabled?c.network_topology:"complete_without_transport_constraints"};}
@@ -395,6 +400,7 @@ export function simulateRun(rawConfig={},scenario="collusion",runIndex=0,scenari
  const attackTicks=all(c.n_steps).map(i=>i+1).filter(step=>attackIntensity(step-1,scenario,c)>0);
  const firstAttackStep=attackTicks[0]??null,firstSybilAttack=attackTicks.find(step=>step>=c.sybil_activation_step)??null;
  const attackOpportunity=all(n).map(i=>bad[i]?(sybil[i]?firstSybilAttack:firstAttackStep):null);
+ const isT2=c.trust_model==="T2";let t2=isT2?createT2(n,c.initial_trust):null;
  const hist=[],queue=[],lastValues=Array(n).fill(NaN),lastSteps=Array(n).fill(-1e9);
  
  const errors=Object.fromEntries(METHODS.map(m=>[m,[]])),signed=Object.fromEntries(METHODS.map(m=>[m,[]])),correct=Object.fromEntries(METHODS.map(m=>[m,[]])),consensus=Object.fromEntries(METHODS.map(m=>[m,[]])),cover=Object.fromEntries(METHODS.map(m=>[m,[]])),availableDecision=Object.fromEntries(METHODS.map(m=>[m,[]]));
@@ -410,18 +416,20 @@ export function simulateRun(rawConfig={},scenario="collusion",runIndex=0,scenari
  let aggregateBundleWallMs=0,trustWallMs=0,transportWallMs=0;
  for(let t=0;t<c.n_steps;t++){
   const eligible=all(n).map(i=>!sybil[i]||t+1>=c.sybil_activation_step);
-  for(let i=0;i<n;i++){if(!active[i]&&eligible[i]&&(sybil[i]&&until[i]<0||until[i]>=0&&until[i]<t)){active[i]=true;low[i]=0;}}
+  for(let i=0;i<n;i++){if(!active[i]&&eligible[i]&&(sybil[i]&&until[i]<0||until[i]>=0&&until[i]<t)){active[i]=true;low[i]=0;if(isT2)t2.cusum[i]=0;}}
   const running=active.map((x,i)=>x&&eligible[i]),partition=Boolean(c.network_enabled&&c.partition_enabled&&t+1>=c.partition_start_step&&t+1<=c.partition_end_step);
   const {comps,labels}=components(a,running,groups,partition);
   const proposalsRng=c.paired_exogenous_events?exogenousEventRng(c.seed,runIndex,"proposal",t):r;
-  const proposed=samples(t,scenario,c,bad,sybil,proposalsRng),trustT0=performance.now(),direct=betaTrust(hist,c,n),scores=Array(n).fill(c.initial_trust);
+  const proposed=samples(t,scenario,c,bad,sybil,proposalsRng),trustT0=performance.now(),direct=isT2?t2.direct:betaTrust(hist,c,n),scores=isT2?[...t2.local]:Array(n).fill(c.initial_trust);
    if(record)for(let i=0;i<n;i++)record({kind:"proposal_generated",step:t+1,source:i+1,value:proposed[i],
     active:running[i],byzantine:bad[i],sybil:sybil[i]});
-  for(const comp of comps)for(const j of comp)scores[j]=median(comp.map(i=>direct[i][j]));
-  const eigen=eigenTrust(direct,running,c.reputation_damping),rep=scores.map((s,i)=>.7*s+.3*eigen[i]);trustWallMs+=performance.now()-trustT0;
+  if(!isT2)for(const comp of comps)for(const j of comp)scores[j]=median(comp.map(i=>direct[i][j]));
+  const eigen=isT2?[...t2.reputation]:eigenTrust(direct,running,c.reputation_damping),rep=isT2?[...t2.tau]:scores.map((s,i)=>.7*s+.3*eigen[i]);trustWallMs+=performance.now()-trustT0;
   const transportT0=performance.now();
   const tx=transport(t,proposed,running,comps,queue,lastValues,lastSteps,c,r,runIndex,record);
   transportWallMs+=performance.now()-transportT0;
+  const deliveredAvailable=tx.available.filter(Boolean).length;
+  if(isT2)tx.available=t2Admission(tx.available,rep,c);
   const aggregateT0=performance.now();
   const decisions=aggregateProposals(tx.values,rep,tx.available,c);
   aggregateBundleWallMs+=performance.now()-aggregateT0;
@@ -456,29 +464,31 @@ export function simulateRun(rawConfig={},scenario="collusion",runIndex=0,scenari
      communicationState.total.expired!==expired||communicationState.total.pending!==queued)
     throw Error("Communication: disagreement between transport counters and channel ledger at tick "+(t+1));
    if(detail)messageLedger.push(communicationState);
-  const updated=betaTrust(hist,c,n),newScores=Array(n).fill(c.initial_trust);
-  for(const comp of comps)for(const j of comp)newScores[j]=median(comp.map(i=>updated[i][j]));
+  if(isT2)t2=updateT2(t2,evidence.matrix,comps,c);
+  const updated=isT2?t2.direct:betaTrust(hist,c,n),newScores=isT2?t2.tau:Array(n).fill(c.initial_trust);
+  if(!isT2)for(const comp of comps)for(const j of comp)newScores[j]=median(comp.map(i=>updated[i][j]));
   trustWallMs+=performance.now()-evidenceT0;
   if(c.isolation_enabled&&t+1>=c.minimum_evidence_steps){
    for(let i=0;i<n;i++){
-    low[i]=running[i]&&newScores[i]<c.isolation_threshold?low[i]+1:0;
-    if(running[i]&&low[i]>=c.isolation_patience){
+    low[i]=running[i]&&(!isT2||t2.hasEvidence[i])&&newScores[i]<c.isolation_threshold?low[i]+1:0;
+    const cumulative=isT2&&c.t2_cusum_enabled&&t2.hasEvidence[i]&&t2.cusum[i]>c.t2_cusum_limit;
+    if(running[i]&&(low[i]>=c.isolation_patience||cumulative)){
      if(isolatedAt[i]===null)isolatedAt[i]=t+1;
      const postAttack=attackOpportunity[i]!==null&&t+1>=attackOpportunity[i];
      if(bad[i]&&postAttack&&firstAttackIsolationAt[i]===null)firstAttackIsolationAt[i]=t+1;
-     if(detail)events.push({step:t+1,agent:i+1,type:bad[i]&&postAttack?(sybil[i]?"sybil":"byzantine"):"false_positive",prematureByzantineIsolation:Boolean(bad[i]&&!postAttack),reason:"local_post_evidence_below_threshold",confirmations:low[i],duration:c.isolation_cooldown_steps,reputation:rep[i],isolationScore:newScores[i],threshold:c.isolation_threshold});
+     if(detail)events.push({step:t+1,agent:i+1,type:bad[i]&&postAttack?(sybil[i]?"sybil":"byzantine"):"false_positive",prematureByzantineIsolation:Boolean(bad[i]&&!postAttack),reason:cumulative?"t2_cumulative_deficit":isT2?"t2_integral_below_threshold":"local_post_evidence_below_threshold",cusum:isT2?t2.cusum[i]:null,confirmations:low[i],duration:c.isolation_cooldown_steps,reputation:rep[i],isolationScore:newScores[i],threshold:c.isolation_threshold});
      active[i]=false;until[i]=t+c.isolation_cooldown_steps;
     }
    }
   }
-  const row={step:t+1,truth:c.desired_action,robustness:robustnessStep(tx.values,tx.available,bad,c.trim_each_side),honest_active_after_isolation:all(n).filter(i=>!bad[i]&&active[i]).length,proposal_delivery_count:tx.stats.delivered,evidence_attempted:evidence.stats.attempted,evidence_delivered:evidence.stats.delivered,active_agents:running.filter((x,i)=>x&&active[i]).length,available_agents:tx.available.filter(Boolean).length,isolated_agents:eligible.filter((x,i)=>x&&!active[i]).length,
+  const row={step:t+1,truth:c.desired_action,delivered_available_agents:deliveredAvailable,admission_excluded:deliveredAvailable-tx.available.filter(Boolean).length,robustness:robustnessStep(tx.values,tx.available,bad,c.trim_each_side),honest_active_after_isolation:all(n).filter(i=>!bad[i]&&active[i]).length,proposal_delivery_count:tx.stats.delivered,evidence_attempted:evidence.stats.attempted,evidence_delivered:evidence.stats.delivered,active_agents:running.filter((x,i)=>x&&active[i]).length,available_agents:tx.available.filter(Boolean).length,isolated_agents:eligible.filter((x,i)=>x&&!active[i]).length,
     largest_component:tx.stats.component_size,messages_delivered:tx.stats.delivered+evidence.stats.delivered,messages_lost:tx.stats.lost+evidence.stats.lost,messages_bandwidth_dropped:tx.stats.bandwidth_dropped+evidence.stats.bandwidth_dropped,messages_expired:tx.stats.expired,messages_backlogged:tx.stats.backlogged,messages_queued:tx.stats.queued,
     partition_active:Number(partition),attack_active:Number(activeAttack(t,scenario,c)),attack_intensity:attackIntensity(t,scenario,c),...decisions};
   series.push(row);
   if(detail){
    network_series.push({...row,component_count:comps.length,proposal_attempted:tx.stats.attempted,proposal_queue:tx.stats.queued,mean_message_delay:tx.stats.delivered?tx.stats.mean_delay:null,delivery_ratio:attempted?delivered/attempted:null,message_balance:communicationState.total.balance,proposal_message_balance:communicationState.proposal.balance,evidence_message_balance:communicationState.evidence.balance});
    for(let i=0;i<n;i++){
-    reputationHistory.push({step:t+1,agent:i+1,reputation:rep[i],localTrust:scores[i],eigenReputation:eigen[i],isolationScore:newScores[i],isolationThreshold:c.isolation_threshold,byzantine:bad[i],sybil:sybil[i],active:active[i],active_before:running[i],eligible:eligible[i]});
+    reputationHistory.push({step:t+1,agent:i+1,reputation:rep[i],localTrust:scores[i],eigenReputation:isT2?null:eigen[i],weightedRecommendation:isT2?eigen[i]:null,cusum:isT2?t2.cusum[i]:null,quality:isT2?t2.quality[i]:null,isolationScore:newScores[i],isolationThreshold:c.isolation_threshold,byzantine:bad[i],sybil:sybil[i],active:active[i],active_before:running[i],eligible:eligible[i]});
     states.push({step:t+1,agent:i+1,byzantine:bad[i],sybil:sybil[i],eligible:eligible[i],active_before:running[i],attack_scheduled:bad[i]&&eligible[i]&&activeAttack(t,scenario,c),state:sybil[i]&&!eligible[i]?"dormant":!active[i]?"isolated":sybil[i]?"sybil":bad[i]?"byzantine":"honest"});
    }
   }
@@ -492,7 +502,7 @@ export function simulateRun(rawConfig={},scenario="collusion",runIndex=0,scenari
  const preserved=all(n).filter(i=>active[i]&&!bad[i]).length/Math.max(1,bad.filter(x=>!x).length),ratio=delivered/Math.max(1,attempted);
  const rows=METHODS.map(method=>{
    const e=errors[method],sgn=signed[method];
-   return{scenario,run:runIndex,method,modelVersion:TRUST_MODEL_VERSION,
+   return{scenario,run:runIndex,method,modelVersion:TRUST_MODEL_VERSION,trust_model:c.trust_model,
       probability_correct:mean(correct[method]),decision_coverage:mean(availableDecision[method]),
       abstention_probability:1-mean(availableDecision[method]),
       accuracy_accepted:e.length?sum(correct[method])/e.length:null,
@@ -512,7 +522,7 @@ export function simulateRun(rawConfig={},scenario="collusion",runIndex=0,scenari
     audit:auditSourceEventJournal(sourceJournal.events,messageLedger)}:null;
  if(sourceEventLog&&!sourceEventLog.audit.valid)
   throw Error("Сбой проверки журнала исходных событий: "+sourceEventLog.audit.issues.join(", "));
- const result={modelVersion:TRUST_MODEL_VERSION,traceSchemaVersion:2,experiment_passport:{modelVersion:TRUST_MODEL_VERSION,trust_model:"T1: discounted Beta + regularized EigenTrust",article_model_implemented:false,seed:c.seed,scenario,run_index:runIndex,scenario_index:scenarioIndex,rng_scheme:c.paired_exogenous_events?"keyed-exogenous-v1":"stateful-xorshift32",controller_scope:"shared_by_M1_M2_M3_M4",decision_timing:"pre_evidence",isolation_timing:"post_evidence",robustness_scope:"pre_projection_clipped_values; true labels for offline audit only"},isolation_audit:detection,series,network_series,message_ledger:messageLedger,source_event_log:sourceEventLog,reputation:reputationHistory,states,events,
+ const result={modelVersion:TRUST_MODEL_VERSION,traceSchemaVersion:2,experiment_passport:{modelVersion:TRUST_MODEL_VERSION,trust_model:isT2?"T2: article trust core; synthetic scalar q":"T1: discounted Beta + regularized EigenTrust",article_model_implemented:false,article_trust_core_implemented:isT2,seed:c.seed,scenario,run_index:runIndex,scenario_index:scenarioIndex,rng_scheme:c.paired_exogenous_events?"keyed-exogenous-v1":"stateful-xorshift32",controller_scope:"shared_by_M1_M2_M3_M4",decision_timing:"pre_evidence",isolation_timing:"post_evidence",robustness_scope:"pre_projection_clipped_values; true labels for offline audit only"},isolation_audit:detection,series,network_series,message_ledger:messageLedger,source_event_log:sourceEventLog,reputation:reputationHistory,states,events,
    metrics:METHODS.map((method,i)=>({...traceMetric(series,method,c.correctness_tolerance),nominal_band_rate:rows[i].nominal_band_rate,consensus_error:rows[i].consensus_error})),
    agents,
    summary:{first_attack_step:firstAttackStep,detection_rate:detectionRate,mean_detection_time:meanTime,mean_detection_delay_steps:meanTime,premature_byzantine_isolations:prematureBad,false_isolations:fp,preserved_functionality:preserved,delivery_ratio:ratio,communication_attempted:attempted,communication_delivered:delivered,communication_lost:lost,communication_bandwidth_dropped:dropped,communication_expired:expired,communication_queued:queued,message_balance:communicationState.total.balance,communication_channel_ledger:communicationState,honest_majority_with_sybils:n>2*allBad,completed_steps:c.n_steps},
