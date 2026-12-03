@@ -4,7 +4,8 @@ import {classicMCRow,MC_LABELS,MC_METRICS,mcStatus} from "./mcResults.js";
 import React,{forwardRef,useEffect,useImperativeHandle,useRef,useState} from "react";
 import {ExperimentLayout,ExperimentPanel,ExperimentKpi,ExperimentProgress,ExperimentParameterTooltip} from "../ExperimentLayout.jsx";
 import {MC_DEFAULTS,MC_VERSION,validateMC} from "./monteCarlo.js";
-import {studyKey,readPayload,writeCheckpoint,deleteCheckpoint} from "./extendedStorage.js";
+import {studyKey} from "./extendedStorage.js";
+import {readMCSnapshot,saveMCSnapshot,deleteMCSnapshot} from "./mcSnapshot.js";
 import {SCENARIOS} from "./kernel.js";
 const labels=MC_LABELS;
 const fmt=(v,d=5)=>Number.isFinite(v)?v.toLocaleString("ru-RU",{maximumFractionDigits:d}):"—";
@@ -21,12 +22,12 @@ export const MonteCarloPanel=forwardRef(function MonteCarloPanel({navigation,onR
  const stop=()=>{terminate();setRunning(false);setProgress(null);setError("Расчёт остановлен. Завершённые пакеты сохранены; повторный запуск продолжает серию.");};
  const reset=()=>{terminate();setRunning(false);setC(MC_DEFAULTS);resetResult();};
  const newSeed=()=>update("mcSeed",((c.mcSeed+1)>>>0)||1);
- const clear=async()=>{if(busy.current)return;try{await deleteCheckpoint(await studyKey(MC_VERSION,validateMC(c)));resetResult();}catch(e){setError(e.message||String(e));}};
+ const clear=async()=>{if(busy.current)return;try{await deleteMCSnapshot(await studyKey(MC_VERSION,validateMC(c)));resetResult();}catch(e){setError(e.message||String(e));}};
  const start=async()=>{if(busy.current)return;busy.current=true;const token=++generation.current;resetResult();setRunning(true);started.current=performance.now();try{
- const config=validateMC(c),key=await studyKey(MC_VERSION,config),resume=await readPayload(key);if(token!==generation.current)return;
+ const config=validateMC(c),key=await studyKey(MC_VERSION,config),resume=await readMCSnapshot(key);if(token!==generation.current)return;
  const w=new Worker(new URL("./monteCarlo.worker.js",import.meta.url),{type:"module"});worker.current=w;setProgress({message:"Калибровка и подготовка",completed:resume?.n??0,total:config.samples,percent:100*(resume?.n??0)/config.samples});
  const fail=e=>{if(worker.current!==w||token!==generation.current)return;terminate();setRunning(false);setError(String(e.message||e));};
- w.onerror=fail;w.onmessage=async({data})=>{if(worker.current!==w||token!==generation.current)return;try{if(data.type==="error")throw Error(data.error);if(data.type==="checkpoint"){await writeCheckpoint(key,data.checkpoint);if(token!==generation.current)return;setProgress({message:"Генерация независимых запросов",completed:data.n,total:data.total,percent:100*data.n/data.total});w.postMessage({type:"continue",n:data.n});}if(data.type==="done"){setResult(data.result);setLast(new Date());setElapsed(performance.now()-started.current);setProgress({message:"Имитационная серия завершена",completed:config.samples,total:config.samples,percent:100});terminate();setRunning(false);}}catch(e){fail(e);}};
+ w.onerror=fail;w.onmessage=async({data})=>{if(worker.current!==w||token!==generation.current)return;try{if(data.type==="error")throw Error(data.error);if(data.type==="checkpoint"){await saveMCSnapshot(key,data.checkpoint);if(token!==generation.current)return;setProgress({message:"Генерация независимых запросов",completed:data.n,total:data.total,percent:100*data.n/data.total});w.postMessage({type:"continue",n:data.n});}if(data.type==="done"){setResult(data.result);setLast(new Date());setElapsed(performance.now()-started.current);setProgress({message:"Имитационная серия завершена",completed:config.samples,total:config.samples,percent:100});terminate();setRunning(false);}}catch(e){fail(e);}};
  w.postMessage({type:"start",config,resume});
  }catch(e){if(token===generation.current){terminate();setRunning(false);setError(e.message||String(e));}}};
  useImperativeHandle(ref,()=>({start,stop,reset,newSeed}));
