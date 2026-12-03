@@ -1,12 +1,5 @@
 name: E2.50 original plan and prior campaign replay
 on:
-  push:
-    branches: [IMAS_Lab_test]
-    paths:
-      - '.github/workflows/e2-final-plan.yml'
-      - 'gui/scripts/e2-final-plan.mjs'
-      - 'research/automatic-decisions/E2_50_CONFIRMATION_PLAN.json'
-      - 'research/automatic-decisions/reference/final_plan_audit.py'
   workflow_dispatch:
 permissions:
   contents: read

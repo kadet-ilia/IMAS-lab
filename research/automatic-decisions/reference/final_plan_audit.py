@@ -6,18 +6,14 @@ import sys
 from pathlib import Path
 from collections import Counter, defaultdict
 from final_campaign_audit import audit_row, finite
-from prior_shift_reference import verify as prior
-from hierarchy_reference import verify as dependence
-from mnar_transport_reference import verify as mnar
-from robust_sources_reference import verify as contamination
-from event_certificates_reference import verify as bounds
+from importlib import import_module
 
 PLAN_FILE=Path(__file__).resolve().parents[1]/"E2_50_CONFIRMATION_PLAN.json"
 PLAN_BYTES=PLAN_FILE.read_bytes()
 PLAN=json.loads(PLAN_BYTES)
 PLAN_HASH=hashlib.sha256(PLAN_BYTES).hexdigest()
 D={v["block"]:v for v in PLAN["directions"]}
-REF={"prior":prior,"dependence":dependence,"mnar":mnar,"contamination":contamination,"bounds":bounds}
+REF={"prior":"prior_shift_reference","dependence":"hierarchy_reference","mnar":"mnar_transport_reference","contamination":"robust_sources_reference","bounds":"event_certificates_reference"}
 VARIABLE={"interaction":{"prior"},"long":{"longNodes","longShift"},"queue":{"jqStaffCost","riskLimit"}}
 EPS=1e-8
 def sha(data):return hashlib.sha256(data).hexdigest()
@@ -63,7 +59,11 @@ def specialist_metrics(row):
             # do not confuse calibration inclusion with all validation events.
             mismatch=max(chosen["fn"]-chosen["fnUpper"],chosen["fp"]-chosen["fpUpper"],chosen["coverageLower"]-chosen["coverage"],chosen["loss"]-chosen["lossUpper"])
         else:mismatch=None
-        return dict(in_scope=int(scope),calibration_and_prior_contained=int(event),selected=int(r["selected"] is not None),selected_bound_exceedance=int(mismatch is not None and mismatch>EPS),posterior_gain=s[4]["posteriorMass"]-s[0]["posteriorMass"],loss_gain=s[0]["loss"]-s[4]["loss"])
+        values=dict(in_scope=int(scope),calibration_and_prior_contained=int(event),selected=int(r["selected"] is not None),selected_bound_exceedance=int(mismatch is not None and mismatch>EPS),prior_interval_unavailable=int(r["ranges"][2]["range"] is None))
+        # Empty identified set is a valid negative result, not a zero-valued loss.
+        if r["ranges"][2]["range"] is not None:
+            values.update(posterior_gain=s[4]["posteriorMass"]-s[0]["posteriorMass"],loss_gain=s[0]["loss"]-s[4]["loss"])
+        return values
     if b=="dependence":
         scope=r["scope"];event=r["fitIncluded"] and r["jointIncluded"]
         if scope and event:
@@ -93,7 +93,7 @@ def audit(folder):
     def flush():
         nonlocal max_error
         if not batch:return
-        z=REF[b](batch)
+        z=import_module(REF[b]).verify(batch)
         assert z["cases"]==len(batch)
         for k,v in z.items():
             if k in ("cases","checks","lp_calls","model_probes","compared_probes","skipped_incompatible_groups"):refs[k]+=int(v)
@@ -131,6 +131,10 @@ def aggregate(root):
     found=set();seeds=set();physical=set();out={b:{"sum":Counter(),"count":Counter(),"means":[],"references":Counter(),"maxError":0.} for b in D};hashes={}
     for file in sorted(root.glob("e250-original-*/audit.json")):
         a=json.loads(file.read_text());m=json.loads((file.parent/"manifest.json").read_text());b=a["block"];d=D[b];key=b,a["first"];v=expected[key]
+        if b=="prior":
+            assert a["metricCounts"]["prior_interval_unavailable"]==a["calculationUnits"]
+            n=a["calculationUnits"]-a["metricSums"]["prior_interval_unavailable"]
+            assert a["metricCounts"].get("loss_gain",0)==a["metricCounts"].get("posterior_gain",0)==n
         assert key not in found and file.parent.name==f"e250-original-{b}-{v['first']}"
         assert a["schema"]=="imas-e250-original-audit-v1" and a["planHash"]==PLAN_HASH and a["root"]==PLAN["root"] and a["last"]==v["last"] and a["units"]==d["units"]
         assert a["baseConfigurations"]==PLAN["shardSize"] and a["calculationUnits"]==PLAN["shardSize"]*d["units"]

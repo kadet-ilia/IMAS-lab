@@ -1,0 +1,141 @@
+name: E2.50 final evidence closure
+on:
+  push:
+    branches: [IMAS_Lab_test]
+    paths: ['.github/workflows/e2-final-consolidation.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+env:
+  OPENBLAS_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+  SOURCE_RUN: '47106491426'
+  SOURCE_COMMIT: '00ae8128afa0d3d9c250fecf8a906f4fe247a166'
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      count: ${{ steps.plan.outputs.count }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Require completed pinned source run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 350); do
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN" > source.json
+            test "$(jq -r .head_sha source.json)" = "$SOURCE_COMMIT"
+            if [ "$(jq -r .status source.json)" = completed ]; then break; fi
+            sleep 30
+          done
+          test "$(jq -r .status source.json)" = completed
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN/jobs?per_page=100" | jq -s '[.[].jobs[]]' > jobs.json
+          python research/automatic-decisions/reference/final_plan_audit.py matrix > matrix.json
+      - id: plan
+        run: |
+          set -euo pipefail
+          python - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          jobs=json.load(open("jobs.json"))
+          assert any(j["name"]=="controls" and j["conclusion"]=="success" for j in jobs)
+          assert any(j["name"]=="replay" and j["conclusion"]=="success" for j in jobs)
+          plan=json.load(open("matrix.json"))["include"]
+          # GitHub matrix names follow insertion order; do not silently omit a shard.
+          campaign=[j for j in jobs if j["name"].startswith("campaign (")]
+          assert len(campaign)==len(plan)==80
+          required=[]
+          for x in plan:
+              prefix=f"campaign ({x['block']}, {x['first']}, {x['last']})"
+              matching=[j for j in campaign if j["name"]==prefix]
+              assert len(matching)==1,(prefix,[j["name"] for j in campaign][:4])
+              if x["block"]=="prior" or matching[0]["conclusion"]!="success":
+                  required.append(x)
+          print("matrix="+json.dumps({"include":required},separators=(",",":")))
+          print("count="+str(len(required)))
+          PY
+  reaudit:
+    needs: prepare
+    if: needs.prepare.outputs.count != '0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: pip install numpy==2.3.5 scipy==1.17.0
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47106491426
+          name: e250-original-${{ matrix.block }}-${{ matrix.first }}
+          path: evidence
+      - name: Re-audit retained primary data; no regeneration or clipping
+        run: |
+          set -euo pipefail
+          test -s evidence/manifest.json
+          test -s evidence/units.jsonl
+          python research/automatic-decisions/reference/final_plan_audit.py audit evidence > corrected-audit.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: corrected-e250-original-${{ matrix.block }}-${{ matrix.first }}
+          path: corrected-audit.json
+          retention-days: 90
+  consolidate:
+    needs: [prepare, reaudit]
+    if: always() && needs.prepare.result == 'success' && (needs.reaudit.result == 'success' || needs.reaudit.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47106491426
+          pattern: e250-original-*-*
+          path: evidence
+      - uses: actions/download-artifact@v4
+        if: needs.prepare.outputs.count != '0'
+        with:
+          pattern: corrected-e250-original-*
+          path: corrections
+      - name: Verify full original allocation and retain all negative outcomes
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path
+          import shutil
+          for p in Path("corrections").glob("corrected-e250-original-*/corrected-audit.json"):
+              target=Path("evidence")/p.parent.name.removeprefix("corrected-")/"audit.json"
+              assert target.parent.is_dir()
+              shutil.copyfile(p,target)
+          PY
+          python research/automatic-decisions/reference/final_plan_audit.py aggregate evidence > original-summary.json
+          python - <<'PY' | tee final-status.json
+          import json
+          a=json.load(open("original-summary.json"))
+          b=json.load(open("research/automatic-decisions/E2_50_FIRST_CAMPAIGN_REPLAY.json"))
+          assert a["computationalAudit"] and a["baseConfigurations"]==5120 and a["calculationUnits"]==112640 and a["shards"]==80
+          assert b["baseConfigurations"]==5120 and b["calculationUnits"]==112640 and b["shards"]==80
+          print(json.dumps({"schema":"imas-e250-closure-v1","originalPlanAudit":True,"firstCampaignReplay":True,"originalPlan":a,"firstCampaignRun":b["sourceRun"],"fieldValidation":"blocked_missing_independent_native_evidence","scientificAcceptance":False,"operationalApproval":False},ensure_ascii=False,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: e250-final-closure
+          path: |
+            original-summary.json
+            final-status.json
+          retention-days: 90
