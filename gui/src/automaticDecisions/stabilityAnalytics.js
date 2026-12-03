@@ -3,7 +3,7 @@
 import {linearCertificate} from "./lyapunov.js";
 import {groupGeometry,transform,marginal,point,select,loss,mixLaw,spaceSize} from "./extendedModel.js";
 import {extrem,boxExt,estimate} from "./kernel.js";
-export const ANALYTICS_VERSION="E2-lyapunov-p1.2";
+export const ANALYTICS_VERSION="E2-lyapunov-p1.3";
 export const METHODS_P1=[3,4,6,7,8,9,10,11];
 const sum=a=>a.reduce((s,v)=>s+v,0),dot=(a,b)=>sum(a.map((v,i)=>v*b[i])),clip=x=>Math.max(0,Math.min(1,x));
 const split=(a,B)=>[a.slice(0,B),a.slice(B)];
@@ -21,7 +21,8 @@ export function settle(rho,e,tol){
 }
 export function trajectoryAnalytics(result){
  const w=result.pulse?norm(dist(result.pulse.law,result.target)):0;
- const trace=result.rows.map(r=>({t:r.t,norm:r.norm,V:r.V,deltaV:r.deltaV,expectedDelta:r.expectedDelta,normalizedV:result.rows[0].V>0?r.V/result.rows[0].V:null,logV:r.V>0?r.V:null,inputNorm:r.t===result.pulse?.at?w:0,phaseX:r.state[0][0]-result.target[0][0],phaseY:r.state[result.target.length/2][0]-result.target[result.target.length/2][0],simplexValid:r.simplexValid}));
+ const second=result.target.length%2===0?result.target.length/2:Math.min(1,result.target.length-1);
+ const trace=result.rows.map(r=>({t:r.t,norm:r.norm,V:r.V,deltaV:r.deltaV,expectedDelta:r.expectedDelta,normalizedV:result.rows[0].V>0?r.V/result.rows[0].V:null,logV:r.V>0?r.V:null,inputNorm:r.t===result.pulse?.at?w:0,phaseX:r.state[0][0]-result.target[0][0],phaseY:r.state[second][second===0?1:0]-result.target[second][second===0?1:0],simplexValid:r.simplexValid}));
  const spectrum=Array.from({length:61},(_,i)=>{const k=i/20,C=linearCertificate(k);return {k,rho:C.rho,mu:C.mu,classification:C.classification,simplexInvariant:C.simplexInvariant}});
  const base=norm(dist(result.initial,result.target));
  const gains=Array.from({length:11},(_,i)=>i/10);
@@ -29,7 +30,7 @@ export function trajectoryAnalytics(result){
  const recoveryMap=Array.from({length:11},(_,i)=>({scale:i/10,cells:gains.map(k=>({k,steps:settle(Math.abs(1-k),base*i/10,result.tolerance)}))}));
  // Actual initial and pulse direction in UI are the same mixture direction.
  const impulseMap=Array.from({length:11},(_,i)=>({scale:i/10,cells:gains.map(k=>({k,steps:settle(Math.abs(1-k),k*w*i/10,result.tolerance)}))}));
- return {trace,spectrum,recoveryMap,impulseMap,gains,inputNorm:w,phaseCoordinates:"e[X=0,g=1,j=0], e[X=1,g=1,j=0]"};
+ return {trace,spectrum,recoveryMap,impulseMap,gains,inputNorm:w,phaseCoordinates:result.target.length%2===0?"e[X=0,g=1,j=0], e[X=1,g=1,j=0]":second===0?"e[block=1,j=0], e[block=1,j=1]":"e[block=1,j=0], e[block=2,j=0]"};
 }
 function table(c,G,q,kind,radius){
  const low=q.map((row,x)=>row.map((p,g)=>G[g].H.map(h=>clip(kind==="point"?dot(h,p):-(kind==="l1"?extrem:boxExt)(h.map(v=>-v),p,radius)))));
@@ -46,7 +47,7 @@ function evalState(c,G,T,q,truth,observations,radius,boxRadius,reference,previou
  const first=[0,1].map(()=>G.map(g=>new Float64Array(g.pairs.length)));
  const m6index=METHODS_P1.indexOf(6);
  const l1Included=q.every((row,x)=>row.every((p,g)=>sum(p.map((v,j)=>Math.abs(v-truth[x][g][j])))<=radius+1e-12));
- const acc=METHODS_P1.map(method=>({method,coverage:0,loss:0,miss:0,false:0,violation:0,unsafePreference:0,nominal:0,preferenceMargin:null,riskMargin:null,switchEq:reference?0:null,switchPrev:previous?0:null}));
+ const acc=METHODS_P1.map(method=>({method,coverage:0,loss:0,miss:0,false:0,violation:0,unsafePreference:0,nominal:0,preferenceMargin:null,riskMargin:null,truePreferenceMargin:null,trueRiskMargin:null,switchEq:reference?0:null,switchPrev:previous?0:null}));
  const actions=METHODS_P1.map(()=>new Uint8Array(observations.length));
  for(let i=0;i<observations.length;i++){
   const {ix,z0,z1}=observations[i],z=z0+z1;
@@ -69,6 +70,9 @@ function evalState(c,G,T,q,truth,observations,radius,boxRadius,reference,previou
    const pm=act===0?theta-hi:lo-theta,rm=c.c-(act===0?c.b*hi:c.f+(c.d-c.f)*lo);
    a.preferenceMargin=a.preferenceMargin===null?pm:Math.min(a.preferenceMargin,pm);
    a.riskMargin=a.riskMargin===null?rm:Math.min(a.riskMargin,rm);
+   const truePm=act===0?theta-p:p-theta,trueRm=c.c-(z0*loss(c,act,0)+z1*loss(c,act,1))/z;
+   a.truePreferenceMargin=a.truePreferenceMargin===null?truePm:Math.min(a.truePreferenceMargin,truePm);
+   a.trueRiskMargin=a.trueRiskMargin===null?trueRm:Math.min(a.trueRiskMargin,trueRm);
    if((z0*loss(c,act,0)+z1*loss(c,act,1))/z>c.c+1e-12)a.violation+=z;
    if(act===0?p>=theta:p<=theta)a.unsafePreference+=z;
   }
@@ -108,4 +112,13 @@ export function decisionAnalytics(result,c,{radius=.1,boxRadius=.05,checkpoints=
  const eq=evalState(c,G,T,truth,truth,observations,radius,boxRadius,null,null),rows=[];let prev=null;
  for(const t of times){const r=evalState(c,G,T,split(result.rows[t].state,B),truth,observations,radius,boxRadius,eq.actions,prev);rows.push(...r.metrics.map(a=>({...a,t})));prev=r.actions;}
  return {...meta,status:"exact",mass,rows,equilibrium:eq.metrics};
+}
+
+// A single selected checkpoint and policy for every contextual KPI/table/chart.
+export function decisionContext(decisions,t,method){
+ if(decisions.status!=="exact")return null;
+ const time=decisions.checkpoints.includes(t)?t:decisions.checkpoints.at(-1),id=decisions.methods.includes(method)?method:6;
+ const row=decisions.rows.find(r=>r.t===time&&r.method===id),eq=decisions.equilibrium.find(r=>r.method===id),baseline=decisions.rows.find(r=>r.t===time&&r.method===3),oracle=decisions.rows.find(r=>r.t===time&&r.method===10);
+ if(!row||!eq||!baseline||!oracle)return null;
+ return {time,method:id,row,equilibrium:eq,lossDeltaEq:row.loss-eq.loss,coverageDeltaEq:row.coverage-eq.coverage,lossReductionM3:baseline.loss-row.loss,oracleGap:row.loss-oracle.loss};
 }

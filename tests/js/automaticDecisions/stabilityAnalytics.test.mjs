@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {runStability} from "../../../gui/src/automaticDecisions/lyapunov.js";
-import {trajectoryAnalytics,decisionAnalytics,settle} from "../../../gui/src/automaticDecisions/stabilityAnalytics.js";
+import {trajectoryAnalytics,decisionAnalytics,decisionContext,settle} from "../../../gui/src/automaticDecisions/stabilityAnalytics.js";
 import {BASE,validateExt,lawsExt} from "../../../gui/src/automaticDecisions/extendedModel.js";
 const c=validateExt({...BASE,groups:[2],u:[[.1],[.9]],rho:[.2],drop:0});
 const target=lawsExt(c).nominal.flat(),initial=target.map(a=>a.map((v,j)=>.5*v+.5*Number(j===0)));
@@ -49,4 +49,34 @@ test("P1 tightened lower bound at positive radius contains exact coverage across
   const a=decisionAnalytics(r,c0,{radius:r0,boxRadius:.05,checkpoints:4});
   for(const x of a.rows.filter(v=>v.method===6&&v.intervalIncluded)){assert.ok(x.lower<=x.lower_tight+1e-10);assert.ok(x.lower_tight<=x.coverage+1e-10);near(x.violation,0);}
  }
+});
+
+test("P1 selected context is synchronized and control margins use true law",()=>{
+ const a=decisionAnalytics(run(),c,{radius:.1,boxRadius:.05,checkpoints:3});
+ const d=decisionContext(a,4,6);
+ assert.equal(d.time,4);assert.equal(d.method,6);assert.equal(d.row,a.rows.find(x=>x.t===4&&x.method===6));
+ near(d.lossDeltaEq,d.row.loss-d.equilibrium.loss);
+ near(d.oracleGap,d.row.loss-a.rows.find(x=>x.t===4&&x.method===10).loss);
+ for(const r of a.rows.filter(x=>x.method===6&&x.intervalIncluded&&x.coverage>0)){
+  assert.ok(r.trueRiskMargin>=-1e-10);assert.ok(r.truePreferenceMargin>=-1e-10);
+  assert.ok(r.trueRiskMargin>=r.riskMargin-1e-10);
+  assert.ok(r.truePreferenceMargin>=r.preferenceMargin-1e-10);
+ }
+ assert.equal(decisionContext({...a,status:"work_limit"},4,6),null);
+});
+test("P1 independent Bernoulli oracle enumeration with zero delivery",()=>{
+ const c0=validateExt({...BASE,groups:[1],u:[[.1],[.9]],rho:[0],prior:.4,drop:0,b:6,f:2,d:.6,c:1.25});
+ const r=runStability({target:[[.9,.1],[.1,.9]],initial:[[.5,.5],[.5,.5]],gain:1,steps:2});
+ const a=decisionAnalytics(r,c0,{radius:0,boxRadius:0,checkpoints:2});
+ const oracle=a.rows.find(x=>x.t===2&&x.method===10);
+ // For y=0: observe (P=0.04/0.58), for y=1: react (P=0.36/0.42).
+ near(oracle.coverage,1);near(oracle.miss,.04);near(oracle.false,.06);
+ near(oracle.loss,6*.04+2*.06+.6*.36);
+ near(oracle.truePreferenceMargin,Math.min(2/7.4-.04/.58,.36/.42-2/7.4));
+ near(oracle.trueRiskMargin,Math.min(1.25-6*.04/.58,1.25-(2*.06+.6*.36)/.42));
+});
+test("P1 phase projection handles a single probability block",()=>{
+ const r=runStability({target:[[.25,.75]],initial:[[.75,.25]],gain:.5,steps:2});
+ const a=trajectoryAnalytics(r);
+ near(a.trace[0].phaseX,.5);near(a.trace[0].phaseY,-.5);
 });
