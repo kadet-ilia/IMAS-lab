@@ -19,7 +19,7 @@ export function splittingStudy(raw,rep){
  const trace=[];
  const summary=methods.map((policy,k)=>{
   const r=random(seeds[k]),tot=keys.map(()=>0),ss=keys.map(()=>0),groupWork=Array(B).fill(0),splits=Array(B).fill(0),levelMass=Array(B).fill(0);
-  let leaves=0,missEvents=0,falseEvents=0,sw=0,sw2=0,maxW=0;
+  const matrix=[[0,0,0],[0,0,0]];let leaves=0,missEvents=0,falseEvents=0,sw=0,sw2=0,maxW=0;
   const bound=k===0?1:maxClass,proposal=k===0?c.prior:c.mcProposal;
   function sampleGroup(x,g){
    const n=c.groups[g],j=draw(F[x][g],r());let m=0,v=0;
@@ -33,7 +33,7 @@ export function splittingStudy(raw,rep){
    function walk(g,ix,score,weight){
     if(g===B){
      const a=select(c,...point(c,T,ix)),v=[+(a!==2),loss(c,a,x),+(a===0&&x===1),+(a===1&&x===0)];
-     leaves++;missEvents+=v[2];falseEvents+=v[3];mass+=weight;
+     matrix[x][a]+=weight;leaves++;missEvents+=v[2];falseEvents+=v[3];mass+=weight;
      v.forEach((y,j)=>values[j]+=weight*y);
      return;
     }
@@ -47,7 +47,7 @@ export function splittingStudy(raw,rep){
    if(Math.abs(mass-w)>1e-10*Math.max(1,w))throw Error("Нарушено сохранение веса дерева");
    values.forEach((v,j)=>{tot[j]+=v;ss[j]+=v*v;});
   }
-  const work=sum(groupWork),out={policy,method:6,rep,N,seed:seeds[k],leaves,groupDraws:work,agentDraws:sum(groupWork.map((n,g)=>n*c.groups[g])),splits:sum(splits),meanLeaves:leaves/N,ess:sw*sw/sw2,meanWeight:sw/N,maxWeight:maxW,weightBound:bound,missEvents,falseEvents};
+  const work=sum(groupWork),out={policy,method:6,rep,N,matrix:matrix.map(a=>a.map(v=>v/N)),seed:seeds[k],leaves,groupDraws:work,agentDraws:sum(groupWork.map((n,g)=>n*c.groups[g])),splits:sum(splits),meanLeaves:leaves/N,ess:sw*sw/sw2,meanWeight:sw/N,maxWeight:maxW,weightBound:bound,missEvents,falseEvents};
   keys.forEach((name,j)=>{
    const m=tot[j]/N,L=name==="loss"?Lmax:1,h=bound*L*Math.sqrt(Math.log(2/alpha)/(2*N)),variance=Math.max(0,(ss[j]-tot[j]**2/N)/(N-1));
    out[name]=m;out[name+"SE"]=Math.sqrt(variance/N);out[name+"Low"]=Math.min(L,Math.max(0,m-h));out[name+"High"]=Math.min(L,Math.max(0,m+h));
