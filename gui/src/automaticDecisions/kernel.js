@@ -119,12 +119,12 @@ const kernel = (function kernel(){
   const valid={...met,posterior_mass,width,...certificate,risk_violation_mass,calibration_included,assumptionsValid:assumptionsByDesign,...certificateContext};
   if(c.c<c.b*theta(c)&&aa[6].some((v,i)=>v!==aa[7][i]))throw Error("Нарушено совпадение M6/M7");
   if(certificate.lower>certificate.lower_tight+1e-12||certificate.lower_tight>certificate.nominal+1e-12)throw Error("Некорректные границы автоматизации");
-  const result={unit,counts,rows:{},sample:null,samples,certificateContext:{...certificateContext,...certificate},...(c.mode==="custom"?{appliedModel:{...appliedModel(c,s),m,rep}}:{})};
+  const result={unit,counts,rows:{},sample:null,samples,certificateContext:{...certificateContext,...certificate,posterior_mass,width,risk_violation_mass},...(c.mode==="custom"?{appliedModel:{...appliedModel(c,s),m,rep}}:{})};
   if(["fixed","all","control"].includes(series))result.rows.fixed=METHODS.map(j=>record(j,aa[j]));
   if(["matched","all"].includes(series)){aliasSample("matched");result.rows.matched=[...Object.entries(pm).map(([j,p])=>record(+j,p.map(v=>+(v>theta(c))),c.c,match(c,p,z,met.coverage),"matched")),met].sort((a,b)=>a.method-b.method);}
   if(["validity","fixed","all","control"].includes(series)){aliasSample("validity");result.rows.validity=[valid];}
   if(series==="sensitivity"){aliasSample("sensitivity");result.rows.sensitivity=[{...met,n:m,width,...certificate,...certificateContext,assumptionsValid:assumptionsByDesign}];}
-  if((series==="cost"||series==="all")&&(c.mode==="custom"||s===3)){result.rows.cost=[];for(const cost of [.75,1,1.25,1.5,c.b*theta(c),1.75,2,2.5])for(const j of [6,7]){const a=decisions(c,lo,hi,cost,j===6);let cross=0;for(let i=0;i<G.size;i++)if(a[i]!==2&&lo[i]<=theta(c)&&hi[i]>=theta(c))cross+=z[i];result.rows.cost.push({cost,...record(j,a,cost,null,"cost"),crossing_coverage:cross});}}
+  if((series==="cost"||series==="all")&&(c.mode==="custom"||s===3)){result.rows.cost=[];for(const cost of new Set([.75,1,1.25,1.5,c.b*theta(c),1.75,2,2.5]))for(const j of [6,7]){const a=decisions(c,lo,hi,cost,j===6);let cross=0;for(let i=0;i<G.size;i++)if(a[i]!==2&&lo[i]<=theta(c)&&hi[i]>=theta(c))cross+=z[i];result.rows.cost.push({cost,...record(j,a,cost,null,"cost"),crossing_coverage:cross});}}
   if((series==="validation"||series==="all")&&[2,3,4,5].includes(s)){
    const vr=random((20270000+s*100+rep+c.seed-DEFAULTS.seed)>>>0),vcount=fr?.validation;
    let v;

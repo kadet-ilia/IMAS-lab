@@ -1,9 +1,9 @@
-import {aggregate} from "./kernel.js";
+import {aggregate,METHODS} from "./kernel.js";
 import {deriveMetrics} from "./statistics.js";
 
 // Persistent research IDs are not ordinal display indices. Extended methods
 // remain in the catalog but are never injected into the article experiment.
-export const METHOD_CATALOG=Object.freeze([
+const definitions=[
  [3,"Независимое байесовское объединение","article"],
  [4,"Точечная групповая модель","article"],
  [6,"Структурно-вероятностная интервальная модель","article"],
@@ -15,11 +15,16 @@ export const METHOD_CATALOG=Object.freeze([
  [13,"Метод M13 (расширенная постановка E2)","extended"],
  [14,"Метод M14 (расширенная постановка E2)","extended"],
  [15,"Совместное управление ИМАС и СМО","extended"]
-].map(([id,name,scope],i)=>Object.freeze({id,name,scope,ordinal:i+1})));
+];
+export const METHOD_CATALOG=Object.freeze([...METHODS,...definitions.filter(x=>x[2]==="extended").map(x=>x[0])].map((id,i)=>{
+ const [,name,scope]=definitions.find(x=>x[0]===id);
+ return Object.freeze({id,name,scope,ordinal:i+1});
+}));
 export function methodLabel(id){
  const m=METHOD_CATALOG.find(x=>x.id===id);
  return m?m.ordinal+". M"+id+" — "+m.name:"M"+id;
 }
+export function methodShortLabel(id){const m=METHOD_CATALOG.find(x=>x.id===id);return m?m.ordinal+". M"+id:"M"+id;}
 const unique=(rows,key)=>[...new Set(rows.map(r=>r[key]).filter(Number.isFinite))].sort((a,b)=>a-b);
 const select=(options,wanted,preferred)=>options.includes(wanted)?wanted:options.includes(preferred)?preferred:options[0]??null;
 const match=(r,key,value)=>value==null||r[key]===value;
@@ -60,8 +65,8 @@ export function resolveGeneralContext(result,records,selection,config){
  if(certs.length){
   const complete=certs.length===selected.length&&certs.every(x=>x&&Number.isFinite(x.lower_tight));
   const applicable=complete&&certs.every(x=>x.assumptionsByDesign===true&&x.certificateApplicable==="conditional_on_calibration_event");
-  const mean=key=>complete?certs.reduce((sum,x)=>sum+x[key],0)/certs.length:null;
-  certificate={status:applicable?"conditional_on_calibration_event":"not_claimed",diagnosticStatus:"not_tested",count:certs.length,lower:mean("lower"),lower_tight:mean("lower_tight"),nominal:mean("nominal"),calibrationIncluded:complete?certs.filter(x=>x.calibration_included===1).length:null,targetCount:applicable?certs.filter(x=>x.lower_tight>=config.target).length:null,alpha:config.alpha};
+  const mean=key=>complete&&certs.every(x=>Number.isFinite(x[key]))?certs.reduce((sum,x)=>sum+x[key],0)/certs.length:null;
+  certificate={status:applicable?"conditional_on_calibration_event":"not_claimed",diagnosticStatus:"not_tested",count:certs.length,lower:mean("lower"),lower_tight:mean("lower_tight"),nominal:mean("nominal"),posterior_mass:mean("posterior_mass"),width:mean("width"),risk_violation_mass:mean("risk_violation_mass"),calibrationIncluded:complete?certs.filter(x=>x.calibration_included===1).length:null,targetCount:applicable?certs.filter(x=>x.lower_tight>=config.target).length:null,verifiedTargetCount:applicable?certs.filter(x=>x.calibration_included===1&&x.lower_tight>=config.target).length:null,alpha:config.alpha};
  }
  return {series,scenario,method,rep,point,pointKey,scenarios,methods,points,reps,kpi,certificate,sample,effects,displayRows,comparison};
 }

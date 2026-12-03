@@ -60,3 +60,18 @@ test("effects compare only identical series and repeats",()=>{
  assert.equal(ctx("cost").effects.loss_reduction_vs_m3,null);
  assert.equal(ctx("validation").effects.loss_gap_vs_m10,null);
 });
+
+test("certificate diagnostics follow the exact policy and event, including failed inclusion",()=>{
+ const a=ctx("fixed",{rep:0});
+ assert.equal(a.certificate.posterior_mass,records[0].rows.validity[0].posterior_mass);
+ const altered={...records[0],certificateContext:{...records[0].certificateContext,calibration_included:0}};
+ const b=ctx("fixed",{rep:0},summarize([altered]),[altered]);
+ assert.equal(b.certificate.calibrationIncluded,0);
+ assert.equal(b.certificate.verifiedTargetCount,0);
+});
+test("pooled ratio does not average ratios of unequal denominators",()=>{
+ const r=[{...metrics(c,[[1],[1]],[2]),scenario:3,method:6,rep:0},{...metrics(c,[[1],[1]],[0]),scenario:3,method:6,rep:1}];
+ const s=summarize([{rows:{fixed:r}}]);
+ assert.equal(s.raw.fixed[0].error_given_auto,null);
+ assert.ok(Math.abs(s.tables.fixed[0].error_given_auto-c.prior)<1e-12);
+});

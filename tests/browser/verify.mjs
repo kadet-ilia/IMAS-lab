@@ -641,18 +641,24 @@ await page.getByRole("spinbutton",{name:"R — число калибровок"}
 await page.getByRole("spinbutton",{name:"M — наблюдений на условный закон"}).fill("500");
 await page.locator(".topbar").getByRole("button", { name: "Запустить", exact: true }).click();
 await page.locator(".r27-summary-panel .r27-table tbody tr").first().waitFor({timeout:45000});
+await page.getByRole("combobox",{name:"Калибровка KPI"}).selectOption("0");
+await page.getByRole("combobox",{name:"Метод KPI"}).selectOption("3");
+if(!(await page.locator(".r27-replay").innerText()).includes("S3, M3, калибровка 1"))throw Error("E2 P0: topology is not scoped to selected method");
 await page.getByRole("button", {name:"Воспроизвести"}).click();
 await page.getByRole("button", {name:"Пауза"}).click();
 await page.getByRole("slider", {name:"Выбор этапа"}).press("ArrowRight");
+await page.getByRole("combobox",{name:"Калибровка KPI"}).selectOption("all");
+await page.getByRole("combobox",{name:"Метод KPI"}).selectOption("6");
 const researchComputed = await page.locator(".r27-summary-panel .r27-table tbody tr").count() === 8;
 if(!researchComputed)throw Error("E2: expected eight methods");
 const passportPanel=page.locator("section.panel").filter({hasText:"Паспорта ключевых показателей"});
 const metricPassportRows=await passportPanel.locator("tbody tr").count();
-if(metricPassportRows!==8)throw Error("E2: expected eight metric passports");
+if(metricPassportRows!==13)throw Error("E2: expected thirteen metric passports");
 if(!(await passportPanel.innerText()).includes("пройден"))throw Error("E2: metric accounting audit failed");
 const [e2Download]=await Promise.all([page.waitForEvent("download",{timeout:15000}),page.getByRole("button",{name:"Скачать JSON",exact:true}).click()]);
 const e2Result=JSON.parse(fs.readFileSync(await e2Download.path(),"utf8"));
 if(e2Result.records.length!==2||e2Result.raw.fixed.length!==16||e2Result.tables.fixed.length!==8||e2Result.config.m!==500)throw Error("E2: raw result incomplete");
+if(e2Result.selectedContext?.series!=="fixed"||e2Result.selectedContext.method!==6||!e2Result.raw.fixed.every(r=>Number.isFinite(r.escalation)&&Number.isFinite(r.correct_auto)))throw Error("E2 P0: selected scope or additional metrics absent from export");
 const comparisonGrid=page.locator(".r27-study-topline");
 const plotBox=await comparisonGrid.locator(":scope > .r27-topology-full").boundingBox();
 const matrixBox=await comparisonGrid.locator(":scope > .r27-comparison-matrix").boundingBox();
@@ -667,7 +673,11 @@ const summaryAfterStudySummary=await page.locator("main[data-study='uncertainty'
 });
 if(!summaryAfterStudySummary)throw Error("UI-E2: summary must immediately follow study summary");
 
+await page.getByRole("combobox",{name:"Таблица результатов"}).selectOption("validity");
+if((await page.getByRole("combobox",{name:"Метод KPI"}).locator("option").count())!==1)throw Error("E2 P0: validity offers unrelated methods");
+if((await page.locator(".r27-comparison-matrix tbody tr").count())!==0)throw Error("E2 P0: unrelated fixed matrix leaked into validity");
 if((await page.locator(".r27-analytics > section.panel.r27-panel").count())<2)throw Error("Research study diagrams must use the shared panel component");
+await page.getByRole("combobox",{name:"Таблица результатов"}).selectOption("fixed");
 const topologyVisibleOnResearch = await page.locator(".r27-playback-svg").count();
 const researchScreenshot = path.join(here, "research2027.png");
 await page.screenshot({ path: researchScreenshot, fullPage: false });
