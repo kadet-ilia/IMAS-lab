@@ -23,7 +23,7 @@ export function isolationAudit(agents,series,configuration){
   detected_count:found.length,undetected_count:eligible.length-found.length,unexposed_count:bad.length-eligible.length,
   detection_rate:eligible.length?found.length/eligible.length:null,
   mean_detection_delay_steps:found.length?found.reduce((s,a)=>s+a.delay_steps,0)/found.length:null,
-  all_detected_delay_steps:eligible.length&&found.length===eligible.length?Math.max(...found.map(a=>a.delay_steps)):null,
+  all_detected_delay_steps:eligible.length&&found.length===eligible.length?Math.max(...found.map(a=>a.attack_opportunity_step+a.delay_steps))-first:null,
   right_censored_count:eligible.length-found.length,premature_byzantine_count:records.filter(a=>a.premature_isolation).length,
   honest_count:honest.length,false_honest_count:fp,false_honest_rate:honest.length?fp/honest.length:null,
   isolated_current:agents.filter(a=>!a.active&&a.isolated_at!==null).length,
