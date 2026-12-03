@@ -632,3 +632,69 @@ th, td { padding: 7px 7px; border-bottom: 1px solid #edf0f3; white-space: nowrap
 .lyapunov-study .tab-action-description p{margin:6px 0 0;line-height:1.45;font-size:12px}
 .lyapunov-study .tab-action-description strong{color:#354556}
 .lyapunov-study .tab-action > .action-controls{flex:0 0 auto}
+
+
+/* E1 single run: local layout overrides, independent of other experiments. */
+.trust-overview-grid.e1-overview-ratio{
+ display:grid;grid-template-columns:minmax(0,4fr) minmax(0,5fr);
+ gap:12px;align-items:stretch;
+}
+.e1-equal-grid{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;
+ margin-bottom:12px;align-items:stretch;
+}
+.e1-equal-grid>.panel{min-width:0;margin:0}
+.e1-equal-grid>.panel .panel-body{min-width:0}
+.e1-matrix-playback{
+ display:grid;gap:8px;padding:10px 0;margin-bottom:8px;
+ border-bottom:1px solid #dce4ec;
+}
+.e1-matrix-controls{
+ display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+}
+.e1-matrix-controls strong{font-variant-numeric:tabular-nums;font-size:12px}
+.e1-matrix-playback input[type=range]{width:100%;margin:0;accent-color:#3266ac}
+.e1-matrix-range-labels{display:flex;justify-content:space-between;font-size:11px;color:#526373}
+.e1-confusion-wrap{width:min(100%,400px);aspect-ratio:1;margin:8px auto 12px}
+.e1-confusion-table{
+ width:100%;height:100%;table-layout:fixed;border-collapse:separate;
+ border-spacing:5px;font-size:12px;
+}
+.e1-confusion-table caption{caption-side:top;font-size:11px;color:#526373;padding:0 0 4px}
+.e1-confusion-table th{
+ position:static;white-space:normal;overflow-wrap:anywhere;vertical-align:middle;
+ text-align:center;background:#edf2f7;border:0;border-radius:4px;padding:5px;
+}
+.e1-confusion-table th:first-child{width:24%}
+.e1-confusion-table thead tr{height:24%}
+.e1-confusion-table tbody tr{height:38%}
+.e1-confusion-table td{
+ white-space:normal;overflow-wrap:anywhere;vertical-align:middle;text-align:center;
+ padding:0;border:0;border-radius:6px;color:#fff;
+}
+.e1-confusion-good{background:#087f5b;box-shadow:inset 0 0 0 2px #056247}
+.e1-confusion-error{background:#ba2538;box-shadow:inset 0 0 0 2px #922032}
+.e1-confusion-cell{
+ display:flex;flex-direction:column;justify-content:center;align-items:center;
+ gap:3px;padding:8px 3px;line-height:1.15;
+}
+.e1-confusion-cell strong{font-size:13px;font-weight:650;letter-spacing:.04em}
+.e1-confusion-cell b{font-size:clamp(20px,2.4vw,36px);font-variant-numeric:tabular-nums}
+.e1-confusion-cell span{font-size:10px}
+.e1-state-scroll{overflow:auto;max-height:650px;border:1px solid #dce4ec;background:#fff;margin:8px 0}
+.e1-state-grid{display:grid;grid-template-columns:80px minmax(520px,1fr);grid-template-rows:30px var(--e1-state-height);min-width:600px}
+.e1-state-corner,.e1-state-axis{position:sticky;top:0;background:#f3f6fa;z-index:3}
+.e1-state-corner{left:0;z-index:5;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:650}
+.e1-state-axis{font-size:11px;color:#334155;box-shadow:0 1px 0 #cbd5e1}
+.e1-state-axis span{position:absolute;top:7px;transform:translateX(-50%);white-space:nowrap;font-variant-numeric:tabular-nums}
+.e1-state-axis span:first-child{transform:translateX(0)}
+.e1-state-axis span:last-child:not(:first-child){transform:translateX(-100%)}
+.e1-state-agents{position:sticky;left:0;z-index:2;background:#f3f6fa}
+.e1-state-agents>div{height:26px;box-sizing:border-box;display:flex;justify-content:center;align-items:center;border-bottom:1px solid #dce4ec;font-size:11px;font-variant-numeric:tabular-nums}
+.e1-state-agents>.e1-state-agent-selected{background:#dbeafe;font-weight:700;color:#1e40af}
+.e1-state-plot{position:relative;min-width:0;height:var(--e1-state-height)}
+.e1-state-plot canvas{display:block;width:100%;height:100%;image-rendering:pixelated;cursor:crosshair}
+.e1-state-gridlines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+@media(max-width:800px){
+ .trust-overview-grid.e1-overview-ratio,.e1-equal-grid{grid-template-columns:minmax(0,1fr)}
+}
