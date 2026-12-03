@@ -1,4 +1,4 @@
-import {makePairHist,pairedStats} from "./mcAnalytics.js";
+import {makePairHist,pairedStats,requestSE,pairMatches} from "./mcAnalytics.js";
 // E2.1: independent stochastic observation generation; no joint enumeration in MC-only mode.
 import {DEFAULTS,resolveScenario,laws,geometry,radius,extrem,bounds,joint,decisions,metrics,random,multinomial} from "./kernel.js";
 export const MC_VERSION="E2.1-mc-v4";
@@ -56,7 +56,7 @@ export function createMC(raw,counts0,resume=null){
  const exact=c.exact?(()=>{const P=joint(c,G,test,c.scenario),[l,u]=bounds(c,G,B.hat,c.m);return Object.fromEntries(METHODS.map(m=>[m,metrics(c,P,decisions(c,l,u,c.c,m===6))]));})():null;
  const maxLoss=Math.max(c.b,c.f,c.d,c.c), hist=resume?JSON.parse(JSON.stringify(resume.hist)):Object.fromEntries(METHODS.map(m=>[m,[[0,0,0],[0,0,0]]]));
  let n=resume?.n??0;const checkpoints=resume?resume.checkpoints.slice():[],pairHist=resume?JSON.parse(JSON.stringify(resume.pairHist??null)):makePairHist();
- if(resume&&(resume.version!==MC_VERSION||!Number.isInteger(n)||n<0||n>c.samples||!Number.isInteger(resume.rngState)||resume.rngState<1||resume.rngState>4294967295||METHODS.some(m=>!Array.isArray(hist[m])||hist[m].length!==2||hist[m].some(a=>!Array.isArray(a)||a.length!==3||a.some(v=>!Number.isSafeInteger(v)||v<0))||hist[m].flat().reduce((a,b)=>a+b,0)!==n)||!Array.isArray(pairHist)||pairHist.length!==2||pairHist.some(a=>!Array.isArray(a)||a.length!==3||a.some(b=>!Array.isArray(b)||b.length!==3||b.some(v=>!Number.isSafeInteger(v)||v<0)))||pairHist.flat(2).reduce((a,b)=>a+b,0)!==n||checkpoints.length!==plan.filter(v=>v<=n).length*8))throw Error("Некорректная контрольная точка MC");
+ if(resume&&(resume.version!==MC_VERSION||!Number.isInteger(n)||n<0||n>c.samples||!Number.isInteger(resume.rngState)||resume.rngState<1||resume.rngState>4294967295||METHODS.some(m=>!Array.isArray(hist[m])||hist[m].length!==2||hist[m].some(a=>!Array.isArray(a)||a.length!==3||a.some(v=>!Number.isSafeInteger(v)||v<0))||hist[m].flat().reduce((a,b)=>a+b,0)!==n)||!Array.isArray(pairHist)||pairHist.length!==2||pairHist.some(a=>!Array.isArray(a)||a.length!==3||a.some(b=>!Array.isArray(b)||b.length!==3||b.some(v=>!Number.isSafeInteger(v)||v<0)))||pairHist.flat(2).reduce((a,b)=>a+b,0)!==n||!pairMatches(pairHist,hist[6],hist[7])||checkpoints.length!==plan.filter(v=>v<=n).length*8))throw Error("Некорректная контрольная точка MC");
  function advance(count){
   if(!Number.isInteger(count)||count<1)throw Error("Некорректный размер пакета");
   const stop=Math.min(c.samples,n+count);
@@ -69,8 +69,8 @@ export function createMC(raw,counts0,resume=null){
     const half=Math.sqrt(Math.log(2*KEYS.length*METHODS.length*plan.length/c.mcAlpha)/(2*n));
     for(const m of METHODS){
      const h=hist[m],miss=h[1][0]/n,fp=h[0][1]/n,tp=h[1][1]/n,coverage=(h[0][0]+h[0][1]+h[1][0]+h[1][1])/n,loss=c.b*miss+c.f*fp+c.d*tp+c.c*(1-coverage);
-     const values={coverage,loss,miss,false:fp};
-     for(const k of KEYS){const scale=k==="loss"?maxLoss:1,estimate=values[k],e=exact?.[m][k]??null;checkpoints.push({n,method:m,metric:k,estimate,lower:clamp(estimate-scale*half,0,scale),upper:clamp(estimate+scale*half,0,scale),exact:e,error:e===null?null:estimate-e});}
+     const values={coverage,loss,miss,false:fp},se=requestSE(c,h,n);
+     for(const k of KEYS){const scale=k==="loss"?maxLoss:1,estimate=values[k],e=exact?.[m][k]??null;checkpoints.push({n,method:m,metric:k,estimate,SE:se[k+"SE"],lower:clamp(estimate-scale*half,0,scale),upper:clamp(estimate+scale*half,0,scale),exact:e,error:e===null?null:estimate-e});}
     }
    }
   }
