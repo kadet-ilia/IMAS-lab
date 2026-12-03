@@ -198,7 +198,7 @@ export function aggregateProposals(proposals,reputation,available,c){
  const idx=all(proposals.length).filter(i=>available[i]&&good(proposals[i]));
  if(!idx.length)return Object.fromEntries(STABILITY_METHODS.map(method=>[method,null]));
  const v=idx.map(i=>proposals[i]),w=idx.map(i=>Math.max(reputation[i],c.minimum_weight)),arithmetic=mean(v);
- const weighted=sum(v.map((x,i)=>x*w[i]))/sum(w),center=median(v),cv=v.map(x=>clamp(x,center-c.clip_radius,center+c.clip_radius));
+ const totalWeight=sum(w),weighted=totalWeight>0?sum(v.map((x,i)=>x*w[i]))/totalWeight:null,center=median(v),cv=v.map(x=>clamp(x,center-c.clip_radius,center+c.clip_radius));
  return {arithmetic_mean:arithmetic,trust_weighted_mean:weighted,
   trimmed_unweighted:clamp(trimmedWeightedMean(cv,cv.map(()=>1),c.trim_each_side),c.safe_action_min,c.safe_action_max),
   proposed_robust:clamp(trimmedWeightedMean(cv,w,c.trim_each_side),c.safe_action_min,c.safe_action_max)};
@@ -391,8 +391,9 @@ export function simulateRun(rawConfig={},scenario="collusion",runIndex=0,scenari
  const firstAttackIsolationAt=Array(n).fill(null);
  // In dynamic profiles the sidebar attack-start parameter controls minimum
  // phase spacing; the actual first attack is the first nonzero-intensity tick.
- const firstAttackStep=all(c.n_steps).map(i=>i+1).find(step=>attackIntensity(step-1,scenario,c)>0)??null;
- const attackOpportunity=all(n).map(i=>bad[i]?all(c.n_steps).map(t=>t+1).find(step=>(!sybil[i]||step>=c.sybil_activation_step)&&attackIntensity(step-1,scenario,c)>0)??null:null);
+ const attackTicks=all(c.n_steps).map(i=>i+1).filter(step=>attackIntensity(step-1,scenario,c)>0);
+ const firstAttackStep=attackTicks[0]??null,firstSybilAttack=attackTicks.find(step=>step>=c.sybil_activation_step)??null;
+ const attackOpportunity=all(n).map(i=>bad[i]?(sybil[i]?firstSybilAttack:firstAttackStep):null);
  const hist=[],queue=[],lastValues=Array(n).fill(NaN),lastSteps=Array(n).fill(-1e9);
  
  const errors=Object.fromEntries(METHODS.map(m=>[m,[]])),signed=Object.fromEntries(METHODS.map(m=>[m,[]])),correct=Object.fromEntries(METHODS.map(m=>[m,[]])),consensus=Object.fromEntries(METHODS.map(m=>[m,[]])),cover=Object.fromEntries(METHODS.map(m=>[m,[]])),availableDecision=Object.fromEntries(METHODS.map(m=>[m,[]]));
@@ -505,11 +506,11 @@ export function simulateRun(rawConfig={},scenario="collusion",runIndex=0,scenari
    agents,
    summary:{first_attack_step:firstAttackStep,detection_rate:detectionRate,mean_detection_time:meanTime,mean_detection_delay_steps:meanTime,premature_byzantine_isolations:prematureBad,false_isolations:fp,preserved_functionality:preserved,delivery_ratio:ratio,communication_attempted:attempted,communication_delivered:delivered,communication_lost:lost,communication_bandwidth_dropped:dropped,communication_expired:expired,communication_queued:queued,message_balance:communicationState.total.balance,communication_channel_ledger:communicationState,honest_majority_with_sybils:n>2*allBad,completed_steps:c.n_steps},
    configuration:configDetail(c),scenario,run_index:runIndex,partial:false};
- result.trace_integrity=auditTrace(result,METHODS);
+ result.trace_integrity=auditTrace(result,METHODS,rows);
  if(!result.trace_integrity.valid)throw Error("E1 trace integrity: "+result.trace_integrity.issues.join(", "));
  return {rows,trajectory:series,result};
 }
-const metrics=["probability_correct","mae_to_truth","rmse_to_truth","bias","nominal_band_rate","consensus_error","detection_rate","mean_detection_time_steps","mean_detection_delay_steps","premature_byzantine_isolations","false_isolations","preserved_functionality","communication_messages","communication_attempted","communication_lost","communication_bandwidth_dropped","communication_expired","communication_queued","delivery_ratio","simulation_wall_ms","aggregation_bundle_wall_ms","trust_evidence_wall_ms","transport_wall_ms","completed_steps"];
+const metrics=["probability_correct","decision_coverage","abstention_probability","accuracy_accepted","false_honest_rate","false_honest_count","attack_eligible_count","detected_count","right_censored_count","mae_to_truth","rmse_to_truth","bias","nominal_band_rate","consensus_error","detection_rate","mean_detection_time_steps","mean_detection_delay_steps","premature_byzantine_isolations","false_isolations","preserved_functionality","communication_messages","communication_attempted","communication_lost","communication_bandwidth_dropped","communication_expired","communication_queued","delivery_ratio","simulation_wall_ms","aggregation_bundle_wall_ms","trust_evidence_wall_ms","transport_wall_ms","completed_steps"];
 export function summaryFromRuns(rows){
  const out=[];for(const method of METHODS){const group=rows.filter(x=>x.method===method);if(!group.length)continue;
  const row={scenario:group[0].scenario,method};for(const m of metrics){const v=valid(group.map(x=>x[m]));row[m+"_mean"]=v.length?mean(v):null;row[m+"_std"]=v.length>1?stdev(v):null;row[m+"_ci95"]=v.length>1?1.96*stdev(v)/Math.sqrt(v.length):null;row[m+"_n"]=v.length;}out.push(row);}
