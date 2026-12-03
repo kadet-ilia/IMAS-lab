@@ -10,7 +10,7 @@ export const ANALYTICS_SCHEMA=1;
 
 // Bounded matrix/point snapshots, not interpolated. Scalar series are complete.
 export function snapshotSteps(n,t,budget=500000){
- const count=Math.max(2,Math.min(t,Math.floor(budget/Math.max(1,n*n))));
+ const count=Math.max(2,Math.min(t,500,Math.floor(budget/Math.max(1,n*n))));
  if(t===1)return [1];
  return [...new Set(Array.from({length:count},(_,i)=>1+Math.floor(i*(t-1)/(count-1))))];
 }
@@ -20,7 +20,7 @@ export function aggregationTrace(values,rep,available,bad,c,details=false){
  const base={available:n,retained:0,bad_before:ids.filter(i=>bad[i]).length,bad_after:0,honest_removed:0,bad_removed:0,weight_bad_before:null,weight_bad_after:null,weight_fallback:false,effective_n:null,center:null,clip_low:null,clip_high:null,k:null,m3_before_projection:null,m4_before_projection:null,m3:null,m4:null};
  if(!n)return {...base,...(details?{points:[]}: {})};
  const sorted=ids.map(i=>values[i]).sort((a,b)=>a-b);
- const center=n%2?sorted[(n-1)/2]:(sorted[n/2-1]+sorted[n/2])/2;
+ const mid=(n-1)/2,index=Math.floor(mid),center=sorted[index]+(sorted[Math.min(index+1,n-1)]-sorted[index])*(mid-index);
  const lo=center-c.clip_radius,hi=center+c.clip_radius;
  const points=ids.map(i=>({agent:i+1,byzantine:bad[i],raw:values[i],clipped:clamp(values[i],lo,hi),weight:Math.max(rep[i],c.minimum_weight)}));
  const order=[...points].sort((a,b)=>a.clipped-b.clipped||a.agent-b.agent),k=Math.min(c.trim_each_side,Math.floor((n-1)/2));
