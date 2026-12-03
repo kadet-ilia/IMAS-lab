@@ -40,6 +40,7 @@ import {BASE,EXT_VERSION,validateExt,uniformGroups,seedFor,spaceSize,lawsExt,cal
 import {random,multinomial,extrem} from "./kernel.js";
 import {studentCritical} from "./statistics.js";
 import {decorateSensitivity,sensitivityStats,sensitivityComparison,globalSensitivity,SENSITIVITY_METRICS} from "./sensitivityResults.js";
+import {buildSensitivityAnalytics} from "./sensitivityAnalytics.js";
 const seq=n=>Array.from({length:n},(_,i)=>i),sum=a=>a.reduce((s,v)=>s+v,0),mean=a=>sum(a)/a.length,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const integer=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b,real=(v,a,b)=>Number.isFinite(v)&&v>=a&&v<=b;
 const fail=()=>{throw Error("Некорректные параметры серии");};
@@ -62,7 +63,7 @@ export function validateStudy(mode,raw){
  if(mode==="mcExtended"&&c.mcVariant==="rare")return validateRare({...c,...base,stress:c.stress});
  if(mode==="mcExtended")return validateAdvancedMC({...c,stress:c.stress==="all"?"none":c.stress});
  if(mode==="sensitivity"){
-  if(!["grid","two","sobol","morris","families","scale","alternatives","interaction","interactionRegions","riskBounds","safeDecision","priorShift","hierarchy","mnarTransport","robustSources","eventCertificates","jointSafe","exactInteraction","pairedInteraction","tensorInteraction","jointInteraction"].includes(c.experiment))fail();
+  if(!["grid","two","tornado","sobol","morris","families","scale","alternatives","interaction","interactionRegions","riskBounds","safeDecision","priorShift","hierarchy","mnarTransport","robustSources","eventCertificates","jointSafe","exactInteraction","pairedInteraction","tensorInteraction","jointInteraction"].includes(c.experiment))fail();
   if(["grid","two"].includes(c.experiment)){
    const xs=range(c.from,c.to,c.levels,c.factor),ys=c.experiment==="two"?range(c.from2,c.to2,c.levels2,c.factor2):[null];
    if(xs.length<2||c.experiment==="two"&&(ys.length<2||c.factor===c.factor2))throw Error("Нужны разные уровни и разные факторы");
@@ -137,6 +138,9 @@ export function studyPlan(mode,raw){
     const values=()=>Object.fromEntries(names.map(k=>[k,FACTORS[k].min+z[k]*(FACTORS[k].max-FACTORS[k].min)]));units.push({kind:"sobol",i,tag:"start",values:values(),step:0});
     for(let j=0;j<order.length;j++){const k=order[j],d=direction[names.indexOf(k)]*delta;z[k]=clamp(z[k]+d,0,1);units.push({kind:"sobol",i,tag:k,values:values(),step:j+1,delta:d});}
    }
+  }else if(c.experiment==="tornado"){
+   for(let rep=0;rep<c.reps;rep++)units.push({kind:"exact",axis:"base",rep,values:{}});
+   for(const [axis,f] of Object.entries(FACTORS))for(const x of [f.min,f.max])for(let rep=0;rep<c.reps;rep++)units.push({kind:"exact",axis,x,rep,values:{[axis]:x}});
   }else if(c.experiment==="families"){for(const family of ["l1","box","wasserstein","kl","moments"])for(let rep=0;rep<c.reps;rep++)units.push({kind:"exact",family,rep,x:family});}
   else for(const x of range(c.from,c.to,c.levels,c.factor))for(const y of c.experiment==="two"?range(c.from2,c.to2,c.levels2,c.factor2):[null])for(let rep=0;rep<c.reps;rep++)units.push({kind:"exact",x,y,rep,values:{[c.factor]:x,...(y===null?{}:{[c.factor2]:y})}});
  }else if(mode==="robustness"){
@@ -162,8 +166,9 @@ export function evaluateUnit(mode,raw,unit,total=1){
  if(unit.kind==="batch")return batchEvaluate(base,unit);
  if(unit.kind==="exact"||unit.kind==="sobol"){
   const conf={...base,...unit.values,...(unit.family?{family:unit.family}:{}),...(unit.stress?{stress:unit.stress,eta:unit.x}:{}),seed:seedFor(c.seed,unit.rep??0)};
-  const sensitivity=mode==="sensitivity",r=exactExt(conf,null,false,sensitivity);
-  const result={unit,modelConfig:r.config,...compact(r),ms:performance.now()-t0};
+  const sensitivity=mode==="sensitivity",analytical=sensitivity&&["grid","two","tornado","families"].includes(c.experiment),baseline=analytical?{...base,...(c.experiment==="grid"||c.experiment==="two"?{[c.factor]:c.from,...(c.experiment==="two"?{[c.factor2]:c.from2}:{})}:c.experiment==="families"?{family:"l1"}:{}),seed:conf.seed}:null;
+  const r=exactExt(conf,null,false,sensitivity,analytical?{baseline}:null);
+  const result={unit,modelConfig:r.config,...compact(r),...(r.analytical?{analytical:r.analytical}:{}),ms:performance.now()-t0};
   return sensitivity?decorateSensitivity(result,r):result;
  }
  if(unit.kind==="heterogeneous")return evaluateDesign(base,unit,total);
@@ -268,6 +273,7 @@ export function summarizeStudy(mode,c,records){
  if(mode==="sensitivity"&&c.experiment==="scale")return {rows:records.map(({unit,modelConfig,counts,hist,...r})=>({B:unit.B,n:unit.n,...r})),aux:[]};
  if(mode==="queue"){const rows=records.map(({unit,trace,model,...r})=>({rep:unit.rep,...r}));return {rows,aux:records[0].trace||[]};}
  if(mode==="dynamics"||mode==="optimization")return {rows:records[0].summary||[],aux:records[0].trace||[]};
+ if(mode==="sensitivity"&&c.experiment==="tornado"){const analytics=buildSensitivityAnalytics(c,records,studyPlan(mode,c));return {rows:analytics.effects.filter(r=>r.method===6&&r.metric==="loss"),aux:[],analytics};}
  const groups=new Map();for(const r of records){const u=r.unit,k=JSON.stringify([u.stress??null,u.family??null,u.x,u.y??null]);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r);}
  const rows=[];for(const a of groups.values()){const u=a[0].unit,row={x:u.x,y:u.y??null,stress:u.stress??null,family:u.family??null,reps:a.length,assumptionsValid:a.every(r=>r.assumptionsValid)};
   for(const k of mode==="sensitivity"?[...new Set([...METRICS,...SENSITIVITY_METRICS,"nominalLower","nominalTight","nominalUpperRisk"])]:METRICS){const s=mode==="sensitivity"?sensitivityStats(a.map(r=>r[k]),c.alpha):stats(a.map(r=>r[k]),c.alpha);row[k]=s.mean;row[k+"SD"]=s.sd;row[k+"Low"]=s.lo;row[k+"High"]=s.hi;if(mode==="sensitivity")row[k+"N"]=s.n;}
@@ -280,7 +286,7 @@ export function summarizeStudy(mode,c,records){
    const v=paired.contrasts.find(t=>t.kind==="interaction"&&t.method===6&&t.metric==="loss"&&t.x===r.x&&t.y===r.y);
    Object.assign(r,{interaction:v?.effect??null,interactionLow:v?.low??null,interactionHigh:v?.high??null,interactionN:v?.n??0});
   }
-  return {rows,aux:[],...paired};
+  return {rows,aux:[],...paired,analytics:buildSensitivityAnalytics(c,records,studyPlan(mode,c))};
  }
  return {rows,aux:[]};
 }
