@@ -18,7 +18,7 @@ test("P2 conditional FGM inverse and Shapley allocation",()=>{
 });
 test("P2 independent design, repeatability, uncertainty and dependent plan",()=>{
  for(const experiment of ["globalP2","dependentP2"]){const z={...c,experiment},p=p2Plan(z);assert.equal(p.length,8);assert.deepEqual(p,p2Plan(z));const r=p.map(u=>evaluateP2(z,u)),s=summarizeP2(z,r);
- assert.ok(s.p2.complete&&s.rows.length);assert.ok(s.rows.some(v=>v.method===6&&v.metric==="loss"));assert.ok(s.rows.every(v=>v.R===2));assert.notEqual(r[0].points[0].seed,r[1].points[0].seed);assert.equal(r[0].points[0].seed,r[0].points[2].seed);
+ assert.ok(s.p2.complete&&s.rows.length);assert.ok(s.rows.some(v=>v.method===6&&v.metric==="loss"));assert.ok(s.rows.every(v=>v.R===2));assert.ok(s.rows.every(v=>v.diagnostic!=="diagnostic_pass"));assert.notEqual(r[0].points[0].seed,r[1].points[0].seed);assert.equal(r[0].points[0].seed,r[0].points[2].seed);
  assert.equal(summarizeP2(z,r.slice(0,4)).p2.complete,false);}
 });
 test("P2 factor constraints, finite plan, all eight frozen article scenarios",()=>{

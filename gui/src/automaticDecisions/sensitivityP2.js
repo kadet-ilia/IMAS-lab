@@ -4,9 +4,9 @@ import {validateExt,spaceSize,seedFor,exactExt} from "./extendedModel.js";
 import {decorateSensitivity,sensitivityMetrics,pairedContrast} from "./sensitivityResults.js";
 export const P2_MODES=["globalP2","dependentP2","factorialP2","scenarioP2"];
 export const P2_VERSION="sensitivity-p2-1";
-export const P2_DEFAULTS={p2Factors:JSON.stringify([{id:"prior",min:.05,max:.65,law:"uniform"},{id:"drop",min:0,max:.8,law:"uniform"},{id:"m",min:100,max:2000,law:"uniform"},{id:"c",min:.5,max:2,law:"uniform"}],null,2),p2Alternative:"",p2N:16,p2R:3,p2Bootstrap:199,p2CI:.05,p2Kappa:.8,p2ScenarioM:"500,2000,5000"};
+export const P2_DEFAULTS={p2Factors:JSON.stringify([{id:"prior",min:.05,max:.65,law:"uniform"},{id:"drop",min:0,max:.8,law:"uniform"},{id:"m",min:100,max:2000,law:"uniform"},{id:"c",min:.5,max:2,law:"uniform"}],null,2),p2Alternative:"",p2N:16,p2R:3,p2Bootstrap:199,p2CI:.05,p2Tol:.1,p2MaxWidth:.4,p2Kappa:.8,p2ScenarioM:"500,2000,5000"};
 const finite=Number.isFinite,seq=n=>Array.from({length:n},(_,i)=>i),sum=a=>a.reduce((s,v)=>s+v,0),mean=a=>a.length?sum(a)/a.length:null,integer=(x,l,h)=>Number.isInteger(x)&&x>=l&&x<=h,real=(x,l,h)=>finite(x)&&x>=l&&x<=h;
-const variance=a=>a.length>1?sum(a.map(v=>(v-mean(a))**2))/(a.length-1):null;
+const variance=a=>{if(a.length<2)return null;const m=mean(a);return sum(a.map(v=>(v-m)**2))/(a.length-1);};
 export const P2_METRICS=["loss","coverage","fn","fp","correctAuto","autoError","violation","tight","upperRisk"];
 export const P2_LABELS={prior:"π",drop:"δ",m:"M",alpha:"α калибровки",rhoScale:"Множитель ρ",b:"Цена пропуска b",f:"Цена ложного реагирования f",d:"Цена верного реагирования d",c:"Цена эскалации c",B:"Число групп",nAll:"Агентов в каждой группе"};
 export function factorLabel(id){const [k,g]=id.split(":");return P2_LABELS[id]??({u0:"u₀",u1:"u₁",rho:"ρ",n:"n"}[k]??k)+" (группа "+g+")";}
@@ -66,16 +66,20 @@ const calSeed=(c,i,j)=>seedFor(c.seed,2000000+i*32+j);
 export function scenarioSizes(c){const m=String(c.p2ScenarioM).split(",").map(x=>x.trim()).map(x=>x?Number(x):NaN);if(!m.length||m.length>7||new Set(m).size!==m.length||m.some(x=>!integer(x,1,100000)))throw Error("M для S1–S8: 1–7 различных целых значений");return m;}
 export function validateP2(c){
  if(!integer(c.p2R,2,16)||!integer(c.p2N,8,256)||!integer(c.p2Bootstrap,99,999)||!real(c.p2CI,.001,.2)||!real(c.p2Kappa,-1,1))throw Error("Некорректные N, R, bootstrap, CI или параметр копулы");
+ if(!real(c.p2Tol,.001,2)||!real(c.p2MaxWidth,.001,10))throw Error("Некорректные пороги диагностической точности");
+ if(["scenarioP2","factorialP2"].includes(c.experiment)&&(!real(c.requiredCoverage,0,1)||!real(c.riskLimit,0,1000)||!real(c.safeFN,0,1)||!real(c.safeFP,0,1)))throw Error("Некорректные ограничения рационального выбора");
  if(c.experiment==="scenarioP2"){const m=scenarioSizes(c);if(c.groups.length!==3||c.groups.some(n=>n<2||n>30)||spaceSize(c)>300000||m.length*8*c.p2R*spaceSize(c)>150000000)throw Error("S1–S8: три группы по 2–30 агентов, точное перечисление и бюджет");return c;}
- const profiles=p2Profiles(c);let work=0;
+ const profiles=p2Profiles(c);let work=0,bootstrapWork=0,calibrationWork=0;
  for(const p of profiles){const f=p.factors,d=f.length,n=c.experiment==="factorialP2"?f.reduce((s,v)=>s*v.levels,1):c.p2N*(2+masksFor(d,c.experiment==="dependentP2").length);
   if(c.experiment==="factorialP2"&&n>450)throw Error("Факторный план: не более 450 точек на профиль");
   const max=applyFactors(c,Object.fromEntries(f.map(v=>[v.id,v.max]))),states=spaceSize(max);
   work+=n*c.p2R*states;
+  calibrationWork+=n*c.p2R*max.m*max.groups.length*2;
+  if(c.experiment!=="factorialP2")bootstrapWork+=c.p2N*c.p2Bootstrap*(1+masksFor(d,c.experiment==="dependentP2").length)*METHODS.length*P2_METRICS.length;
   if(n*c.p2R>10000)throw Error("Более 10000 вычислений на профиль; уменьшите N, R или размерность");
  }
  if(work>150000000)throw Error("Расчётный бюджет превышает 150 млн перечислений состояний; уменьшите план или структуру");
- if(["scenarioP2","factorialP2"].includes(c.experiment)&&(!real(c.requiredCoverage,0,1)||!real(c.riskLimit,0,1000)||!real(c.safeFN,0,1)||!real(c.safeFP,0,1)))throw Error("Некорректные ограничения рационального выбора");
+ if(calibrationWork>1000000000||bootstrapWork>150000000)throw Error("Превышен бюджет калибровочных генераций или bootstrap; уменьшите N, R, M, размерность или число профилей");
  return c;
 }
 export function p2Plan(c){
@@ -100,7 +104,7 @@ export function p2Plan(c){
 export function evaluateP2(c,unit){
  const points=[];
  if(unit.scenario){
-  for(let rep=0;rep<c.p2R;rep++){const conf={...c,mode:"custom",series:"fixed",scenario:unit.scenario,scenarioParameters:null,m:unit.m},r=compute(conf,{s:unit.scenario,rep,m:unit.m,series:"fixed"}),rows=r.rows.fixed.map(v=>({...sensitivityMetrics(v,c.prior),tight:v.method===6&&r.certificateContext.assumptionsByDesign?r.certificateContext.lower_tight:null,upperRisk:null,certificateScope:v.method===6&&r.certificateContext.assumptionsByDesign?"conditional_pointwise":"not_claimed"}));points.push({tag:"scenario",rep,comparison:rows,counts:r.counts,certificate:r.certificateContext});}
+  for(let rep=0;rep<c.p2R;rep++){const conf={...c,mode:"custom",series:"fixed",scenario:unit.scenario,scenarioParameters:null,m:unit.m},r=compute(conf,{s:unit.scenario,rep,m:unit.m,series:"fixed"}),rows=r.rows.fixed.map(v=>({...sensitivityMetrics(v,c.prior),tight:v.method===6&&r.certificateContext.assumptionsByDesign?r.certificateContext.lower_tight:null,violation:v.method===6?r.certificateContext.risk_violation_mass:null,upperRisk:null,certificateScope:v.method===6&&r.certificateContext.assumptionsByDesign?"conditional_pointwise":"not_claimed"}));points.push({tag:"scenario",rep,comparison:rows,counts:r.counts,certificate:r.certificateContext});}
  }else for(const p of unit.points)for(let rep=0;rep<c.p2R;rep++){
   const conf={...applyFactors(c,p.values),seed:calSeed(c,c.experiment==="factorialP2"?0:unit.i,rep)},r=exactExt(conf,null,false,true),v=decorateSensitivity({},r);
   points.push({tag:p.tag,rep,seed:conf.seed,values:p.values,comparison:v.comparison,counts:r.counts});
@@ -117,7 +121,7 @@ export function blockStats(block,id,metric,d,R,dependent){
  return {v:correctedHalf(a,b),noise:(variance(a)+variance(b))/2,h,all};
 }
 export function estimateIndices(blocks,d,dependent){
- const all=(1<<d)-1,v=mean(blocks.map(x=>x.v)),noise=mean(blocks.map(x=>x.noise)),closed=m=>m===0?0:m===all?1:1-mean(blocks.map(x=>x.h[m]))/v;
+ const all=(1<<d)-1,v=mean(blocks.map(x=>x.v)),noise=mean(blocks.map(x=>x.noise)),cache=new Map([[0,0],[all,1]]),closed=m=>{if(!cache.has(m))cache.set(m,1-mean(blocks.map(x=>x.h[m]))/v);return cache.get(m);};
  const factors=seq(d).map(i=>({i,first:null,total:null,shapley:null})),pairs=[];
  if(!finite(v)||v<=1e-20)return {v,noise,factors,pairs:dependent?[]:seq(d).flatMap(i=>seq(d).filter(j=>j>i).map(j=>({i,j,second:null})))};
  if(dependent){
@@ -162,17 +166,22 @@ export function summarizeP2(c,records,withBootstrap=true){
  const dep=c.experiment==="dependentP2";
  for(const p of profiles){const d=p.factors.length,blocks=records.filter(r=>r.unit.profile===p.name).sort((a,b)=>a.unit.i-b.unit.i);
   for(const method of METHODS)for(const metric of P2_METRICS){
-   const data=blocks.map(r=>blockStats(r,method,metric,d,c.p2R,dep)).filter(Boolean);if(data.length<2)continue;
+   const data=blocks.map(r=>blockStats(r,method,metric,d,c.p2R,dep)).filter(Boolean);if(!blocks.length)continue;
    // Do not infer unconditional sensitivity by deleting blocks where a metric is undefined.
    const allDefined=data.length===blocks.length, usable=allDefined&&data.length>=2;
    const estimate=usable?(complete&&withBootstrap?bootstrapIndices(data,d,dep,c.p2Bootstrap,c.p2CI,seedFor(c.seed,2200000+method*100+P2_METRICS.indexOf(metric))):estimateIndices(data,d,dep)):estimateIndices([],d,dep);
    const common={profile:p.name,method,metric,N:data.length,plannedN:c.p2N,R:c.p2R,complete:data.length===c.p2N,variance:estimate.v,calibrationVariance:estimate.noise,scope:usable?"noise_corrected_mean_response":"undefined_metric_on_design",intervalScope:usable&&complete&&withBootstrap?"block_bootstrap_pointwise":"not_estimated"};
-   for(const f of estimate.factors)rows.push({...common,factor:p.factors[f.i].id,...f});
+   const half=usable&&data.length>=4?estimateIndices(data.slice(0,Math.floor(data.length/2)),d,dep):null,k=dep?"shapley":"total";
+   for(const f of estimate.factors){
+    const previous=half?.factors[f.i]?.[k],change=finite(f[k])&&finite(previous)?Math.abs(f[k]-previous):null,width=finite(f[k+"Low"])&&finite(f[k+"High"])?f[k+"High"]-f[k+"Low"]:null;
+    const diagnostic=!usable?"undefined_metric":!finite(f[k])?"nonpositive_variance":!complete||!withBootstrap?"preliminary":data.length<32?"insufficient_blocks":!finite(width)||!finite(change)?"no_interval":change<=c.p2Tol&&width<=c.p2MaxWidth?"diagnostic_pass":"diagnostic_not_met";
+    rows.push({...common,factor:p.factors[f.i].id,...f,changeHalf:change,intervalWidth:width,diagnostic});
+   }
    for(const q of estimate.pairs)pairs.push({...common,factor1:p.factors[q.i].id,factor2:p.factors[q.j].id,...q});
    if(usable)for(const n of [...new Set([Math.floor(data.length/4),Math.floor(data.length/2),data.length])].filter(n=>n>=2)){const e=estimateIndices(data.slice(0,n),d,dep);for(const f of e.factors)convergence.push({profile:p.name,method,metric,factor:p.factors[f.i].id,N:n,first:f.first,total:f.total,shapley:f.shapley,variance:e.v});}
   }
  }
  const profileEffects=[];
  if(profiles.length>1)for(const a of rows.filter(r=>r.profile==="base")){const b=rows.find(r=>r.profile==="alternative"&&r.method===a.method&&r.metric===a.metric&&r.factor===a.factor),k=dep?"shapley":"total";if(b)profileEffects.push({method:a.method,metric:a.metric,factor:a.factor,base:a[k],alternative:b[k],delta:finite(a[k])&&finite(b[k])?b[k]-a[k]:null,scope:"descriptive_distribution_comparison"});}
- return {rows,aux:pairs,p2:{version:P2_VERSION,complete,kind:c.experiment,profiles,pairs,convergence,profileEffects}};
+ return {rows,aux:pairs,p2:{version:P2_VERSION,complete,kind:c.experiment,profiles,pairs,convergence,profileEffects,diagnosticCriteria:{minBlocks:32,maxChange:c.p2Tol,maxWidth:c.p2MaxWidth,scope:"heuristic_not_proof"}}};
 }
