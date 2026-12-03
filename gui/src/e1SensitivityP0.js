@@ -22,6 +22,8 @@ export function sensitivityRunDiagnostics(trajectory,c){
  const attack=trajectory.filter(x=>x.attack_active===1);
  const comparable=attack.filter(x=>finite(x.mc?.isolation_honest)&&finite(x.mc?.isolation_bad));
  const trim=trajectory.filter(x=>x.robustness?.available_count>0);
+ const sameAcceptance=trajectory.every(x=>finite(x.trimmed_unweighted)===finite(x.proposed_robust));
+ if(!sameAcceptance)throw Error("E1 sensitivity: M3/M4 acceptance support differs");
  const shared={
   trust_honest:avg(comparable.map(x=>x.mc.isolation_honest)),
   trust_bad:avg(comparable.map(x=>x.mc.isolation_bad)),
@@ -31,6 +33,12 @@ export function sensitivityRunDiagnostics(trajectory,c){
   trim_effective_mean:avg(trim.map(x=>x.robustness.effective_trim_each_side)),
   trim_reduced_rate:avg(trim.map(x=>Number(x.robustness.effective_trim_each_side<c.trim_each_side))),
   trim_evaluable_ticks:trim.length,
+  trim_pass_ticks:trim.filter(x=>x.robustness.conditional_trim_guarantee===true).length,
+  trim_failure_ticks:trim.filter(x=>x.robustness.conditional_trim_guarantee!==true).length,
+  trim_reduced_ticks:trim.filter(x=>x.robustness.effective_trim_each_side<c.trim_each_side).length,
+  min_retained_count:trim.length?Math.min(...trim.map(x=>x.robustness.retained_count)):null,
+  max_available_bad:trim.length?Math.max(...trim.map(x=>x.robustness.byzantine_available)):null,
+  m3_m4_common_acceptance_ticks:trajectory.filter(x=>finite(x.trimmed_unweighted)&&finite(x.proposed_robust)).length,
   no_available_ticks:trajectory.length-trim.length,
   attack_ticks:attack.length
  };
@@ -53,7 +61,7 @@ export function scopedSensitivityRows(rows,pointKey,networkEnabled){
  for(const g of groups.values()){
   if(METHODS.some(m=>!g.has(m)))throw Error("E1 sensitivity: incomplete method bundle");
   const a=g.get("trimmed_unweighted"),b=g.get("proposed_robust");
-  const sharedKeys=[...CONTROLLER_METRICS,...(networkEnabled?["delivery_ratio"]:[]),"attack_ticks","attack_eligible_count","detected_count"];
+  const sharedKeys=[...CONTROLLER_METRICS,...(networkEnabled?["delivery_ratio"]:[]),"attack_ticks","attack_eligible_count","detected_count","trim_pass_ticks","trim_failure_ticks","trim_reduced_ticks","min_retained_count","max_available_bad","m3_m4_common_acceptance_ticks"];
   const common={[pointKey]:a[pointKey],run:a.run,method:CONTROLLER};
   for(const k of sharedKeys){
    const v=a[k]??null;
@@ -156,7 +164,7 @@ export function sensitivityPassport(c){
   trust_separation:"Среднее по активным тактам атаки, где обе группы активны до обновления; post-evidence isolationScore. Null при отсутствии сопоставимых тактов.",
   delay:"Средняя задержка только выявленных; вместе с полнотой и right_censored_count.",
   trim:"Доля тактов с ненулевым числом допущенных предложений, где выполняются достаточные предпосылки до выходной проекции; не доказательство точности.",
-  pair:"М3 − М4 для всех откликов; положительный RMSE/MAE — преимущество М4, положительная правильность/покрытие — преимущество М3. Только совместно определённые прогоны.",
+  pair:"М3 − М4 для всех откликов; положительный RMSE/MAE — преимущество М4, положительная правильность/покрытие — преимущество М3. Только совместно определённые прогоны; совпадение множества принятых тактов М3/М4 проверяется.",
   intervals:"Нескорректированные 95%-е интервалы Стьюдента для средних и Уэлча–Саттертуэйта для контрастов. При малом R и ненормальных откликах приближённы; нулевая выборочная дисперсия не доказывает нулевую неопределённость.",
   detection:"Общий контроллер, не результат отдельного агрегатора",
   delivery: c.network_enabled?"Доля доставленных сообщений":"Не применяется: транспорт отключён"};
