@@ -692,10 +692,10 @@ if(!plotBox||!matrixBox||Math.abs(plotBox.width-matrixBox.width)>3||Math.abs(plo
  throw Error("UI-E2: chart and scenario matrix must be equal-width adjacent panels: "+JSON.stringify({plotBox,matrixBox}));
 if((await page.locator(".r27-comparison-matrix").count())!==1)throw Error("UI-E2: duplicate comparison matrix");
 const analyticalOrder=await page.locator("main[data-study='uncertainty']").evaluate(el=>{
- const nodes=[...el.children],study=el.querySelector(":scope > .r27-study-summary"),kpis=el.querySelector(":scope > .r27-research-kpis"),analytics=el.querySelector(":scope > .e2a-grid"),summary=el.querySelector(":scope > .r27-summary-panel");
- return Boolean(study&&kpis&&analytics&&summary&&nodes.indexOf(study)<nodes.indexOf(kpis)&&nodes.indexOf(kpis)<nodes.indexOf(analytics)&&nodes.indexOf(analytics)<nodes.indexOf(summary));
+ const nodes=[...el.children],study=el.querySelector(":scope > .r27-study-summary"),kpis=el.querySelector(":scope > .r27-research-kpis"),details=el.querySelector(":scope > details.e2a-details"),topline=el.querySelector(":scope > .r27-study-topline"),analytics=el.querySelector(":scope > .e2a-grid"),summary=el.querySelector(":scope > .r27-summary-panel");
+ return Boolean(study&&kpis&&details&&topline&&analytics&&summary&&nodes.indexOf(study)<nodes.indexOf(kpis)&&kpis.nextElementSibling===details&&details.nextElementSibling===topline&&topline.nextElementSibling===analytics&&nodes.indexOf(analytics)<nodes.indexOf(summary));
 });
-if(!analyticalOrder)throw Error("E2 P1: context and four primary KPI must precede charts and detailed table");
+if(!analyticalOrder)throw Error("E2: topology and comparison matrix must immediately follow additional KPI, before analytical charts and detailed table");
 if((await page.locator(".r27-research-kpis > .kpi").count())!==4||await page.locator(".e2a-metrics > div").count()!==12)throw Error("E2 P1: KPI accounting mismatch");
 for(const title of ["Структура решений","Декомпозиция ожидаемых потерь","Автоматизация — потери","Разброс по калибровкам"])await page.getByRole("heading",{name:title,exact:true}).waitFor();
 
