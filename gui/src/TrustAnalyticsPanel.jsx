@@ -4,11 +4,12 @@ import {ExperimentPanel as Panel,ExperimentKpi as Kpi} from "./ExperimentLayout.
 import {TRUST_METHOD_IDS as IDS,TRUST_METHOD_SHORT_LABELS as LABELS,TRUST_METHOD_COLORS as COLORS} from "./trustMethods.js";
 import {trustSeparation,phaseMetrics,pairedEffect,errorSeries} from "./trustAnalytics.js";
 import {traceMetric} from "./trustTraceDiagnostics.js";
+import {scientificChecks,traceAblation,csvTable} from "./trustScientific.js";
 
 const H="#079b91",B="#cf5149",U="#738196",M3="trimmed_unweighted",M4="proposed_robust";
 const finite=Number.isFinite,fmt=(v,d=4)=>finite(v)?v.toFixed(d):"Н/Д",pct=v=>finite(v)?(100*v).toFixed(2)+"%":"Н/Д";
 const group=(rows)=>{const map=new Map();for(const r of rows){if(!map.has(r.step))map.set(r.step,[]);map.get(r.step).push(r);}return map;};
-const fields=[["isolationScore","Управляющий индекс"],["reputation","Глобальная репутация"],["localTrust","Локальная медиана"],["eigenReputation","EigenTrust"]];
+const fields=[["isolationScore","Управляющий индекс"],["reputation","Глобальная репутация"],["localTrust","Локальная медиана"],["eigenReputation","EigenTrust"],["weightedRecommendation","Взвешенные рекомендации T2"]];
 const within=(rows,a,b)=>rows.filter(r=>r.step>=a&&r.step<=b);
 const sample=(rows,tick,max=1500)=>{if(rows.length<=max)return rows;const stride=Math.ceil(rows.length/max);return rows.filter((r,i)=>i===0||i===rows.length-1||i%stride===0||r.step===tick);};
 
@@ -29,7 +30,7 @@ function Matrix({snapshot,agents}){
  }},[snapshot,n]);
  if(!snapshot)return <p>Матрица для выбранного такта не сохранена. Выберите один из фактически записанных снимков.</p>;
  const row=Math.min(i,n),col=Math.min(j,n),p=(row-1)*n+col-1;
- return <div><p>Строка — оценивающий агент; столбец — оцениваемый. Перед получением свидетельств текущего такта. Серый — нет свидетельств в окне (априорная оценка); диагональ не интерпретируется.</p>
+ return <div><p>Строка — оценивающий агент; столбец — оцениваемый. Перед получением свидетельств текущего такта. Серый — нет свидетельств в недавнем окне (T2 может сохранять более раннее доверие); диагональ не интерпретируется.</p>
  <canvas ref={canvas} width={n} height={n} role="img" aria-label="Матрица прямого доверия; значения доступны через выбор пары" style={{width:"min(100%, 440px)",height:"auto",aspectRatio:"1",imageRendering:"pixelated",border:"1px solid #94a3b8"}} onClick={e=>{const r=e.currentTarget.getBoundingClientRect();setI(Math.min(n,Math.max(1,1+Math.floor((e.clientY-r.top)*n/r.height))));setJ(Math.min(n,Math.max(1,1+Math.floor((e.clientX-r.left)*n/r.width))));}}/>
  <div style={{display:"flex",gap:12,flexWrap:"wrap",alignItems:"center"}}><span>0 — низкое (красный); 1 — высокое (зелёный)</span><label>i <select value={row} onChange={e=>setI(+e.target.value)}>{agents.map(a=><option key={a.agent} value={a.agent}>{a.agent}{a.byzantine?" (нарушитель)":""}</option>)}</select></label><label>j <select value={col} onChange={e=>setJ(+e.target.value)}>{agents.map(a=><option key={a.agent} value={a.agent}>{a.agent}{a.byzantine?" (нарушитель)":""}</option>)}</select></label></div>
  <p>D({row},{col}) = {row===col?"—":fmt(snapshot.direct[p])}; свидетельств в окне: {row===col?"—":snapshot.evidence_counts[p]}; активны до агрегации: {snapshot.active_before[row-1]?"да":"нет"} / {snapshot.active_before[col-1]?"да":"нет"}.</p></div>;
@@ -61,7 +62,7 @@ function StateMatrix({states,agents,steps,tick,onStep}){
  <p>Агенты по порядку 1–{n}; такты {columns[0]?.step}–{columns.at(-1)?.step}; отображается {columns.length} из {steps.length} тактов. Выбран: {tick}.</p><label>Агент <select aria-label="Агент на тепловой карте" value={agent} onChange={e=>setSelectedAgent(+e.target.value)}>{agents.map(a=><option key={a.agent} value={a.agent}>{a.agent}</option>)}</select></label><p>{status?("Класс: "+(status.sybil?"Sybil":status.byzantine?"нарушитель":"корректный")+"; расписание атаки: "+(status.attack_scheduled?"активно":"не активно")+"; активен перед агрегацией: "+(status.active_before?"да":"нет")+"; состояние после изоляции: "+({dormant:"не активирован",isolated:"изолирован",honest:"активен",byzantine:"активен",sybil:"активен"}[status.state]||status.state)):"Нет записи."}</p></>;
 }
 export default function TrustAnalyticsPanel({data,start,end,tick,onStep,trustField="isolationScore"}){
- const [relative,setRelative]=useState(false),[phasePage,setPhasePage]=useState(0);
+ const [relative,setRelative]=useState(false),[phasePage,setPhasePage]=useState(0),[criteria,setCriteria]=useState({});
  const a=data.analytics,c=data.configuration,series=useMemo(()=>within(data.series,start,end),[data,start,end]);
  const groups=useMemo(()=>group(data.reputation),[data]);
  const separated=useMemo(()=>series.map(s=>({step:s.step,...trustSeparation((groups.get(s.step)||[]).filter(r=>r.active_before),trustField)})),[series,groups,trustField]);
@@ -82,6 +83,9 @@ export default function TrustAnalyticsPanel({data,start,end,tick,onStep,trustFie
  const lines=IDS.map(m=>({key:m+(relative?"_relative":""),label:LABELS[m],color:COLORS[m]}));
  const snapshotOptions=a.snapshot_steps.filter(s=>s>=start&&s<=end);
  const nph=Math.max(1,Math.ceil(phase.length/20)),page=Math.min(phasePage,nph-1);
+ const checks=scientificChecks(data,criteria),ablation=data.scientific?.operator_ablation||traceAblation(data);
+ const cumulative= c.trust_model==="T2"?series.map(s=>{const r=(groups.get(s.step)||[]).filter(x=>x.active_before&&finite(x.cusum));const h=r.filter(x=>!x.byzantine),b=r.filter(x=>x.byzantine);return {step:s.step,h:h.length?Math.max(...h.map(x=>x.cusum)):null,b:b.length?Math.max(...b.map(x=>x.cusum)):null,excluded:s.admission_excluded};}):[];
+ const exportCsv=(name,rows,cols)=>{const u=URL.createObjectURL(new Blob([csvTable(rows,cols)],{type:"text/csv;charset=utf-8"}));const el=document.createElement("a");el.href=u;el.download=name;el.click();setTimeout(()=>URL.revokeObjectURL(u),1000);};
  return <section aria-label="Аналитическая панель E1" data-analytics-start={start} data-analytics-end={end} data-analytics-tick={tick}>
  <Panel title="Дополнительные показатели выбранного интервала" subtitle={`Такты ${start}–${end}; изоляция — накопленная история от начала прогона до такта ${tick}, а не только видимый интервал.`}>
  <div className="kpi-grid">
@@ -94,7 +98,7 @@ export default function TrustAnalyticsPanel({data,start,end,tick,onStep,trustFie
  <Chart rows={series} lines={[{key:"attack_intensity",label:"Интенсивность",color:B}]} tick={tick} onStep={onStep} step/>
  <p>Такт {tick}: интенсивность {fmt(row?.attack_intensity,2)}; доступно предложений {row?.available_agents??"Н/Д"}.</p>
  </Panel>
- <div className="main-grid"><Panel title="Матрица прямого доверия" subtitle="Попарные оценки T1 до обновления текущими свидетельствами.">
+ <div className="main-grid"><Panel title="Матрица прямого доверия" subtitle={"Попарные оценки "+(c.trust_model||"T1")+" до обновления текущими свидетельствами."}>
  <label>Сохранённый снимок <select aria-label="Снимок матрицы доверия" value={snapshot?tick:""} onChange={e=>{if(e.target.value)onStep(+e.target.value);}}><option value="">Выберите такт</option>{snapshotOptions.map(s=><option key={s} value={s}>{s}</option>)}</select></label>
  <p>Сохранено {a.snapshot_steps.length} из {data.series.length} тактов. Снимки не интерполируются.</p><Matrix snapshot={snapshot} agents={data.agents}/>
  </Panel><Panel title="Разделимость доверия" subtitle={`${fields.find(f=>f[0]===trustField)?.[1]||trustField}; участники, активные до агрегации; истинные классы только для исследователя.`}>
@@ -109,6 +113,7 @@ export default function TrustAnalyticsPanel({data,start,end,tick,onStep,trustFie
  </Panel><Panel title="Динамика обнаружения и ложных изоляций" subtitle="Знаменатель TPR изменяется при наступлении возможности атаки новых идентичностей; история накопленная.">
  <Chart rows={detection} lines={[{key:"tpr",label:"TPR",color:H},{key:"fpr",label:"FPR",color:B}]} tick={tick} onStep={onStep} domain={[0,1]} step/>
  </Panel></div>
+ {c.trust_model==="T2"&&<Panel title="Накопительный критерий и пороговый допуск T2" subtitle="Максимальный накопленный дефицит среди активных до агрегации участников; порог применим только к z. Исключение из допуска не равно изоляции."><Chart rows={cumulative} lines={[{key:"h",label:"max z корректных",color:H},{key:"b",label:"max z нарушителей",color:B}]} tick={tick} onStep={onStep} reference={c.t2_cusum_limit}/><Chart rows={cumulative} lines={[{key:"excluded",label:"Исключено порогом допуска",color:U}]} tick={tick} onStep={onStep} step/></Panel>}
  <Panel title="Состояния агентов: истинный класс и управляющее состояние"><StateMatrix states={data.states} agents={data.agents} steps={series} tick={tick} onStep={onStep}/></Panel>
  <div className="main-grid"><Panel title="Погрешность коллективных оценок" headerAside={<label><input type="checkbox" checked={relative} onChange={e=>setRelative(e.target.checked)}/> Относительная к |эталону|</label>} subtitle="Отказы остаются пропусками; относительная ошибка не определена при нулевом эталоне.">
  <Chart rows={errors} lines={lines} tick={tick} onStep={onStep} reference={relative?undefined:c.correctness_tolerance}/>
@@ -137,5 +142,7 @@ export default function TrustAnalyticsPanel({data,start,end,tick,onStep,trustFie
  <Panel title="Сравнительная таблица по фазам" subtitle="Непрерывные интервалы одинаковой фактической интенсивности в выбранном диапазоне. RMSE условна по выданным оценкам; правильность — по всем тактам.">
  <div className="table-wrap"><table><thead><tr><th>Такты</th><th>Интенсивность</th><th>Метод</th><th>RMSE</th><th>MAE</th><th>Смещение</th><th>Правильность</th><th>Покрытие</th><th>Выдано / всего</th></tr></thead><tbody>{phase.slice(page*20,page*20+20).flatMap(p=>p.methods.map(m=><tr key={p.start+"-"+m.method}><td>{p.start}–{p.end}</td><td>{fmt(p.intensity,2)}</td><td>{LABELS[m.method]}</td><td>{fmt(m.rmse)}</td><td>{fmt(m.mae)}</td><td>{fmt(m.bias)}</td><td>{pct(m.probability_correct)}</td><td>{pct(m.decision_coverage)}</td><td>{m.accepted_steps} / {m.step_count}</td></tr>))}</tbody></table></div>
  <p><button disabled={page===0} onClick={()=>setPhasePage(page-1)}>Назад</button> Страница {page+1} / {nph} <button disabled={page+1>=nph} onClick={()=>setPhasePage(page+1)}>Далее</button></p>
- </Panel></section>;
+ </Panel>
+ <Panel title="Абляция оператора M4" subtitle={"Одинаковые фактически допущенные предложения, без изменения контроллера; снимков "+ablation.snapshot_count+" из "+ablation.total_steps+". "+(ablation.complete?"Полный горизонт.":"Только сохранённые такты; не показатель полного прогона.")}><div className="table-wrap"><table><thead><tr><th>Вариант</th><th>RMSE</th><th>Правильность</th><th>Покрытие</th></tr></thead><tbody>{ablation.metrics.map(m=><tr key={m.method}><td>{({full:"M4 полный",no_weight:"Без весов (M3)",no_clip:"Без ограничения",no_trim:"Без усечения",no_projection:"Без проекции"})[m.method]}</td><td>{fmt(m.rmse)}</td><td>{pct(m.probability_correct)}</td><td>{pct(m.decision_coverage)}</td></tr>)}</tbody></table></div><button onClick={()=>exportCsv("e1-operator-ablation.csv",ablation.rows,["step","truth",...ablation.arms.map(a=>a.id)])}>Экспорт абляции CSV</button></Panel>
+ <Panel title="Научные критерии H1–H9" subtitle="Проверка конкретной реализации за весь прогон, не статистическая значимость. Пороговые требования задаёт исследователь; пустое поле — критерий не задан."><div style={{display:"flex",gap:12,flexWrap:"wrap"}}>{[["min_auc","Мин. AUC",1],["min_tpr","Мин. TPR",1],["max_fpr","Макс. FPR",1],["min_availability","Мин. доступность",1],["max_recovery_delay","Макс. восстановление, такты",50000]].map(([k,label,max])=><label key={k}>{label} <input type="number" min={0} max={max} step={max===1?.01:1} value={criteria[k]??""} onChange={e=>{const v=e.target.value===""?undefined:Number(e.target.value);if(v===undefined||finite(v)&&v>=0&&v<=max)setCriteria(p=>({...p,[k]:v}));}}/></label>)}</div><div className="table-wrap"><table><thead><tr><th>Гипотеза</th><th>Показатель</th><th>Значение</th><th>Критерий</th><th>Результат</th></tr></thead><tbody>{checks.map(h=><tr key={h.id}><td>{h.id}</td><td>{h.label}</td><td>{typeof h.value==="boolean"?String(h.value):fmt(h.value)}</td><td>{typeof h.limit==="boolean"?String(h.limit):fmt(h.limit)}</td><td>{({met:"Выполнен",not_met:"Не выполнен",counterexample:"Контрпример в прогоне",not_evaluable:"Недостаточно данных / не задан критерий"})[h.status]}</td></tr>)}</tbody></table></div><button onClick={()=>exportCsv("e1-hypotheses.csv",checks,["id","label","value","limit","status"])}>Экспорт критериев CSV</button> <button onClick={()=>exportCsv("e1-timeline.csv",data.series,["step","truth","attack_intensity",...IDS,"available_agents","delivered_available_agents","admission_excluded","honest_active_after_isolation"])}>Экспорт полной траектории CSV</button></Panel></section>;
 }
