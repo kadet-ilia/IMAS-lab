@@ -23,6 +23,8 @@ import {MonteCarloPlanner} from "./MonteCarloPlanner.jsx";
 import { TopologyPlayback,baselineReplay } from "./ExperimentVisuals.jsx";
 import LyapunovPanel from "./LyapunovPanel.jsx";
 import TrustAnalyticsPanel from "./TrustAnalyticsPanel.jsx";
+import {pairedEffect} from "./trustAnalytics.js";
+import {traceMetric} from "./trustTraceDiagnostics.js";
 import FigureExportPicker from "./FigureExportPicker.jsx";
 import {runBrowserExperiment,stopBrowserExperiment} from "./trustBrowserClient.js";
 import {validateConfig,TRUST_MODEL_VERSION} from "./trustEngine.js";
@@ -503,8 +505,12 @@ function SingleRun({ data, config, trajectoryStatistics, onRunBands, running,onE
   const clampStep = value => Math.max(firstStep, Math.min(lastStep, Math.round(Number(value))));
   const startStep = zoomRange ? Math.max(firstStep, Math.min(lastStep, zoomRange[0])) : firstStep;
   const endStep = zoomRange ? Math.max(startStep, Math.min(lastStep, zoomRange[1])) : lastStep;
-  const selectedStep=Math.max(startStep,Math.min(endStep,selectedTick??startStep));
+  const selectedStep=Math.max(startStep,Math.min(endStep,selectedTick??endStep));
   const selectStep=step=>{if(Number.isFinite(step))setSelectedTick(Math.max(startStep,Math.min(endStep,Math.round(step))));};
+  const selectedSeries=data.series.filter(row=>row.step>=startStep&&row.step<=endStep);
+  const intervalM4=traceMetric(selectedSeries,"proposed_robust",data.configuration.correctness_tolerance);
+  const intervalEffect=pairedEffect(selectedSeries,data.configuration.correctness_tolerance);
+  const currentDetection=data.analytics?.detection_timeline.find(row=>row.step===selectedStep);
   const visibleDecision = decisionChart.filter(row => row.step >= startStep && row.step <= endStep);
   const visibleReputation = rep.chart.filter(row => row.step >= startStep && row.step <= endStep);
   const changeZoom = (from, to) => {
@@ -522,6 +528,7 @@ function SingleRun({ data, config, trajectoryStatistics, onRunBands, running,onE
   ];
   const networkVisible = config.network_enabled || config.n_sybil_agents > 0 || data.summary.delivery_ratio < 0.999;
   return <>
+    {data.analytics&&<div className="kpi-grid" aria-label="Основные показатели E1"><Kpi label="RMSE M4" value={metricNumber(intervalM4.rmse,4)} note={`Выданные оценки; такты ${startStep}–${endStep}`} /><Kpi label="Парный эффект M4/M3" value={metricPercent(intervalEffect.relative,3)} note={`Общие такты: ${intervalEffect.paired_steps}; отрицательное — ухудшение`} /><Kpi label="Выявлено нарушителей" value={currentDetection?currentDetection.tp+" / "+currentDetection.eligible:"Н/Д"} note={"TPR к такту "+selectedStep+": "+metricPercent(currentDetection?.tpr)} /><Kpi label="Ложные изоляции" value={currentDetection?currentDetection.fp+" / "+detection.honest_count:"Н/Д"} note={"FPR к такту "+selectedStep+": "+metricPercent(currentDetection?.fpr)} /></div>}
     <div className="trust-overview-grid">
       <TopologyPlayback replay={trustReplay} compact onExportSvg={onExportSvg} />
       <Panel title="Сводная таблица результатов расчёта доверия" subtitle="Результаты одного прогона для всех методов агрегирования">
@@ -557,7 +564,7 @@ function SingleRun({ data, config, trajectoryStatistics, onRunBands, running,onE
     </div>
     <TrustAnalyticsPanel data={data} start={startStep} end={endStep} tick={selectedStep} onStep={selectStep} trustField={trustField}/>
     {!data.analytics&&networkVisible ? <Panel title="Сетевые ограничения и доступность данных" subtitle="Размер компоненты связности, число доступных предложений и доля доставки сообщений"><ResponsiveContainer width="100%" height={260}><LineChart data={data.network_series} margin={{ top: 12, right: 40, left: -5, bottom: 10 }}><CartesianGrid stroke={COLORS.grid} strokeDasharray="3 3" vertical={false} /><XAxis dataKey="step" tick={{ fontSize: 10 }} /><YAxis yAxisId="count" domain={[0, totalAgents]} tick={{ fontSize: 9 }} /><YAxis yAxisId="ratio" orientation="right" domain={[0, 1]} tick={{ fontSize: 9 }} /><Tooltip contentStyle={{ fontSize: 10 }} /><Legend wrapperStyle={{ fontSize: 9 }} /><Line yAxisId="count" dataKey="largest_component" name="Крупнейшая компонента" stroke={COLORS.proposed_robust} dot={false} strokeWidth={2} isAnimationActive={false} /><Line yAxisId="count" dataKey="available_agents" name="Доступные предложения" stroke={COLORS.arithmetic_mean} dot={false} isAnimationActive={false} /><Line yAxisId="ratio" dataKey="delivery_ratio" name="Доля доставки" stroke={COLORS.trust_weighted_mean} dot={false} isAnimationActive={false} /><ReferenceLine yAxisId="count" x={config.partition_start_step} stroke={COLORS.warning} strokeDasharray="4 4" /></LineChart></ResponsiveContainer></Panel> : null}
-    <div className="lower-grid">
+    <div className={data.analytics?"":"lower-grid"}>
       {!data.analytics&&<Panel title="Сравнение методов (итоговые метрики)"><ResponsiveContainer width="100%" height={405}><BarChart data={metricChart} margin={{ top: 8, right: 8, left: -10, bottom: 30 }} barGap={1}><CartesianGrid stroke={COLORS.grid} strokeDasharray="3 3" vertical={false} /><XAxis dataKey="metric" interval={0} tick={{ fontSize: 8 }} /><YAxis domain={[0, "auto"]} tick={{ fontSize: 9 }} /><Tooltip contentStyle={{ fontSize: 10 }} formatter={(value, name) => [Number(value).toFixed(3), METHODS[name]]} />{Object.keys(METHODS).map((method) => <Bar key={method} dataKey={method} name={method} fill={COLORS[method]} radius={[2, 2, 0, 0]} isAnimationActive={false} />)}<Legend formatter={(value) => SHORT_METHODS[value]} wrapperStyle={{ fontSize: 9 }} /></BarChart></ResponsiveContainer></Panel>}
       {!data.analytics&&<Panel title="Состояния агентов (тепловая карта)" className="heat-panel"><StateHeatmap states={data.states} agents={totalAgents} steps={data.series.length} /></Panel>}
       <Panel title="События изоляции" subtitle={`Показано событий: ${data.events.length}`}><div className="table-wrap"><table><thead><tr><th>Шаг</th><th>Агент</th><th>Тип</th><th>Индекс/порог</th><th>Подтв.</th><th>Длит.</th></tr></thead><tbody>{data.events.length ? data.events.map((event, index) => <tr key={`${event.agent}-${event.step}-${index}`}><td>{event.step}</td><td>{event.agent}</td><td className={event.type === "false_positive" ? "danger-text" : ""}>{event.prematureByzantineIsolation?"Преждевременная":event.type === "sybil" ? "Sybil" : event.type === "byzantine" ? "Визант." : "Ложная"}</td><td>{metricNumber(event.isolationScore)} / {metricNumber(event.threshold)}</td><td>{event.confirmations}</td><td>{event.duration}</td></tr>) : <tr><td colSpan="6" className="muted-cell">События отсутствуют</td></tr>}</tbody></table></div></Panel>
