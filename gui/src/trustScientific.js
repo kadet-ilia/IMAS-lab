@@ -11,6 +11,7 @@ export function scientificChecks(trace,criteria={}){
  const availability=honest?avg(series.map(s=>s.honest_active_after_isolation/honest)):null;
  const check=(id,label,value,limit,predicate)=>({id,label,value,limit:limit??null,status:limit==null?"not_evaluable":status(value,v=>predicate(v,limit))});
  const defined=series.filter(s=>s.robustness?.conditional_trim_guarantee!=null);
+ const robust=verifyRobustnessSnapshots(trace);
  const byStep=new Map();for(const r of trace.reputation){if(!byStep.has(r.step))byStep.set(r.step,[]);if(r.active_before)byStep.get(r.step).push(r);}
  const lastAuc=trustSeparation(byStep.get(series.at(-1)?.step)||[],"isolationScore").auc;
  const lastAttack=series.findLastIndex(s=>s.attack_active===1),post=lastAttack>=0?series.slice(lastAttack+1):[];
@@ -21,7 +22,7 @@ export function scientificChecks(trace,criteria={}){
   check("H1","AUC управляющего индекса на последнем такте",lastAuc,criteria.min_auc,(x,y)=>x>=y),
   check("H2","Полнота обнаружения",a.detection_rate,criteria.min_tpr,(x,y)=>x>=y),
   check("H3","Ложная изоляция",a.false_honest_rate,criteria.max_fpr,(x,y)=>x<=y),
-  check("H4","Доля тактов с достаточными предпосылками (среди определённых)",defined.length?defined.filter(s=>s.robustness.conditional_trim_guarantee).length/defined.length:null,1,(x,y)=>x===y),
+  {id:"H4",label:"Условное ограничение диапазоном корректных значений (снимки)",value:robust.checked?1-new Set(robust.violations.map(v=>v.step)).size/robust.checked:null,limit:1,status:robust.violations.length?"counterexample":robust.checked?"met":"not_evaluable",checked:robust.checked,undefined_steps:series.length-defined.length,missing_premises:defined.filter(s=>!s.robustness.conditional_trim_guarantee).length},
   {id:"H5",label:"Парный выигрыш M4 относительно M3",value:pair.delta,limit:0,status:pair.delta==null?"not_evaluable":pair.delta>0?"met":pair.delta<0?"counterexample":"not_met",paired_steps:pair.paired_steps,coverage_m3:m3?.decision_coverage,coverage_m4:m4?.decision_coverage},
   check("H6","Средняя доступность корректных агентов",availability,criteria.min_availability,(x,y)=>x>=y),
   check("H7","Полнота обнаружения On-Off",trace.scenario==="on_off"?a.detection_rate:null,criteria.min_tpr,(x,y)=>x>=y),
@@ -59,4 +60,18 @@ export function traceAblation(trace){
 export function csvTable(rows,columns){
  const escape=v=>'"'+String(v??"").replaceAll('"','""')+'"';
  return [columns.map(escape).join(","),...rows.map(r=>columns.map(k=>escape(r[k])).join(","))].join("\r\n");
+}
+
+export function verifyRobustnessSnapshots(trace){
+ const steps=new Map(trace.series.map(r=>[r.step,r.robustness]));
+ let checked=0;const violations=[];
+ for(const snap of trace.analytics?.snapshots||[]){
+  if(steps.get(snap.step)?.conditional_trim_guarantee!==true)continue;
+  const a=snap.aggregation,h=a.points.filter(p=>!p.byzantine).map(p=>p.clipped);
+  if(!h.length)continue;
+  checked++;const lo=Math.min(...h),hi=Math.max(...h);
+  const eps=1e-10*Math.max(1,Math.abs(lo),Math.abs(hi));
+  for(const key of ["m3_before_projection","m4_before_projection"])if(!finite(a[key])||a[key]<lo-eps||a[key]>hi+eps)violations.push({step:snap.step,key,value:a[key],lo,hi});
+ }
+ return {checked,violations,scope:"snapshots_with_sufficient_premises; clipped honest range before projection"};
 }
