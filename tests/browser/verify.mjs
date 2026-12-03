@@ -1687,8 +1687,8 @@ await page.getByRole("group",{name:"Режим эксперимента"}).getBy
 const factorRow=page.locator(".data-row").filter({hasText:"Многофакторная чувствительность"});
 const [factorFile]=await Promise.all([page.waitForEvent("download",{timeout:15000}),factorRow.getByRole("button",{name:"Скачать JSON"}).click()]);
 const factorData=JSON.parse(fs.readFileSync(await factorFile.path(),"utf8"));
-const planned=factorData.main_effects?.filter(x=>x.metric==="probability_correct"&&x.method==="proposed_robust")||[];
-if(planned.length!==6||planned.some(x=>!x.estimable||!Number.isFinite(x.effect_high_minus_low)||!Number.isFinite(x.ci95_low)||!Number.isFinite(x.ci95_high)))
+const planned=factorData.main_effects?.filter(x=>x.metric==="rmse_to_truth"&&x.method==="proposed_robust")||[];
+if(planned.length!==6||planned.some(x=>!x.estimable||!Number.isFinite(x.effect_high_minus_low)||(x.status==="estimated"&&(!Number.isFinite(x.ci95_low)||!Number.isFinite(x.ci95_high))))||factorData.controller_points?.length!==32||factorData.paired_points?.length!==32)
  throw Error("E1 factorial: incomplete numerical factors despite completed UI render");
 report.factorialRendering={bars:effectBars,intervalRows,computed:planned.length,points:factorData.design_points?.length};
 await page.getByRole("group",{name:"Режим эксперимента"}).getByRole("button",{name:"Чувствительность"}).click();
