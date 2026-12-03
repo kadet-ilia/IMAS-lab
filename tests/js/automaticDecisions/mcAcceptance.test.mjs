@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {MC_DEFAULTS,checkpointPlan,createMC} from "../../../gui/src/automaticDecisions/monteCarlo.js";
-import {acceptancePlan,runAcceptanceUnit,summarizeAcceptance,sufficientN,acceptanceProtocol} from "../../../gui/src/automaticDecisions/mcAcceptance.js";
+import {acceptancePlan,runAcceptanceUnit,summarizeAcceptance,sufficientN,acceptanceProtocol,allSuccessAuditRequirement} from "../../../gui/src/automaticDecisions/mcAcceptance.js";
 import {policyStudy,timedPolicyStudy,timedEstimatorStudy} from "../../../gui/src/automaticDecisions/mcPolicyBenchmark.js";
 import {heatmapSVG,csvRows} from "../../../gui/src/automaticDecisions/mcAcceptanceExport.js";
 const c={...MC_DEFAULTS,groups:[2,2,2],m:500,samples:1000,mcTolerance:.05};
@@ -39,4 +39,12 @@ test("P2 time stopping control flow with simulated clock, not a performance resu
 test("P2 exports missing cells as unavailable, XML escaped and CSV quoted",()=>{
  const svg=heatmapSVG([{scenario:1,method:6,metric:"loss",RMSE:.1},{scenario:2,method:7,metric:"loss",RMSE:.2}],"loss");
  assert.ok(svg.includes("—")&&svg.includes("M6")&&svg.includes("S2"));assert.ok(csvRows([{a:'a"b',b:null}]).includes('"a""b";""'));
+});
+
+test("P2 no-failure coverage planning and contrasting policies control",()=>{
+ assert.equal(allSuccessAuditRequirement(.95,.05,16),126);
+ const p=acceptancePlan({...c,m:50,c:6,samples:3000},{reps:1,scenarios:[3]}),r=runAcceptanceUnit(p,p.units[0]);
+ assert.ok(r.result.exact[7].coverage>r.result.exact[6].coverage);
+ assert.ok(r.result.pairHist.some(a=>a.some((row,i)=>row.some((v,j)=>i!==j&&v>0))));
+ assert.ok(r.audit.structural);
 });
