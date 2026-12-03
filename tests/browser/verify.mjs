@@ -715,6 +715,10 @@ await page.getByRole("heading",{name:"Итоговая таблица Монте
 const [mcDownload]=await Promise.all([page.waitForEvent("download"),page.getByRole("button",{name:"Скачать JSON",exact:true}).click()]);
 const mcResult=JSON.parse(fs.readFileSync(await mcDownload.path(),"utf8"));
 if(mcResult.n!==3000||mcResult.checkpoints.length!==16||!mcResult.exact)throw Error("E2.1 MC export incomplete");
+await page.getByRole("combobox",{name:"Решающая политика Монте-Карло"}).selectOption("7");
+await page.getByRole("cell",{name:"Условная вероятность FN | X=1",exact:true}).waitFor();
+const classicTable=page.locator(".r27-summary-panel tbody");
+if(await classicTable.getByRole("cell",{name:"M6",exact:true}).count())throw Error("MC P0: mismatched classic context");
 await page.locator(".topbar").getByRole("button",{name:"Запустить",exact:true}).click();
 await page.getByRole("heading",{name:"Итоговая таблица Монте-Карло",exact:true}).waitFor({timeout:45000});
 const modesE2=page.getByRole("group",{name:"Режим эксперимента"});
@@ -835,9 +839,15 @@ await page.getByRole("spinbutton",{name:"M — объём калибровки �
 await page.getByRole("spinbutton",{name:"Максимум имитаций на калибровку"}).fill("2000");
 await page.getByRole("spinbutton",{name:"Точность (0 — фиксированный объём)"}).fill("1");
 await page.getByRole("checkbox",{name:"Выборка по значимости по классу угрозы"}).check();
+await page.getByRole("checkbox",{name:"Точное сравнение M6 и M7",exact:true}).check();
 await runE2();
 const advancedE2=await downloadE2();
 if(advancedE2.records.length!==2||advancedE2.config.groups.length!==4||advancedE2.records.some(r=>r.n!==1000||!r.achieved)||advancedE2.tables.rows.length!==4)throw Error("E2.10 adaptive importance sampling failed");
+if(advancedE2.tables.rows.some(r=>!Number.isFinite(r.exactLoss)||!Number.isFinite(r.exactFn)||!Number.isFinite(r.exactFp)))throw Error("MC P0: missing exact reference");
+await page.getByRole("combobox",{name:"Решающая политика / алгоритм MC"}).selectOption({label:"2. M7 / Выборка по значимости по классу"});
+await page.getByRole("combobox",{name:"Повтор калибровки"}).selectOption("1");
+await page.getByRole("combobox",{name:"Повтор калибровки"}).selectOption("all");
+await page.getByText("Описательные средние; интервалы не агрегируются",{exact:true}).waitFor();
 extensionEvidence["Расширенный Монте-Карло"]={groups:4,calibrations:2,adaptiveN:advancedE2.records.map(r=>r.n)};
 await page.getByRole("button",{name:"Классический Монте-Карло S1–S8",exact:true}).click();
 
@@ -1167,7 +1177,7 @@ await page.getByRole("checkbox",{name:"Точное сравнение M6",exact
 await runE2();
 const rareE2=await downloadE2();
 if(rareE2.tables.rows.length!==3||rareE2.tables.rows.some(v=>!Number.isFinite(v.exactMiss)||v.maxWeight>v.weightBound+1e-10))throw Error("E2.30 rare events incomplete");
-await page.getByRole("heading",{name:"Редкие ошибки — сравнение предложений (первый повтор)",exact:true}).waitFor();
+await page.getByRole("heading",{name:"Редкие ошибки — выбранное предложение",exact:true}).waitFor();
 extensionEvidence["Редкие ошибки"]={policies:3,N:1000};
 
 await modesE2.getByRole("button",{name:"Оптимизация",exact:true}).click();
