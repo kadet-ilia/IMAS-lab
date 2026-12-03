@@ -1678,6 +1678,21 @@ try{
  await page.evaluate(()=>{window.__imasReleaseTestOriginLock?.();});
  await secondTab.close();
 }
+// P2: actual T2 run through the UI and worker, plus trace export.
+await page.getByRole("group",{name:"Режим эксперимента"}).getByRole("button",{name:"Один прогон"}).click();
+await page.getByLabel("Профиль доверия E1",{exact:true}).selectOption("T2");
+await page.getByRole("button",{name:"Запустить эксперимент",exact:true}).click();
+await page.getByText("Накопительный критерий и пороговый допуск T2",{exact:true}).waitFor({timeout:60000});
+await page.getByText("Научные критерии H1–H9",{exact:true}).waitFor();
+await page.getByText("Абляция оператора M4",{exact:true}).waitFor();
+await page.getByRole("group",{name:"Режим эксперимента"}).getByRole("button",{name:"Данные"}).click();
+const t2TraceRow=page.locator(".data-row").filter({hasText:"Трассировка одного прогона"});
+const [t2File]=await Promise.all([page.waitForEvent("download",{timeout:15000}),t2TraceRow.getByRole("button",{name:"Скачать JSON"}).click()]);
+const t2Trace=JSON.parse(fs.readFileSync(await t2File.path(),"utf8"));
+if(t2Trace.configuration.trust_model!=="T2"||!t2Trace.experiment_passport.article_trust_core_implemented||
+ t2Trace.scientific.hypotheses.length!==9||!t2Trace.trace_integrity.valid||
+ !t2Trace.reputation.some(r=>Number.isFinite(r.cusum)))throw Error("E1 P2: wrong T2 trace export");
+report.t2Trace={profile:t2Trace.configuration.trust_model,criteria:t2Trace.scientific.hypotheses.length,steps:t2Trace.series.length};
 report.unifiedFourMethods={oneRun:trustNames.length,stability:lyapunovVerification.methods,
  ablation:report.ablationRows,dataRegistry:true,monteCarloVerifiedByNodeTests:true};
 report.lyapunovStudy=lyapunovVerification;
