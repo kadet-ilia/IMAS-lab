@@ -3,7 +3,7 @@ import {ExperimentPanel as Panel,ExperimentKpi as Kpi} from "./ExperimentLayout.
 import {TRUST_METHOD_DEFINITIONS as DEFINITIONS,TRUST_METHOD_IDS as METHODS,TRUST_METHOD_COLORS as COLORS} from "./trustMethods.js";
 import {CONTROLLER,PAIR,AGGREGATOR_METRICS,CONTROLLER_METRICS,PAIR_METRICS} from "./e1SensitivityP0.js";
 import {validateConfig,factorialRanges,sweepDefinitions,defaultSweepValues} from "./trustEngine.js";
-import {pointKey,scopePoints,rankedEffects,interactionMatrix,marginalPair,advantagePoints,trustHistogram,isolationRows,ablationBars,panelOverview,panelExport} from "./e1SensitivityP1.js";
+import {pointKey,scopePoints,rankedEffects,interactionMatrix,marginalPair,advantagePoints,trustHistogram,agentTrustHistogram,isolationRows,ablationBars,panelOverview,panelExport} from "./e1SensitivityP1.js";
 import "./e1Sensitivity.css";
 
 export const METRIC_NAMES={
@@ -22,7 +22,7 @@ const interval=(l,h)=>finite(l)&&finite(h)?fmt(l)+" … "+fmt(h):"—";
 const factorName=x=>FACTORS[x]||x||"—";
 const scopeName=x=>x===CONTROLLER?"Общий контроллер":x===PAIR?"М3 − М4":DEFINITIONS.find(d=>d.id===x)?.short||x;
 const short=x=>DEFINITIONS.find(d=>d.id===x)?.number||scopeName(x);
-const pointName=(d,p)=>d.mode==="ablation"?armNames[p]||p:d.mode==="factorial"?"Точка "+(p+1):fmt(p,7);
+const pointName=(d,p)=>p===undefined||p===null?"—":d.mode==="ablation"?armNames[p]||p:d.mode==="factorial"?"Точка "+(p+1):fmt(p,7);
 const palette=["#2672ff","#d18a31","#079b91","#123a63"];
 const seriesColors={...COLORS,[CONTROLLER]:"#123a63",[PAIR]:"#087c7b",recall:"#087c7b",fpr:"#bf6040",honest:"#2672ff",bad:"#bf6040"};
 const save=(name,body,type)=>{const u=URL.createObjectURL(new Blob([body],{type})),a=document.createElement("a");a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);};
@@ -80,7 +80,7 @@ function Bars({title,points,series}){
  return <svg className="e1s-svg" viewBox={`0 0 ${W} ${H}`} {...svgTitle(title)}>
  {series.map((s,i)=><g key={s.key}><rect x={L+i*205} y="8" width="12" height="12" fill={s.color}/><text x={L+i*205+17} y="19" fontSize="12" fill="#253b50">{s.label}</text></g>)}
  {ticks(lo,hi).map((v,i)=><g key={i}><line x1={L} x2={W-R} y1={y(v)} y2={y(v)} stroke="#dce4ed"/><text x={L-6} y={y(v)+4} textAnchor="end" fontSize="11" fill="#34465a">{fmt(v,3)}</text></g>)}
- {points.map((p,i)=><g key={i}><text x={L+gw*(i+.5)} y={H-B+20} textAnchor="middle" fill="#253b50" fontSize={points.length>6?"10":"12"}>{p.label}</text>{series.map((s,j)=>{const v=p.values[s.key],px=L+gw*(i+.5)+(j-series.length/2)*bw;return finite(v)?<g key={s.key}><rect x={px} y={Math.min(y(v),y(0))} width={Math.max(1,bw-2)} height={Math.max(1,Math.abs(y(v)-y(0)))} fill={s.color}><title>{p.label+"; "+s.label+"; "+fmt(v,7)}</title></rect></g>:<text key={s.key} x={px+bw/2} y={y(0)-3} textAnchor="middle" fontSize="10" fill="#758397">—</text>})}</g>)}
+ {points.map((p,i)=><g key={i}><text x={L+gw*(i+.5)} y={H-B+20} textAnchor="middle" fill="#253b50" fontSize={points.length>6?"10":"12"}>{p.label}</text>{series.map((s,j)=>{const v=p.values[s.key],px=L+gw*(i+.5)+(j-series.length/2)*bw;return finite(v)?<g key={s.key}><rect x={px} y={Math.min(y(v),y(0))} width={Math.max(1,bw-2)} height={Math.abs(y(v)-y(0))} fill={s.color}><title>{p.label+"; "+s.label+"; "+fmt(v,7)}</title></rect></g>:<text key={s.key} x={px+bw/2} y={y(0)-3} textAnchor="middle" fontSize="10" fill="#758397">—</text>})}</g>)}
  </svg>;
 }
 const heatColor=(v,max)=>!finite(v)?"#e9edf1":!max||v===0?"#f4f6f7":v>0?`rgba(8,124,123,${.16+.75*Math.abs(v)/max})`:`rgba(191,96,64,${.16+.75*Math.abs(v)/max})`;
@@ -111,8 +111,8 @@ function EffectTable({rows}){
  return <div className="table-wrap large e1s-table"><table><thead><tr><th>Фактор</th><th>Уровни</th><th>Эффект</th><th>95% ДИ</th><th>Минимум R</th><th>Нет ячеек</th><th>p исходное</th><th>p Холма</th><th>Статус</th></tr></thead><tbody>{rows.map((e,i)=><tr key={i}><td>{e.factor?factorName(e.factor):e.factors.map(factorName).join(" × ")}</td><td>{finite(e.low_value)?fmt(e.low_value)+" → "+fmt(e.high_value):"—"}</td><td>{fmt(e.effect,7)}</td><td>{interval(e.ci95_low,e.ci95_high)}</td><td>{e.min_replicates_per_cell}</td><td>{e.missing_cells}</td><td>{fmt(e.pRaw,6)}</td><td>{fmt(e.pHolm,6)}{e.holmReject05?" *":""}</td><td>{statuses[e.status]||"—"}</td></tr>)}</tbody></table></div>;
 }
 export default function E1SensitivityDashboard({data,mode,setMode,onRun,running,config,options,setOptions}){
- const [metric,setMetric]=useState("rmse_to_truth"),[scope,setScope]=useState("proposed_robust"),[pair,setPair]=useState([]),[point,setPoint]=useState(null),[abMetric,setAbMetric]=useState("conditional_rmse"),[abContrast,setAbContrast]=useState("probability_correct");
- const definition=useMemo(()=>{try{const c=validateConfig(config);return {c,sweep:sweepDefinitions(c),ranges:factorialRanges(c)};}catch{return null;}},[config]);
+ const [metric,setMetric]=useState("rmse_to_truth"),[scope,setScope]=useState("proposed_robust"),[pair,setPair]=useState([]),[point,setPoint]=useState(null),[abMetric,setAbMetric]=useState("conditional_rmse"),[abContrast,setAbContrast]=useState("probability_correct"),[trustUnit,setTrustUnit]=useState("agent");
+ const definition=useMemo(()=>{try{const c=validateConfig(config);let ranges={};try{ranges=factorialRanges(c);}catch{}return {c,sweep:sweepDefinitions(c),ranges};}catch{return null;}},[config]);
  const sweepFactor=definition?.sweep[options.sweepFactor]?options.sweepFactor:"n_byzantine";
  const sweepDef=definition?.sweep[sweepFactor];
  const defaults=definition?defaultSweepValues(definition.c,sweepFactor).join("; "):"";
@@ -141,8 +141,10 @@ export default function E1SensitivityDashboard({data,mode,setMode,onRun,running,
  const bLevels=d?.factor_ranges?.[b]||[],interactionSeries=bLevels.map((v,i)=>({key:String(v),label:factorName(b)+" = "+fmt(v,5),color:palette[i]}));
  const interactionPoints=(d?.factor_ranges?.[a]||[]).map(x=>({x,values:Object.fromEntries(bLevels.map(y=>{const r=marginal.find(c=>c.x===x&&c.y===y);return [String(y),r]}))}));
  const gain=d?advantagePoints(d):[],gainMarginal=d?.mode==="factorial"?marginalPair(d,a,b,PAIR,"rmse_to_truth"):[];
- const hist=d?trustHistogram(d,selectedPoint):null,iso=d?isolationRows(d):[];
+ const hist=d?(trustUnit==="agent"?agentTrustHistogram(d,selectedPoint):trustHistogram(d,selectedPoint)):null,iso=d?isolationRows(d):[];
  const isoAt=iso.find(r=>r.point===selectedPoint);
+ const m4At=d?.mode==="ablation"?(d.ablation_rows||[]).find(x=>x.arm_id===selectedPoint&&x.method==="proposed_robust"):d?scopePoints(d,"proposed_robust").find(x=>x[key]===selectedPoint):null;
+ const trustAt=d?scopePoints(d,CONTROLLER).find(x=>x[key]===selectedPoint):null;
  const abRows=d?.mode==="ablation"?ablationBars(d):[],abComparisons=(d?.ablation_contrasts||[]).filter(r=>r.metric===abContrast);
  return <div className="tab-stack e1s-dashboard" data-testid="e1-sensitivity-p1">
  <div className="tab-action sensitivity-action"><div><h2>Анализ чувствительности</h2><p>Факторные эффекты, парные оценки и диагностика механизма доверия.</p></div><div className="action-controls"><select aria-label="Режим чувствительности" value={mode} onChange={e=>setMode(e.target.value)}><option value="one_factor">Однофакторный анализ</option><option value="factorial">Многофакторный план</option><option value="ablation">Абляция on–off / изоляция</option></select><button className="secondary-button" onClick={()=>onRun(mode)} disabled={running}>Выполнить</button></div></div>
@@ -154,14 +156,19 @@ export default function E1SensitivityDashboard({data,mode,setMode,onRun,running,
  <Panel title="Ключевые научные показатели" subtitle={(d.sensitivityPassport?.trust_model_description||"")+" · "+(d.scenario||"—")} headerAside={mode==="ablation"?null:controls}>
  <div className="kpi-grid four">
  <Kpi label="Завершено заданий" value={overview.completed+" / "+overview.requested} note="Единица повторения — прогон"/>
- <Kpi label={d.mode==="factorial"?"Максимальный главный эффект":"Диапазон выбранного отклика"} value={d.mode==="factorial"?fmt(overview.leader?.effect):overview.observedRange?overview.observedRange.map(v=>fmt(v)).join(" … "):"—"} note={overview.leader?factorName(overview.leader.factor):"Наблюдаемые значения; не граница применимости"}/>
+ {d.mode!=="ablation"?<Kpi label={d.mode==="factorial"?"Максимальный главный эффект":"Диапазон выбранного отклика"} value={d.mode==="factorial"?fmt(overview.leader?.effect):overview.observedRange?overview.observedRange.map(v=>fmt(v)).join(" … "):"—"} note={overview.leader?overview.leaderTies.map(factorName).join(", "):"Наблюдаемые значения; не граница применимости"}/>:null}
  <Kpi label="Выигрыш М4 по RMSE" value={overview.positiveGain+" / "+overview.validGain} note="Точки с положительной парной разностью / оцениваемые"/>
- <Kpi label="Наибольшее взаимодействие" value={fmt(overview.interaction?.effect)} note={overview.interaction?.factors.map(factorName).join(" × ")||"Не определено"}/>
- <Kpi label="Главные эффекты с p Холма ≤ 0,05" value={d.mode==="factorial"&&!d.partial?overview.significant+" / "+main.filter(x=>finite(x.pHolm)).length:"—"} note="Для выбранных области и отклика; интервалы без поправки"/>
+ {d.mode==="factorial"?<Kpi label="Наибольшее взаимодействие" value={fmt(overview.interaction?.effect)} note={overview.interaction?.factors.map(factorName).join(" × ")||"Не определено"}/>:null}
+ {d.mode==="factorial"?<Kpi label="Главные эффекты с p Холма ≤ 0,05" value={!d.partial?overview.significant+" / "+main.filter(x=>finite(x.pHolm)).length:"—"} note="Для выбранных области и отклика; интервалы без поправки"/>:null}
  <Kpi label="Наибольший наблюдаемый выигрыш" value={fmt(overview.best?.mean)} note={overview.best?label(overview.best.point)+" · n="+overview.best.n:"Нет пар"}/>
  <Kpi label="Проверено контрастов" value={d.multipleTesting?d.multipleTesting.tested+" / "+d.multipleTesting.planned:"—"} note="Вся запланированная семья"/>
+ <Kpi label="RMSE М4 в выбранной точке" value={fmt(m4At?.rmse_to_truth??m4At?.conditional_rmse)} note={label(selectedPoint)+" · условно по принятым оценкам"}/>
+ <Kpi label="Покрытие М4" value={fmt(m4At?.decision_coverage)} note={label(selectedPoint)+" · доля всех тактов"}/>
+ <Kpi label="Полнота / FPR" value={fmt(isoAt?.recall)+" / "+fmt(isoAt?.fpr)} note="Общий контроллер · "+label(selectedPoint)}/>
+ <Kpi label="Разделимость доверия" value={fmt(trustAt?.trust_separation)} note="Общие активные такты атаки · "+label(selectedPoint)}/>
+ <Kpi label="Задержка / цензурировано" value={fmt(isoAt?.delay)+" / "+fmt(isoAt?.censored)} note="Такты среди выявленных / среднее число невыявленных"/>
  <Kpi label="Рациональная конфигурация" value="Не определена" note="Требуется P2 и заданные ограничения"/>
- </div><div className="e1s-export"><button type="button" onClick={()=>save("e1-sensitivity-panel.json",JSON.stringify(panelExport(d,scope,selected,a,b,selectedPoint),null,2),"application/json;charset=utf-8")}>Экспорт аналитики JSON</button><button type="button" onClick={()=>save("e1-sensitivity-full.json",JSON.stringify(d,null,2),"application/json;charset=utf-8")}>Экспорт полного эксперимента JSON</button></div>
+ </div><div className="e1s-export"><button type="button" onClick={()=>save("e1-sensitivity-panel.json",JSON.stringify(panelExport(d,scope,selected,a,b,selectedPoint,{trustUnit,abMetric,abContrast}),null,2),"application/json;charset=utf-8")}>Экспорт аналитики JSON</button><button type="button" onClick={()=>save("e1-sensitivity-full.json",JSON.stringify(d,null,2),"application/json;charset=utf-8")}>Экспорт полного эксперимента JSON</button></div>
  </Panel>
  {mode==="one_factor"?<>
  <Panel title="Однофакторная чувствительность" subtitle={factorName(d.sweep_factor||"n_byzantine")+" · "+METRIC_NAMES[selected]+" · 95% ДИ Стьюдента; пунктир — номинал"}>
@@ -197,10 +204,11 @@ export default function E1SensitivityDashboard({data,mode,setMode,onRun,running,
  </>}
  {mode!=="factorial"?<Panel title="Парный выигрыш М4 относительно М3" subtitle="RMSE М3 − М4; интервалы описательные, положительный знак означает меньшую ошибку М4.">
  <Forest title="Парный выигрыш" rows={gain.map(r=>({id:r.point,label:label(r.point),value:r.mean,low:r.low,high:r.high,note:"n="+r.n+"; "+(statuses[r.status]||"")}))}/></Panel>:null}
- <Panel title="Распределение оценок доверия" subtitle="Распределение прогонных средних post-evidence оценок изоляции на общих активных тактах атаки, не распределение независимых агентов.">
+ <Panel title="Распределение оценок доверия" subtitle="Post-evidence оценки изоляции на общих активных тактах атаки; только прогоны, где обе группы представлены.">
  <label>Экспериментальная точка<select aria-label="Точка диагностики доверия и изоляции" value={String(selectedPoint??"")} onChange={e=>setPoint(pointIds.find(v=>String(v)===e.target.value))}>{pointIds.map(p=><option key={p} value={String(p)}>{label(p)}</option>)}</select></label>
- {hist?.n?<Bars title="Распределение средних оценок доверия" points={hist.bins.map(r=>({label:r.label,values:{honest:r.honest/hist.n,bad:r.bad/hist.n}}))} series={[{key:"honest",label:"Корректные",color:seriesColors.honest},{key:"bad",label:"Нарушители",color:seriesColors.bad}]}/>:<Empty>Нет прогонов с обеими сопоставимыми группами.</Empty>}
- <p className="r27-note">Валидных прогонов с обеими группами: {hist?.n??0} / {hist?.completed??0}; сопоставимых тактов: {hist?.comparableTicks??0}. Высота столбца — доля прогонных средних в интервале [l, u), последний включает 1.</p>
+ <label>Единица распределения<select aria-label="Единица распределения доверия" value={trustUnit} onChange={e=>setTrustUnit(e.target.value)}><option value="agent">Оценки агент–такт, равный вес прогонов</option><option value="run">Средние оценки по прогонам</option></select></label>
+ {hist?.n?<Bars title="Распределение оценок доверия" points={hist.bins.map(r=>({label:r.label,values:{honest:trustUnit==="agent"?r.honest:r.honest/hist.n,bad:trustUnit==="agent"?r.bad:r.bad/hist.n}}))} series={[{key:"honest",label:"Корректные",color:seriesColors.honest},{key:"bad",label:"Нарушители",color:seriesColors.bad}]}/>:<Empty>Нет прогонов с обеими сопоставимыми группами.</Empty>}
+ <p className="r27-note">Валидных прогонов с обеими группами: {hist?.n??0} / {hist?.completed??0}; сопоставимых тактов: {hist?.comparableTicks??0}. {trustUnit==="agent"?("Агент–тактов: корректных "+(hist?.honestAgentTicks??0)+", нарушителей "+(hist?.badAgentTicks??0)+". Высота — средняя доля оценок в интервале внутри прогона; всем прогонам равный вес. Агент–такты не независимы. "):"Высота — доля прогонных средних. "}Интервалы [l, u), последний включает 1.</p>
  </Panel>
  <Panel title="Диагностика ошибок изоляции" subtitle="Один результат общего контроллера на точку, не четыре агрегатора.">
  <Bars title="Полнота и FPR по экспериментальным точкам" points={(mode==="factorial"?iso.filter(r=>r.point===selectedPoint):iso).map(r=>({label:label(r.point),values:{recall:r.recall,fpr:r.fpr}}))} series={[{key:"recall",label:"Полнота",color:seriesColors.recall},{key:"fpr",label:"FPR",color:seriesColors.fpr}]}/>
@@ -209,7 +217,7 @@ export default function E1SensitivityDashboard({data,mode,setMode,onRun,running,
  <details><summary>Численные результаты контроллера</summary><div className="table-wrap large"><table><thead><tr><th>Точка</th><th>R</th><th>Полнота</th><th>FPR</th><th>Задержка</th><th>Цензурировано</th><th>Сохранено корректных</th></tr></thead><tbody>{iso.map(r=><tr key={r.point}><td>{label(r.point)}</td><td>{r.runs}</td>{["recall","fpr","delay","censored","preserved"].map(k=><td key={k}>{fmt(r[k])}</td>)}</tr>)}</tbody></table></div></details>
  </Panel>
  <Panel title="Интерпретация результатов" subtitle="Автоматические описательные выводы; без утверждений о новизне или доказанной универсальной робастности.">
- <ul>{overview.statements.map((s,i)=><li key={i}>{overview.leader?s.replace(overview.leader.factor,factorName(overview.leader.factor)):s}</li>)}</ul>
+ <ul>{overview.statements.map((s,i)=><li key={i}>{overview.leaderTies.reduce((v,f)=>v.replace(f,factorName(f)),s)}</li>)}</ul>
  <details><summary>Паспорт и ограничения модели</summary>{Object.entries(d.sensitivityPassport||{}).map(([k,v])=><p key={k}>{String(v)}</p>)}{d.design?.disclaimer?<p>{d.design.disclaimer}</p>:null}</details>
  </Panel>
  </>}
