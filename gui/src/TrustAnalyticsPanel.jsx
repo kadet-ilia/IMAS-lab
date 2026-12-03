@@ -5,6 +5,7 @@ import {TRUST_METHOD_IDS as IDS,TRUST_METHOD_SHORT_LABELS as LABELS,TRUST_METHOD
 import {trustSeparation,phaseMetrics,pairedEffect,errorSeries} from "./trustAnalytics.js";
 import {traceMetric} from "./trustTraceDiagnostics.js";
 import {scientificChecks,traceAblation,csvTable} from "./trustScientific.js";
+import {nearestSnapshotIndex,nextSnapshot,stateAxisLabels} from "./trustPresentation.js";
 
 const H="#079b91",B="#cf5149",U="#738196",M3="trimmed_unweighted",M4="proposed_robust";
 const finite=Number.isFinite,fmt=(v,d=4)=>finite(v)?v.toFixed(d):"Н/Д",pct=v=>finite(v)?(100*v).toFixed(2)+"%":"Н/Д";
@@ -21,6 +22,36 @@ function Chart({rows,lines,tick,onStep,domain,reference,step=false}){
  {reference!==undefined&&<ReferenceLine y={reference} stroke={U} strokeDasharray="4 3"/>}<ReferenceLine x={tick} stroke="#64748b" strokeDasharray="4 3"/>
  {lines.map(l=><Line key={l.key} dataKey={l.key} name={l.label} stroke={l.color} strokeWidth={2} type={step?"stepAfter":"linear"} dot={plot.length===1} connectNulls={false} isAnimationActive={false}/>)}
  </ComposedChart></ResponsiveContainer>{plot.length<rows.length&&<p className="muted-cell">Для отображения выбрано {plot.length} из {rows.length} точек; расчёты и экспорт используют все такты.</p>}</>;
+}
+function MatrixPlayback({steps,tick,onStep,trace}){
+ const [playing,setPlaying]=useState(false),[speed,setSpeed]=useState(2);
+ const current=nearestSnapshotIndex(steps,tick),exact=current>=0&&steps[current]===tick;
+ useEffect(()=>{setPlaying(false);},[trace]);
+ useEffect(()=>{
+  if(!playing)return;
+  const next=nextSnapshot(steps,tick);
+  if(next===null){setPlaying(false);return;}
+  const timer=setTimeout(()=>onStep(next),1000/speed);
+  return ()=>clearTimeout(timer);
+ },[playing,steps,tick,onStep,speed]);
+ const toggle=()=>{
+  if(playing){setPlaying(false);return;}
+  if(steps.length<2)return;
+  if(nextSnapshot(steps,tick)===null||tick<steps[0])onStep(steps[0]);
+  else if(!exact)onStep(steps[current]);
+  setPlaying(true);
+ };
+ return <div className="e1-matrix-playback" role="group" aria-label="Управление временем матрицы доверия">
+  <div className="e1-matrix-controls">
+   <button type="button" aria-label={playing?"Пауза матрицы":"Проиграть матрицу"} disabled={steps.length<2} onClick={toggle}>{playing?"❚❚ Пауза":"▶ Проиграть"}</button>
+   <label>Скорость <select aria-label="Скорость воспроизведения матрицы" value={speed} onChange={e=>setSpeed(+e.target.value)}>{[1,2,4,8].map(v=><option key={v} value={v}>{v} сним./с</option>)}</select></label>
+   <strong aria-live="polite">Такт {tick}{exact?" · "+(current+1)+" / "+steps.length:" · снимок отсутствует"}</strong>
+  </div>
+  <input type="range" aria-label="Время матрицы доверия" aria-valuetext={current>=0?"Сохранённый такт "+steps[current]:"Нет снимков"} min={0} max={Math.max(0,steps.length-1)} step={1} value={Math.max(0,current)} disabled={steps.length<2} onChange={e=>{setPlaying(false);onStep(steps[+e.target.value]);}}/>
+  <div className="e1-matrix-range-labels"><span>Такт {steps[0]??"—"}</span><span>Такт {steps.at(-1)??"—"}</span></div>
+  <label>Сохранённый снимок <select aria-label="Снимок матрицы доверия" value={exact?tick:""} onChange={e=>{setPlaying(false);if(e.target.value)onStep(+e.target.value);}}><option value="">Выберите такт</option>{steps.map(s=><option key={s} value={s}>{s}</option>)}</select></label>
+  {!steps.length&&<p>В выбранном интервале нет сохранённых матриц. Расширьте общий временной интервал.</p>}
+ </div>;
 }
 function Matrix({snapshot,agents}){
  const canvas=useRef(null),[i,setI]=useState(1),[j,setJ]=useState(2);
@@ -59,8 +90,22 @@ function StateMatrix({states,agents,steps,tick,onStep}){
   }},[states,columns,ids,n]);
  const agent=Math.min(n,Math.max(1,selectedAgent)),status=states.find(s=>s.agent===agent&&s.step===tick);
  return <><p>Две строки на агента: верхняя — истинный класс / расписание воздействия (не факт доставки); нижняя — состояние после изоляции. Корректный — зелёный, нарушитель в активной фазе — красный, нарушитель в паузе — жёлтый, неактивированный — серый; изоляция — тёмная.</p>
- <canvas ref={ref} width={Math.max(1,columns.length)} height={Math.max(1,n*2)} role="img" aria-label="Двухслойная тепловая карта состояний" style={{width:"100%",height:Math.min(600,Math.max(100,n*8)),imageRendering:"pixelated"}} onClick={e=>{const r=e.currentTarget.getBoundingClientRect(),i=Math.min(columns.length-1,Math.max(0,Math.floor((e.clientX-r.left)*columns.length/r.width)));if(columns[i])onStep(columns[i].step);setSelectedAgent(Math.min(n,Math.max(1,1+Math.floor((e.clientY-r.top)*n/r.height))));}}/>
- <button onClick={()=>exportCanvas(ref.current,"e1-states-"+steps[0]?.step+"-"+steps.at(-1)?.step+".png")}>Карта PNG (ячейки)</button><p>Агенты по порядку 1–{n}; такты {columns[0]?.step}–{columns.at(-1)?.step}; отображается {columns.length} из {steps.length} тактов. Выбран: {tick}.</p><label>Агент <select aria-label="Агент на тепловой карте" value={agent} onChange={e=>setSelectedAgent(+e.target.value)}>{agents.map(a=><option key={a.agent} value={a.agent}>{a.agent}</option>)}</select></label><p>{status?("Класс: "+(status.sybil?"Sybil":status.byzantine?"нарушитель":"корректный")+"; расписание атаки: "+(status.attack_scheduled?"активно":"не активно")+"; активен перед агрегацией: "+(status.active_before?"да":"нет")+"; состояние после изоляции: "+({dormant:"не активирован",isolated:"изолирован",honest:"активен",byzantine:"активен",sybil:"активен"}[status.state]||status.state)):"Нет записи."}</p></>;
+ <div className="e1-state-scroll">
+  <div className="e1-state-grid" style={{"--e1-state-height":Math.max(1,n)*26+"px"}}>
+   <div className="e1-state-corner">Агент / такт</div>
+   <div className="e1-state-axis" aria-label="Такты функционирования">{stateAxisLabels(columns).map(({index,step})=><span key={step} data-step={step} style={{left:((index+.5)/columns.length*100)+"%"}}>{step}</span>)}</div>
+   <div className="e1-state-agents" aria-label="Подписи агентов">{agents.map(a=><div key={a.agent} title={"Агент "+a.agent+(a.sybil?" (Sybil)":a.byzantine?" (нарушитель)":"")} className={a.agent===agent?"e1-state-agent-selected":""}>A{a.agent}</div>)}</div>
+   <div className="e1-state-plot">
+    <canvas ref={ref} width={Math.max(1,columns.length)} height={Math.max(1,n*2)} role="img" aria-label="Двухслойная тепловая карта состояний" onClick={e=>{const r=e.currentTarget.getBoundingClientRect(),i=Math.min(columns.length-1,Math.max(0,Math.floor((e.clientX-r.left)*columns.length/r.width)));if(columns[i])onStep(columns[i].step);setSelectedAgent(Math.min(n,Math.max(1,1+Math.floor((e.clientY-r.top)*n/r.height))));}}/>
+    <svg className="e1-state-gridlines" viewBox={`0 0 ${Math.max(1,columns.length)} ${Math.max(1,n)}`} preserveAspectRatio="none" aria-hidden="true">
+     {columns.map((col,i)=><line key={col.step} x1={i} x2={i} y1={0} y2={n} vectorEffect="non-scaling-stroke" stroke="#334155" strokeOpacity=".24" strokeWidth=".7"/>)}
+     {agents.map((a,i)=><line key={a.agent} x1={0} x2={columns.length} y1={i} y2={i} vectorEffect="non-scaling-stroke" stroke="#fff" strokeOpacity=".85" strokeWidth="1"/>)}
+     {columns.some(c=>c.step===tick)&&<line x1={columns.findIndex(c=>c.step===tick)+.5} x2={columns.findIndex(c=>c.step===tick)+.5} y1={0} y2={n} vectorEffect="non-scaling-stroke" stroke="#0f172a" strokeWidth="2"/>}
+    </svg>
+   </div>
+  </div>
+ </div>
+ <button onClick={()=>exportCanvas(ref.current,"e1-states-"+steps[0]?.step+"-"+steps.at(-1)?.step+".png")}>Карта PNG (ячейки)</button><p>Агенты по порядку 1–{n}; такты {columns[0]?.step}–{columns.at(-1)?.step}; отображается {columns.length} из {steps.length} тактов. Выбран: {tick}. {columns.length<steps.length?"При прореживании столбцы имеют равную ширину; подписи указывают фактические номера тактов.":""}</p><label>Агент <select aria-label="Агент на тепловой карте" value={agent} onChange={e=>setSelectedAgent(+e.target.value)}>{agents.map(a=><option key={a.agent} value={a.agent}>{a.agent}</option>)}</select></label><p>{status?("Класс: "+(status.sybil?"Sybil":status.byzantine?"нарушитель":"корректный")+"; расписание атаки: "+(status.attack_scheduled?"активно":"не активно")+"; активен перед агрегацией: "+(status.active_before?"да":"нет")+"; состояние после изоляции: "+({dormant:"не активирован",isolated:"изолирован",honest:"активен",byzantine:"активен",sybil:"активен"}[status.state]||status.state)):"Нет записи."}</p></>;
 }
 export default function TrustAnalyticsPanel({data,start,end,tick,onStep,trustField="isolationScore"}){
  const [relative,setRelative]=useState(false),[phasePage,setPhasePage]=useState(0),[criteria,setCriteria]=useState({});
@@ -99,16 +144,16 @@ export default function TrustAnalyticsPanel({data,start,end,tick,onStep,trustFie
  <Chart rows={series} lines={[{key:"attack_intensity",label:"Интенсивность",color:B}]} tick={tick} onStep={onStep} step/>
  <p>Такт {tick}: интенсивность {fmt(row?.attack_intensity,2)}; доступно предложений {row?.available_agents??"Н/Д"}.</p>
  </Panel>
- <div className="main-grid"><Panel title="Матрица прямого доверия" subtitle={"Попарные оценки "+(c.trust_model||"T1")+" до обновления текущими свидетельствами."}>
- <label>Сохранённый снимок <select aria-label="Снимок матрицы доверия" value={snapshot?tick:""} onChange={e=>{if(e.target.value)onStep(+e.target.value);}}><option value="">Выберите такт</option>{snapshotOptions.map(s=><option key={s} value={s}>{s}</option>)}</select></label>
- <p>Сохранено {a.snapshot_steps.length} из {data.series.length} тактов. Снимки не интерполируются.</p><Matrix snapshot={snapshot} agents={data.agents}/>
+ <div className="e1-equal-grid"><Panel title="Матрица прямого доверия" subtitle={"Попарные оценки "+(c.trust_model||"T1")+" до обновления текущими свидетельствами."}>
+ <MatrixPlayback steps={snapshotOptions} tick={tick} onStep={onStep} trace={data}/>
+ <p>Сохранено {a.snapshot_steps.length} из {data.series.length} тактов. Ползунок и проигрыватель используют только фактически сохранённые снимки; интерполяции нет.</p><Matrix snapshot={snapshot} agents={data.agents}/>
  </Panel><Panel title="Разделимость доверия" subtitle={`${fields.find(f=>f[0]===trustField)?.[1]||trustField}; участники, активные до агрегации; истинные классы только для исследователя.`}>
  <Chart rows={separated} lines={[{key:"mean_gap",label:"Разность средних",color:H},{key:"strict_gap",label:"Минимальный межгрупповой разрыв",color:B},{key:"auc",label:"AUC-ROC",color:"#3266ac"}]} tick={tick} onStep={onStep} domain={[-1,1]} reference={0}/>
  <p>Такт {tick}: AUC {fmt(sep?.auc)}; ошибочное ранжирование с половинным учётом ничьих {pct(sep?.misrank)}; n корректных / нарушителей: {sep?.honest_n??0} / {sep?.bad_n??0}. Первый такт строгого разделения в выбранном интервале: {separated.find(s=>s.strict_gap>0)?.step??"не наблюдался"} (не гарантия сохранения разделения).</p>
  <ResponsiveContainer width="100%" height={180}><BarChart data={distribution}><XAxis dataKey="bin"/><YAxis allowDecimals={false}/><Tooltip/><Legend/><Bar dataKey="honest" name="Корректные" fill={H}/><Bar dataKey="bad" name="Нарушители" fill={B}/></BarChart></ResponsiveContainer><p>Интервалы шириной 0,1, последний включает 1. Не вероятностная калибровка.</p>
  </Panel></div>
- <div className="main-grid"><Panel title="Матрица ошибок обнаружения" subtitle="Накопленные уникальные идентичности к выбранному такту; неактивированные по расписанию нарушители исключены из положительного класса.">
- <div className="table-wrap"><table><thead><tr><th>Истинный класс</th><th>Обнаружен</th><th>Не обнаружен</th></tr></thead><tbody><tr><th>Нарушитель</th><td>TP: {det?.tp??"Н/Д"}</td><td>FN: {det?.fn??"Н/Д"}</td></tr><tr><th>Корректный</th><td>FP: {det?.fp??"Н/Д"}</td><td>TN: {det?.tn??"Н/Д"}</td></tr></tbody></table></div>
+ <div className="e1-equal-grid"><Panel title="Матрица ошибок обнаружения" subtitle="Накопленные уникальные идентичности к выбранному такту; неактивированные по расписанию нарушители исключены из положительного класса.">
+ <div className="e1-confusion-wrap"><table className="e1-confusion-table" aria-label="Матрица ошибок обнаружения 2 на 2"><caption>Результат обнаружения на такте {tick}</caption><thead><tr><th scope="col">Истинный класс</th><th scope="col">Обнаружен</th><th scope="col">Не обнаружен</th></tr></thead><tbody><tr><th scope="row">Нарушитель</th><td className="e1-confusion-good"><div className="e1-confusion-cell"><strong>TP</strong><b>{det?.tp??"Н/Д"}</b><span>Верно выявлен</span></div></td><td className="e1-confusion-error"><div className="e1-confusion-cell"><strong>FN</strong><b>{det?.fn??"Н/Д"}</b><span>Пропущен</span></div></td></tr><tr><th scope="row">Корректный</th><td className="e1-confusion-error"><div className="e1-confusion-cell"><strong>FP</strong><b>{det?.fp??"Н/Д"}</b><span>Ложная изоляция</span></div></td><td className="e1-confusion-good"><div className="e1-confusion-cell"><strong>TN</strong><b>{det?.tn??"Н/Д"}</b><span>Сохранён</span></div></td></tr></tbody></table></div>
  <p>PPV: {det&&det.tp+det.fp?pct(det.tp/(det.tp+det.fp)):"Н/Д"}; F1: {det&&2*det.tp+det.fp+det.fn?fmt(2*det.tp/(2*det.tp+det.fp+det.fn),3):"Н/Д"}; вне положительного класса: {audit.total_byzantine-(det?.eligible||0)}; преждевременно изолировано нарушителей: {new Set(data.events.filter(e=>e.step<=tick&&e.prematureByzantineIsolation).map(e=>e.agent)).size} (отдельно от TP/FP).</p>
  <details><summary>Задержки и цензурирование по нарушителям</summary><div className="table-wrap"><table><thead><tr><th>Агент</th><th>Начало возможности</th><th>Задержка</th><th>Статус</th></tr></thead><tbody>{eligible.map(r=>{const detected=r.detected&&r.attack_opportunity_step+r.delay_steps<=tick;return <tr key={r.agent}><td>{r.agent}</td><td>{r.attack_opportunity_step}</td><td>{detected?r.delay_steps:"Н/Д"}</td><td>{detected?"Выявлен":"Не выявлен к такту "+tick}</td></tr>;})}</tbody></table></div></details>
  </Panel><Panel title="Динамика обнаружения и ложных изоляций" subtitle="Знаменатель TPR изменяется при наступлении возможности атаки новых идентичностей; история накопленная.">
@@ -133,7 +178,7 @@ export default function TrustAnalyticsPanel({data,start,end,tick,onStep,trustFie
  <Panel title="Выполнение достаточных условий робастности" subtitle="1 — выполнено, 0 — нарушено, пропуск — неопределённость. Гарантия только для ограниченных корректных значений до проекции.">
  <Chart rows={robust} lines={[{key:"honest_majority",label:"n > 2f",color:H},{key:"sufficient_trim",label:"k ≥ f",color:B},{key:"nonempty_remainder",label:"n > 2k",color:"#a37b35"},{key:"conditional_trim_guarantee",label:"Совместно",color:"#3266ac"}]} tick={tick} onStep={onStep} domain={[0,1]} step/>
  </Panel>
- <div className="main-grid"><Panel title="Сетевая и функциональная диагностика" subtitle="Число компонент и фактически доступные предложения до изоляции.">
+ <div className="e1-equal-grid"><Panel title="Сетевая и функциональная диагностика" subtitle="Число компонент и фактически доступные предложения до изоляции.">
  <Chart rows={net} lines={[{key:"component_count",label:"Компоненты",color:B},{key:"largest_component",label:"Крупнейшая",color:"#3266ac"},{key:"available_agents",label:"Доступные",color:H}]} tick={tick} onStep={onStep}/>
  </Panel><Panel title="Доступность свидетельств и корректных агентов" subtitle="Свидетельства — доля доставленных среди попыток текущего такта; общая доставка — накопленная; агентская доступность после изоляции.">
  <Chart rows={net} lines={[{key:"evidence_ratio",label:"Свидетельства",color:B},{key:"delivery_ratio",label:"Общая доставка",color:"#3266ac"},{key:"honest_ratio",label:"Корректные активны",color:H}]} tick={tick} onStep={onStep} domain={[0,1]}/>
