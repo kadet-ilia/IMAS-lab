@@ -1,6 +1,7 @@
+import {makePairHist,pairedStats} from "./mcAnalytics.js";
 // E2.1: independent stochastic observation generation; no joint enumeration in MC-only mode.
 import {DEFAULTS,resolveScenario,laws,geometry,radius,extrem,bounds,joint,decisions,metrics,random,multinomial} from "./kernel.js";
-export const MC_VERSION="E2.1-mc-v3";
+export const MC_VERSION="E2.1-mc-v4";
 export const MC_DEFAULTS={...DEFAULTS,mode:"custom",reps:1,m:20000,samples:100000,mcSeed:20262128,mcAlpha:.05,mcTolerance:0,exact:true};
 const METHODS=[6,7], KEYS=["coverage","loss","miss","false"];
 const dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0);
@@ -54,14 +55,14 @@ export function createMC(raw,counts0,resume=null){
  let rngState=(resume?.rngState??c.mcSeed)>>>0;const r=()=>{rngState^=rngState<<13;rngState^=rngState>>>17;rngState^=rngState<<5;return (rngState>>>0)/4294967296;};
  const exact=c.exact?(()=>{const P=joint(c,G,test,c.scenario),[l,u]=bounds(c,G,B.hat,c.m);return Object.fromEntries(METHODS.map(m=>[m,metrics(c,P,decisions(c,l,u,c.c,m===6))]));})():null;
  const maxLoss=Math.max(c.b,c.f,c.d,c.c), hist=resume?JSON.parse(JSON.stringify(resume.hist)):Object.fromEntries(METHODS.map(m=>[m,[[0,0,0],[0,0,0]]]));
- let n=resume?.n??0;const checkpoints=resume?resume.checkpoints.slice():[];
- if(resume&&(resume.version!==MC_VERSION||!Number.isInteger(n)||n<0||n>c.samples||!Number.isInteger(resume.rngState)||resume.rngState<1||resume.rngState>4294967295||METHODS.some(m=>!Array.isArray(hist[m])||hist[m].length!==2||hist[m].some(a=>!Array.isArray(a)||a.length!==3||a.some(v=>!Number.isSafeInteger(v)||v<0))||hist[m].flat().reduce((a,b)=>a+b,0)!==n)||checkpoints.length!==plan.filter(v=>v<=n).length*8))throw Error("Некорректная контрольная точка MC");
+ let n=resume?.n??0;const checkpoints=resume?resume.checkpoints.slice():[],pairHist=resume?JSON.parse(JSON.stringify(resume.pairHist??null)):makePairHist();
+ if(resume&&(resume.version!==MC_VERSION||!Number.isInteger(n)||n<0||n>c.samples||!Number.isInteger(resume.rngState)||resume.rngState<1||resume.rngState>4294967295||METHODS.some(m=>!Array.isArray(hist[m])||hist[m].length!==2||hist[m].some(a=>!Array.isArray(a)||a.length!==3||a.some(v=>!Number.isSafeInteger(v)||v<0))||hist[m].flat().reduce((a,b)=>a+b,0)!==n)||!Array.isArray(pairHist)||pairHist.length!==2||pairHist.some(a=>!Array.isArray(a)||a.length!==3||a.some(b=>!Array.isArray(b)||b.length!==3||b.some(v=>!Number.isSafeInteger(v)||v<0)))||pairHist.flat(2).reduce((a,b)=>a+b,0)!==n||checkpoints.length!==plan.filter(v=>v<=n).length*8))throw Error("Некорректная контрольная точка MC");
  function advance(count){
   if(!Number.isInteger(count)||count<1)throw Error("Некорректный размер пакета");
   const stop=Math.min(c.samples,n+count);
   while(n<stop){
    const {x,ix}=observation(c,F,r,parameters);
-   for(const m of METHODS)hist[m][x][actionAt(c,B,ix,m)]++;
+   const a=actionAt(c,B,ix,6),b=actionAt(c,B,ix,7);hist[6][x][a]++;hist[7][x][b]++;pairHist[x][a][b]++;
    n++;
    if(plan.includes(n)){
     // Fixed, predeclared looks; union bound across four metrics, two methods and all looks.
@@ -76,7 +77,7 @@ export function createMC(raw,counts0,resume=null){
   return n;
  }
  const included=law=>law.every((row,x)=>row.every((a,g)=>sum(a.map((v,j)=>Math.abs(v-B.hat[x][g][j])))<=radius(c,c.groups[g],c.m)+1e-12));
- function result(){return {version:MC_VERSION,config:c,counts,checkpoints:checkpoints.slice(),hist:JSON.parse(JSON.stringify(hist)),n,exact,plannedLooks:plan,confidence:1-c.mcAlpha,assumptionsValid:![4,7,8].includes(c.scenario),calibrationIncluded:included(q),testLawIncluded:included(test),scenarioParameters:parameters};}
- const checkpoint=()=>({version:MC_VERSION,n,rngState:rngState>>>0,counts,hist:JSON.parse(JSON.stringify(hist)),checkpoints:checkpoints.slice()});
+ function result(){return {version:MC_VERSION,config:c,counts,checkpoints:checkpoints.slice(),hist:JSON.parse(JSON.stringify(hist)),pairHist:JSON.parse(JSON.stringify(pairHist)),paired:pairedStats(c,pairHist,n,[1,1],plan.length,1,exact),n,exact,plannedLooks:plan,confidence:1-c.mcAlpha,assumptionsValid:![4,7,8].includes(c.scenario),calibrationIncluded:included(q),testLawIncluded:included(test),scenarioParameters:parameters};}
+ const checkpoint=()=>({version:MC_VERSION,n,rngState:rngState>>>0,counts,hist:JSON.parse(JSON.stringify(hist)),pairHist:JSON.parse(JSON.stringify(pairHist)),checkpoints:checkpoints.slice()});
  return {advance,result,checkpoint};
 }
