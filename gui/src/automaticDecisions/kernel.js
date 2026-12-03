@@ -142,7 +142,8 @@ const kernel = (function kernel(){
   if(mode==="index"&&(!Number.isInteger(index)||index<0||index>=G.size))throw Error("Индекс наблюдения вне диапазона");
   const totals=[...cells.values()].reduce((v,a)=>[v[0]+a.mass,v[1]+a.observe+a.respond,v[2]+a.escalate],[0,0,0]);
   if(Math.abs(totals[0]-1)>1e-8||Math.abs(totals[1]-actual.find(r=>r.method===method).coverage)>1e-8||Math.abs(totals[1]+totals[2]-1)>1e-8)throw Error("Нарушена нормировка карты решений");
-  const base={bins,cells:[...cells.values()],best,size:G.size,threshold:th,cost,totals,method,table,scenario:s,rep};
+  const strictRegion=method===6||method===9?{observeMax:Math.min(th,cost/c.b),respondMin:Math.max(th,(c.f-cost)/(c.f-c.d))}:null;
+  const base={bins,cells:[...cells.values()],best,size:G.size,threshold:th,cost,totals,method,table,scenario:s,rep,strictRegion};
   if(chosen==null)return {...base,sample:null,comparison:[]};
   const i=chosen,ix=[Math.floor(i/(G.shape[1]*G.shape[2])),Math.floor(i/G.shape[2])%G.shape[1],i%G.shape[2]],pairs=ix.map((j,g)=>G.pairs[g][j]);
   const comparison=Object.entries(policies).map(([id,policy])=>{

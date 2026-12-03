@@ -644,6 +644,13 @@ await page.locator(".r27-summary-panel .r27-table tbody tr").first().waitFor({ti
 await page.getByRole("combobox",{name:"Метод KPI"}).selectOption("3");
 await page.getByRole("combobox",{name:"Калибровка KPI"}).selectOption("0");
 if(!(await page.locator(".r27-replay").innerText()).includes("S3, M3, калибровка 1"))throw Error("E2 P0: topology is not scoped to selected method");
+await page.locator(".e2a-observation-map").waitFor({timeout:45000});
+await page.getByRole("combobox",{name:"Тип наблюдения"}).selectOption("index");
+await page.getByRole("spinbutton",{name:"Индекс наблюдения"}).fill("12");
+await page.getByRole("button",{name:"Показать",exact:true}).click();
+await page.locator(".e2a-observation-map").getByText(/Наблюдение № 12/).waitFor({timeout:45000});
+if(await page.locator(".e2a-observation-map tbody tr.e2a-selected").count()!==1)throw Error("E2 P1: selected policy not marked in replay comparison");
+if(await page.locator(".e2a-observation-map rect[role=button]").count()===0)throw Error("E2 P1: map lacks weighted observation bins");
 await page.getByRole("button", {name:"Воспроизвести"}).click();
 await page.getByRole("button", {name:"Пауза"}).click();
 await page.getByRole("slider", {name:"Выбор этапа"}).press("ArrowRight");
@@ -666,12 +673,13 @@ if(!plotBox||!matrixBox||Math.abs(plotBox.width-matrixBox.width)>3||Math.abs(plo
    Math.abs(matrixBox.x-(plotBox.x+plotBox.width+12))>5)
  throw Error("UI-E2: chart and scenario matrix must be equal-width adjacent panels: "+JSON.stringify({plotBox,matrixBox}));
 if((await page.locator(".r27-comparison-matrix").count())!==1)throw Error("UI-E2: duplicate comparison matrix");
-const summaryAfterStudySummary=await page.locator("main[data-study='uncertainty']").evaluate(el=>{
- const summary=el.querySelector(":scope > .r27-summary-panel");
- const study=el.querySelector(":scope > .r27-study-summary");
- return Boolean(summary&&study&&study.nextElementSibling===summary);
+const analyticalOrder=await page.locator("main[data-study='uncertainty']").evaluate(el=>{
+ const nodes=[...el.children],study=el.querySelector(":scope > .r27-study-summary"),kpis=el.querySelector(":scope > .r27-research-kpis"),analytics=el.querySelector(":scope > .e2a-grid"),summary=el.querySelector(":scope > .r27-summary-panel");
+ return Boolean(study&&kpis&&analytics&&summary&&nodes.indexOf(study)<nodes.indexOf(kpis)&&nodes.indexOf(kpis)<nodes.indexOf(analytics)&&nodes.indexOf(analytics)<nodes.indexOf(summary));
 });
-if(!summaryAfterStudySummary)throw Error("UI-E2: summary must immediately follow study summary");
+if(!analyticalOrder)throw Error("E2 P1: context and four primary KPI must precede charts and detailed table");
+if((await page.locator(".r27-research-kpis > .kpi").count())!==4||await page.locator(".e2a-metrics > div").count()!==12)throw Error("E2 P1: KPI accounting mismatch");
+for(const title of ["Структура решений","Декомпозиция ожидаемых потерь","Автоматизация — потери","Разброс по калибровкам"])await page.getByRole("heading",{name:title,exact:true}).waitFor();
 
 await page.getByRole("combobox",{name:"Таблица результатов"}).selectOption("validity");
 if((await page.getByRole("combobox",{name:"Метод KPI"}).locator("option").count())!==1)throw Error("E2 P0: validity offers unrelated methods");

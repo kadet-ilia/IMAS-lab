@@ -26,3 +26,9 @@ test("P1 detects replay evidence mismatch instead of visualizing unrelated resul
  const r={...records[0],rows:{...records[0].rows,fixed:records[0].rows.fixed.map(v=>v.method===6?{...v,loss:v.loss+1}:v)}};
  assert.throws(()=>inspectCalibration(c,r,{table:"fixed",method:6,mode:"likely"}));
 });
+
+test("P1 strict decision regions use the risk and preference thresholds",()=>{
+ const a=inspectCalibration(c,records[0],{table:"fixed",method:6,mode:"likely"});
+ close(a.strictRegion.observeMax,Math.min(a.threshold,c.c/c.b));close(a.strictRegion.respondMin,Math.max(a.threshold,(c.f-c.c)/(c.f-c.d)));
+ assert.equal(inspectCalibration(c,records[0],{table:"fixed",method:7,mode:"likely"}).strictRegion,null);
+});

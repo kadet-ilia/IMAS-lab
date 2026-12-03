@@ -9,7 +9,7 @@ const display=(v,metric)=>FRACTION_METRICS.has(metric)?pct(v):f(v);
 const colors={3:"#2164ba",4:"#0a947b",6:"#db6b38",7:"#7955a8",8:"#5d8eaa",9:"#9b7946",10:"#6e7786",11:"#ad647b"};
 const empty=<p className="r27-note">Нет сопоставимых данных в выбранном контексте.</p>;
 export function KpiDetails({items}){
- return <details className="e2a-details" open><summary>Дополнительные показатели эффективности, безопасности и доказательности</summary><dl className="e2a-metrics">{items.map(([label,value,note,k])=><div key={label}><dt>{label}</dt><dd>{k==="pp"?(Number.isFinite(value)?f(value*100)+" п.п.":"—"):display(value,k)}</dd><small>{note}</small></div>)}</dl></details>;
+ return <details className="e2a-details"><summary>Дополнительные показатели эффективности, безопасности и доказательности</summary><dl className="e2a-metrics">{items.map(([label,value,note,k])=><div key={label}><dt>{label}</dt><dd>{k==="pp"?(Number.isFinite(value)?f(value*100)+" п.п.":"—"):display(value,k)}</dd><small>{note}</small></div>)}</dl></details>;
 }
 export function Legend({parts}){return <div className="e2a-legend">{parts.map(p=><span key={p.key||p.label}><i style={{background:p.color}}/>{p.label}</span>)}</div>;}
 function Stacks({rows,config,cost,loss=false}){
