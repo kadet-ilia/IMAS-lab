@@ -1,0 +1,143 @@
+name: E2.36–44 consolidated independent acceptance
+on:
+  push:
+    branches: [IMAS_Lab_test]
+    paths: ['.github/workflows/e2-theory-completion.yml','gui/src/automaticDecisions/jointSafeCertificate.js','gui/scripts/e2-joint-safe-campaign.mjs','research/automatic-decisions/reference/joint_safe_reference.py']
+  workflow_dispatch:
+jobs:
+  article:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -r research/automatic-decisions/reference/requirements.txt
+      - run: npm run e2:fixtures && npm run e2:parity
+        working-directory: gui
+  prior-stages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {stage: '37', script: safe, reference: safe_decision}
+          - {stage: '38', script: prior, reference: prior_shift}
+          - {stage: '39', script: hierarchy, reference: hierarchy}
+          - {stage: '40', script: mnar, reference: mnar_transport}
+          - {stage: '41', script: source, reference: robust_sources}
+          - {stage: '42', script: event, reference: event_certificates}
+    env:
+      SCRIPT: ${{ matrix.script }}
+      REF: ${{ matrix.reference }}
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -r research/automatic-decisions/reference/requirements.txt
+      - run: node gui/scripts/e2-"$SCRIPT"-pilot.mjs evidence
+      - run: |
+          set -o pipefail
+          python research/automatic-decisions/reference/"$REF"_reference.py evidence/primary.json | tee evidence/reference.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2-theory-${{ matrix.stage }}
+          path: evidence/
+  tensor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        depth: [5,7]
+    env:
+      DEPTH: ${{ matrix.depth }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: node gui/scripts/e2-tensor-pilot.mjs evidence "$DEPTH"
+      - run: |
+          set -o pipefail
+          python research/automatic-decisions/reference/tensor_interaction_reference.py evidence/primary.json | tee evidence/reference.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2-theory-tensor-${{ matrix.depth }}
+          path: evidence/
+  admission-pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -r research/automatic-decisions/reference/requirements.txt
+      - run: node gui/scripts/e2-admission-final.mjs evidence pilot
+      - run: |
+          set -o pipefail
+          python -c "import sys,json;sys.path.insert(0,'research/automatic-decisions/reference');from partial_admission_reference import verify; print(json.dumps(verify('evidence',32,1536000,1,128)))" | tee evidence/reference-partial.json
+          python research/automatic-decisions/reference/strict_admission_reference.py evidence | tee evidence/reference-strict.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: e2-admission-frozen-schedule
+          path: evidence/selection.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2-admission-pilot-evidence
+          path: evidence/
+  admission-confirm:
+    needs: admission-pilot
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]
+    env:
+      SHARD: ${{ matrix.shard }}
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -r research/automatic-decisions/reference/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: e2-admission-frozen-schedule
+          path: frozen
+      - run: |
+          E2_SCHEDULE=frozen/selection.json node gui/scripts/e2-admission-final.mjs evidence confirm "$SHARD" 16
+      - run: |
+          set -o pipefail
+          python -c "import sys,json;sys.path.insert(0,'research/automatic-decisions/reference');from partial_admission_reference import verify; print(json.dumps(verify('evidence',16,768000,1,64)))" | tee evidence/reference-partial.json
+          python research/automatic-decisions/reference/strict_admission_reference.py evidence | tee evidence/reference-strict.json
+          python -c "import json;from collections import Counter; r=json.load(open('evidence/rows.json'));print('E2.44 SUMMARY '+json.dumps({s:{'n':len(a),'lossSum':sum(v['loss'] for v in a),'coverageSum':sum(v['coverage'] for v in a),'partialOutside':sum(v['partialOutside'] for v in a),'partialApplicable':sum(v['partialApplicable'] for v in a),'partialViolations':sum(v['partialViolations'] for v in a),'fullOutside':sum(v['fullOutside'] for v in a),'fullApplicable':sum(v['fullApplicable'] for v in a),'fullViolations':sum(v['fullViolations'] for v in a)} for s in sorted(set(v['schedule'] for v in r)) if (a:=[v for v in r if v['schedule']==s])}))"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2-admission-confirm-${{ matrix.shard }}
+          path: evidence/
