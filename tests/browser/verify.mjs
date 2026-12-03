@@ -726,6 +726,19 @@ const classicTable=page.locator(".r27-summary-panel tbody");
 if(await classicTable.getByRole("cell",{name:"M6",exact:true}).count())throw Error("MC P0: mismatched classic context");
 await page.locator(".topbar").getByRole("button",{name:"Запустить",exact:true}).click();
 await page.getByRole("heading",{name:"Итоговая таблица Монте-Карло",exact:true}).waitFor({timeout:45000});
+await page.getByRole("spinbutton",{name:"Повторов на сценарий MC",exact:true}).fill("1");
+await page.getByRole("button",{name:"Запустить пакет S1–S8",exact:true}).click();
+await page.getByText("Завершено 8 / 8. Серия завершена.",{exact:true}).waitFor({timeout:90000});
+await page.getByRole("img",{name:"Межсценарная тепловая карта MC",exact:true}).waitFor();
+const [batchMCDownload]=await Promise.all([page.waitForEvent("download"),page.getByRole("button",{name:"Протокол MC JSON",exact:true}).click()]);
+const batchMC=JSON.parse(fs.readFileSync(await batchMCDownload.path(),"utf8"));
+if(batchMC.records.length!==8||!batchMC.summary.complete||!batchMC.summary.structuralPass)throw Error("E2 MC P2 batch failed");
+for(const [button,ext] of [["Карта SVG",".svg"],["Карта PNG",".png"],["Пакет MC CSV",".csv"]]){
+ const [file]=await Promise.all([page.waitForEvent("download"),page.getByRole("button",{name:button,exact:true}).click()]);
+ if(!file.suggestedFilename().endsWith(ext)||fs.statSync(await file.path()).size<50)throw Error("MC P2 export "+ext);
+}
+await page.getByRole("button",{name:"Сравнить M6/M7/M12 при равном N",exact:true}).click();
+await page.getByRole("heading",{name:"Равное число запросов — общие наблюдения",exact:true}).waitFor({timeout:90000});
 const modesE2=page.getByRole("group",{name:"Режим эксперимента"});
 const extensionEvidence={};
 // New deterministic Lyapunov mode: actual navigation, analytical result, export,
