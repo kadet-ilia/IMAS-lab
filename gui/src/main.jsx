@@ -5,6 +5,7 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  ErrorBar,
   Cell,
   ComposedChart,
   Legend,
@@ -29,7 +30,8 @@ import {pairedEffect} from "./trustAnalytics.js";
 import {traceMetric} from "./trustTraceDiagnostics.js";
 import FigureExportPicker from "./FigureExportPicker.jsx";
 import {runBrowserExperiment,stopBrowserExperiment} from "./trustBrowserClient.js";
-import {validateConfig,TRUST_MODEL_VERSION} from "./trustEngine.js";
+import {validateConfig,TRUST_MODEL_VERSION,factorialRanges} from "./trustEngine.js";
+import {CONTROLLER,PAIR,AGGREGATOR_METRICS,CONTROLLER_METRICS,PAIR_METRICS} from "./e1SensitivityP0.js";
 import {formatE1Effect} from "./e1MonteCarlo.js";
 import E1MonteCarloDashboard from "./E1MonteCarloDashboard.jsx";
 import E1ScientificCampaignPanel from "./E1ScientificCampaignPanel.jsx";
@@ -587,79 +589,69 @@ function MonteCarlo({data,onRun,running,config,scenario,campaign,pilot,onCampaig
  return <><E1MonteCarloDashboard data={data} onRun={onRun} running={running} download={downloadBlob}/><E1ScientificCampaignPanel config={config} scenario={scenario} data={campaign} pilotData={pilot} running={running} onRun={onCampaign} onPilot={onPilot} download={downloadBlob}/></>;
 }
 
-function Sensitivity({ data, mode, setMode, onRun, running }) {
-  const [metric, setMetric] = useState("rmse_to_truth");
-  const [oneMetric,setOneMetric] = useState("rmse");
-  const [effectMethod,setEffectMethod] = useState("proposed_robust");
-  const oneRows = data?.mode === "one_factor" ? data.sensitivity || [] : [];
-  const oneChart = useMemo(() => {
-    const map = new Map();
-    oneRows.forEach((row) => { const item = map.get(row.n_byzantine) || { n_byzantine: row.n_byzantine }; item[row.method] = Number.isFinite(row[oneMetric]) ? row[oneMetric] : null; map.set(row.n_byzantine, item); });
-    return [...map.values()].sort((a, b) => a.n_byzantine - b.n_byzantine);
-  }, [oneRows,oneMetric]);
-  const oneMetricMeta={
-    rmse:{name:"RMSE принятых решений",domain:[0,"auto"]},
-    probability_correct:{name:"Доля правильных решений",domain:[0,1]},
-    detection_rate:{name:"Доля обнаруженных нарушителей",domain:[0,1]},
-    delivery_ratio:{name:"Доля доставленных сообщений",domain:[0,1]}
-  };
-  const factorialMetrics=data?.mode==="factorial"?[...new Set((data.main_effects||[]).map(row=>row.metric))]:[];
-  const selectedMetric=factorialMetrics.includes(metric)?metric:(factorialMetrics[0]||metric);
-  const effects = data?.mode === "factorial" ? (data.main_effects || []).filter((row) => row.metric === selectedMetric && row.method===effectMethod).map((row) => ({ ...row, label: FACTOR_LABELS[row.factor] || row.factor })) : [];
-  const interactions = data?.mode === "factorial" ? (data.interaction_effects || []).filter((row) => row.metric === selectedMetric && row.method===effectMethod).slice(0, 10) : [];
-  const finishedEffects=effects.filter(row=>row.estimable&&Number.isFinite(row.effect_high_minus_low));
-  const factorialValues=data?.mode==="factorial"?(data.design_points||[])
-    .filter(row=>row.method===effectMethod).map(row=>row[selectedMetric]).filter(Number.isFinite):[];
-  const factorialFlat=factorialValues.length>0&&Math.max(...factorialValues)-Math.min(...factorialValues)<1e-12;
-  const ablationView=data?.mode==="ablation"&&data.ablation_rows?.length?<>
-    <Panel title="Абляционный эксперимент: режим атаки × управляющая изоляция" subtitle="Четыре группы: on–off / постоянное смещение × включенная / отключенная изоляция">
-      <div className="table-wrap large"><table><thead><tr><th>Режим атаки</th><th>Изоляция</th><th>Метод</th><th>R</th><th>Pправ. (все)</th><th>Pправ. при атаке</th><th>Pправ. в паузе атаки</th><th>Покрытие</th><th>RMSE (при решении)</th><th>Ошибочные изоляции</th></tr></thead>
-       <tbody>{data.ablation_rows.map((row,index)=><tr key={index}>
-        <td>{row.attack_schedule==="on_off"?"On–off":"Постоянная"}</td><td>{row.isolation_enabled?"Включена":"Отключена"}</td>
-        <td>{SHORT_METHODS[row.method]||row.method}</td><td>{row.runs}</td>
-        <td>{metricPercent(row.unconditional_correct)}</td><td>{metricPercent(row.attack_on_correct)}</td><td>{metricPercent(row.attack_off_correct)}</td><td>{metricPercent(row.decision_coverage)}</td>
-        <td>{metricNumber(row.conditional_rmse)}</td><td>{metricNumber(row.false_isolations,2)}</td>
-       </tr>)}</tbody></table></div>
-    </Panel>
-    <Panel title="Контрасты при фиксированном методе или контроллере" subtitle="Двусторонний парный sign-flip; поправка Холма ко всему набору доступных контрастов (FWER 0,05). Показанные 95%-е bootstrap-интервалы не скорректированы.">
-      <div className="table-wrap large"><table><thead><tr><th>Сравнение</th><th>Метод A</th><th>Метод B</th><th>Наблюдений</th><th>Разность</th><th>95% интервал (без коррекции)</th><th>p исходное</th><th>p Холма</th><th>Значимо при FWER 5%</th></tr></thead>
-      <tbody>{(data.ablation_contrasts||[]).map((row,index)=><tr key={index}>
-        <td title={row.definition}>{row.category==="isolation"?"Изоляция":row.category==="aggregation"?"Агрегатор":"Режим атаки"}</td>
-        <td>{SHORT_METHODS[row.methodA]||row.methodA}</td><td>{SHORT_METHODS[row.methodB]||row.methodB}</td>
-        <td>{row.n_pairs}</td><td>{metricNumber(row.difference_mean,4)}</td>
-        <td>{row.ci95_low===null?"Не определён":metricNumber(row.ci95_low,4)+" … "+metricNumber(row.ci95_high,4)}</td>
-        <td>{metricNumber(row.pRaw,5)}</td><td>{metricNumber(row.pHolm,5)}</td>
-        <td>{row.holmReject05===null?"Нет проверки":row.holmReject05?"Да":"Нет"}</td>
-       </tr>)}</tbody></table></div>
-    </Panel>
-    <p className="r27-note"><strong>Множественные сравнения:</strong> {data.multipleTesting?.tested??0} проверенных из {data.multipleTesting?.planned??0}; {data.multipleTesting?.correction||"—"}. {data.multipleTesting?.limitation}</p>
-    <p className="r27-note"><strong>Ограничения интерпретации:</strong> {data.design?.disclaimer}</p>
-   </>:null;
-  return <div className="tab-stack"><div className="tab-action sensitivity-action"><div><h2>Анализ чувствительности</h2><p>Однофакторное изменение f либо двухуровневый многофакторный план по шести параметрам.</p></div><div className="action-controls"><select value={mode} onChange={(event) => setMode(event.target.value)}><option value="one_factor">Однофакторный анализ</option><option value="factorial">Многофакторный план</option><option value="ablation">Абляция on–off / изоляция</option></select><button className="secondary-button" onClick={() => onRun(mode)} disabled={running}><Icon name="play" />Выполнить</button></div></div>{data?.partial ? <div className="partial-banner">Сохранены частичные результаты: {data.completed_tasks} из {data.requested_tasks} заданий.</div> : null}{mode === "ablation" ? (ablationView||<div className="empty">Запустите абляционный эксперимент.</div>) : mode === "one_factor" ? (oneChart.length ? <Panel title="Устойчивость к доле скомпрометированных агентов" subtitle={"Среднее по независимым прогонам; показатель: "+oneMetricMeta[oneMetric].name}
-  headerAside={<select className="compact-select" aria-label="Показатель однофакторной чувствительности" value={oneMetric} onChange={e=>setOneMetric(e.target.value)}>
-    <option value="rmse">RMSE</option>
-    <option value="probability_correct">P(правильное решение)</option>
-    <option value="detection_rate">Полнота обнаружения</option>
-    <option value="delivery_ratio">Доля доставки</option>
-  </select>}>
-  <ResponsiveContainer width="100%" height={470}><LineChart data={oneChart} margin={{ top:18,right:32,left:0,bottom:18 }}>
-    <CartesianGrid stroke={COLORS.grid} strokeDasharray="3 3" vertical={false}/>
-    <XAxis dataKey="n_byzantine" tick={{fontSize:10}} label={{value:"Число византийских агентов f",position:"insideBottom",offset:-8,fontSize:10}}/>
-    <YAxis domain={oneMetricMeta[oneMetric].domain} tick={{fontSize:10}}/>
-    <Tooltip formatter={value=>sensitivityNumber(value,5)}/>
-    <Legend wrapperStyle={{fontSize:10}}/>
-    {Object.keys(METHODS).map(method=><Line key={method} dataKey={method} name={METHODS[method]} stroke={COLORS[method]} strokeWidth={method==="proposed_robust"?2.6:1.7} dot={{r:3}} connectNulls={false} isAnimationActive={false}/>)}
-  </LineChart></ResponsiveContainer>
-  {oneRows.filter(row=>Number.isFinite(row[oneMetric])).length>0&&new Set(oneRows.filter(row=>Number.isFinite(row[oneMetric])).map(row=>row[oneMetric])).size===1
-    ?<p className="r27-note">Все наблюдаемые значения выбранного показателя совпадают. Нулевой отклик означает отсутствие обнаруженного изменения на исследованных уровнях, а не доказательство независимости системы от факторов. Для количественного сравнения попробуйте RMSE.</p>:null}
- </Panel> : <div className="empty">Запустите однофакторный анализ.</div>) : (effects.length ? <><Panel title="Главные эффекты факторов" subtitle={`Разность средних на двух уровнях. ${data?.designMetadata?.definingRelation||"Полный план"}; взаимодействия высших порядков не оцениваются независимо.`} headerAside={<div className="action-controls"><select className="compact-select" aria-label="Метод главных эффектов" value={effectMethod} onChange={e=>setEffectMethod(e.target.value)}>{TRUST_METHOD_DEFINITIONS.map(m=><option key={m.id} value={m.id}>{m.short}</option>)}</select><select className="compact-select" aria-label="Показатель главных эффектов" value={selectedMetric} onChange={(event) => setMetric(event.target.value)}><option value="probability_correct">P(правильное решение)</option><option value="rmse_to_truth">RMSE</option><option value="detection_rate">Полнота обнаружения</option><option value="delivery_ratio">Доля доставки</option></select></div>}>{factorialFlat?<p className="r27-note" role="status">Выбранный показатель постоянен во всех рассчитанных точках для данного метода (наблюдаемый диапазон равен нулю). Поэтому главные эффекты равны нулю; это не означает, что остальные показатели нечувствительны. Выберите RMSE для непрерывной оценки отклонения решений.</p>:null}<p className="r27-note" data-factorial-ready={finishedEffects.length} data-factorial-total={effects.length}>{data.partial?"План выполнен частично. Для несмещённых главных эффектов нужно завершить все точки факторного плана.":finishedEffects.length===6?"Рассчитаны все шесть главных эффектов выбранного показателя.":"Главные эффекты определены не полностью. Проверьте число прогонов и пропуски отклика."}</p><ResponsiveContainer width="100%" height={390}><BarChart data={effects} layout="vertical" margin={{ top: 10, right: 25, left: 150, bottom: 10 }}><CartesianGrid stroke={COLORS.grid} strokeDasharray="3 3" horizontal={false} /><XAxis type="number" tick={{ fontSize: 9 }} /><YAxis type="category" dataKey="label" width={145} tick={{ fontSize: 9 }} /><Tooltip formatter={(value) => sensitivityNumber(value,5)} /><ReferenceLine x={0} stroke="#87929d" /><Bar dataKey="effect_high_minus_low" name="Эффект верхний−нижний" fill={COLORS.proposed_robust} radius={[0, 3, 3, 0]} /></BarChart></ResponsiveContainer></Panel><Panel title="Интервальные оценки главных эффектов" subtitle="Независимые повторы внутри каждой точки; условная нормальная 95%-я аппроксимация, без учёта смешения взаимодействий и множественных сравнений">
-  <p className="r27-note">План: {data.designMetadata?.definingRelation} · ранг {data.designMetadata?.rank??"—"} из {data.designMetadata?.columns??"—"} · оценок с интервалом {data.factorialUncertainty?.mainEffectsWithCI??0} из {data.factorialUncertainty?.expectedMainEffects??24}. При отсутствующих ячейках эффект не вычисляется.</p>
-  <div className="table-wrap large"><table><thead><tr><th>Фактор</th><th>Эффект верхний − нижний</th><th>Граница 95% снизу</th><th>Граница 95% сверху</th><th>Мин. повторов / ячейку</th><th>Отсутствует ячеек</th></tr></thead>
-   <tbody>{effects.map((e,i)=><tr key={i}><td>{e.label}</td>
-     <td>{sensitivityNumber(e.effect_high_minus_low,5)}</td><td>{sensitivityNumber(e.ci95_low,5)}</td><td>{sensitivityNumber(e.ci95_high,5)}</td>
-     <td>{e.min_replicates_per_cell}</td><td>{e.missing_cells}</td>
-   </tr>)}</tbody></table></div>
-</Panel><div className="mc-grid"><Panel title="Наиболее сильные взаимодействия факторов"><div className="table-wrap large"><table><thead><tr><th>Факторы</th><th>Эффект</th></tr></thead><tbody>{interactions.map((row, index) => <tr key={index}><td>{row.factors.map((factor) => FACTOR_LABELS[factor] || factor).join(" × ")}</td><td>{sensitivityNumber(row.effect,5)}</td></tr>)}</tbody></table></div></Panel><Panel title="Точки факторного плана"><div className="table-wrap large"><table><thead><tr><th>№</th><th>Метод</th><th>Pправ.</th><th>RMSE</th><th>Детекция</th></tr></thead><tbody>{(data.design_points || []).filter(row=>row.method===effectMethod).slice(0, 80).map((row, index) => <tr key={index}><td>{row.design_index + 1}</td><td>{SHORT_METHODS[row.method]}</td><td>{row.probability_correct.toFixed(3)}</td><td>{metricNumber(row.rmse_to_truth)}</td><td>{metricNumber(row.detection_rate,3)}</td></tr>)}</tbody></table></div></Panel></div></> : <div className="empty">Запустите многофакторный анализ. Полный план содержит до 64 точек.</div>)}</div>;
+const SENSITIVITY_NAMES={
+ rmse_to_truth:"RMSE (при наличии оценки)",mae_to_truth:"MAE (при наличии оценки)",bias:"Систематическое смещение",
+ probability_correct:"Доля правильных оценок (все такты)",decision_coverage:"Покрытие решений",
+ attack_rmse:"RMSE на активных тактах атаки",attack_coverage:"Покрытие на активных тактах атаки",
+ detection_rate:"Полнота обнаружения",false_honest_rate:"Доля ошибочно изолированных корректных агентов",
+ mean_detection_delay_steps:"Средняя задержка выявленных, такты",preserved_functionality:"Доля корректных агентов, активных в конце прогона",
+ trust_separation:"Разность оценок изоляции корректных и нарушителей",trust_honest:"Оценка изоляции корректных",
+ trust_bad:"Оценка изоляции нарушителей",trim_guarantee_rate:"Доля тактов с выполненными предпосылками усечения",
+ trim_effective_mean:"Фактическое число усечений с каждой стороны",trim_reduced_rate:"Доля тактов с уменьшенным усечением",
+ right_censored_count:"Не выявлены к концу прогона",delivery_ratio:"Доля доставленных сообщений"};
+const sensitivityScopeName=m=>m===CONTROLLER?"Общий контроллер / диагностика":m===PAIR?"Парный контраст М3 − М4":SHORT_METHODS[m]||m;
+const sensitivityFactorName=f=>({t2_lambda:"Коэффициент памяти T2",t2_alpha:"Вес прямого доверия T2"}[f]||FACTOR_LABELS[f]||f);
+const sensitivityStatus=s=>({undefined:"Не определено",single_observation:"Один повтор",constant_observed:"Наблюдаемая константа",constant_within_cells:"Нулевая внутригрупповая дисперсия",incomplete_replicates:"Неполные повторы",no_uncertainty:"Недостаточно повторов",estimated:"Оценено"}[s]||"—");
+function Sensitivity({ data, mode, setMode, onRun, running,config,options,setOptions }) {
+ const [metric,setMetric]=useState("rmse_to_truth"),[scope,setScope]=useState("proposed_robust");
+ const controllerMetrics=[...CONTROLLER_METRICS,...((data?.configuration||config).network_enabled?["delivery_ratio"]:[])];
+ const availableMetrics=scope===CONTROLLER?controllerMetrics:scope===PAIR?PAIR_METRICS:AGGREGATOR_METRICS;
+ const selectedMetric=availableMetrics.includes(metric)?metric:availableMetrics[0];
+ const oneRows=data?.mode==="one_factor"?(scope===CONTROLLER?data.controller_points:scope===PAIR?data.paired_points:data.aggregate_points||data.sensitivity)||[]:[];
+ const oneChart=oneRows.filter(x=>x.method===scope).map(x=>{
+  const stat=x.statistics?.[selectedMetric];
+  const value=stat?.mean??x[selectedMetric]??null;
+  return {n_byzantine:x.n_byzantine,value,n:stat?.n??0,interval:Number.isFinite(value)&&Number.isFinite(stat?.ci95_low)&&Number.isFinite(stat?.ci95_high)?[value-stat.ci95_low,stat.ci95_high-value]:null};
+ }).sort((a,b)=>a.n_byzantine-b.n_byzantine);
+ const effects=(data?.main_effects||[]).filter(x=>x.method===scope&&x.metric===selectedMetric).map(x=>({...x,label:sensitivityFactorName(x.factor)}));
+ const interactions=(data?.interaction_effects||[]).filter(x=>x.method===scope&&x.metric===selectedMetric);
+ const ready=effects.filter(x=>x.estimable&&Number.isFinite(x.effect_high_minus_low)).length;
+ const factorDefaults=useMemo(()=>{try{return factorialRanges(validateConfig(config));}catch{return {}; }},[config]);
+ const maxF=Math.floor((config.n_agents-1)/2);
+ const defaultF=[...new Set(Array.from({length:6},(_,i)=>Math.round(maxF*i/5)))].join("; ");
+ const fText=options.fText??defaultF;
+ const ranges=Object.fromEntries(Object.entries(factorDefaults).map(([k,v])=>[k,options.ranges?.[k]||v.map(String)]));
+ const controls=<div className="action-controls"><select aria-label="Область показателя чувствительности" value={scope} onChange={e=>setScope(e.target.value)}>{TRUST_METHOD_DEFINITIONS.map(m=><option key={m.id} value={m.id}>{m.short}</option>)}<option value={CONTROLLER}>Общий контроллер / диагностика</option><option value={PAIR}>Парный контраст М3 − М4</option></select><select aria-label="Показатель чувствительности" value={selectedMetric} onChange={e=>setMetric(e.target.value)}>{availableMetrics.map(k=><option key={k} value={k}>{SENSITIVITY_NAMES[k]}</option>)}</select></div>;
+ const statRow=(x,i)=><tr key={i}><td>{x.n_byzantine??x.design_index+1}</td><td>{sensitivityNumber(x.statistics?.[selectedMetric]?.mean,5)}</td><td>{x.statistics?.[selectedMetric]?.n??"—"} / {x.runs}</td><td>{x.statistics?.[selectedMetric]?.missing??"—"}</td><td>{sensitivityNumber(x.statistics?.[selectedMetric]?.ci95_low,5)} … {sensitivityNumber(x.statistics?.[selectedMetric]?.ci95_high,5)}</td><td>{sensitivityStatus(x.statistics?.[selectedMetric]?.status)}</td></tr>;
+ const effectRow=(e,i)=><tr key={i}><td>{e.label||e.factors.map(sensitivityFactorName).join(" × ")}</td><td>{sensitivityNumber(e.effect,5)}</td><td>{sensitivityNumber(e.ci95_low,5)} … {sensitivityNumber(e.ci95_high,5)}</td><td>{e.min_replicates_per_cell}</td><td>{e.missing_cells}</td><td>{sensitivityNumber(e.pHolm,5)}</td><td>{e.holmReject05===null?"Нет проверки":e.holmReject05?"Да":"Нет"}</td><td>{sensitivityStatus(e.status)}</td></tr>;
+ const effectTable=(rows)=><div className="table-wrap large"><table><thead><tr><th>Фактор</th><th>Контраст</th><th>95% ДИ (без коррекции)</th><th>Мин. валидных повторов</th><th>Нет ячеек</th><th>p Холма</th><th>FWER 5%</th><th>Статус</th></tr></thead><tbody>{rows.map(effectRow)}</tbody></table></div>;
+ return <div className="tab-stack">
+ <div className="tab-action sensitivity-action"><div><h2>Анализ чувствительности</h2><p>Однофакторный, многофакторный и абляционный планы. Метрики оценивания, общего контроллера и парный контраст разделены.</p></div><div className="action-controls"><select value={mode} onChange={e=>setMode(e.target.value)}><option value="one_factor">Однофакторный анализ</option><option value="factorial">Многофакторный план</option><option value="ablation">Абляция on–off / изоляция</option></select><button className="secondary-button" onClick={()=>onRun(mode)} disabled={running}><Icon name="play"/>Выполнить</button></div></div>
+ {mode!=="ablation"?<Panel title="Уровни факторов" subtitle="Вводятся фактические значения; недопустимые и совпадающие уровни отклоняются до запуска.">
+ {mode==="one_factor"?<label>Число нарушителей (целые через ;), 0…{maxF}<input aria-label="Значения числа нарушителей" value={fText} onChange={e=>setOptions(prev=>({...prev,fText:e.target.value}))} disabled={running}/></label>:<div className="table-wrap"><table><thead><tr><th>Фактор</th><th>Нижний</th><th>Верхний</th></tr></thead><tbody>{Object.entries(ranges).map(([k,v])=><tr key={k}><td>{sensitivityFactorName(k)}</td>{v.map((x,i)=><td key={i}><input type="number" step="any" aria-label={sensitivityFactorName(k)+(i?" верхний":" нижний")} value={x} onChange={e=>setOptions(prev=>({...prev,ranges:{...prev.ranges,[k]:v.map((y,j)=>j===i?e.target.value:y)}}))} disabled={running}/></td>)}</tr>)}</tbody></table></div>}
+ <button type="button" disabled={running} onClick={()=>setOptions({})}>Восстановить уровни по умолчанию</button>
+ <p className="r27-note">Настройки относятся к следующему запуску. Ниже показываются фактические уровни последнего завершённого или частичного эксперимента.</p>
+ </Panel>:null}
+ {data?.partial?<div className="partial-banner">Сохранены частичные результаты: {data.completed_tasks} из {data.requested_tasks}. Подтверждающие проверки отключены.</div>:null}
+ {data?.sensitivityPassport?<Panel title="Паспорт исследуемой модели" subtitle={data.sensitivityPassport.trust_model_description}>
+ <p className="r27-note">{data.sensitivityPassport.model_scope}. {data.sensitivityPassport.pair}</p>
+ <p className="r27-note">{data.sensitivityPassport.trust_separation} {data.sensitivityPassport.trim} {data.sensitivityPassport.delay}</p>
+ <p className="r27-note">{data.sensitivityPassport.intervals} {data.sensitivityPassport.delivery}.</p>
+ </Panel>:null}
+ {mode==="one_factor"?(oneChart.length?<><Panel title="Однофакторная чувствительность" subtitle={sensitivityScopeName(scope)+" · "+SENSITIVITY_NAMES[selectedMetric]} headerAside={controls}>
+ <ResponsiveContainer width="100%" height={420}><LineChart data={oneChart} margin={{top:18,right:30,left:0,bottom:15}}><CartesianGrid stroke={COLORS.grid} strokeDasharray="3 3"/><XAxis dataKey="n_byzantine" type="number" domain={["dataMin","dataMax"]} label={{value:"Число нарушителей f",position:"insideBottom",offset:-8}}/><YAxis/><Tooltip formatter={v=>sensitivityNumber(v,5)}/><ReferenceLine y={0} stroke="#87929d"/><Line dataKey="value" name={sensitivityScopeName(scope)} stroke={COLORS[scope]||COLORS.proposed_robust} dot={{r:3}} connectNulls={false} isAnimationActive={false}><ErrorBar dataKey="interval" direction="y" width={5}/></Line></LineChart></ResponsiveContainer>
+ </Panel><Panel title="Интервальные оценки и валидные повторы"><div className="table-wrap"><table><thead><tr><th>f</th><th>Среднее</th><th>Валидные / завершённые</th><th>Нет отклика / повтора</th><th>95% ДИ</th><th>Статус</th></tr></thead><tbody>{oneRows.filter(x=>x.method===scope).map(statRow)}</tbody></table></div></Panel></>:<Panel title="Однофакторный анализ" headerAside={controls}><p>Нет оценок для выбранной области. Запустите эксперимент.</p></Panel>):
+ mode==="factorial"?(effects.length?<><Panel title="Главные эффекты факторов" subtitle="Разность средних на верхнем и нижнем уровнях; отдельная шкала для каждого отклика" headerAside={controls}>
+ <p className="r27-note" data-factorial-ready={ready} data-factorial-total={effects.length}>Определено {ready} из {effects.length} главных эффектов. {data.designMetadata?.inferenceLimit}</p>
+ <p className="r27-note">Модель: {data.designMetadata?.trust_model}; {data.designMetadata?.amplitude_semantics}. {data.designMetadata?.inactive_factors?.length?"Неактивные факторы: "+data.designMetadata.inactive_factors.map(sensitivityFactorName).join(", "):""}</p>
+ <ResponsiveContainer width="100%" height={370}><BarChart data={effects} layout="vertical" margin={{top:10,right:30,left:150,bottom:10}}><CartesianGrid stroke={COLORS.grid} strokeDasharray="3 3"/><XAxis type="number"/><YAxis type="category" dataKey="label" width={145}/><Tooltip formatter={v=>sensitivityNumber(v,5)}/><ReferenceLine x={0} stroke="#87929d"/><Bar dataKey="effect" fill={COLORS[scope]||COLORS.proposed_robust}/></BarChart></ResponsiveContainer>
+ </Panel><Panel title="Интервальные оценки главных эффектов" subtitle="Независимые ячейки; нормальная аппроксимация. Holm применяется к p-значениям, не к интервалам."><p className="r27-note">Проверено {data.multipleTesting?.tested??0} из {data.multipleTesting?.planned??0} запланированных контрастов. {data.factorialUncertainty?.caveat}</p>{effectTable(effects)}</Panel><Panel title="Двухфакторные взаимодействия — все 15">{effectTable(interactions)}</Panel>
+ <Panel title="Фактические уровни и параметры плана"><div className="table-wrap"><table><thead><tr><th>Фактор</th><th>Нижний</th><th>Верхний</th></tr></thead><tbody>{Object.entries(data.factor_ranges||{}).map(([k,v])=><tr key={k}><td>{sensitivityFactorName(k)}</td><td>{v[0]}</td><td>{v[1]}</td></tr>)}</tbody></table></div><p>Ранг {data.designMetadata?.rank??"—"} / {data.designMetadata?.columns??"—"}. Точек {data.designMetadata?.points??"—"}.</p></Panel>
+ <details><summary>Численные результаты по точкам плана</summary><div className="table-wrap large"><table><thead><tr><th>Точка</th><th>Среднее</th><th>Валидные / завершённые</th><th>Нет отклика / повтора</th><th>95% ДИ</th><th>Статус</th></tr></thead><tbody>{(data.design_points||[]).filter(x=>x.method===scope).map(statRow)}</tbody></table></div></details></>:<Panel title="Многофакторный план" headerAside={controls}><p>Запустите эксперимент.</p></Panel>):
+ data?.mode==="ablation"?<><Panel title="Абляционный эксперимент: режим атаки × управляющая изоляция"><div className="table-wrap large"><table><thead><tr><th>Режим</th><th>Изоляция</th><th>Метод</th><th>R</th><th>Правильность</th><th>При атаке</th><th>В паузе</th><th>Покрытие</th><th>RMSE</th></tr></thead><tbody>{(data.ablation_rows||[]).map((x,i)=><tr key={i}><td>{x.attack_schedule}</td><td>{x.isolation_enabled?"Да":"Нет"}</td><td>{sensitivityScopeName(x.method)}</td><td>{x.runs}</td><td>{metricPercent(x.unconditional_correct)}</td><td>{metricPercent(x.attack_on_correct)}</td><td>{metricPercent(x.attack_off_correct)}</td><td>{metricPercent(x.decision_coverage)}</td><td>{metricNumber(x.conditional_rmse)}</td></tr>)}</tbody></table></div></Panel>
+ <Panel title="Показатели общего контроллера — один раз на режим"><div className="table-wrap large"><table><thead><tr><th>Режим</th><th>Полнота</th><th>FPR</th><th>Задержка выявленных</th><th>Не выявлены</th><th>Разность доверия</th></tr></thead><tbody>{(data.ablation_controller_rows||[]).map(x=><tr key={x.arm_id}><td>{x.arm_id}</td><td>{metricPercent(x.detection_rate)}</td><td>{metricPercent(x.false_honest_rate)}</td><td>{metricNumber(x.mean_detection_delay_steps)}</td><td>{metricNumber(x.right_censored_count)}</td><td>{metricNumber(x.trust_separation)}</td></tr>)}</tbody></table></div></Panel>
+ <Panel title="Абляционные контрасты" subtitle="Полная запланированная семья; Holm для p-значений, интервалы без поправки."><p className="r27-note">{data.multipleTesting?.tested??0} / {data.multipleTesting?.planned??0}; {data.multipleTesting?.limitation}</p><div className="table-wrap large"><table><thead><tr><th>Сравнение A − B</th><th>Метрика</th><th>Пар</th><th>Разность</th><th>95% ДИ</th><th>p Холма</th></tr></thead><tbody>{(data.ablation_contrasts||[]).map((x,i)=><tr key={i}><td title={x.definition}>{x.armA} / {sensitivityScopeName(x.methodA)} − {x.armB} / {sensitivityScopeName(x.methodB)}</td><td>{SENSITIVITY_NAMES[x.metric]||x.metric}</td><td>{x.n_pairs}</td><td>{metricNumber(x.difference_mean,4)}</td><td>{metricNumber(x.ci95_low,4)} … {metricNumber(x.ci95_high,4)}</td><td>{metricNumber(x.pHolm,5)}</td></tr>)}</tbody></table></div></Panel></>:<div className="empty">Запустите абляционный эксперимент.</div>}
+ </div>;
 }
 
 function downloadBlob(name, content, type) {
@@ -796,6 +788,7 @@ function App() {
   const [pilotCampaign,setPilotCampaign]=useState(null);
   const [sensitivityByMode, setSensitivityByMode] = useState({ one_factor: null, factorial: null, ablation: null });
   const [sensitivityMode, setSensitivityMode] = useState("one_factor");
+  const [sensitivityOptions,setSensitivityOptions]=useState({});
   const [running, setRunning] = useState(false);
   const [error, setError] = useState("");
   const [lastRun, setLastRun] = useState(null);
@@ -823,7 +816,12 @@ function App() {
       const maxF=Math.floor((config.n_agents-1)/2);
       const candidates=[0,Math.round(maxF*.2),Math.round(maxF*.4),Math.round(maxF*.6),Math.round(maxF*.8),maxF];
       const effectiveConfig=scenario==="dynamic"?{...config,attack_schedule:defaultAttackPhases(config.n_steps,config.attack_start_step)}:config;
-      const payload={action,scenario,config:effectiveConfig,sensitivity_mode:mode,f_values:[...new Set(candidates)],...(action==="e1_campaign"?{protocol:options.protocol}:action==="e1_pilot"?{pilotRuns:options.pilotRuns}:{})};
+      const sensitivityInput=action==="sensitivity"?(()=>{
+       if(mode==="one_factor"&&sensitivityOptions.fText!==undefined){const parts=sensitivityOptions.fText.split(";").map(x=>x.trim());if(parts.some(x=>!x||!/^\\d+$/.test(x)))throw Error("Укажите целые значения f через точку с запятой");return {f_values:parts.map(Number)};}
+       if(mode==="factorial"){const active=factorialRanges(validateConfig(effectiveConfig));const ranges=Object.fromEntries(Object.entries(sensitivityOptions.ranges||{}).filter(([k])=>k in active).map(([k,v])=>{if(v.some(x=>String(x).trim()===""||!Number.isFinite(Number(x))))throw Error("Некорректный диапазон "+k);return [k,v.map(Number)];}));return {factor_ranges:ranges};}
+       return {f_values:[...new Set(candidates)]};
+      })():{};
+      const payload={action,scenario,config:effectiveConfig,sensitivity_mode:mode,...sensitivityInput,...(action==="e1_campaign"?{protocol:options.protocol}:action==="e1_pilot"?{pilotRuns:options.pilotRuns}:{})};
       const terminal=await runBrowserExperiment(payload,progress=>setProgress(progress));
       const body=terminal.result;
       if(!body)throw Error("Вычислительный поток не вернул результата");
@@ -942,7 +940,7 @@ function App() {
               {activeTab==="stability"?<LyapunovPanel ref={lyapunovActionsRef} config={config} onRuntimeChange={setLyapunovRuntime} onAutoStepsChange={onAutoStepsChange} onStudyResult={setLyapunovData}/>:null}
               {activeTab==="trace"?<SingleRun data={currentTrace} config={config} trajectoryStatistics={currentMonteCarlo?.trajectory_statistics} onRunBands={() => request("monte_carlo")} running={running} onExportSvg={exportVisibleCharts}/>:null}
               {activeTab==="mc"?<MonteCarlo data={currentMonteCarlo} onRun={() => request("monte_carlo")} running={running} config={config} scenario={scenario} campaign={currentCampaign} pilot={currentPilot} onCampaign={protocol=>request("e1_campaign",{protocol})} onPilot={pilotRuns=>request("e1_pilot",{pilotRuns})}/>:null}
-              {activeTab==="sensitivity"?<Sensitivity data={currentSensitivity} mode={sensitivityMode} setMode={setSensitivityMode} onRun={mode=>request("sensitivity",{sensitivityMode:mode})} running={running}/>:null}
+              {activeTab==="sensitivity"?<Sensitivity data={currentSensitivity} mode={sensitivityMode} setMode={setSensitivityMode} onRun={mode=>request("sensitivity",{sensitivityMode:mode})} running={running} config={config} options={sensitivityOptions} setOptions={setSensitivityOptions}/>:null}
               {activeTab==="data"?<DataTab trace={currentTrace} monteCarlo={currentMonteCarlo} sensitivityByMode={currentSensitivityByMode} stability={currentLyapunov} campaign={currentCampaign}/>:null}
             </ExperimentLayout>}
     </div>
