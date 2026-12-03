@@ -41,6 +41,7 @@ import {random,multinomial,extrem} from "./kernel.js";
 import {studentCritical} from "./statistics.js";
 import {decorateSensitivity,sensitivityStats,sensitivityComparison,globalSensitivity,SENSITIVITY_METRICS} from "./sensitivityResults.js";
 import {buildSensitivityAnalytics} from "./sensitivityAnalytics.js";
+import {P2_MODES,P2_DEFAULTS,validateP2,p2Plan,evaluateP2,summarizeP2} from "./sensitivityP2.js";
 const seq=n=>Array.from({length:n},(_,i)=>i),sum=a=>a.reduce((s,v)=>s+v,0),mean=a=>sum(a)/a.length,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const integer=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b,real=(v,a,b)=>Number.isFinite(v)&&v>=a&&v<=b;
 const fail=()=>{throw Error("Некорректные параметры серии");};
@@ -53,7 +54,7 @@ function range(a,b,n,f){if(!FACTORS[f]||!integer(n,2,15)||!real(a,FACTORS[f].min
 function baseFor(raw){return validateExt({...raw,stress:"none",eta:0});}
 function compact(r){return Object.fromEntries(["size","coverage","loss","miss","false","posteriorMass","width","violation","nomCoverage","nomLoss","lower","tight","upperRisk","assumptionsValid","identityGap","radii","counts"].filter(k=>r[k]!==undefined).map(k=>[k,r[k]]));}
 export function validateStudy(mode,raw){
- const c={...EXTRA_DEFAULTS,...(mode==="sensitivity"&&raw.experiment==="interactionRegions"?{interactionRegionMode:"fixed",interactionDepth:7,interactionCross:0,interactionCases:32}:{}),...(raw.depCalibration==="graph"?{depGraphTopology:"learned",depGraphStress:"quantile",depGraphResidual:.2}:{}),...(raw.depCalibration==="residualGlobal"?{depGlobalNodes:7}:{}),...raw},base=baseFor(c);
+ const c={...EXTRA_DEFAULTS,...(mode==="sensitivity"&&P2_MODES.includes(raw.experiment)?P2_DEFAULTS:{}),...(mode==="sensitivity"&&raw.experiment==="interactionRegions"?{interactionRegionMode:"fixed",interactionDepth:7,interactionCross:0,interactionCases:32}:{}),...(raw.depCalibration==="graph"?{depGraphTopology:"learned",depGraphStress:"quantile",depGraphResidual:.2}:{}),...(raw.depCalibration==="residualGlobal"?{depGlobalNodes:7}:{}),...raw},base=baseFor(c);
  if(!["sensitivity","robustness","optimization","dynamics","queue","data","mcExtended","batch"].includes(mode))fail();
  if(mode==="batch"){batchPlan(c);return {...c,...base};}
  if(mode==="mcExtended"&&(!Number.isFinite(c.mcTolerance)||c.mcTolerance<0||c.mcTolerance>1))throw Error("Порог точности должен принадлежать [0,1]");
@@ -63,6 +64,7 @@ export function validateStudy(mode,raw){
  if(mode==="mcExtended"&&c.mcVariant==="rare")return validateRare({...c,...base,stress:c.stress});
  if(mode==="mcExtended")return validateAdvancedMC({...c,stress:c.stress==="all"?"none":c.stress});
  if(mode==="sensitivity"){
+  if(P2_MODES.includes(c.experiment)){validateP2(c);return {...c,...base,stress:c.stress};}
   if(!["grid","two","tornado","sobol","morris","families","scale","alternatives","interaction","interactionRegions","riskBounds","safeDecision","priorShift","hierarchy","mnarTransport","robustSources","eventCertificates","jointSafe","exactInteraction","pairedInteraction","tensorInteraction","jointInteraction"].includes(c.experiment))fail();
   if(["grid","two"].includes(c.experiment)){
    const xs=range(c.from,c.to,c.levels,c.factor),ys=c.experiment==="two"?range(c.from2,c.to2,c.levels2,c.factor2):[null];
@@ -111,6 +113,7 @@ export function studyPlan(mode,raw){
  if(mode==="batch")return batchPlan(c);
  if(mode==="mcExtended"){for(let rep=0;rep<c.reps;rep++)units.push({kind:c.mcVariant==="multiRare"?"multiRareMC":c.mcVariant==="equalWork"?"equalWorkMC":c.mcVariant==="splitting"?"splittingMC":c.mcVariant==="rare"?"rareMC":"advancedMC",rep});}
  else if(mode==="sensitivity"){
+  if(P2_MODES.includes(c.experiment))return p2Plan(c);
   if(c.experiment==="interactionRegions")units.push(...regionPlan(c));
   else if(c.experiment==="interaction")units.push(...interactionPlan(c));
   else if(c.experiment==="jointInteraction"){units.push({kind:"jointInteraction",rep:0});}
@@ -162,6 +165,7 @@ export function studyPlan(mode,raw){
 }
 export function evaluateUnit(mode,raw,unit,total=1){
  const c=validateStudy(mode,raw),base=baseFor(c),t0=performance.now();
+ if(unit.kind==="sensitivityP2")return {...evaluateP2(c,unit),ms:performance.now()-t0};
  if(unit.kind==="dependenceRobust")return {...dependenceStudy(base,unit),ms:performance.now()-t0};
  if(unit.kind==="batch")return batchEvaluate(base,unit);
  if(unit.kind==="exact"||unit.kind==="sobol"){
@@ -224,6 +228,7 @@ export function evaluateUnit(mode,raw,unit,total=1){
 function stats(a,alpha){const m=mean(a),s=a.length>1?Math.sqrt(sum(a.map(v=>(v-m)**2))/(a.length-1)):null,h=s===null?null:studentCritical(alpha,a.length-1)*s/Math.sqrt(a.length);return {mean:m,sd:s,lo:h===null?null:m-h,hi:h===null?null:m+h};}
 export function summarizeStudy(mode,c,records){
  if(!records.length)return {rows:[],aux:[]};
+ if(mode==="sensitivity"&&P2_MODES.includes(c.experiment))return summarizeP2(c,records);
  if(mode==="batch")return batchSummary(records);
  if(mode==="optimization"&&c.experiment==="structure")return {rows:records.flatMap(r=>r.summary.map(v=>({...v,rep:r.unit.rep}))),aux:records[0].candidates};
  if(mode==="dynamics"&&c.experiment==="robustVOI")return {rows:records.flatMap(r=>r.summary.map(v=>({...v,rep:r.unit.rep}))),aux:records[0].trace};
