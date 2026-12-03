@@ -6,7 +6,7 @@ const cap=s=>s[0].toUpperCase()+s.slice(1);
 export const MC_METRICS=["coverage","loss","miss","false","fn","fp"];
 export const MC_LABELS={coverage:"Доля автоматических решений",loss:"Ожидаемые потери (усл. ед. / запрос)",miss:"Безусловная масса FN",false:"Безусловная масса FP",fn:"Условная вероятность FN | X=1",fp:"Условная вероятность FP | X=0"};
 export function normalizeMCRow(row,prior,variant){
- const out={...row,decisionMethod:row.method??6,algorithm:row.policy??(variant==="classic"?"Прямой MC":"Стандартный / адаптивный MC")};
+ const out={...row,N:row.N??row.n??null,decisionMethod:row.method??6,algorithm:row.policy??(variant==="classic"?"Прямой MC":"Стандартный / адаптивный MC")};
  const conditional=variant==="multiRare";
  for(const [mass,rate,p] of [["miss","fn",prior],["false","fp",1-prior]]){
   const valid=Number.isFinite(prior)&&prior>=0&&prior<=1&&Number.isFinite(p)&&p>0&&p<=1;
@@ -76,7 +76,8 @@ export function mcStatus(c,record,row,variant){
 // Fixed-N reporting threshold; never changes the stopping rule or the interval family.
 export function reportPrecision(c,row,variant){
  const tol=c?.mcTolerance;
- if(!Number.isFinite(tol)||tol<=0)return "Не задан порог статистической точности";
+ if(tol===undefined||tol===0)return "Не задан порог статистической точности";
+ if(!Number.isFinite(tol)||tol<0||tol>1)return "Некорректный порог статистической точности";
  const L=Math.max(c.b,c.f,c.d,c.c),keys=variant==="multiRare"?["coverage","loss","fn","fp"]:["coverage","loss","miss","false"];
  if(!(L>0)||!row||!keys.every(k=>[row[k],row[k+"Low"],row[k+"High"]].every(Number.isFinite)))return "Не оценена";
  const radius=Math.max(...keys.map(k=>Math.max(Math.abs(row[k]-row[k+"Low"]),Math.abs(row[k+"High"]-row[k]))/(k==="loss"?L:1)));
