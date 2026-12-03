@@ -61,7 +61,7 @@ export function block(c,model,kind,plan,r,proposal=null){
   const n=clip(Math.round(K*plan.p),1,K-1);
   particles=particles.map((_,i)=>({x:+(i<n),ix:[],score:0,w:i<n?c.prior/n:(1-c.prior)/(K-n),alt:false}));
  }
- let resamples=0,groupDraws=0,weightSum=0,missEvents=0,falseEvents=0,ess=0;
+ const matrix=[[0,0,0],[0,0,0]];let resamples=0,groupDraws=0,weightSum=0,missEvents=0,falseEvents=0,ess=0;
  for(let g=0;g<B;g++){
   for(const v of particles){const f=v.alt?proposal.F[v.x][g]:model.F[v.x][g],i=draw(f,r());v.ix.push(i);v.score+=model.scores[v.x][g][i];groupDraws++;}
   if(kind==="particle"&&plan.levels.includes(g+1)){
@@ -72,11 +72,11 @@ export function block(c,model,kind,plan,r,proposal=null){
  }
  for(const v of particles){
   const w=kind==="tilt"?observedWeight(c,model,plan,proposal,v.x,v.ix)/K:v.w,a=select(c,...point(c,model.T,v.ix)),z=[+(a!==2),loss(c,a,v.x)/L,+(a===0&&v.x===1),+(a===1&&v.x===0)];
-  weightSum+=w;ess+=w*w;missEvents+=z[2];falseEvents+=z[3];z.forEach((y,j)=>values[j]+=w*y);
+  matrix[v.x][a]+=w;weightSum+=w;ess+=w*w;missEvents+=z[2];falseEvents+=z[3];z.forEach((y,j)=>values[j]+=w*y);
  }
  const cap=kind==="stratified"?1:bound;
  if(weightSum>cap*(1+1e-9)||values.some(v=>!Number.isFinite(v)||v<0||v>cap*(1+1e-9)))throw Error("Нарушена граница вклада блока");
- return {values,weightSum,ess:weightSum*weightSum/ess,groupDraws,resamples,missEvents,falseEvents};
+ return {values,matrix,weightSum,ess:weightSum*weightSum/ess,groupDraws,resamples,missEvents,falseEvents};
 }
 function moments(rows){
  const n=rows.length,m=METRICS.map((_,j)=>sum(rows.map(r=>r.values[j]))/n);
@@ -117,7 +117,7 @@ export function equalWorkStudy(raw,rep){
   if(pilot)pilots.push(pilot);
   const plan=pilot?.selected??{p:k===0?c.prior:c.mcProposal,theta:0,levels:[]},proposal=kind==="tilt"?makeProposal(c,model,plan):null,N=blocks-(pilot?.pilotBlocks??0),seed=seedFor(c.seed,650090+rep*100+k),r=random(seed),rows=seq(N).map(()=>block(c,model,kind,plan,r,proposal)),stats=moments(rows),bound=kind==="stratified"?1:weightBound(c,plan,kind);
   seeds.push(seed);
-  const out={policy:WORK_METHODS[k],kind,method:6,rep,N,particles:K,totalBlocks:blocks,pilotBlocks:pilot?.pilotBlocks??0,groupDraws:sum(rows.map(v=>v.groupDraws)),pilotGroupDraws:pilot?.groupDraws??0,totalGroupDraws:blocks*K*B,seed,weightBound:bound,meanWeight:sum(rows.map(v=>v.weightSum))/N,meanParticleESS:sum(rows.map(v=>v.ess))/N,resamples:sum(rows.map(v=>v.resamples)),missEvents:sum(rows.map(v=>v.missEvents)),falseEvents:sum(rows.map(v=>v.falseEvents)),plan,intervals:{},ms:performance.now()-start};
+  const out={policy:WORK_METHODS[k],kind,method:6,rep,N,matrix:[0,1].map(x=>[0,1,2].map(a=>sum(rows.map(r=>r.matrix[x][a]))/N)),particles:K,totalBlocks:blocks,pilotBlocks:pilot?.pilotBlocks??0,groupDraws:sum(rows.map(v=>v.groupDraws)),pilotGroupDraws:pilot?.groupDraws??0,totalGroupDraws:blocks*K*B,seed,weightBound:bound,meanWeight:sum(rows.map(v=>v.weightSum))/N,meanParticleESS:sum(rows.map(v=>v.ess))/N,resamples:sum(rows.map(v=>v.resamples)),missEvents:sum(rows.map(v=>v.missEvents)),falseEvents:sum(rows.map(v=>v.falseEvents)),plan,intervals:{},ms:performance.now()-start};
   METRICS.forEach((name,j)=>{
    const scale=name==="loss"?L:1,m=stats.mean[j],v=stats.variance[j],ci=boundedIntervals(m,v,N,bound,alpha),z=Object.fromEntries(Object.entries(ci).map(([k,a])=>[k,a.map(v=>v*scale)]));
    out[name]=m*scale;out[name+"SE"]=Math.sqrt(v/N)*scale;out[name+"Low"]=z.combined[0];out[name+"High"]=z.combined[1];out[name+"WorkVariance"]=v*scale**2/N*out.totalGroupDraws;out.intervals[name]=z;
