@@ -25,7 +25,7 @@ export function classicMCRow(result,method){
  if(!result||!result.n)return null;
  const row={method,rep:0,N:result.n};
  for(const v of result.checkpoints.filter(v=>v.n===result.n&&v.method===method)){
-  row[v.metric]=v.estimate;row[v.metric+"Low"]=v.lower;row[v.metric+"High"]=v.upper;row["exact"+cap(v.metric)]=v.exact;
+  row[v.metric]=v.estimate;row[v.metric+"Low"]=v.lower;row[v.metric+"High"]=v.upper;row[v.metric+"SE"]=v.SE??null;row["exact"+cap(v.metric)]=v.exact;
  }
  return normalizeMCRow(row,result.config.prior,"classic");
 }
