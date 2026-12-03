@@ -1,6 +1,6 @@
 // E2.1: independent stochastic observation generation; no joint enumeration in MC-only mode.
-import {DEFAULTS,laws,geometry,radius,extrem,bounds,joint,decisions,metrics,random,multinomial} from "./kernel.js";
-export const MC_VERSION="E2.1-mc-v2";
+import {DEFAULTS,resolveScenario,laws,geometry,radius,extrem,bounds,joint,decisions,metrics,random,multinomial} from "./kernel.js";
+export const MC_VERSION="E2.1-mc-v3";
 export const MC_DEFAULTS={...DEFAULTS,mode:"custom",reps:1,m:20000,samples:100000,mcSeed:20262128,mcAlpha:.05,exact:true};
 const METHODS=[6,7], KEYS=["coverage","loss","miss","false"];
 const dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0);
@@ -11,6 +11,7 @@ export function validateMC(raw){
  if(!Array.isArray(c.groups)||c.groups.length!==3||c.groups.some(v=>!integer(v,2,30)))throw Error("Требуются три группы по 2–30 агентов");
  if(!Array.isArray(c.u)||c.u.length!==2||c.u.some(row=>!Array.isArray(row)||row.length!==3||row.some(v=>!real(v,0,1)))||!Array.isArray(c.rho)||c.rho.length!==3||c.rho.some(v=>!real(v,0,1)))throw Error("Некорректные вероятности групп");
  if(!integer(c.scenario,1,8)||!integer(c.m,1,1000000)||!integer(c.samples,1000,2000000)||!integer(c.seed,1,4294967295)||!integer(c.mcSeed,1,4294967295)||c.seed===c.mcSeed||!real(c.prior,1e-9,1-1e-9)||!real(c.alpha,1e-9,1-1e-9)||!real(c.mcAlpha,1e-9,1-1e-9)||!real(c.b,1e-9,1000)||!real(c.f,1e-9,1000)||!real(c.d,0,c.f)||c.d>=c.f||!real(c.c,0,1000)||typeof c.exact!=="boolean")throw Error("Некорректные параметры; зерна калибровки и тестирования должны различаться");
+ resolveScenario(c,c.scenario);
  const size=c.groups.reduce((s,n)=>s*(n+1)*(n+2)/2,1);
  if(c.exact&&size>300000)throw Error("Для более чем 300 000 конфигураций отключите точное сравнение");
  return c;
@@ -37,19 +38,19 @@ export function actionAt(c,B,ix,method){
  const th=c.f/(c.b+c.f-c.d),w0=c.b*u,w1=c.f+(c.d-c.f)*l;
  return method===6?(u<th&&w0<=c.c?0:l>th&&w1<=c.c?1:2):(Math.min(w0,w1)<=c.c?(w1<w0?1:0):2);
 }
-export function observation(c,F,r){
- const x=+(r()<c.prior),common=c.scenario===7&&r()<.2,shared=common?r():0;
+export function observation(c,F,r,parameters=resolveScenario(c,c.scenario)){
+ const x=+(r()<c.prior),common=c.scenario===7&&r()<parameters.crossWeight,shared=common?r():0;
  const ix=c.groups.map((n,g)=>{
   const j=draw(F[x][g],common?shared:r());let m=0,k=0;
   // Exchangeability: conditional on j, the identity of positive sources is immaterial for count observables.
-  for(let i=0;i<n;i++){const y=i<j,delivery=c.scenario===8?(y?.35:.75):(c.scenario<=2?.95:.6);if(r()<delivery){m++;k+=+y;}}
+  for(let i=0;i<n;i++){const y=i<j,delivery=c.scenario===8?(y?parameters.positiveDelivery:parameters.negativeDelivery):parameters.delivery;if(r()<delivery){m++;k+=+y;}}
   return m*(m+1)/2+k;
  });
  return {x,ix};
 }
 export function checkpointPlan(N){return [...new Set([1000,3000,10000,30000,100000,300000,1000000,N].filter(n=>n<=N))].sort((a,b)=>a-b);}
 export function createMC(raw,counts0,resume=null){
- const c=validateMC(raw),G=geometry(c),{q,test}=laws(c,c.scenario),counts=resume?.counts||counts0||makeCalibration(c,q),B=groupBounds(c,G,counts),F=test.map(row=>row.map(cdf)),plan=checkpointPlan(c.samples);
+ const c=validateMC(raw),G=geometry(c),{q,test}=laws(c,c.scenario),counts=resume?.counts||counts0||makeCalibration(c,q),B=groupBounds(c,G,counts),F=test.map(row=>row.map(cdf)),plan=checkpointPlan(c.samples),parameters=resolveScenario(c,c.scenario);
  let rngState=(resume?.rngState??c.mcSeed)>>>0;const r=()=>{rngState^=rngState<<13;rngState^=rngState>>>17;rngState^=rngState<<5;return (rngState>>>0)/4294967296;};
  const exact=c.exact?(()=>{const P=joint(c,G,test,c.scenario),[l,u]=bounds(c,G,B.hat,c.m);return Object.fromEntries(METHODS.map(m=>[m,metrics(c,P,decisions(c,l,u,c.c,m===6))]));})():null;
  const maxLoss=Math.max(c.b,c.f,c.d,c.c), hist=resume?JSON.parse(JSON.stringify(resume.hist)):Object.fromEntries(METHODS.map(m=>[m,[[0,0,0],[0,0,0]]]));
@@ -59,7 +60,7 @@ export function createMC(raw,counts0,resume=null){
   if(!Number.isInteger(count)||count<1)throw Error("Некорректный размер пакета");
   const stop=Math.min(c.samples,n+count);
   while(n<stop){
-   const {x,ix}=observation(c,F,r);
+   const {x,ix}=observation(c,F,r,parameters);
    for(const m of METHODS)hist[m][x][actionAt(c,B,ix,m)]++;
    n++;
    if(plan.includes(n)){
@@ -74,7 +75,8 @@ export function createMC(raw,counts0,resume=null){
   }
   return n;
  }
- function result(){return {version:MC_VERSION,config:c,counts,checkpoints:checkpoints.slice(),hist:JSON.parse(JSON.stringify(hist)),n,exact,plannedLooks:plan,confidence:1-c.mcAlpha,assumptionsValid:![4,7,8].includes(c.scenario),calibrationIncluded:q.every((row,x)=>row.every((a,g)=>sum(a.map((v,j)=>Math.abs(v-B.hat[x][g][j])))<=radius(c,c.groups[g],c.m)))};}
+ const included=law=>law.every((row,x)=>row.every((a,g)=>sum(a.map((v,j)=>Math.abs(v-B.hat[x][g][j])))<=radius(c,c.groups[g],c.m)+1e-12));
+ function result(){return {version:MC_VERSION,config:c,counts,checkpoints:checkpoints.slice(),hist:JSON.parse(JSON.stringify(hist)),n,exact,plannedLooks:plan,confidence:1-c.mcAlpha,assumptionsValid:![4,7,8].includes(c.scenario),calibrationIncluded:included(q),testLawIncluded:included(test),scenarioParameters:parameters};}
  const checkpoint=()=>({version:MC_VERSION,n,rngState:rngState>>>0,counts,hist:JSON.parse(JSON.stringify(hist)),checkpoints:checkpoints.slice()});
  return {advance,result,checkpoint};
 }
