@@ -32,6 +32,7 @@ import {runBrowserExperiment,stopBrowserExperiment} from "./trustBrowserClient.j
 import {validateConfig,TRUST_MODEL_VERSION} from "./trustEngine.js";
 import {formatE1Effect} from "./e1MonteCarlo.js";
 import E1MonteCarloDashboard from "./E1MonteCarloDashboard.jsx";
+import E1ScientificCampaignPanel from "./E1ScientificCampaignPanel.jsx";
 import {defaultAttackPhases} from "./attackProfiles.js";
 import {TRUST_METHOD_DEFINITIONS,TRUST_METHOD_IDS,TRUST_METHOD_LABELS,TRUST_METHOD_SHORT_LABELS,TRUST_METHOD_COLORS} from "./trustMethods.js";
 import {MAX_STABILITY_STEPS} from "./phaseScheduling.js";
@@ -582,8 +583,8 @@ function SingleRun({ data, config, trajectoryStatistics, onRunBands, running,onE
   </>;
 }
 
-function MonteCarlo({data,onRun,running}){
- return <E1MonteCarloDashboard data={data} onRun={onRun} running={running} download={downloadBlob}/>;
+function MonteCarlo({data,onRun,running,config,scenario,campaign,onCampaign}){
+ return <><E1MonteCarloDashboard data={data} onRun={onRun} running={running} download={downloadBlob}/><E1ScientificCampaignPanel config={config} scenario={scenario} data={campaign} running={running} onRun={onCampaign} download={downloadBlob}/></>;
 }
 
 function Sensitivity({ data, mode, setMode, onRun, running }) {
@@ -671,7 +672,7 @@ function downloadBlob(name, content, type) {
   URL.revokeObjectURL(link.href);
 }
 
-function DataTab({ trace, monteCarlo, sensitivityByMode,stability }) {
+function DataTab({ trace, monteCarlo, sensitivityByMode,stability,campaign }) {
   const items = [
     ["Реестр четырёх методов", "Наименования, ключи и различия математических алгоритмов для всех разделов расчёта доверия.", "trust_methods.json", TRUST_METHOD_DEFINITIONS],
     ["Паспорта ключевых показателей", "Формулы, знаменатели, единицы и правила интерпретации отсутствующих значений · "+METRIC_PASSPORT_VERSION, "trust_metric_passport.json", passportForStudy("trust")],
@@ -679,6 +680,7 @@ function DataTab({ trace, monteCarlo, sensitivityByMode,stability }) {
      ["Поканальный журнал сообщений", "Предложения и свидетельства по тактам с независимым балансовым контролем.", "communication_ledger.json", trace?.message_ledger],
      ["Журнал исходных событий", "Необязательные детальные события одного прогона; доступно после включения настройки.", "source_events.json", trace?.source_event_log],
     ["Серия Монте-Карло", "Паспорт, прогонные метрики, статистика, парные эффекты и скалярный первичный архив.", "monte_carlo.json", monteCarlo],
+    ["Научная кампания E1 P2","Протокол, пилотная и контрольная серии, факторные ветви, survival, проверки теоремы и исходные скалярные данные.","e1_campaign.json",campaign],
     ["Первичные скалярные траектории E1", "По каждому завершённому прогону и такту: четыре оценки, интенсивность, групповые индексы доверия и счётчики изоляции. Без матриц исходных свидетельств.", "e1_mc_primary.json", monteCarlo?.analytical_panel?.primary_archive],
     ["Однофакторная чувствительность", "Изменение показателей при варьировании числа нарушителей.", "sensitivity_one_factor.json", sensitivityByMode.one_factor],
     ["Многофакторная чувствительность", "Точки факторного плана, главные эффекты и взаимодействия.", "sensitivity_factorial.json", sensitivityByMode.factorial],
@@ -698,7 +700,7 @@ const HELP_SECTIONS = [
   ["aggregation", "Четыре агрегатора"], ["network", "Сетевая модель и транспорт"], ["sybil", "Sybil-атака"],
   ["statistics", "Межпрогонная статистика"], ["bootstrap", "Парный bootstrap"], ["distributions", "Распределения"],
   ["sensitivity", "Анализ чувствительности"], ["lyapunov", "Устойчивость по Ляпунову и точность"], ["ablation", "Абляционный эксперимент"],
-  ["provenance-new", "Первичные события и баланс сообщений"], ["mc-panel","Аналитическая панель Монте-Карло E1"], ["parallel", "Параллельное выполнение и кэш"],
+  ["provenance-new", "Первичные события и баланс сообщений"], ["mc-panel","Аналитическая панель Монте-Карло E1"], ["mc-p2","Научная кампания E1: P2"], ["parallel", "Параллельное выполнение и кэш"],
   ["process", "Порядок проведения"], ["up34-parity", "Межъязыковая верификация"], ["software", "Программный комплекс"],
   ["interpretation", "Интерпретация результатов"], ["glossary", "Термины"], ["limits", "Границы применимости"],
 ];
@@ -745,6 +747,7 @@ function TrustHelpArticle() {
     <section id="ablation"><h2>Абляционный эксперимент: атака и управляющая изоляция</h2><p>Реализован план 2×2: расписание атаки (on–off либо постоянное смещение) × политика управляющей изоляции (включена/отключена). Для каждого из четырёх сочетаний результаты четырёх агрегаторов рассчитываются на общих исходных данных; получается 16 сочетаний условий и методов. Используются исходные параметры текущей конфигурации, число прогонов на точку чувствительности и одинаковая максимальная амплитуда смещения у сравниваемых расписаний.</p><Formula number="25">Δ<sub>iso</sub>=mean<sub>r</sub>[P<sub>correct,on</sub><sup>(r)</sup>−P<sub>correct,off</sub><sup>(r)</sup>], при фиксированных методе и расписании.</Formula><p>Программа вычисляет 36 запланированных парных контрастов: эффект изоляции на правильность и покрытие; эффект комбинированного агрегатора против трёх альтернатив; различие расписаний атаки. На совпадающих адресах экзогенных событий используются согласованные псевдослучайные потоки, но активные множества и состояния контроллера могут расходиться. При наличии не менее 10 валидных пар применяется двусторонний sign-flip-тест, а p-значения доступных проверок корректируются методом Холма (FWER 0,05); отображаемые 95%-е bootstrap-интервалы остаются нескорректированными. Sign-flip требует допущения обменности знаков разностей при нулевой гипотезе, которое совпадением seed не доказывается.</p><p>Частоты правильных решений при активной атаке и в паузах считаются отдельно; предатаковые шаги не включаются в интервал паузы. Отключение изоляции не отключает формирование Beta-доверия, а сравнение методов при фиксированном контроллере не является полной декомпозицией причинных эффектов всех операций алгоритма.</p></section>
     <section id="provenance-new"><h2>Первичные события и контроль учёта сообщений</h2><p>В детальной трассировке одного прогона на каждом такте сохраняются раздельные накопительные балансы канала предложений и канала свидетельств: N<sub>попыток</sub>=N<sub>доставлено</sub>+N<sub>потеряно</sub>+N<sub>отклонено</sub>+N<sub>просрочено</sub>+N<sub>ожидает</sub>. Нарушение равенства вызывает ошибку. Для предложений очередь может сохранять отправленные, но ещё не доставленные сообщения; свидетельства обрабатываются без отдельной очереди.</p><p>При включённой настройке «Журнал исходных событий (только трассировка)» протокол содержит исходную топологию, группы разделения, идентичности нарушителей, сформированные предложения и исходы доставки, а также свидетельства с отметками получено/потеряно/отклонено/не предпринималась попытка. Журнал относится только к одному подробному прогону; при превышении установленного лимита генерация завершается ошибкой и неполный архив не маркируется как полный. Схематическое изображение графа в блоке пошагового воспроизведения не восстанавливает реальные рёбра, задержки и маршруты из этого журнала. Для научной реконструкции используйте JSON исходных событий и поканальный журнал, а не изображение.</p></section>
     <section id="mc-panel"><h2>Аналитическая панель Монте-Карло E1</h2><p>Паспорт и ключевой парный контраст M3−M4 предшествуют сравнительным диаграммам. Интервалы средних по независимым прогонам отличаются от квантильных областей разброса; RMSE на такте вычисляется по выданным оценкам всех прогонов, а итоговая RMSE — среднее прогонных RMSE. Групповые средние доверия рассчитываются по активным до обновления агентам, порог изоляции сопоставляется только с постериорным индексом. Кривые TPR/FPR отражают накопленные уникальные события, а задержка — только выявленных. Префиксные 95%-е интервалы сходимости описательные и не задают правило остановки. Экспорт JSON включает все скалярные траектории завершённых реализаций; матрицы наблюдений в архив не входят. Каждый график сохраняется отдельно.</p></section>
+    <section id="mc-p2"><h2>Научная кампания E1: P2</h2><p>Фиксированный протокол: отдельная пилотная серия и контрольная серия с другим seed, восемь независимых по контроллеру ветвей T1/T2 × изоляция вкл./выкл. × атака/контроль. Внутри контрольного блока одинаковые адреса экзогенных событий. Чистая ветвь сохраняет латентные и Sybil-идентичности, но исключает злонамеренное поведение; допуск T2 сохраняется при выключении изоляции. Восемь операторных вариантов клиппинг × усечение × веса используют одинаковые предложения на каждом такте и фиксированную проекцию. KM описывает время до первой постатакующей изоляции с правым цензурированием; зависимость агентов не позволяет применять независимые интервалы Greenwood. Основная гипотеза и практический порог задаются заранее; при неполной, малой, вырожденной серии или недостаточном покрытии вывод не определён. Тесты условий усечения на всех тактах не доказывают устойчивость всей системы. Синтетическая научная приёмка не является внешней валидацией.</p></section>
     <section id="parallel"><h2>Параллельное выполнение, прогресс и локальный кэш</h2><p>Один прогон E1, серия Монте-Карло, однофакторный план, многофакторный план и абляция выполняются браузерным JavaScript-ядром, задачи распределяются между Web Workers (не более четырёх одновременно). Полный результат и подтверждённые контрольные точки завершённых задач сохраняются в IndexedDB на стороне пользователя. При неизменных параметрах и версиях модели остановленную серию можно продолжить; при изменении конфигурации создаётся отдельный ключ кэша, и результаты старого расчёта не смешиваются с новыми. Частичные результаты должны быть явно обозначены и не интерпретируются как завершённый факторный план.</p><p>Внешний сервер Python или Node.js и API удалённого расчёта опубликованному интерфейсу не требуются. Сохранение в IndexedDB не равно воспроизводимости между разными версиями кода или генератора случайных чисел; для независимой проверки необходимо дополнительно экспортировать исходную конфигурацию, версию модели и машиночитаемые результаты.</p></section>
     <section id="process"><h2>Порядок проведения эксперимента</h2><ol>
 <li>Выбрать «Расчёт доверия» и режим «Один прогон», «Монте-Карло», «Чувствительность» (один фактор, полный/дробный план или абляция), «Устойчивость и точность» либо «Данные».</li>
@@ -789,6 +792,7 @@ function App() {
   const lastExperimentRef=useRef("trace");
   const [trace, setTrace] = useState(null);
   const [monteCarlo, setMonteCarlo] = useState(null);
+  const [campaign,setCampaign]=useState(null);
   const [sensitivityByMode, setSensitivityByMode] = useState({ one_factor: null, factorial: null, ablation: null });
   const [sensitivityMode, setSensitivityMode] = useState("one_factor");
   const [running, setRunning] = useState(false);
@@ -818,13 +822,14 @@ function App() {
       const maxF=Math.floor((config.n_agents-1)/2);
       const candidates=[0,Math.round(maxF*.2),Math.round(maxF*.4),Math.round(maxF*.6),Math.round(maxF*.8),maxF];
       const effectiveConfig=scenario==="dynamic"?{...config,attack_schedule:defaultAttackPhases(config.n_steps,config.attack_start_step)}:config;
-      const payload={action,scenario,config:effectiveConfig,sensitivity_mode:mode,f_values:[...new Set(candidates)]};
+      const payload={action,scenario,config:effectiveConfig,sensitivity_mode:mode,f_values:[...new Set(candidates)],...(action==="e1_campaign"?{protocol:options.protocol}: {})};
       const terminal=await runBrowserExperiment(payload,progress=>setProgress(progress));
       const body=terminal.result;
       if(!body)throw Error("Вычислительный поток не вернул результата");
       const wrapped={...body,client_signature:requestSignature};
       if(action==="trace")setTrace(wrapped);
       if(action==="monte_carlo")setMonteCarlo(wrapped);
+      if(action==="e1_campaign")setCampaign(wrapped);
       if(action==="sensitivity")setSensitivityByMode(current=>({...current,[mode]:wrapped}));
       setCacheHit(Boolean(terminal.cache_hit));
       setLastRun({action,mode,seconds:(performance.now()-started)/1000,at:new Date(),log:"IndexedDB (локально)",partial:Boolean(body.partial),cacheHit:terminal.cache_hit});
@@ -846,6 +851,7 @@ function App() {
     setAttackLevel("high");
     setTrace(null);
     setMonteCarlo(null);
+    setCampaign(null);
     setSensitivityByMode({ one_factor: null, factorial: null, ablation: null });
     setLastRun(null);
     setProgress(null);
@@ -857,6 +863,7 @@ function App() {
   const experimentSignature = JSON.stringify({ scenario, config });
   const currentTrace = trace?.client_signature === experimentSignature ? trace : null;
   const currentMonteCarlo = monteCarlo?.client_signature === experimentSignature ? monteCarlo : null;
+  const currentCampaign=campaign?.client_signature===experimentSignature?campaign:null;
   const currentSensitivityByMode = {
     one_factor: sensitivityByMode.one_factor?.client_signature === experimentSignature ? sensitivityByMode.one_factor : null,
     factorial: sensitivityByMode.factorial?.client_signature === experimentSignature ? sensitivityByMode.factorial : null,
@@ -930,9 +937,9 @@ function App() {
             >
               {activeTab==="stability"?<LyapunovPanel ref={lyapunovActionsRef} config={config} onRuntimeChange={setLyapunovRuntime} onAutoStepsChange={onAutoStepsChange} onStudyResult={setLyapunovData}/>:null}
               {activeTab==="trace"?<SingleRun data={currentTrace} config={config} trajectoryStatistics={currentMonteCarlo?.trajectory_statistics} onRunBands={() => request("monte_carlo")} running={running} onExportSvg={exportVisibleCharts}/>:null}
-              {activeTab==="mc"?<MonteCarlo data={currentMonteCarlo} onRun={() => request("monte_carlo")} running={running}/>:null}
+              {activeTab==="mc"?<MonteCarlo data={currentMonteCarlo} onRun={() => request("monte_carlo")} running={running} config={config} scenario={scenario} campaign={currentCampaign} onCampaign={protocol=>request("e1_campaign",{protocol})}/>:null}
               {activeTab==="sensitivity"?<Sensitivity data={currentSensitivity} mode={sensitivityMode} setMode={setSensitivityMode} onRun={mode=>request("sensitivity",{sensitivityMode:mode})} running={running}/>:null}
-              {activeTab==="data"?<DataTab trace={currentTrace} monteCarlo={currentMonteCarlo} sensitivityByMode={currentSensitivityByMode} stability={currentLyapunov}/>:null}
+              {activeTab==="data"?<DataTab trace={currentTrace} monteCarlo={currentMonteCarlo} sensitivityByMode={currentSensitivityByMode} stability={currentLyapunov} campaign={currentCampaign}/>:null}
             </ExperimentLayout>}
     </div>
     <footer className="statusbar">

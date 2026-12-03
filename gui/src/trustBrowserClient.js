@@ -86,7 +86,7 @@ export const cacheKeyForPayload=p=>JSON.stringify({
  modelVersion:TRUST_MODEL_VERSION,
  action:p.action||"trace",scenario:p.scenario||"collusion",config:p.config,
  sensitivity_mode:p.sensitivity_mode||"one_factor",f_values:p.f_values||null,
- factor_ranges:p.factor_ranges||null,run_index:p.run_index||0
+ factor_ranges:p.factor_ranges||null,run_index:p.run_index||0,protocol:p.action==="e1_campaign"?p.protocol:null
 });
 export const isBrowserOnly=()=>true;
 export const TRUST_CHECKPOINT_SCHEMA=2;

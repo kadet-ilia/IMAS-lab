@@ -1,6 +1,7 @@
 import {robustnessStep,isolationAudit,traceMetric,auditTrace} from "./trustTraceDiagnostics.js";
 import {monteCarloAudit,E1_SHARED_METRICS} from "./e1MonteCarlo.js";
 import {groupTelemetry,absoluteTail,buildE1Panel} from "./e1MonteCarloPanelData.js";
+import {makeCampaignPlan,campaignTask,assembleCampaign,operatorTick,verifyPanelArchive} from "./e1ScientificCampaign.js";
 import {T2_DEFAULTS,createT2,updateT2,t2Admission} from "./trustArticleModel.js";
 import {scientificChecks,traceAblation} from "./trustScientific.js";
 import {ANALYTICS_SCHEMA,snapshotSteps,aggregationTrace,phaseMetrics,detectionTimeline} from "./trustAnalytics.js";
@@ -71,7 +72,7 @@ export function exogenousEventRng(seed,run,stage,step,source=0,target=0){
  return createRng(seed,run,EXOGENOUS_STAGES[stage],step,source,target);
 }
 export const EXOGENOUS_EVENT_STAGES=Object.keys(EXOGENOUS_STAGES);
-export const TRUST_MODEL_VERSION="trust-js-2.18.0-e1-mc-p1";
+export const TRUST_MODEL_VERSION="trust-js-2.19.0-e1-mc-p2";
 const integerRanges={
  seed:[-2147483648,2147483647],n_agents:[3,160],n_byzantine:[0,159],n_sybil_agents:[0,160],
  sybil_activation_step:[1,MAX_STABILITY_STEPS],n_steps:[1,MAX_STABILITY_STEPS],n_runs:[1,10000],n_sensitivity_runs:[1,100],
@@ -392,7 +393,7 @@ function configDetail(c){return {...c,modelVersion:TRUST_MODEL_VERSION,
  topology_semantics:c.network_enabled&&c.n_sybil_agents>0&&c.network_topology!=="complete"?
   "base_"+c.network_topology+"+forced_sybil_clique_and_index_anchors":
   c.network_enabled?c.network_topology:"complete_without_transport_constraints"};}
-export function simulateRun(rawConfig={},scenario="collusion",runIndex=0,scenarioIndex=0,detail=false,onStep=null,collectMc=false){
+export function simulateRun(rawConfig={},scenario="collusion",runIndex=0,scenarioIndex=0,detail=false,onStep=null,collectMc=false,collectScience=false){
  const c=validateConfig(rawConfig),startWall=performance.now(),n=c.n_agents+c.n_sybil_agents,r=createRng(c.seed,scenarioIndex,runIndex);
  const sybil=all(n).map(i=>i>=c.n_agents),bad=sybil.slice(),badIds=r.choice(all(c.n_agents),c.n_byzantine);badIds.forEach(i=>bad[i]=true);
  const a=buildAdjacency(c,r,bad),groups=Array(n).fill(0);
@@ -436,6 +437,7 @@ export function simulateRun(rawConfig={},scenario="collusion",runIndex=0,scenari
   if(isT2)tx.available=t2Admission(tx.available,rep,c);
   const aggregateT0=performance.now();
   const decisions=aggregateProposals(tx.values,rep,tx.available,c);
+  const scienceAudit=collectScience?aggregationTrace(tx.values,rep,tx.available,bad,c,true):null;
   aggregateBundleWallMs+=performance.now()-aggregateT0;
   if(detail){
    const capture=snapshotSet.has(t+1),audit=aggregationTrace(tx.values,rep,tx.available,bad,c,capture);
@@ -488,6 +490,7 @@ export function simulateRun(rawConfig={},scenario="collusion",runIndex=0,scenari
   const row={step:t+1,truth:c.desired_action,delivered_available_agents:deliveredAvailable,admission_excluded:deliveredAvailable-tx.available.filter(Boolean).length,robustness:robustnessStep(tx.values,tx.available,bad,c.trim_each_side),honest_active_after_isolation:all(n).filter(i=>!bad[i]&&active[i]).length,proposal_delivery_count:tx.stats.delivered,evidence_attempted:evidence.stats.attempted,evidence_delivered:evidence.stats.delivered,active_agents:running.filter((x,i)=>x&&active[i]).length,available_agents:tx.available.filter(Boolean).length,isolated_agents:eligible.filter((x,i)=>x&&!active[i]).length,
     largest_component:tx.stats.component_size,messages_delivered:tx.stats.delivered+evidence.stats.delivered,messages_lost:tx.stats.lost+evidence.stats.lost,messages_bandwidth_dropped:tx.stats.bandwidth_dropped+evidence.stats.bandwidth_dropped,messages_expired:tx.stats.expired,messages_backlogged:tx.stats.backlogged,messages_queued:tx.stats.queued,
     partition_active:Number(partition),attack_active:Number(activeAttack(t,scenario,c)),attack_intensity:attackIntensity(t,scenario,c),...decisions};
+  if(collectScience)row.science=operatorTick(scienceAudit,row.robustness,decisions,c);
   if(collectMc)row.mc=groupTelemetry({rep,newScores,running,active,eligible,bad,isolatedAt,firstAttackIsolationAt,attackOpportunity,step:t+1,robustness:row.robustness});
   series.push(row);
   if(detail){
@@ -519,7 +522,7 @@ export function simulateRun(rawConfig={},scenario="collusion",runIndex=0,scenari
       communication_messages:delivered,communication_attempted:attempted,communication_lost:lost,communication_bandwidth_dropped:dropped,communication_expired:expired,communication_queued:queued,
       delivery_ratio:ratio,simulation_wall_ms:performance.now()-startWall,aggregation_bundle_wall_ms:aggregateBundleWallMs,trust_evidence_wall_ms:trustWallMs,transport_wall_ms:transportWallMs,completed_steps:c.n_steps};
  });
- if(!detail)return{rows,trajectory:series};
+ if(!detail)return{rows,trajectory:series,...(collectScience?{detection}: {})};
  const sourceEventLog=sourceJournal?{
     schemaVersion:2,modelVersion:TRUST_MODEL_VERSION,seed:c.seed,runIndex,scenario,
     totalEvents:sourceJournal.events.length,limit:sourceJournal.limit,complete:true,
@@ -739,6 +742,7 @@ export function makePlan(payload){
  const action=payload.action||"trace";
  if(action==="trace")return{action,c,scenario,tasks:[{index:0,c,run:payload.run_index||0}],total:1};
  if(action==="monte_carlo")return{action,c,scenario,tasks:all(c.n_runs).map(i=>({index:i,c,run:i})),total:c.n_runs};
+ if(action==="e1_campaign")return makeCampaignPlan(c,scenario,payload.protocol);
  if(action==="sensitivity"){
   const mode=payload.sensitivity_mode||"one_factor";
   if(mode==="one_factor"){
@@ -769,13 +773,16 @@ function withMetricPassport(result){
 export function assembleResult(plan,completed){
  const {c,scenario,action,mode,tasks,total}=plan;const partial=completed.length<total;
  if(action==="trace")return withMetricPassport(completed[0]?.detail||simulateRun(c,scenario,0,0,true).result);
+ if(action==="e1_campaign")return assembleCampaign(plan,completed);
  const rows=completed.flatMap(x=>x.rows);
  if(action==="monte_carlo"){
   const paths=completed.map(x=>x.trajectory);
   const mc=monteCarloAudit(rows,paths,c,partial,scenario);
-  return withMetricPassport({summary:summaryFromRuns(rows),runs:rows,trajectory_statistics:trajectoryStats(paths,c),
+  const result={summary:summaryFromRuns(rows),runs:rows,trajectory_statistics:trajectoryStats(paths,c),
   trajectory_statistics_definition:{center:"sample_mean_and_median",dispersion:"sample_standard_deviation",ddof:1,run_count:completed.length,requested_run_count:c.n_runs,bands:["mean ± 1s","mean ± 2s","P25–P75","P5–P95"],quantiles:[.05,.25,.5,.75,.95]},
-  bootstrap_comparisons:bootstrapComparisons(rows,c,partial),monte_carlo_audit:mc,analytical_panel:buildE1Panel(completed,rows,c),distributions:distributionPayload(rows).filter(x=>!E1_SHARED_METRICS.includes(x.metric)&&x.metric!=="mean_detection_time_steps"),configuration:configDetail(c),scenario,partial,completed_runs:completed.length,requested_runs:c.n_runs,resumed_runs:0,parallel_workers_used:1});
+  bootstrap_comparisons:bootstrapComparisons(rows,c,partial),monte_carlo_audit:mc,analytical_panel:buildE1Panel(completed,rows,c),distributions:distributionPayload(rows).filter(x=>!E1_SHARED_METRICS.includes(x.metric)&&x.metric!=="mean_detection_time_steps"),configuration:configDetail(c),scenario,partial,completed_runs:completed.length,requested_runs:c.n_runs,resumed_runs:0,parallel_workers_used:1};
+  result.panel_integrity=verifyPanelArchive(result);
+  return withMetricPassport(result);
  }
  if(mode==="ablation")
   return withMetricPassport(summarizeAblation(plan,rows,partial,completed.length));
@@ -816,7 +823,9 @@ export function assembleResult(plan,completed){
 }
 export function runTask(plan,task){
  const scenarioIndex=plan.action==="sensitivity"&&plan.mode==="factorial"?task.index:0;
- const value=simulateRun(task.c,task.scenario||plan.scenario,task.run,scenarioIndex,plan.action==="trace",null,plan.action==="monte_carlo");
+ const science=plan.action==="e1_campaign";
+ const value=simulateRun(task.c,task.scenario||plan.scenario,task.run,scenarioIndex,plan.action==="trace",null,plan.action==="monte_carlo"||science,science);
+ if(science)return campaignTask(value,task);
  if(plan.action==="trace")return{detail:value.result,rows:value.rows,trajectory:value.trajectory};
  const rows=value.rows.map(row=>{
   if(plan.action==="sensitivity"&&plan.mode==="ablation"){

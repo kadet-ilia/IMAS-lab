@@ -1755,6 +1755,20 @@ if(e1MC.completed_runs!==3||e1MC.analytical_panel.primary_archive.runs.length!==
 const [e1MCcsv]=await Promise.all([page.waitForEvent("download",{timeout:15000}),page.getByRole("button",{name:"Траектория прогона CSV",exact:true}).click()]);
 if(fs.readFileSync(await e1MCcsv.path(),"utf8").trim().split(/\r?\n/).length!==21)throw Error("E1 MC P1: invalid per-run export");
 report.e1MCPanel={runs:e1MC.completed_runs,ticks:e1MC.analytical_panel.ticks.length,primaryArchive:true,sharedRange:true};
+await page.getByRole("spinbutton",{name:"Пилотных прогонов E1 P2",exact:true}).fill("2");
+await page.getByRole("spinbutton",{name:"Контрольных прогонов на ветвь E1 P2",exact:true}).fill("2");
+await page.getByRole("spinbutton",{name:"Контрольный seed E1 P2",exact:true}).fill("771122");
+await page.getByRole("spinbutton",{name:"Практический порог RMSE E1 P2",exact:true}).fill("0.01");
+await page.getByRole("spinbutton",{name:"Минимальное покрытие E1 P2",exact:true}).fill("0.9");
+await page.getByRole("button",{name:"Выполнить научную кампанию E1 P2",exact:true}).click();
+await page.getByRole("heading",{name:"Научная приёмка: основной критерий",exact:true}).waitFor({timeout:90000});
+await page.getByRole("img",{name:"Кривые Kaplan–Meier E1 P2",exact:true}).waitFor();
+await page.getByRole("heading",{name:"Полнофакторная абляция агрегатора E1 P2",exact:true}).waitFor();
+const [e1P2File]=await Promise.all([page.waitForEvent("download",{timeout:15000}),page.getByRole("button",{name:"Полный протокол E1 P2 JSON",exact:true}).click()]);
+const e1P2=JSON.parse(fs.readFileSync(await e1P2File.path(),"utf8"));
+if(e1P2.completed_tasks!==18||e1P2.arms.length!==8||e1P2.operators.length!==64||!e1P2.integrity.valid||e1P2.primary.status!=="inconclusive")throw Error("E1 P2 incomplete scientific campaign");
+report.e1P2={tasks:e1P2.completed_tasks,arms:e1P2.arms.length,operators:e1P2.operators.length,integrity:e1P2.integrity.valid};
+
 report.unifiedFourMethods={oneRun:trustNames.length,stability:lyapunovVerification.methods,
  ablation:report.ablationRows,dataRegistry:true,monteCarloVerifiedByNodeTests:true};
 report.lyapunovStudy=lyapunovVerification;
