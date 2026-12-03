@@ -394,7 +394,7 @@ function configDetail(c){return {...c,modelVersion:TRUST_MODEL_VERSION,
  topology_semantics:c.network_enabled&&c.n_sybil_agents>0&&c.network_topology!=="complete"?
   "base_"+c.network_topology+"+forced_sybil_clique_and_index_anchors":
   c.network_enabled?c.network_topology:"complete_without_transport_constraints"};}
-export function simulateRun(rawConfig={},scenario="collusion",runIndex=0,scenarioIndex=0,detail=false,onStep=null,collectMc=false,collectScience=false){
+export function simulateRun(rawConfig={},scenario="collusion",runIndex=0,scenarioIndex=0,detail=false,onStep=null,collectMc=false,collectScience=false,collectSensitivity=false){
  const c=validateConfig(rawConfig),startWall=performance.now(),n=c.n_agents+c.n_sybil_agents,r=createRng(c.seed,scenarioIndex,runIndex);
  const sybil=all(n).map(i=>i>=c.n_agents),bad=sybil.slice(),badIds=r.choice(all(c.n_agents),c.n_byzantine);badIds.forEach(i=>bad[i]=true);
  const a=buildAdjacency(c,r,bad),groups=Array(n).fill(0);
@@ -413,6 +413,7 @@ export function simulateRun(rawConfig={},scenario="collusion",runIndex=0,scenari
  let attempted=0,delivered=0,lost=0,dropped=0,expired=0,queued=0;
  let communicationState=null;const messageLedger=[];
  const series=[],network_series=[],reputationHistory=[],states=[],events=[];
+ const sensitivityTrust=collectSensitivity?{honest:Array(10).fill(0),bad:Array(10).fill(0),ticks:0}:null;
  const snapshotPlan=detail?snapshotSteps(n,c.n_steps):[],snapshotSet=new Set(snapshotPlan),snapshots=[],aggregationSeries=[];
  const sourceJournal=detail&&c.record_source_events?makeSourceEventRecorder(c.source_event_limit):null;
  const record=sourceJournal?.record||null;
@@ -493,6 +494,10 @@ export function simulateRun(rawConfig={},scenario="collusion",runIndex=0,scenari
     partition_active:Number(partition),attack_active:Number(activeAttack(t,scenario,c)),attack_intensity:attackIntensity(t,scenario,c),...decisions};
   if(collectScience)row.science=operatorTick(scienceAudit,row.robustness,decisions,c);
   if(collectMc)row.mc=groupTelemetry({rep,newScores,running,active,eligible,bad,isolatedAt,firstAttackIsolationAt,attackOpportunity,step:t+1,robustness:row.robustness});
+  if(sensitivityTrust&&row.attack_active===1&&running.some((v,i)=>v&&!bad[i])&&running.some((v,i)=>v&&bad[i])){
+   sensitivityTrust.ticks++;
+   for(let i=0;i<n;i++)if(running[i]){const v=newScores[i];if(!good(v)||v< -1e-12||v>1+1e-12)throw Error("E1 sensitivity: invalid isolation score");sensitivityTrust[bad[i]?"bad":"honest"][Math.min(9,Math.floor(clamp(v,0,1)*10))]++;}
+  }
   series.push(row);
   if(detail){
    network_series.push({...row,component_count:comps.length,proposal_attempted:tx.stats.attempted,proposal_queue:tx.stats.queued,mean_message_delay:tx.stats.delivered?tx.stats.mean_delay:null,delivery_ratio:attempted?delivered/attempted:null,message_balance:communicationState.total.balance,proposal_message_balance:communicationState.proposal.balance,evidence_message_balance:communicationState.evidence.balance});
@@ -523,7 +528,7 @@ export function simulateRun(rawConfig={},scenario="collusion",runIndex=0,scenari
       communication_messages:delivered,communication_attempted:attempted,communication_lost:lost,communication_bandwidth_dropped:dropped,communication_expired:expired,communication_queued:queued,
       delivery_ratio:ratio,simulation_wall_ms:performance.now()-startWall,aggregation_bundle_wall_ms:aggregateBundleWallMs,trust_evidence_wall_ms:trustWallMs,transport_wall_ms:transportWallMs,completed_steps:c.n_steps};
  });
- if(!detail)return{rows,trajectory:series,...(collectScience?{detection}: {})};
+ if(!detail)return{rows,trajectory:series,...(collectScience?{detection}: {}),...(sensitivityTrust?{sensitivityTrust}: {})};
  const sourceEventLog=sourceJournal?{
     schemaVersion:2,modelVersion:TRUST_MODEL_VERSION,seed:c.seed,runIndex,scenario,
     totalEvents:sourceJournal.events.length,limit:sourceJournal.limit,complete:true,
@@ -645,7 +650,7 @@ export function sweepDefinitions(c){
  const real=(lo,hi)=>({lo,hi,integer:false});
  const maxBias=Math.max(c.static_bias,c.subtle_bias,c.collusion_bias);
  return {n_byzantine:int(0,maxF),isolation_threshold:real(0,c.trust_model==="T2"?c.t2_admission_threshold:1),
-  ...(c.trust_model==="T2"?{t2_lambda:real(0,.999999),t2_alpha:real(0,1)}:{trust_window_steps:int(2,100),forgetting_factor:real(.000001,1)}),
+  ...(c.trust_model==="T2"?{t2_lambda:real(0,1-Number.EPSILON),t2_alpha:real(0,1)}:{trust_window_steps:int(2,100),forgetting_factor:real(.000001,1)}),
   attack_intensity_multiplier:real(0,maxBias>0?100/maxBias:4),honest_noise_sigma:real(0,10),
   trim_each_side:int(0,maxF)};
 }
@@ -885,12 +890,12 @@ export function assembleResult(plan,completed){
 export function runTask(plan,task){
  const scenarioIndex=plan.action==="sensitivity"&&plan.mode==="factorial"?task.index:0;
  const science=plan.action==="e1_campaign"||plan.action==="e1_pilot";
- const value=simulateRun(task.c,task.scenario||plan.scenario,task.run,scenarioIndex,plan.action==="trace",null,plan.action==="monte_carlo"||plan.action==="sensitivity"||science,science);
+ const value=simulateRun(task.c,task.scenario||plan.scenario,task.run,scenarioIndex,plan.action==="trace",null,plan.action==="monte_carlo"||plan.action==="sensitivity"||science,science,plan.action==="sensitivity");
  if(science)return campaignTask(value,task);
  if(plan.action==="trace")return{detail:value.result,rows:value.rows,trajectory:value.trajectory};
  const sensitivity=plan.action==="sensitivity"?sensitivityRunDiagnostics(value.trajectory,task.c):null;
  const rows=value.rows.map(raw=>{
-  const row=sensitivity?{...raw,...sensitivity.shared,...sensitivity.methods[raw.method],delivery_ratio:raw.communication_attempted>0?raw.delivery_ratio:null}:raw;
+  const row=sensitivity?{...raw,...sensitivity.shared,...sensitivity.methods[raw.method],trust_agent_histogram:value.sensitivityTrust,delivery_ratio:raw.communication_attempted>0?raw.delivery_ratio:null}:raw;
   if(plan.action==="sensitivity"&&plan.mode==="ablation"){
    const activeSteps=value.trajectory.filter(step=>step.attack_active);
    const pauseSteps=value.trajectory.filter(step=>step.step>=task.c.attack_start_step&&!step.attack_active);
