@@ -1,7 +1,6 @@
 import React,{useState} from "react";
-import {ResponsiveContainer,LineChart,Line,XAxis,YAxis,CartesianGrid,Tooltip,Legend,ReferenceLine,ScatterChart,Scatter,ZAxis} from "recharts";
-import {ExperimentPanel,ExperimentKpi} from "../ExperimentLayout.jsx";
-import {decisionContext} from "./stabilityAnalytics.js";
+import {ResponsiveContainer,LineChart,Line,XAxis,YAxis,CartesianGrid,Tooltip,Legend,ReferenceLine} from "recharts";
+import {ExperimentPanel} from "../ExperimentLayout.jsx";
 import {METHOD_CATALOG} from "./generalResults.js";
 const colors=["#2474ac","#b65f24","#15846c","#8855a2","#a03642","#55687e","#727272","#ab8a2c"];
 const fmt=x=>x==null?"—":typeof x==="number"?x.toLocaleString("ru-RU",{maximumSignificantDigits:6}):String(x);
@@ -36,7 +35,7 @@ export function StabilityAnalytics({result}){
  <p className="r27-note">По умолчанию M3 — базовый, M6 — исследуемый, M10 — эталон с известным законом. M10 не эксплуатационный конкурент. Одна детерминированная траектория, статистических ДИ нет.</p>
  <label className="field"><span>Контрольный момент</span><select aria-label="Контрольный момент" value={t} onChange={e=>setChosen(Number(e.target.value))}>{b.checkpoints.map(t=><option key={t} value={t}>{t}</option>)}</select></label>
  <div className="r27-table-scroll"><table className="r27-table"><thead><tr>{["Метод","Потери, усл. ед.","Автоматизация","Пропуск | X=1","Ложное | X=0","Ошибка | auto","Нарушение риска"].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{selected.map(r=><tr key={r.method}><th>{label(r.method)}{r.method===6?" (основной)":r.method===10?" (эталон)":""}</th>{[fmt(r.loss),pct(r.coverage),pct(r.miss_given_threat),pct(r.false_given_no_threat),pct(r.error_given_auto),pct(r.violation)].map((v,i)=><td key={i}>{v}</td>)}</tr>)}</tbody></table></div>
- <p>На шаге {t} M6: запас предпочтения {fmt(m6?.preferenceMargin)} (контрольный {fmt(m6?.truePreferenceMargin)}); запас потерь {fmt(m6?.riskMargin)} (контрольный {fmt(m6?.trueRiskMargin)}). Ненулевой запас не заменяет проверку предпосылок.</p>
+ <p>На шаге {t} M6: запас предпочтения {fmt(m6?.preferenceMargin)} (контрольный {fmt(m6?.truePreferenceMargin)}); запас потерь {fmt(m6?.riskMargin)} (контрольный {fmt(m6?.trueRiskMargin)}). Положительный запас не заменяет проверку предпосылок.</p>
  </ExperimentPanel>:null}
  <details className="advanced"><summary>Дополнительная диагностика и карты параметров</summary><div className="advanced-body"><p>Спектральный радиус {fmt(result.certificate.rho)}; коэффициент убывания {fmt(result.certificate.mu)}. Фазовая проекция, нормированная V, спектральная сетка и первичные данные доступны в JSON. Карты для невозмущённой модели: ∞ — нет гарантированного конечного времени.</p><MapTable rows={a.recoveryMap} gains={a.gains} title="Время установления: k × масштаб начального отклонения"/>{result.pulse?<MapTable rows={a.impulseMap} gains={a.gains} title="Восстановление после изолированного импульса из равновесия"/>:null}</div></details>
  </>;

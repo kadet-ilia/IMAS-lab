@@ -4,7 +4,8 @@ import {trajectoryAnalytics,decisionAnalytics,ANALYTICS_VERSION} from "./stabili
 import {runP2} from "./stabilityP2.js";
 const parse=s=>s.split(",").map(x=>x.trim()===""?NaN:Number(x));
 const mix=(q,h)=>q.map(a=>a.map((v,j)=>(1-h)*v+h*Number(j===0)));
-self.onmessage=({data:d})=>{try{
+self.onmessage=({data:raw})=>{try{
+ const d=raw.study==="extended"?{...raw,mode:"simplex",gain:raw.p2.gain,steps:raw.p2.steps,tolerance:.01,pulseAt:-1,pulseMix:0}:raw;
  if(![d.initialMix,d.pulseMix].every(x=>Number.isFinite(x)&&x>=0&&x<=1)||!Number.isInteger(d.pulseAt)||d.pulseAt< -1)throw Error("Некорректная интенсивность или момент импульса");
  const c=validateExt({...BASE,groups:parse(d.groups),u:[parse(d.u0),parse(d.u1)],rho:parse(d.rho),prior:d.prior,drop:d.drop,b:d.b,f:d.f,d:d.d,c:d.c,stress:"none",eta:0});
  const target=lawsExt(c).nominal.flat();
