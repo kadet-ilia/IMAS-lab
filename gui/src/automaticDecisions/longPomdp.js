@@ -80,12 +80,14 @@ const stopPlan=(s,a)=>({a,time:s.r.time,delivered:s.delivered});
 const actionPlan=(s,i,children)=>({i,time:s.r.time,delivered:s.delivered,children});
 export function scalarSearch(c,C,w,budget=c.longNodes){
  let nodes=0,expanded=0;
- function node(s){nodes++;const st=C.stop(s),u=dot(w,st.v),allowed=C.allowed(s);return {s,st,u,l:allowed.length?Math.min(u,dot(w,C.lower(s))):u,allowed,actions:null,pick:null,lowerPick:null};}
+ function node(s){nodes++;const st=C.stop(s),u=dot(w,st.v),allowed=C.allowed(s);return {s,st,u,l:allowed.length?Math.min(u,dot(w,C.lower(s))):u,v:st.v,allowed,actions:null,pick:null,lowerPick:null};}
  const root=node(C.root),history=[{nodes,lower:root.l,upper:root.u}];
+ let incumbent=stopPlan(root.s,root.st.a),incumbentWorst=worst(root.v);
  function refresh(n){
   let l=dot(w,n.st.v),u=l,low=null,pick=null;
   for(const a of n.actions){const al=a.cost+sum(a.kids.map(k=>k.l)),au=a.cost+sum(a.kids.map(k=>k.u));if(al<l){l=al;low=a;}if(au<u-1e-13){u=au;pick=a;}}
   n.l=Math.min(u,Math.max(n.l,l));n.u=u;n.pick=pick;n.lowerPick=low;
+  n.v=pick?C.costs(n.s,pick.i).map((v,k)=>v+sum(pick.kids.map(z=>z.v[k]))):n.st.v;
  }
  function descend(n){
   if(!n.actions)return n.allowed.length&&n.u-n.l>1e-13?{leaf:n,ancestors:[]}:null;
@@ -98,13 +100,14 @@ export function scalarSearch(c,C,w,budget=c.longNodes){
   const z=descend(root);if(!z)break;const n=z.leaf,need=sum(n.allowed.map(i=>C.children(n.s,i).length));
   if(nodes+need>budget)break;
   n.actions=n.allowed.map(i=>({i,cost:dot(w,C.costs(n.s,i)),kids:C.children(n.s,i).map(node)}));expanded++;refresh(n);z.ancestors.forEach(refresh);
+  if(worst(root.v)<incumbentWorst-1e-12){incumbentWorst=worst(root.v);incumbent=plan(root);}
   if(expanded%50===0)history.push({nodes,lower:root.l,upper:root.u});
  }
  function plan(n){return n.pick?actionPlan(n.s,n.pick.i,n.pick.kids.map(plan)):stopPlan(n.s,n.st.a);}
  // Proof includes all actions at each expanded node; null is the oracle leaf.
  function proof(n){return n.actions?n.actions.map(a=>({i:a.i,children:a.kids.map(proof)})):null;}
  history.push({nodes,lower:root.l,upper:root.u});
- return {weights:w,lower:root.l,upper:root.u,nodes,expanded,history,plan:plan(root),proof:proof(root)};
+ return {weights:w,lower:root.l,upper:root.u,nodes,expanded,history,plan:plan(root),incumbent,incumbentWorst,proof:proof(root)};
 }
 function exactFront(c,C,budget){
  let nodes=0,combinations=0;const dom=(a,b)=>a.every((v,i)=>v<=b[i]);
@@ -145,7 +148,7 @@ export function longPomdp(raw,unit={kind:"pomdp"}){
  const value=p=>evaluateLongPolicy(c,M,C,p),one=options.map(plan=>({plan,z:value(plan)})).reduce((a,b)=>b.z.worst<a.z.worst?b:a);
  const W=[M.nominal,seq(K).map(()=>1/K),...seq(K).map(i=>seq(K).map(j=>+(i===j)))].filter((w,i,a)=>a.findIndex(v=>JSON.stringify(v)===JSON.stringify(w))===i);
  const searches=W.map(w=>scalarSearch(c,C,w));
- const candidates=[{name:"immediate",plan:initial,z:value(initial)},{name:"one",...one},...searches.map((s,i)=>({name:"weight_"+i,plan:s.plan,z:value(s.plan)}))];
+ const candidates=[{name:"immediate",plan:initial,z:value(initial)},{name:"one",...one},...searches.map((s,i)=>({name:"weight_"+i,plan:s.plan,z:value(s.plan)})),...searches.map((s,i)=>({name:"incumbent_"+i,plan:s.incumbent,z:value(s.incumbent)}))];
  const oracle=worst(C.lower(C.root)),perfect=worst(C.root.m.map((row,k)=>dot(row,O[M.scenarios[k].model].F[c.pomdpHorizon])));
  let lower=Math.max(0,oracle,...searches.map(s=>s.lower)),exact={status:"not_requested"};
  if(c.longExact&&c.pomdpHorizon<=3){exact=exactFront(c,C,c.pomdpControlNodes);if(exact.status==="exact"){lower=worst(exact.v);candidates.push({name:"exact",plan:exact.plan,z:value(exact.plan)});}}
@@ -158,7 +161,7 @@ export function longPomdp(raw,unit={kind:"pomdp"}){
  const history=[];let l=oracle,u=candidates[0].z.worst;
  history.push({stage:"oracle",lower:l,upper:u,gap:u-l});
  u=Math.min(u,candidates[1].z.worst);history.push({stage:"one",lower:l,upper:u,gap:u-l});
- searches.forEach((s,i)=>{l=Math.max(l,s.lower);u=Math.min(u,candidates[i+2].z.worst);history.push({stage:"weight_"+i,lower:l,upper:u,gap:Math.max(0,u-l),nodes:s.nodes,expanded:s.expanded});});
+ searches.forEach((s,i)=>{l=Math.max(l,s.lower);u=Math.min(u,candidates[i+2].z.worst,candidates[2+searches.length+i].z.worst);history.push({stage:"weight_"+i,lower:l,upper:u,gap:Math.max(0,u-l),nodes:s.nodes,expanded:s.expanded});});
  if(exact.status==="exact")history.push({stage:"exact",lower,upper,gap:upper-lower,nodes:exact.nodes});
  return {unit,appliedModel:c,summary,trace:summary,agentStats,states:searches.reduce((s,v)=>s+v.nodes,0)+(exact.nodes??0),lowerBound:lower,upperBound:upper,optimalityGap:upper-lower,long:{models:M.models,scenarios:M.scenarios,nominal:M.nominal,initial:C.root.r,perfectLower:perfect,oracleLower:oracle,epsilon:eps,history,searches,exact,candidates,selected:best.name,status:exact.status==="exact"?"exact":upper-lower<=c.pomdpTolerance?"tolerance":"budget",initialEligibility:M.A.filter(a=>a.kind==="query").map(a=>({agent:a.name,eligible:resourceAllowed(c,a,C.root.r),reasons:resourceBlocks(c,a,C.root.r).join(", ")}))},plans:Object.fromEntries(selected.map(([k,v])=>[k,v.plan])),warning:"E2.47: конечная выпуклая оболочка фиксированных законов траекторий; модель и начальная смесь неизвестны, но не меняются по решению противника. Нижняя граница — раскрытие модели и Z, сеточная интерполяция вогнутого байесовского риска и скалярные AND/OR-релаксации. Верхняя — точный перенос масс допустимого дерева. Политики детерминированы; глобальная точность только при полном коротком переборе или заявленном разрыве. Модельные, не статистические гарантии; ресурс и безопасность проверяются на всех ветвях."};
 }
