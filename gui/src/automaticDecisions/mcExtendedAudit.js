@@ -9,7 +9,8 @@ import {normalizeMCRow} from "./mcResults.js";
 const specs=[["standard",advancedMC],["rare",rareStudy],["splitting",splittingStudy],["equalWork",equalWorkStudy],["multiRare",multiRareStudy]];
 const keys=["coverage","loss","miss","false"],cap=k=>k[0].toUpperCase()+k.slice(1);
 export function extendedCoverageAudit(config,reps=10,alphaAudit=.05){
- if(!Number.isInteger(reps)||reps<1||reps>100||!(alphaAudit>0&&alphaAudit<1))throw Error("Некорректный план расширенного аудита");
+ if(!Number.isInteger(reps)||reps<1||reps>500||!(alphaAudit>0&&alphaAudit<1))throw Error("Некорректный план расширенного аудита");
+ if(reps*config.mcN*5>5000000)throw Error("Превышен бюджет расширенного аудита");
  const records=[],summary=[];
  for(let i=0;i<specs.length;i++){
   const [variant,run]=specs[i];
