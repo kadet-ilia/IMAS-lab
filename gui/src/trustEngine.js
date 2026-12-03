@@ -70,7 +70,7 @@ export function exogenousEventRng(seed,run,stage,step,source=0,target=0){
  return createRng(seed,run,EXOGENOUS_STAGES[stage],step,source,target);
 }
 export const EXOGENOUS_EVENT_STAGES=Object.keys(EXOGENOUS_STAGES);
-export const TRUST_MODEL_VERSION="trust-js-2.17.0-e1-mc-p0";
+export const TRUST_MODEL_VERSION="trust-js-2.17.1-e1-mc-p0";
 const integerRanges={
  seed:[-2147483648,2147483647],n_agents:[3,160],n_byzantine:[0,159],n_sybil_agents:[0,160],
  sybil_activation_step:[1,MAX_STABILITY_STEPS],n_steps:[1,MAX_STABILITY_STEPS],n_runs:[1,10000],n_sensitivity_runs:[1,100],
@@ -732,7 +732,8 @@ function summarizeAblation(plan,rows,partial,completed){
 }
 export function makePlan(payload){
  const c=validateConfig(payload.config),scenario=payload.scenario||"collusion";
- if(!SCENARIOS.includes(scenario))throw Error("Неизвестный сценарий "+scenario);
+ if(!SCENARIOS.includes(scenario)&&scenario!=="dynamic")throw Error("Неизвестный сценарий "+scenario);
+ if(scenario==="dynamic"&&!c.attack_schedule)throw Error("Для динамического сценария требуется явный attack_schedule");
  const action=payload.action||"trace";
  if(action==="trace")return{action,c,scenario,tasks:[{index:0,c,run:payload.run_index||0}],total:1};
  if(action==="monte_carlo")return{action,c,scenario,tasks:all(c.n_runs).map(i=>({index:i,c,run:i})),total:c.n_runs};
@@ -769,7 +770,7 @@ export function assembleResult(plan,completed){
  const rows=completed.flatMap(x=>x.rows);
  if(action==="monte_carlo"){
   const paths=completed.map(x=>x.trajectory);
-  const mc=monteCarloAudit(rows,paths,c,partial);
+  const mc=monteCarloAudit(rows,paths,c,partial,scenario);
   return withMetricPassport({summary:summaryFromRuns(rows),runs:rows,trajectory_statistics:trajectoryStats(paths,c),
   trajectory_statistics_definition:{center:"sample_mean_and_median",dispersion:"sample_standard_deviation",ddof:1,run_count:completed.length,requested_run_count:c.n_runs,bands:["mean ± 1s","mean ± 2s","P25–P75","P5–P95"],quantiles:[.05,.25,.5,.75,.95]},
   bootstrap_comparisons:bootstrapComparisons(rows,c,partial),monte_carlo_audit:mc,distributions:distributionPayload(rows).filter(x=>!E1_SHARED_METRICS.includes(x.metric)&&x.metric!=="mean_detection_time_steps"),configuration:configDetail(c),scenario,partial,completed_runs:completed.length,requested_runs:c.n_runs,resumed_runs:0,parallel_workers_used:1});

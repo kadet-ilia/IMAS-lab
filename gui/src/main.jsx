@@ -31,6 +31,7 @@ import FigureExportPicker from "./FigureExportPicker.jsx";
 import {runBrowserExperiment,stopBrowserExperiment} from "./trustBrowserClient.js";
 import {validateConfig,TRUST_MODEL_VERSION} from "./trustEngine.js";
 import {formatE1Effect} from "./e1MonteCarlo.js";
+import {defaultAttackPhases} from "./attackProfiles.js";
 import {TRUST_METHOD_DEFINITIONS,TRUST_METHOD_IDS,TRUST_METHOD_LABELS,TRUST_METHOD_SHORT_LABELS,TRUST_METHOD_COLORS} from "./trustMethods.js";
 import {MAX_STABILITY_STEPS} from "./phaseScheduling.js";
 import {passportForStudy,METRIC_PASSPORT_VERSION} from "./metricPassport.js";
@@ -158,6 +159,7 @@ const SCENARIOS = [
   ["static_bias", "Постоянное сильное смещение"],
   ["subtle_bias", "Малозаметное смещение"],
   ["on_off", "Периодическая on-off-атака"],
+  ["dynamic", "Фазовая динамическая атака (стандартный профиль)"],
 ];
 
 const ATTACK_LEVELS = {
@@ -335,7 +337,7 @@ function Sidebar({ config, setConfig, scenario, setScenario, attackLevel, setAtt
         <div className="sidebar-section">
           <h3>Сценарий атаки</h3>
           <SelectField label="Сценарий" value={scenario} onChange={setScenario} tooltip={PARAMETER_TOOLTIPS.scenario}>{SCENARIOS.map(([value, label]) => <option value={value} key={value}>{label}</option>)}</SelectField>
-          <NumberField label="Время начала атаки (шаг)" value={config.attack_start_step} min={1} max={config.n_steps} onChange={set("attack_start_step")} tooltip={PARAMETER_TOOLTIPS.attack_start_step} />
+          <NumberField label={scenario==="dynamic"?"Базовая длительность фазы (такты)":"Время начала атаки (шаг)"} value={config.attack_start_step} min={1} max={config.n_steps} onChange={set("attack_start_step")} tooltip={PARAMETER_TOOLTIPS.attack_start_step} />
           <SelectField label="Интенсивность атаки" value={attackLevel} onChange={changeLevel} tooltip={PARAMETER_TOOLTIPS.attack_intensity}>{Object.entries(ATTACK_LEVELS).map(([value, item]) => <option value={value} key={value}>{item.label}</option>)}</SelectField>
         </div>
 
@@ -619,7 +621,7 @@ function MonteCarlo({ data, onRun, running }) {
     <div className="mc-grid"><Panel title="Вероятность правильного решения"><ResponsiveContainer width="100%" height={320}><BarChart data={chart} margin={{ top: 12, right: 20, left: -8, bottom: 24 }}><CartesianGrid stroke={COLORS.grid} strokeDasharray="3 3" vertical={false} /><XAxis dataKey="label" tick={{ fontSize: 10 }} /><YAxis domain={[0, 1]} tick={{ fontSize: 10 }} /><Tooltip /><Bar dataKey="probability_correct_mean" name="P(правильное решение)" radius={[3, 3, 0, 0]}>{rows.map((row) => <Cell key={row.method} fill={COLORS[row.method]} />)}</Bar></BarChart></ResponsiveContainer></Panel><Panel title="Статистические результаты"><div className="table-wrap large"><table><thead><tr><th>Метод</th><th>Pправ.</th><th>Pошиб.</th><th>Отказы</th><th>Покрытие</th><th>Усл. точность</th><th>RMSE (n)</th><th>MAE</th><th>Bias</th></tr></thead><tbody>{rows.map((row) => <tr key={row.method}><td>{SHORT_METHODS[row.method]}</td><td>{metricNumber(row.probability_correct_mean)}</td><td>{metricNumber(row.probability_incorrect_mean)}</td><td>{metricNumber(row.abstention_probability_mean)}</td><td>{metricNumber(row.decision_coverage_mean)}</td><td>{metricNumber(row.accuracy_accepted_mean)} ({row.accuracy_accepted_n??"—"})</td><td>{formatE1Effect(row.rmse_to_truth_mean)} ({row.rmse_to_truth_n??"—"})</td><td>{formatE1Effect(row.mae_to_truth_mean)}</td><td>{formatE1Effect(row.bias_mean)}</td></tr>)}</tbody></table></div></Panel></div>
     <Panel title="Паспорт и общие показатели E1" subtitle={"Прогоны: "+completedText}><p>Модель: {data.configuration?.trust_model_id||"не указана"}. Общий механизм доверия, допуска и изоляции для M1–M4; показатели не характеризуют отдельные агрегаторы.</p>{mc?<><p>Условие робастного усечения (до итоговой проекции): {mc.robustness.guaranteed} из {mc.robustness.total} тактов; не выполнено: {mc.robustness.not_guaranteed}; не оценено: {mc.robustness.unavailable}. Не является доказательством устойчивости ИМАС.</p><div className="table-wrap"><table><thead><tr><th>Общий показатель</th><th>Среднее по прогонам</th><th>n</th></tr></thead><tbody>{[["detection_rate","Полнота обнаружения"],["false_honest_rate","Доля ложно изолированных корректных"],["false_honest_count","Ложно изолированные корректные (число)"],["premature_byzantine_isolations","Преждевременные изоляции нарушителей (число)"],["right_censored_count","Необнаруженные нарушители"],["mean_detection_delay_steps","Задержка обнаружения (такты, только обнаруженные)"],["delivery_ratio","Доля доставки"],["preserved_functionality","Активные корректные в конце прогона"]].map(([key,label])=><tr key={key}><td>{label}</td><td>{formatE1Effect(shared[key]?.mean)}</td><td>{shared[key]?.n??"—"}</td></tr>)}</tbody></table></div></>:<p>Для нового паспорта повторите серию.</p>}</Panel>
     <BootstrapPanel rows={data.bootstrap_comparisons || []} />
-    {mc&&<Panel title="Результаты по фактическим фазам воздействия" subtitle="Средние по независимым прогонам; 0 означает отсутствие активного воздействия"><div className="table-wrap large"><table><thead><tr><th>Такты</th><th>Интенсивность</th><th>Метод</th><th>RMSE (n)</th><th>Pправ.</th><th>Pошиб.</th><th>Отказы</th><th>Покрытие</th></tr></thead><tbody>{mc.phases.flatMap(p=>p.methods.map(m=><tr key={p.start+"-"+m.method}><td>{p.start}–{p.end}</td><td>{formatE1Effect(p.intensity)}</td><td>{SHORT_METHODS[m.method]}</td><td>{formatE1Effect(m.metrics.rmse.mean)} ({m.metrics.rmse.n})</td><td>{formatE1Effect(m.metrics.probability_correct.mean)}</td><td>{formatE1Effect(m.metrics.probability_incorrect.mean)}</td><td>{formatE1Effect(m.metrics.abstention_probability.mean)}</td><td>{formatE1Effect(m.metrics.decision_coverage.mean)}</td></tr>))}</tbody></table></div></Panel>}
+    {mc&&<Panel title="Результаты по фактическим фазам воздействия" subtitle="Средние по независимым прогонам; диапазон интенсивности внутри фазы, 0 означает отсутствие запланированного воздействия"><div className="table-wrap large"><table><thead><tr><th>Такты</th><th>Интенсивность</th><th>Метод</th><th>RMSE (n)</th><th>Pправ.</th><th>Pошиб.</th><th>Отказы</th><th>Покрытие</th></tr></thead><tbody>{mc.phases.flatMap(p=>p.methods.map(m=><tr key={p.start+"-"+m.method}><td>{p.start}–{p.end}</td><td>{p.intensity===null?formatE1Effect(p.intensity_min)+"–"+formatE1Effect(p.intensity_max):formatE1Effect(p.intensity)}</td><td>{SHORT_METHODS[m.method]}</td><td>{formatE1Effect(m.metrics.rmse.mean)} ({m.metrics.rmse.n})</td><td>{formatE1Effect(m.metrics.probability_correct.mean)}</td><td>{formatE1Effect(m.metrics.probability_incorrect.mean)}</td><td>{formatE1Effect(m.metrics.abstention_probability.mean)}</td><td>{formatE1Effect(m.metrics.decision_coverage.mean)}</td></tr>))}</tbody></table></div></Panel>}
     <DistributionPanel distributions={data.distributions || []} />
   </> : <div className="empty">Запустите серию для расчета статистических областей и сравнений.</div>}</div>;
 }
@@ -853,7 +855,8 @@ function App() {
     try {
       const maxF=Math.floor((config.n_agents-1)/2);
       const candidates=[0,Math.round(maxF*.2),Math.round(maxF*.4),Math.round(maxF*.6),Math.round(maxF*.8),maxF];
-      const payload={action,scenario,config,sensitivity_mode:mode,f_values:[...new Set(candidates)]};
+      const effectiveConfig=scenario==="dynamic"?{...config,attack_schedule:defaultAttackPhases(config.n_steps,config.attack_start_step)}:config;
+      const payload={action,scenario,config:effectiveConfig,sensitivity_mode:mode,f_values:[...new Set(candidates)]};
       const terminal=await runBrowserExperiment(payload,progress=>setProgress(progress));
       const body=terminal.result;
       if(!body)throw Error("Вычислительный поток не вернул результата");
