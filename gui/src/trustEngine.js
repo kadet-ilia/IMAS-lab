@@ -661,7 +661,7 @@ export function defaultSweepValues(c,factor){
  const x=factor==="attack_intensity_multiplier"?1:c[factor];
  const span=factor==="trim_each_side"?Math.max(1,Math.ceil(c.trim_each_side*.5)):factor==="trust_window_steps"?Math.max(1,Math.ceil(x*.4)):factor==="attack_intensity_multiplier"?.4:factor==="honest_noise_sigma"?Math.max(.05,x*.4):.1;
  const lo=Math.max(definition.lo,x-span),hi=Math.min(definition.hi,x+span);
- const round=v=>definition.integer?Math.round(v):Number(v.toPrecision(10));
+ const round=v=>clamp(definition.integer?Math.round(v):Number(v.toPrecision(10)),definition.lo,definition.hi);
  return [...new Set([...all(5).map(i=>round(lo+(hi-lo)*i/4)),x].sort((a,b)=>a-b))];
 }
 function sweepSettings(c,factor,value){
