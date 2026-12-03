@@ -714,9 +714,14 @@ await page.locator(".topbar").getByRole("button",{name:"Запустить",exac
 await page.getByRole("heading",{name:"Итоговая таблица Монте-Карло",exact:true}).waitFor({timeout:45000});
 const [mcDownload]=await Promise.all([page.waitForEvent("download"),page.getByRole("button",{name:"Скачать JSON",exact:true}).click()]);
 const mcResult=JSON.parse(fs.readFileSync(await mcDownload.path(),"utf8"));
-if(mcResult.n!==3000||mcResult.checkpoints.length!==16||!mcResult.exact)throw Error("E2.1 MC export incomplete");
+if(mcResult.n!==3000||mcResult.checkpoints.length!==16||!mcResult.exact||mcResult.pairHist.flat(2).reduce((a,b)=>a+b,0)!==3000||mcResult.paired.length!==6)throw Error("E2.1 MC export incomplete");
+await page.getByRole("heading",{name:"Аналитика Монте-Карло",exact:true}).waitFor();
+await page.getByRole("combobox",{name:"Показатель аналитической панели MC",exact:true}).selectOption("fn");
+await page.getByRole("img",{name:"Парные доверительные интервалы",exact:true}).waitFor();
+await page.getByRole("combobox",{name:"Представление матрицы решений",exact:true}).selectOption("counts");
+await page.getByRole("combobox",{name:"Величина тепловой карты MC",exact:true}).selectOption("radius");
 await page.getByRole("combobox",{name:"Решающая политика Монте-Карло"}).selectOption("7");
-await page.getByRole("cell",{name:"Условная вероятность FN | X=1",exact:true}).waitFor();
+await page.locator(".r27-summary-panel").getByRole("cell",{name:"Условная вероятность FN | X=1",exact:true}).waitFor();
 const classicTable=page.locator(".r27-summary-panel tbody");
 if(await classicTable.getByRole("cell",{name:"M6",exact:true}).count())throw Error("MC P0: mismatched classic context");
 await page.locator(".topbar").getByRole("button",{name:"Запустить",exact:true}).click();
@@ -844,6 +849,7 @@ await runE2();
 const advancedE2=await downloadE2();
 if(advancedE2.records.length!==2||advancedE2.config.groups.length!==4||advancedE2.records.some(r=>r.n!==1000||!r.achieved)||advancedE2.tables.rows.length!==4)throw Error("E2.10 adaptive importance sampling failed");
 if(advancedE2.tables.rows.some(r=>!Number.isFinite(r.exactLoss)||!Number.isFinite(r.exactFn)||!Number.isFinite(r.exactFp)))throw Error("MC P0: missing exact reference");
+if(advancedE2.records.some(r=>r.paired.length!==6||r.pairHist.flat(2).reduce((a,b)=>a+b,0)!==r.n))throw Error("MC P1: pair data incomplete");
 await page.getByRole("combobox",{name:"Решающая политика / алгоритм MC"}).selectOption({label:"2. M7 / Выборка по значимости по классу"});
 await page.getByRole("combobox",{name:"Повтор калибровки"}).selectOption("1");
 await page.getByRole("combobox",{name:"Повтор калибровки"}).selectOption("all");
@@ -1177,7 +1183,8 @@ await page.getByRole("checkbox",{name:"Точное сравнение M6",exact
 await runE2();
 const rareE2=await downloadE2();
 if(rareE2.tables.rows.length!==3||rareE2.tables.rows.some(v=>!Number.isFinite(v.exactMiss)||v.maxWeight>v.weightBound+1e-10))throw Error("E2.30 rare events incomplete");
-await page.getByRole("heading",{name:"Редкие ошибки — выбранное предложение",exact:true}).waitFor();
+await page.getByRole("heading",{name:"Редкие события и эффективность оценивания",exact:true}).waitFor();
+if(rareE2.tables.rows.some(r=>r.matrix?.length!==2||Math.abs(r.matrix[1][0]-r.miss)>1e-10))throw Error("MC P1 rare matrix incomplete");
 extensionEvidence["Редкие ошибки"]={policies:3,N:1000};
 
 await modesE2.getByRole("button",{name:"Оптимизация",exact:true}).click();
