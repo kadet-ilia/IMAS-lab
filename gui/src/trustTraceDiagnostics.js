@@ -8,10 +8,11 @@ export function robustnessStep(values,available,bad,k){
 
 export function isolationAudit(agents,series,configuration){
  const end=series.at(-1)?.step??0;
- const first=series.find(s=>s.attack_active===1)?.step??null;
+ const attackTicks=series.filter(s=>s.attack_active===1).map(s=>s.step);
+ const first=attackTicks[0]??null,firstSybil=attackTicks.find(step=>step>=configuration.sybil_activation_step)??null;
  const honest=agents.filter(a=>!a.byzantine),bad=agents.filter(a=>a.byzantine);
  const records=bad.map(a=>{
-  const onset=series.find(s=>s.attack_active===1&&(!a.sybil||s.step>=configuration.sybil_activation_step))?.step??null;
+  const onset=a.sybil?firstSybil:first;
   const detected=onset!==null&&Number.isInteger(a.first_attack_isolation_at)&&a.first_attack_isolation_at>=onset;
   return {agent:a.agent,attack_opportunity_step:onset,detected,delay_steps:detected?a.first_attack_isolation_at-onset:null,
    right_censored:onset!==null&&!detected,observation_steps:onset===null?null:end-onset,
@@ -42,20 +43,23 @@ export function traceMetric(series,method,tolerance){
   mae:avg(e.map(Math.abs)),rmse:e.length?Math.sqrt(avg(e.map(x=>x*x))):null,bias:avg(e)};
 }
 
-export function auditTrace(result,methods){
+export function auditTrace(result,methods,accumulatorRows=[]){
  const issues=[],check=(v,k)=>{if(!v)issues.push(k)},near=(a,b)=>a===b||Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=1e-10*Math.max(1,Math.abs(a),Math.abs(b));
  const c=result.configuration;
  for(const m of methods){
   const expected=traceMetric(result.series,m,c.correctness_tolerance),actual=result.metrics.find(x=>x.method===m);
   check(Boolean(actual),"missing_method:"+m);
   if(actual)for(const k of Object.keys(expected).filter(k=>k!=="method"))check(near(actual[k],expected[k]),m+":"+k);
+  const original=accumulatorRows.find(x=>x.method===m);
+  if(accumulatorRows.length){check(Boolean(original),"missing_accumulator:"+m);if(original){for(const [k,source] of Object.entries({rmse:"rmse_to_truth",mae:"mae_to_truth",bias:"bias",probability_correct:"probability_correct",decision_coverage:"decision_coverage",abstention_probability:"abstention_probability",accuracy_accepted:"accuracy_accepted"}))check(near(actual?.[k],original[source]),m+":accumulator:"+k);}}
  }
  for(const s of result.series){
   check(s.attack_active===Number(s.attack_intensity>0),"attack:"+s.step);
   const r=s.robustness;
   check(Boolean(r),"robustness:"+s.step);
-  if(r)check(r.available_count===s.available_agents&&r.honest_available+r.byzantine_available===r.available_count&&r.retained_count>=0&&
-   (r.available_count===0?r.effective_trim_each_side===null&&r.retained_count===0:r.retained_count===r.available_count-2*r.effective_trim_each_side&&r.nonempty_remainder===true),"trim:"+s.step);
+  if(r){const n=r.available_count,f=r.byzantine_available,k=n?Math.min(c.trim_each_side,Math.floor((n-1)/2)):null;
+   check(n===s.available_agents&&r.honest_available+f===n&&Number.isInteger(f)&&f>=0&&f<=n&&r.effective_trim_each_side===k&&r.retained_count===(n?n-2*k:0)&&r.honest_majority===(n?n>2*f:null)&&r.sufficient_trim===(n?k>=f:null)&&r.nonempty_remainder===(n?n>2*k:false)&&r.conditional_trim_guarantee===(n?n>2*f&&k>=f&&n>2*k:null),"trim:"+s.step);
+  }
  }
  const d=isolationAudit(result.agents,result.series,c);
  for(const k of Object.keys(d).filter(k=>k!=="records"))check(near(result.isolation_audit[k],d[k]),"isolation:"+k);
