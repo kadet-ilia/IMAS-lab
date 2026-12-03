@@ -12,7 +12,7 @@ test("P2 fixed plan, seeds, all eight scenarios and independent enumeration",()=
  assert.deepEqual(p,acceptancePlan(c,{reps:2}));
  assert.throws(()=>acceptancePlan(c,{scenarios:[1,1]}));assert.throws(()=>acceptancePlan(c,{alphaAudit:0}));
  const records=p.units.map(u=>runAcceptanceUnit(p,u)),s=summarizeAcceptance(p,records);
- assert.equal(s.complete,true);assert.equal(s.rows.length,64);assert.equal(s.coverage.length,8);assert.equal(s.structuralPass,true);
+ assert.equal(s.complete,true);assert.equal(s.rows.length,96);assert.equal(s.coverage.length,8);assert.equal(s.structuralPass,true);
  assert.ok(records.every(r=>r.audit.maxGap<1e-9));
  for(const a of s.coverage){assert.equal(a.marginalFamily.n,2);assert.ok(a.marginalFamily.interval[0]<=a.marginalFamily.rate);}
  const partial=summarizeAcceptance(p,records.slice(0,1));assert.equal(partial.complete,false);assert.equal(partial.coverage[0].marginalFamily.interval,null);
