@@ -35,13 +35,25 @@ export function marginalPair(d,a,b,scope,metric){
    status:!complete?"missing_cells":!fullyReplicated?"incomplete_replicates":half===null?"constant_within_cells":"estimated"};
  }));
 }
+export function relativeGain(d,points){
+ const key=pointKey(d),groups=points.map(point=>(d.paired_runs||[]).filter(r=>r[key]===point&&finite(r.rmse_to_truth)&&finite(r.rmse_m3)));
+ if(!groups.length||groups.some(g=>!g.length))return {baseline:null,relative:null};
+ const baseline=avg(groups.map(g=>avg(g.map(r=>r.rmse_m3)))),delta=avg(groups.map(g=>avg(g.map(r=>r.rmse_to_truth))));
+ return {baseline,relative:baseline>0?100*delta/baseline:null};
+}
+export function gainMarginals(d,a,b){
+ return marginalPair(d,a,b,PAIR,"rmse_to_truth").map(cell=>{
+  const points=scopePoints(d,PAIR).filter(p=>p["factor_"+a]===cell.x&&p["factor_"+b]===cell.y).map(p=>p.design_index);
+  return {...cell,...(finite(cell.mean)?relativeGain(d,points):{baseline:null,relative:null})};
+ });
+}
 export function advantagePoints(d){
  const key=pointKey(d);
  if(d.mode==="ablation"){
   const ids=[...new Set((d.paired_runs||[]).map(x=>x.arm_id))];
-  return ids.map(id=>({point:id,...pairedRMSE(d.paired_runs.filter(x=>x.arm_id===id),d.configuration.n_sensitivity_runs)}));
+  return ids.map(id=>({point:id,...pairedRMSE(d.paired_runs.filter(x=>x.arm_id===id),d.configuration.n_sensitivity_runs),...relativeGain(d,[id])}));
  }
- return (d.paired_points||[]).map(p=>({point:p[key],mean:p.rmse_to_truth??null,low:p.statistics?.rmse_to_truth?.ci95_low??null,high:p.statistics?.rmse_to_truth?.ci95_high??null,n:p.statistics?.rmse_to_truth?.n??0,missing:p.statistics?.rmse_to_truth?.missing??0,status:p.statistics?.rmse_to_truth?.status??"undefined"}));
+ return (d.paired_points||[]).map(p=>({point:p[key],mean:p.rmse_to_truth??null,low:p.statistics?.rmse_to_truth?.ci95_low??null,high:p.statistics?.rmse_to_truth?.ci95_high??null,n:p.statistics?.rmse_to_truth?.n??0,missing:p.statistics?.rmse_to_truth?.missing??0,status:p.statistics?.rmse_to_truth?.status??"undefined",...relativeGain(d,[p[key]])}));
 }
 function pairedRMSE(rows,expected){
  const a=rows.map(x=>x.rmse_to_truth).filter(finite),n=a.length,m=avg(a);
@@ -95,6 +107,7 @@ export function panelOverview(d,scope,metric){
   statements:[d.partial?"Частичная серия: выводы предварительные, подтверждающие проверки отключены.":"Серия завершена; выводы относятся только к исследованным условиям.",
    leader?Math.abs(leader.effect)<=1e-12?"Все оцениваемые активные главные контрасты практически нулевые в пределах численной точности; это не доказывает независимость.":"Максимальный наблюдаемый главный контраст: "+leaderTies.join(", ")+". Это не доказательство причинного ранжирования вне выбранных уровней.":d.mode==="factorial"?"Главный фактор не установлен для выбранного отклика.":"Ранжирование главных факторных контрастов доступно в многофакторном плане.",
    valid.length?"Положительный наблюдаемый выигрыш М4 по RMSE: "+valid.filter(x=>x.mean>0).length+" из "+valid.length+" оцениваемых точек. Это не число статистически подтверждённых преимуществ.":"Парный выигрыш М4 по RMSE не определён.",
+   inter.length?"Наибольший наблюдаемый двухфакторный контраст: "+inter[0].factors.join(" × ")+"; эффект "+Number(inter[0].effect.toPrecision(6))+". "+(inter[0].holmReject05===true?"p Холма ≤ 0,05 при принятых предпосылках.":inter[0].pHolm===null?"Статистическая проверка недоступна.":"Статистическая значимость после Холма не установлена."):"Двухфакторный контраст не определён или не исследуется в данном режиме.",
    d.mode==="factorial"?"Двухуровневый план: нелинейная поверхность и граница применимости не восстанавливаются.":"Границы применимости и рациональные параметры не устанавливаются автоматически."]};
 }
 export function panelExport(d,scope,metric,a,b,point,options={}){
@@ -102,7 +115,7 @@ export function panelExport(d,scope,metric,a,b,point,options={}){
   sweep_factor:d.sweep_factor??null,sweep_values:d.sweep_values??null,factors:d.factors??null,factor_ranges:d.factor_ranges??null,
   designMetadata:d.designMetadata??null,multipleTesting:d.multipleTesting??null,sensitivityPassport:d.sensitivityPassport,
   scenario:d.scenario??null,sweep_nominal:d.sweep_nominal??null,selection:{scope,metric,a,b,point,...options},overview:panelOverview(d,scope,metric),main:rankedEffects(d,scope,metric),matrix:interactionMatrix(d,scope,metric),
-  interaction:marginalPair(d,a,b,scope,metric),advantage:marginalPair(d,a,b,PAIR,"rmse_to_truth"),paired_points:advantagePoints(d),
+  interaction:marginalPair(d,a,b,scope,metric),advantage:gainMarginals(d,a,b),paired_points:advantagePoints(d),
   trust:trustHistogram(d,point),agent_trust:agentTrustHistogram(d,point),
   plotted_points:d.mode==="one_factor"?(scope===CONTROLLER||scope===PAIR?scopePoints(d,scope):METHODS.flatMap(m=>scopePoints(d,m))):scopePoints(d,scope),
   isolation:isolationRows(d),ablation:d.mode==="ablation"?ablationBars(d):[],ablation_contrasts:d.ablation_contrasts??[]};
