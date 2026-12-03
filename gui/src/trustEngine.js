@@ -1,4 +1,5 @@
 import {robustnessStep,isolationAudit,traceMetric,auditTrace} from "./trustTraceDiagnostics.js";
+import {ANALYTICS_SCHEMA,snapshotSteps,aggregationTrace,phaseMetrics,detectionTimeline} from "./trustAnalytics.js";
 import {attackIntensityAt,validateAttackPhases} from "./attackProfiles.js";
 import {TRUST_METHOD_IDS,TRUST_METHOD_DEFINITIONS} from "./trustMethods.js";
 import {MAX_STABILITY_STEPS} from "./phaseScheduling.js";
@@ -65,7 +66,7 @@ export function exogenousEventRng(seed,run,stage,step,source=0,target=0){
  return createRng(seed,run,EXOGENOUS_STAGES[stage],step,source,target);
 }
 export const EXOGENOUS_EVENT_STAGES=Object.keys(EXOGENOUS_STAGES);
-export const TRUST_MODEL_VERSION="trust-js-2.14.0-trace-contract";
+export const TRUST_MODEL_VERSION="trust-js-2.15.0-analytics";
 const integerRanges={
  seed:[-2147483648,2147483647],n_agents:[3,160],n_byzantine:[0,159],n_sybil_agents:[0,160],
  sybil_activation_step:[1,MAX_STABILITY_STEPS],n_steps:[1,MAX_STABILITY_STEPS],n_runs:[1,10000],n_sensitivity_runs:[1,100],
@@ -400,6 +401,7 @@ export function simulateRun(rawConfig={},scenario="collusion",runIndex=0,scenari
  let attempted=0,delivered=0,lost=0,dropped=0,expired=0,queued=0;
  let communicationState=null;const messageLedger=[];
  const series=[],network_series=[],reputationHistory=[],states=[],events=[];
+ const snapshotPlan=detail?snapshotSteps(n,c.n_steps):[],snapshotSet=new Set(snapshotPlan),snapshots=[],aggregationSeries=[];
  const sourceJournal=detail&&c.record_source_events?makeSourceEventRecorder(c.source_event_limit):null;
  const record=sourceJournal?.record||null;
  if(record)record({kind:"topology",step:0,n,
@@ -423,6 +425,15 @@ export function simulateRun(rawConfig={},scenario="collusion",runIndex=0,scenari
   const aggregateT0=performance.now();
   const decisions=aggregateProposals(tx.values,rep,tx.available,c);
   aggregateBundleWallMs+=performance.now()-aggregateT0;
+  if(detail){
+   const capture=snapshotSet.has(t+1),audit=aggregationTrace(tx.values,rep,tx.available,bad,c,capture);
+   for(const [key,method] of [["m3","trimmed_unweighted"],["m4","proposed_robust"]]){
+    const x=audit[key],y=decisions[method];if(!(x===y||Number.isFinite(x)&&Number.isFinite(y)&&Math.abs(x-y)<=1e-10*Math.max(1,Math.abs(y))))throw Error("E1 aggregation audit mismatch at step "+(t+1)+": "+method);
+   }
+   const {points,...scalar}=audit;aggregationSeries.push({step:t+1,...scalar});
+   if(capture){const counts=Array(n*n).fill(0);for(const h of hist)for(let i=0;i<n;i++)for(let j=0;j<n;j++)if(good(h[i][j]))counts[i*n+j]++;
+    snapshots.push({step:t+1,n,direct:direct.flat(),evidence_counts:counts,active_before:[...running],aggregation:{...scalar,points}});}
+  }
   const honest=all(n).filter(i=>tx.available[i]&&!bad[i]),reference=honest.length?median(honest.map(i=>tx.values[i])):null;
   const half=honest.length?1.96*c.honest_noise_sigma/Math.sqrt(honest.length):null;
   for(const m of METHODS){
@@ -465,10 +476,10 @@ export function simulateRun(rawConfig={},scenario="collusion",runIndex=0,scenari
     partition_active:Number(partition),attack_active:Number(activeAttack(t,scenario,c)),attack_intensity:attackIntensity(t,scenario,c),...decisions};
   series.push(row);
   if(detail){
-   network_series.push({...row,proposal_queue:tx.stats.queued,mean_message_delay:tx.stats.mean_delay,delivery_ratio:delivered/Math.max(1,attempted),message_balance:communicationState.total.balance,proposal_message_balance:communicationState.proposal.balance,evidence_message_balance:communicationState.evidence.balance});
+   network_series.push({...row,component_count:comps.length,proposal_attempted:tx.stats.attempted,proposal_queue:tx.stats.queued,mean_message_delay:tx.stats.delivered?tx.stats.mean_delay:null,delivery_ratio:attempted?delivered/attempted:null,message_balance:communicationState.total.balance,proposal_message_balance:communicationState.proposal.balance,evidence_message_balance:communicationState.evidence.balance});
    for(let i=0;i<n;i++){
-    reputationHistory.push({step:t+1,agent:i+1,reputation:rep[i],localTrust:scores[i],eigenReputation:eigen[i],isolationScore:newScores[i],isolationThreshold:c.isolation_threshold,byzantine:bad[i],sybil:sybil[i],active:active[i]});
-    states.push({step:t+1,agent:i+1,state:sybil[i]&&!eligible[i]?"dormant":!active[i]?"isolated":sybil[i]?"sybil":bad[i]?"byzantine":"honest"});
+    reputationHistory.push({step:t+1,agent:i+1,reputation:rep[i],localTrust:scores[i],eigenReputation:eigen[i],isolationScore:newScores[i],isolationThreshold:c.isolation_threshold,byzantine:bad[i],sybil:sybil[i],active:active[i],active_before:running[i],eligible:eligible[i]});
+    states.push({step:t+1,agent:i+1,byzantine:bad[i],sybil:sybil[i],eligible:eligible[i],active_before:running[i],attack_scheduled:bad[i]&&eligible[i]&&activeAttack(t,scenario,c),state:sybil[i]&&!eligible[i]?"dormant":!active[i]?"isolated":sybil[i]?"sybil":bad[i]?"byzantine":"honest"});
    }
   }
   if(onStep&&((t+1)%Math.max(1,Math.ceil(c.n_steps/100))===0||t+1===c.n_steps))onStep(t+1,c.n_steps);
@@ -506,6 +517,7 @@ export function simulateRun(rawConfig={},scenario="collusion",runIndex=0,scenari
    agents,
    summary:{first_attack_step:firstAttackStep,detection_rate:detectionRate,mean_detection_time:meanTime,mean_detection_delay_steps:meanTime,premature_byzantine_isolations:prematureBad,false_isolations:fp,preserved_functionality:preserved,delivery_ratio:ratio,communication_attempted:attempted,communication_delivered:delivered,communication_lost:lost,communication_bandwidth_dropped:dropped,communication_expired:expired,communication_queued:queued,message_balance:communicationState.total.balance,communication_channel_ledger:communicationState,honest_majority_with_sybils:n>2*allBad,completed_steps:c.n_steps},
    configuration:configDetail(c),scenario,run_index:runIndex,partial:false};
+ result.analytics={schemaVersion:ANALYTICS_SCHEMA,snapshot_steps:snapshotPlan,snapshots,aggregation_series:aggregationSeries,phase_metrics:phaseMetrics(series,c.correctness_tolerance),detection_timeline:detectionTimeline(series,detection,events,agents),snapshot_semantics:"pre_evidence; delivered/stale proposals actually available; counts from preceding trust window; true labels offline only"};
  result.trace_integrity=auditTrace(result,METHODS,rows);
  if(!result.trace_integrity.valid)throw Error("E1 trace integrity: "+result.trace_integrity.issues.join(", "));
  return {rows,trajectory:series,result};
