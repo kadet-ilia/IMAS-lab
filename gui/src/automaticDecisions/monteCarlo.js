@@ -11,7 +11,7 @@ export function validateMC(raw){
  const c={...MC_DEFAULTS,...raw},integer=(v,l,h)=>Number.isInteger(v)&&v>=l&&v<=h,real=(v,l,h)=>Number.isFinite(v)&&v>=l&&v<=h;
  if(!Array.isArray(c.groups)||c.groups.length!==3||c.groups.some(v=>!integer(v,2,30)))throw Error("Требуются три группы по 2–30 агентов");
  if(!Array.isArray(c.u)||c.u.length!==2||c.u.some(row=>!Array.isArray(row)||row.length!==3||row.some(v=>!real(v,0,1)))||!Array.isArray(c.rho)||c.rho.length!==3||c.rho.some(v=>!real(v,0,1)))throw Error("Некорректные вероятности групп");
- if(!integer(c.scenario,1,8)||!integer(c.m,1,1000000)||!integer(c.samples,1000,2000000)||!integer(c.seed,1,4294967295)||!integer(c.mcSeed,1,4294967295)||c.seed===c.mcSeed||!real(c.prior,1e-9,1-1e-9)||!real(c.alpha,1e-9,1-1e-9)||!real(c.mcAlpha,1e-9,1-1e-9)||!real(c.mcTolerance,0,1)||!real(c.b,1e-9,1000)||!real(c.f,1e-9,1000)||!real(c.d,0,c.f)||c.d>=c.f||!real(c.c,0,1000)||typeof c.exact!=="boolean")throw Error("Некорректные параметры; зерна калибровки и тестирования должны различаться");
+ if(!integer(c.scenario,1,8)||!integer(c.m,1,1000000)||!integer(c.samples,1000,2000000)||!integer(c.seed,1,4294967295)||!integer(c.mcSeed,1,4294967295)||c.seed===c.mcSeed||!real(c.prior,1e-9,1-1e-9)||!real(c.alpha,1e-9,1-1e-9)||!real(c.mcAlpha,1e-9,1-1e-9)||!real(c.mcTolerance,0,1)||!real(c.b,1e-9,1000)||!real(c.f,1e-9,1000)||!real(c.d,0,c.f)||(c.d>=c.f||c.d>=c.b)||!real(c.c,0,1000)||typeof c.exact!=="boolean")throw Error("Некорректные параметры; зерна калибровки и тестирования должны различаться");
  resolveScenario(c,c.scenario);
  const size=c.groups.reduce((s,n)=>s*(n+1)*(n+2)/2,1);
  if(c.exact&&size>300000)throw Error("Для более чем 300 000 конфигураций отключите точное сравнение");
