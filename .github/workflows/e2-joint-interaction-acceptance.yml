@@ -1,0 +1,51 @@
+name: E2.43 arbitrary joint interaction
+on:
+  push:
+    branches: [IMAS_Lab_test]
+    paths: ['.github/workflows/e2-joint-interaction-acceptance.yml','gui/src/automaticDecisions/jointInteraction.js','gui/scripts/e2-joint-interaction-campaign.mjs','research/automatic-decisions/reference/joint_interaction_reference.py','tests/js/automaticDecisions/e2JointInteraction.test.mjs']
+  workflow_dispatch:
+jobs:
+  controls:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: node --test tests/js/automaticDecisions/e2JointInteraction.test.mjs
+      - run: node gui/scripts/e2-joint-interaction-campaign.mjs evidence 0 4 controls
+      - run: python research/automatic-decisions/reference/joint_interaction_reference.py evidence
+  campaign:
+    needs: controls
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {first: 0, last: 32}
+          - {first: 32, last: 64}
+          - {first: 64, last: 96}
+          - {first: 96, last: 128}
+    env:
+      FIRST: ${{ matrix.first }}
+      LAST: ${{ matrix.last }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: node gui/scripts/e2-joint-interaction-campaign.mjs evidence "$FIRST" "$LAST" campaign
+      - run: |
+          set -o pipefail
+          python research/automatic-decisions/reference/joint_interaction_reference.py evidence | tee evidence/reference.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2-joint-interaction-${{ matrix.first }}
+          path: evidence/
