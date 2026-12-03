@@ -809,7 +809,13 @@ for(const name of ["Чувствительность","Робастность","
  const [download]=await Promise.all([page.waitForEvent("download"),page.getByRole("button",{name:"Скачать JSON",exact:true}).click()]);
  const payload=JSON.parse(fs.readFileSync(await download.path(),"utf8"));
  if(!payload.complete||!payload.tables.rows.length)throw Error("E2 extension result missing: "+name);
- if(name==="Чувствительность"&&payload.tables.rows.length!==4)throw Error("E2 factorial grid incomplete");
+ if(name==="Чувствительность"){
+  if(payload.tables.rows.length!==4||payload.sensitivitySchema!=="sensitivity-p0-1"||payload.tables.comparison.length!==32)throw Error("E2 sensitivity comparison incomplete");
+  if(payload.tables.comparison.some(v=>!Number.isFinite(v.fn)||!Number.isFinite(v.fp)||v.method!==6&&v.tight!==null))throw Error("E2 sensitivity metric or scope mismatch");
+  if(!payload.tables.contrasts.some(v=>v.kind==="interaction"&&v.method===6&&v.metric==="loss"&&v.n===1&&v.low===null))throw Error("E2 sensitivity paired contrast missing");
+  await page.getByRole("heading",{name:"Сравнение методов на общей калибровке",exact:true}).waitFor();
+  await page.getByRole("heading",{name:"Парные эффекты и интервалы",exact:true}).waitFor();
+ }
  if(name==="Робастность"&&payload.tables.rows.length!==2)throw Error("E2 stress grid incomplete");
  if(name==="Оптимизация"&&payload.tables.rows.length!==2)throw Error("E2 candidate grid incomplete");
  if(name==="Динамика"&&payload.tables.rows.length!==3)throw Error("E2 adaptive comparison incomplete");
@@ -1183,7 +1189,9 @@ await page.getByRole("spinbutton",{name:"Объём независимого т�
 await runE2();
 const varianceE2=await downloadE2();
 if(varianceE2.tables.rows.length!==7||varianceE2.records[0].control.curve.some(v=>!Number.isFinite(v.bernsteinBound)||!Number.isFinite(v.combinedBound)))throw Error("E2.30 PAC variance incomplete");
-extensionEvidence["PAC с дисперсией"]={policies:7};
+await page.getByRole("heading",{name:"Калибровка среднего автоматического риска (первый повтор)",exact:true}).waitFor();
+await page.getByRole("heading",{name:"Сравнение альтернативных политик",exact:true}).waitFor();
+extensionEvidence["PAC с дисперсией"]={policies:7,charts:true};
 
 await modesE2.getByRole("button",{name:"Монте-Карло",exact:true}).click();
 await page.getByRole("button",{name:"Расширенный Монте-Карло",exact:true}).click();

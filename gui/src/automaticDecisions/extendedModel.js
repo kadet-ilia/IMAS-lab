@@ -111,9 +111,11 @@ function comparisonLaw(c,hat,id){
   if(id===11)return mixLaw(n,u,clamp(r,0,1));
   const rho=clamp(r,0,.999999);
   if(rho<=1e-8)return mixLaw(n,u,0);
-  const z=1/rho-1,a=u*z,b=(1-u)*z,q=[1];
-  for(let k=0;k<n;k++)q.push(q[k]*(n-k)/(k+1)*(a+k)/(b+n-k-1));
-  return q.map(v=>v/sum(q));
+  // Log-domain recurrence prevents overflow for large groups / extreme marginals.
+  const z=1/rho-1,a=u*z,b=(1-u)*z,logq=[0];
+  for(let k=0;k<n;k++)logq.push(logq[k]+Math.log(n-k)-Math.log(k+1)+Math.log(a+k)-Math.log(b+n-k-1));
+  const top=Math.max(...logq),q=logq.map(v=>Math.exp(v-top)),total=sum(q);
+  return q.map(v=>v/total);
  }));
 }
 const comparisonAccumulator=()=>({coverage:0,loss:0,miss:0,false:0,true_positive:0,true_negative:0,violation:0});
