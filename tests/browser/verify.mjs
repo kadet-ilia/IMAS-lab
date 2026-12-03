@@ -502,7 +502,7 @@ for(const [row,titles] of expectedRows){
  if(await panels.count()!==2)throw Error("E1 diagnostic row must contain two panels");
  for(let i=0;i<2;i++)if(await panels.nth(i).getByRole("heading",{name:titles[i],exact:true}).count()!==1)throw Error("E1 wrong diagnostic panel order: "+titles[i]);
 }
-const robustnessPanel=analyticsPanel.locator(":scope > .panel").filter({has:analyticsPanel.getByRole("heading",{name:"Выполнение достаточных условий робастности",exact:true})});
+const robustnessPanel=analyticsPanel.locator(":scope > .panel").filter({has:page.getByRole("heading",{name:"Выполнение достаточных условий робастности",exact:true})});
 const diagnosticOrder=await residualNetwork.evaluate(node=>node.nextElementSibling?.dataset.e1Pair==="weights-availability"&&node.nextElementSibling?.nextElementSibling?.querySelector("h2")?.textContent==="Выполнение достаточных условий робастности");
 if(!diagnosticOrder||await robustnessPanel.count()!==1)throw Error("E1 diagnostic rows and full-width robustness must be consecutive");
 const e1Confusion=analyticsPanel.locator(".e1-confusion-wrap"),confusionBox=await e1Confusion.boundingBox();
