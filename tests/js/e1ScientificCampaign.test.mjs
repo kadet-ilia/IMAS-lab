@@ -35,7 +35,7 @@ test("E1 P2: superiority and equivalence distinct; missing and degenerate guarde
 test("E1 P2: end-to-end eight arms, operators, survival, full-tick theorem and mutation rejection",()=>{
  const p=makePlan(payload),tasks=p.tasks.map(t=>runTask(p,t)),r=assembleResult(p,tasks);
  assert.equal(r.partial,false);assert.equal(r.integrity.checked_tasks,26);assert.equal(r.integrity.checked_ticks,390);assert.equal(r.arms.length,8);assert.equal(r.operators.length,64);assert.equal(r.operator_contrasts.length,24);assert.equal(r.operator_interactions.length,32);assert.equal(r.contrasts.length,72);assert.equal(r.primary.status,"inconclusive");
- assert.equal(r.theorem.checked+r.theorem.missing+r.theorem.unavailable,390);assert.equal(r.theorem.violations,0);
+ assert.equal(r.theorem.checked+r.theorem.missing+r.theorem.unavailable,390);assert.equal(r.theorem.violations,0);assert.equal(r.acceptance.overall,"not_established");
  for(const a of r.arms){assert.equal(a.completed,3);assert.equal(a.survival.events+a.survival.censored,a.survival.n);if(!a.attack)assert.equal(a.survival.n,0);if(!a.isolation)assert.equal(a.survival.events,0);}
  const partial=assembleResult(p,[tasks[5]]);assert.equal(partial.partial,true);assert.equal(partial.primary.status,"inconclusive");
  const broken=JSON.parse(JSON.stringify(tasks[0]));broken.columns.proposed_robust[0]+=10;assert.throws(()=>assembleResult(p,[broken]));
