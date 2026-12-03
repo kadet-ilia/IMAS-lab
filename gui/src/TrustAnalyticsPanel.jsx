@@ -169,23 +169,23 @@ export default function TrustAnalyticsPanel({data,start,end,tick,onStep,trustFie
  <p>Парных тактов: {effect.paired_steps}; улучшено {effect.improved}; ухудшено {effect.worsened}; абсолютный выигрыш RMSE {fmt(effect.delta)}.</p>
  </Panel></div>
  <Panel title="Декомпозиция робастного агрегирования" subtitle="Фактическая выборка доступных, в том числе допустимо устаревших, предложений; общий отбор M3/M4. Красный — нарушители, зелёный — корректные."><StagePlot snapshot={snapshot}/></Panel>
- <div className="main-grid"><Panel title="Остаточное влияние нарушителей" subtitle="Число предложений по истинному классу до и после усечения.">
+ <div className="e1-equal-grid" data-e1-pair="residual-network"><Panel title="Остаточное влияние нарушителей" subtitle="Число предложений по истинному классу до и после усечения.">
  <Chart rows={agg} lines={[{key:"bad_before",label:"Нарушители до",color:B},{key:"bad_after",label:"Нарушители после",color:"#a37b35"},{key:"honest_removed",label:"Удалено корректных",color:H}]} tick={tick} onStep={onStep}/>
- </Panel><Panel title="Концентрация доверительных весов" subtitle="Нормированные веса до/после отбора; N_eff — эффективный размер по концентрации, не число независимых измерений.">
+ </Panel><Panel title="Сетевая и функциональная диагностика" subtitle="Число компонент и фактически доступные предложения до изоляции.">
+ <Chart rows={net} lines={[{key:"component_count",label:"Компоненты",color:B},{key:"largest_component",label:"Крупнейшая",color:"#3266ac"},{key:"available_agents",label:"Доступные",color:H}]} tick={tick} onStep={onStep}/>
+ </Panel></div>
+ <div className="e1-equal-grid" data-e1-pair="weights-availability"><Panel title="Концентрация доверительных весов" subtitle="Нормированные веса до/после отбора; N_eff — эффективный размер по концентрации, не число независимых измерений.">
  <Chart rows={agg} lines={[{key:"weight_bad_before",label:"Доля веса до",color:B},{key:"weight_bad_after",label:"Доля веса после",color:H}]} tick={tick} onStep={onStep} domain={[0,1]}/>
  <p>N_eff на такте {tick}: {fmt(agg.find(s=>s.step===tick)?.effective_n,2)}.</p>
  <Chart rows={agg} lines={[{key:"effective_n",label:"N_eff",color:"#3266ac"},{key:"retained",label:"Остаток",color:H}]} tick={tick} onStep={onStep}/>
- </Panel></div>
- <Panel title="Выполнение достаточных условий робастности" subtitle="1 — выполнено, 0 — нарушено, пропуск — неопределённость. Гарантия только для ограниченных корректных значений до проекции.">
- <Chart rows={robust} lines={[{key:"honest_majority",label:"n > 2f",color:H},{key:"sufficient_trim",label:"k ≥ f",color:B},{key:"nonempty_remainder",label:"n > 2k",color:"#a37b35"},{key:"conditional_trim_guarantee",label:"Совместно",color:"#3266ac"}]} tick={tick} onStep={onStep} domain={[0,1]} step/>
- </Panel>
- <div className="e1-equal-grid"><Panel title="Сетевая и функциональная диагностика" subtitle="Число компонент и фактически доступные предложения до изоляции.">
- <Chart rows={net} lines={[{key:"component_count",label:"Компоненты",color:B},{key:"largest_component",label:"Крупнейшая",color:"#3266ac"},{key:"available_agents",label:"Доступные",color:H}]} tick={tick} onStep={onStep}/>
  </Panel><Panel title="Доступность свидетельств и корректных агентов" subtitle="Свидетельства — доля доставленных среди попыток текущего такта; общая доставка — накопленная; агентская доступность после изоляции.">
  <Chart rows={net} lines={[{key:"evidence_ratio",label:"Свидетельства",color:B},{key:"delivery_ratio",label:"Общая доставка",color:"#3266ac"},{key:"honest_ratio",label:"Корректные активны",color:H}]} tick={tick} onStep={onStep} domain={[0,1]}/>
  <p>Очередь предложений {net.find(r=>r.step===tick)?.proposal_queue??"Н/Д"}; средняя задержка доставленных предложений {fmt(net.find(r=>r.step===tick)?.mean_message_delay,2)} такта.</p>
  <Chart rows={net} lines={[{key:"proposal_queue",label:"Очередь",color:"#3266ac"},{key:"messages_lost",label:"Потери",color:B},{key:"messages_bandwidth_dropped",label:"Отброшено по лимиту",color:"#a37b35"},{key:"messages_expired",label:"Просрочено",color:U}]} tick={tick} onStep={onStep}/>
  </Panel></div>
+ <Panel title="Выполнение достаточных условий робастности" subtitle="1 — выполнено, 0 — нарушено, пропуск — неопределённость. Гарантия только для ограниченных корректных значений до проекции.">
+ <Chart rows={robust} lines={[{key:"honest_majority",label:"n > 2f",color:H},{key:"sufficient_trim",label:"k ≥ f",color:B},{key:"nonempty_remainder",label:"n > 2k",color:"#a37b35"},{key:"conditional_trim_guarantee",label:"Совместно",color:"#3266ac"}]} tick={tick} onStep={onStep} domain={[0,1]} step/>
+ </Panel>
  <Panel title="Сравнительная таблица по фазам" subtitle="Непрерывные интервалы одинаковой фактической интенсивности в выбранном диапазоне. RMSE условна по выданным оценкам; правильность — по всем тактам.">
  <div className="table-wrap"><table><thead><tr><th>Такты</th><th>Интенсивность</th><th>Метод</th><th>RMSE</th><th>MAE</th><th>Смещение</th><th>Правильность</th><th>Покрытие</th><th>Выдано / всего</th></tr></thead><tbody>{phase.slice(page*20,page*20+20).flatMap(p=>p.methods.map(m=><tr key={p.start+"-"+m.method}><td>{p.start}–{p.end}</td><td>{fmt(p.intensity,2)}</td><td>{LABELS[m.method]}</td><td>{fmt(m.rmse)}</td><td>{fmt(m.mae)}</td><td>{fmt(m.bias)}</td><td>{pct(m.probability_correct)}</td><td>{pct(m.decision_coverage)}</td><td>{m.accepted_steps} / {m.step_count}</td></tr>))}</tbody></table></div>
  <p><button disabled={page===0} onClick={()=>setPhasePage(page-1)}>Назад</button> Страница {page+1} / {nph} <button disabled={page+1>=nph} onClick={()=>setPhasePage(page+1)}>Далее</button></p>
