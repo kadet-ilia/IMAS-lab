@@ -13,9 +13,11 @@ export function acceptancePlan(raw,opts={}){
  if(reps*scenarios.length*c.samples>20000000||reps*scenarios.length*c.m>4000000||reps*scenarios.length*c.groups.reduce((p,n)=>p*(n+1)*(n+2)/2,1)>30000000)throw Error("Превышен бюджет серии");
  // Distinct nonzero seeds by an injective affine map modulo 2^32, reject collision.
  const seeds=new Set();let index=0;
- const next=()=>{let v;do{v=(c.seed+Math.imul(++index,0x9e3779b9))>>>0;}while(!v||seeds.has(v));seeds.add(v);return v;};
+ const alphaAudit=opts.alphaAudit??.05;if(!(alphaAudit>0&&alphaAudit<1))throw Error("Некорректный уровень аудита");
+ const root=(c.seed^Math.imul(c.mcSeed,0x85ebca6b))>>>0;
+ const next=()=>{let v;do{v=(root+Math.imul(++index,0x9e3779b9))>>>0;}while(!v||seeds.has(v));seeds.add(v);return v;};
  const units=scenarios.flatMap(s=>seq(reps).map(rep=>({scenario:s,rep,seed:next(),mcSeed:next()})));
- return {version:ACCEPT_VERSION,kernel:MC_VERSION,config:c,reps,scenarios,units,alphaAudit:opts.alphaAudit??.05,scope:"Per-run MC family; independent pseudorandom streams, no joint cross-scenario guarantee"};
+ return {version:ACCEPT_VERSION,kernel:MC_VERSION,config:c,reps,scenarios,units,alphaAudit,scope:"Per-run MC family; independent pseudorandom streams, no joint cross-scenario guarantee"};
 }
 export function sufficientN(c,epsilon){
  if(!finite(epsilon)||epsilon<=0||epsilon>1)throw Error("Точность должна быть в (0,1]");
@@ -47,10 +49,11 @@ export function independentReference(c,counts){
 }
 export function summarizeAcceptance(plan,records){
  const rows=[],coverage=[],precision=[],resources=[];
+ if(records.length>plan.units.length||records.some((r,i)=>JSON.stringify(r.unit)!==JSON.stringify(plan.units[i])))throw Error("Записи не соответствуют префиксу плана");
  for(const scenario of plan.scenarios){
  const a=records.filter(r=>r.unit.scenario===scenario),n=a.length;
  if(!n)continue;
- const interval=(k)=>{const hits=a.filter(r=>r.audit[k]).length;return {hits,n,rate:hits/n,interval:bernoulliBounds(hits,n,plan.alphaAudit/(2*plan.scenarios.length))};};
+ const interval=(k)=>{const hits=a.filter(r=>r.audit[k]).length;return {hits,n,rate:hits/n,interval:n===plan.reps?bernoulliBounds(hits,n,plan.alphaAudit/(2*plan.scenarios.length)):null};};
  coverage.push({scenario,planned:plan.reps,complete:n===plan.reps,marginalFamily:interval("covered"),pairedFinal:interval("pairedFinalCovered"),structuralPass:a.filter(r=>r.audit.structural).length});
  for(const m of [6,7])for(const k of KEYS){
  const q=a.map(r=>r.result.checkpoints.find(v=>v.n===r.result.n&&v.method===m&&v.metric===k)),err=q.map(v=>v.estimate-v.exact);
