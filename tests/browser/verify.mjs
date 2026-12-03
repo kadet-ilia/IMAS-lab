@@ -641,8 +641,8 @@ await page.getByRole("spinbutton",{name:"R — число калибровок"}
 await page.getByRole("spinbutton",{name:"M — наблюдений на условный закон"}).fill("500");
 await page.locator(".topbar").getByRole("button", { name: "Запустить", exact: true }).click();
 await page.locator(".r27-summary-panel .r27-table tbody tr").first().waitFor({timeout:45000});
-await page.getByRole("combobox",{name:"Калибровка KPI"}).selectOption("0");
 await page.getByRole("combobox",{name:"Метод KPI"}).selectOption("3");
+await page.getByRole("combobox",{name:"Калибровка KPI"}).selectOption("0");
 if(!(await page.locator(".r27-replay").innerText()).includes("S3, M3, калибровка 1"))throw Error("E2 P0: topology is not scoped to selected method");
 await page.getByRole("button", {name:"Воспроизвести"}).click();
 await page.getByRole("button", {name:"Пауза"}).click();
