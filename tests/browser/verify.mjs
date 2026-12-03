@@ -1756,6 +1756,8 @@ const [e1MCcsv]=await Promise.all([page.waitForEvent("download",{timeout:15000})
 if(fs.readFileSync(await e1MCcsv.path(),"utf8").trim().split(/\r?\n/).length!==21)throw Error("E1 MC P1: invalid per-run export");
 report.e1MCPanel={runs:e1MC.completed_runs,ticks:e1MC.analytical_panel.ticks.length,primaryArchive:true,sharedRange:true};
 await page.getByRole("spinbutton",{name:"Пилотных прогонов E1 P2",exact:true}).fill("2");
+await page.getByRole("button",{name:"Выполнить пилотную серию E1 P2",exact:true}).click();
+await page.getByRole("button",{name:"Сохранить пилот E1 P2 JSON",exact:true}).waitFor({timeout:60000});
 await page.getByRole("spinbutton",{name:"Контрольных прогонов на ветвь E1 P2",exact:true}).fill("2");
 await page.getByRole("spinbutton",{name:"Контрольный seed E1 P2",exact:true}).fill("771122");
 await page.getByRole("spinbutton",{name:"Практический порог RMSE E1 P2",exact:true}).fill("0.01");
@@ -1767,7 +1769,11 @@ await page.getByRole("heading",{name:"Полнофакторная абляци�
 const [e1P2File]=await Promise.all([page.waitForEvent("download",{timeout:15000}),page.getByRole("button",{name:"Полный протокол E1 P2 JSON",exact:true}).click()]);
 const e1P2=JSON.parse(fs.readFileSync(await e1P2File.path(),"utf8"));
 if(e1P2.completed_tasks!==18||e1P2.arms.length!==8||e1P2.operators.length!==64||!e1P2.integrity.valid||e1P2.primary.status!=="inconclusive")throw Error("E1 P2 incomplete scientific campaign");
-report.e1P2={tasks:e1P2.completed_tasks,arms:e1P2.arms.length,operators:e1P2.operators.length,integrity:e1P2.integrity.valid};
+const mainEffect=await page.getByRole("img",{name:"Контрольный эффект и практические границы",exact:true}).locator("circle[data-effect]").first().getAttribute("data-effect");
+if(Number(mainEffect)!==e1P2.primary.mean)throw Error("E1 P2 effect graph/export mismatch");
+const survivalNodes=await page.getByRole("img",{name:"Кривые Kaplan–Meier E1 P2",exact:true}).locator("path[data-arm]").evaluateAll(nodes=>nodes.map(n=>({...n.dataset})));
+for(const v of survivalNodes){const a=e1P2.arms.find(a=>a.id===v.arm);if(!a||Number(v.atRisk)!==a.survival.n||Number(v.events)!==a.survival.events||Number(v.censored)!==a.survival.censored||Number(v.finalSurvival)!==a.survival.curve.at(-1).survival)throw Error("E1 P2 survival graph/export mismatch");}
+report.e1P2={tasks:e1P2.completed_tasks,arms:e1P2.arms.length,operators:e1P2.operators.length,integrity:e1P2.integrity.valid,graphParity:true};
 
 report.unifiedFourMethods={oneRun:trustNames.length,stability:lyapunovVerification.methods,
  ablation:report.ablationRows,dataRegistry:true,monteCarloVerifiedByNodeTests:true};

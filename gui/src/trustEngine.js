@@ -1,7 +1,7 @@
 import {robustnessStep,isolationAudit,traceMetric,auditTrace} from "./trustTraceDiagnostics.js";
 import {monteCarloAudit,E1_SHARED_METRICS} from "./e1MonteCarlo.js";
 import {groupTelemetry,absoluteTail,buildE1Panel} from "./e1MonteCarloPanelData.js";
-import {makeCampaignPlan,campaignTask,assembleCampaign,operatorTick,verifyPanelArchive} from "./e1ScientificCampaign.js";
+import {makeCampaignPlan,makePilotPlan,campaignTask,assembleCampaign,assemblePilot,operatorTick,verifyPanelArchive} from "./e1ScientificCampaign.js";
 import {T2_DEFAULTS,createT2,updateT2,t2Admission} from "./trustArticleModel.js";
 import {scientificChecks,traceAblation} from "./trustScientific.js";
 import {ANALYTICS_SCHEMA,snapshotSteps,aggregationTrace,phaseMetrics,detectionTimeline} from "./trustAnalytics.js";
@@ -742,7 +742,8 @@ export function makePlan(payload){
  const action=payload.action||"trace";
  if(action==="trace")return{action,c,scenario,tasks:[{index:0,c,run:payload.run_index||0}],total:1};
  if(action==="monte_carlo")return{action,c,scenario,tasks:all(c.n_runs).map(i=>({index:i,c,run:i})),total:c.n_runs};
- if(action==="e1_campaign")return makeCampaignPlan(c,scenario,payload.protocol);
+ if(action==="e1_pilot")return makePilotPlan(c,scenario,payload.pilotRuns);
+ if(action==="e1_campaign"){const p=makeCampaignPlan(c,scenario,payload.protocol);for(const t of p.tasks)validateConfig(t.c);return p;}
  if(action==="sensitivity"){
   const mode=payload.sensitivity_mode||"one_factor";
   if(mode==="one_factor"){
@@ -773,7 +774,7 @@ function withMetricPassport(result){
 export function assembleResult(plan,completed){
  const {c,scenario,action,mode,tasks,total}=plan;const partial=completed.length<total;
  if(action==="trace")return withMetricPassport(completed[0]?.detail||simulateRun(c,scenario,0,0,true).result);
- if(action==="e1_campaign")return assembleCampaign(plan,completed);
+ if(action==="e1_campaign"||action==="e1_pilot"){const r=action==="e1_campaign"?assembleCampaign(plan,completed):assemblePilot(plan,completed);return {...r,modelVersion:TRUST_MODEL_VERSION,configuration:configDetail(c),metricPassport:passportForStudy("trust"),metricPassportVersion:METRIC_PASSPORT_VERSION};}
  const rows=completed.flatMap(x=>x.rows);
  if(action==="monte_carlo"){
   const paths=completed.map(x=>x.trajectory);
@@ -823,7 +824,7 @@ export function assembleResult(plan,completed){
 }
 export function runTask(plan,task){
  const scenarioIndex=plan.action==="sensitivity"&&plan.mode==="factorial"?task.index:0;
- const science=plan.action==="e1_campaign";
+ const science=plan.action==="e1_campaign"||plan.action==="e1_pilot";
  const value=simulateRun(task.c,task.scenario||plan.scenario,task.run,scenarioIndex,plan.action==="trace",null,plan.action==="monte_carlo"||science,science);
  if(science)return campaignTask(value,task);
  if(plan.action==="trace")return{detail:value.result,rows:value.rows,trajectory:value.trajectory};

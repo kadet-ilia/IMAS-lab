@@ -86,7 +86,7 @@ export const cacheKeyForPayload=p=>JSON.stringify({
  modelVersion:TRUST_MODEL_VERSION,
  action:p.action||"trace",scenario:p.scenario||"collusion",config:p.config,
  sensitivity_mode:p.sensitivity_mode||"one_factor",f_values:p.f_values||null,
- factor_ranges:p.factor_ranges||null,run_index:p.run_index||0,protocol:p.action==="e1_campaign"?p.protocol:null
+ factor_ranges:p.factor_ranges||null,run_index:p.run_index||0,protocol:p.action==="e1_campaign"?p.protocol:null,pilotRuns:p.action==="e1_pilot"?p.pilotRuns:null
 });
 export const isBrowserOnly=()=>true;
 export const TRUST_CHECKPOINT_SCHEMA=2;
@@ -116,6 +116,21 @@ export function restoreCheckpoint(previous,key,plan){
  }
  return restored;
 }
+// Local seed-use ledger is under the same exclusive origin storage lease.
+// Identical protocol may resume/replay, but a different protocol cannot claim
+// an already-used control seed as fresh. Clear-storage/other origins cannot be
+// audited here; the investigator's declaration remains necessary.
+export async function registerSeedUse(plan,key,store=storage){
+ const seedKey=seed=>"seed-use:"+seed;
+ if(plan.action==="e1_campaign"){
+  const p=plan.protocol,previous=await store(seedKey(p.confirmSeed));
+  if(p.declaredFresh&&previous&&!(previous.kind==="confirmation"&&previous.key===key))
+   throw Error("Контрольный seed уже использован в другом локальном протоколе; задайте новый seed или снимите декларацию для описательной серии.");
+  if(!previous)await store(seedKey(p.confirmSeed),{kind:"confirmation",key});
+ }
+ const seed=plan.c.seed,previous=await store(seedKey(seed));
+ if(!previous)await store(seedKey(seed),{kind:plan.action==="e1_campaign"||plan.action==="e1_pilot"?"pilot":"simulation",key});
+}
 const stoppedError=()=>Error("Расчет остановлен до получения результатов");
 
 async function runBrowserExperimentUnlocked(payload,onProgress=()=>{},options={}){
@@ -128,10 +143,11 @@ async function runBrowserExperimentUnlocked(payload,onProgress=()=>{},options={}
  active=job;
  const release=()=>{if(active===job)active=null;};
  try{
+  const plan=makePlan(payload);
+  await registerSeedUse(plan,key);
   const cached=await storage("complete:"+key);
   if(job.stopRequested)throw stoppedError();
   if(cached)return {result:cached,cache_hit:true,state:"completed"};
-  const plan=makePlan(payload);
   job.plan=plan;
   const previous=await storage("checkpoint:"+key);
   if(job.stopRequested)throw stoppedError();

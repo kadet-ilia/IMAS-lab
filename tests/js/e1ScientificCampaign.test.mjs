@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {DEFAULTS,makePlan,runTask,assembleResult,runActionSync} from "../../gui/src/trustEngine.js";
-import {E1_ARMS,E1_OPERATOR_ARMS,kaplanMeier,primaryDecision,verifyPanelArchive} from "../../gui/src/e1ScientificCampaign.js";
-import {cacheKeyForPayload} from "../../gui/src/trustBrowserClient.js";
+import {E1_ARMS,E1_OPERATOR_ARMS,kaplanMeier,primaryDecision,verifyPanelArchive,studentCritical95,prospectiveCampaignSize} from "../../gui/src/e1ScientificCampaign.js";
+import {cacheKeyForPayload,registerSeedUse} from "../../gui/src/trustBrowserClient.js";
 const cfg={...DEFAULTS,n_agents:7,n_byzantine:2,trim_each_side:2,n_steps:15,attack_start_step:4,n_runs:3,bootstrap_samples:100};
 const protocol={pilotRuns:2,confirmRuns:3,confirmSeed:771122,margin:.01,minCoverage:.95,hypothesis:"superiority",declaredFresh:false};
 const payload={action:"e1_campaign",scenario:"on_off",config:cfg,protocol};
@@ -34,7 +34,7 @@ test("E1 P2: superiority and equivalence distinct; missing and degenerate guarde
 });
 test("E1 P2: end-to-end eight arms, operators, survival, full-tick theorem and mutation rejection",()=>{
  const p=makePlan(payload),tasks=p.tasks.map(t=>runTask(p,t)),r=assembleResult(p,tasks);
- assert.equal(r.partial,false);assert.equal(r.integrity.checked_tasks,26);assert.equal(r.integrity.checked_ticks,390);assert.equal(r.arms.length,8);assert.equal(r.operators.length,64);assert.equal(r.operator_contrasts.length,24);assert.equal(r.contrasts.length,72);assert.equal(r.primary.status,"inconclusive");
+ assert.equal(r.partial,false);assert.equal(r.integrity.checked_tasks,26);assert.equal(r.integrity.checked_ticks,390);assert.equal(r.arms.length,8);assert.equal(r.operators.length,64);assert.equal(r.operator_contrasts.length,24);assert.equal(r.operator_interactions.length,32);assert.equal(r.contrasts.length,72);assert.equal(r.primary.status,"inconclusive");
  assert.equal(r.theorem.checked+r.theorem.missing+r.theorem.unavailable,390);assert.equal(r.theorem.violations,0);
  for(const a of r.arms){assert.equal(a.completed,3);assert.equal(a.survival.events+a.survival.censored,a.survival.n);if(!a.attack)assert.equal(a.survival.n,0);if(!a.isolation)assert.equal(a.survival.events,0);}
  const partial=assembleResult(p,[tasks[5]]);assert.equal(partial.partial,true);assert.equal(partial.primary.status,"inconclusive");
@@ -45,4 +45,30 @@ test("E1 P2: P1 exported data and chart parity, mutation rejection",()=>{
  const r=runActionSync({action:"monte_carlo",scenario:"static_bias",config:cfg});assert.equal(r.panel_integrity.valid,true);assert.equal(r.panel_integrity.checked_ticks,45);
  const broken=JSON.parse(JSON.stringify(r));broken.analytical_panel.ticks[0].methods.proposed_robust.rmse+=1;assert.throws(()=>verifyPanelArchive(broken));
  const changed=JSON.parse(JSON.stringify(r));changed.analytical_panel.primary_archive.runs[0].columns.proposed_robust[0]+=1;assert.throws(()=>verifyPanelArchive(changed));
+});
+
+test("E1 P2: Student critical values and prospective superiority/TOST planning",()=>{
+ assert.ok(Math.abs(studentCritical95(1)-6.3137515147)<1e-8);
+ assert.ok(Math.abs(studentCritical95(29)-1.6991270265)<1e-8);
+ const a=prospectiveCampaignSize(.02,.01,.03,"superiority",.8);
+ assert.equal(a.requiredPairsForComparison,7);
+ const b=prospectiveCampaignSize(.02,.01,0,"equivalence",.8);
+ assert.equal(b.requiredPairsForComparison,35);
+ assert.equal(prospectiveCampaignSize(.02,.01,.005,"superiority").requiredPairsForComparison,null);
+});
+test("E1 P2: separate pilot reproduces full protocol pilot exactly",()=>{
+ const pilot=runActionSync({action:"e1_pilot",scenario:"on_off",config:cfg,pilotRuns:2});
+ const p=makePlan(payload),full=assembleResult(p,p.tasks.slice(0,2).map(t=>runTask(p,t)));
+ assert.equal(pilot.partial,false);assert.equal(pilot.n,2);assert.deepEqual(pilot.paired_rmse,full.pilot.paired_rmse);assert.equal(full.primary.status,"inconclusive");
+});
+test("E1 P2: local seed ledger blocks reused seed for changed confirmatory protocol",async()=>{
+ const records=new Map(),store=async function(k,v){if(arguments.length===1)return records.get(k);records.set(k,v);};
+ const p=makePlan({...payload,protocol:{...protocol,declaredFresh:true}});
+ await registerSeedUse(p,"protocol-a",store);await registerSeedUse(p,"protocol-a",store);
+ await assert.rejects(()=>registerSeedUse(p,"protocol-b",store));
+ const other=makePlan({...payload,protocol:{...protocol,confirmSeed:771123,declaredFresh:true}});
+ await registerSeedUse(other,"protocol-c",store);
+ const prior=makePlan({action:"monte_carlo",scenario:"static_bias",config:{...cfg,seed:771124}});
+ await registerSeedUse(prior,"prior-mc",store);
+ await assert.rejects(()=>registerSeedUse(makePlan({...payload,protocol:{...protocol,confirmSeed:771124,declaredFresh:true}}),"new-campaign",store));
 });

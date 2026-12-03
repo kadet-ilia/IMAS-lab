@@ -583,8 +583,8 @@ function SingleRun({ data, config, trajectoryStatistics, onRunBands, running,onE
   </>;
 }
 
-function MonteCarlo({data,onRun,running,config,scenario,campaign,onCampaign}){
- return <><E1MonteCarloDashboard data={data} onRun={onRun} running={running} download={downloadBlob}/><E1ScientificCampaignPanel config={config} scenario={scenario} data={campaign} running={running} onRun={onCampaign} download={downloadBlob}/></>;
+function MonteCarlo({data,onRun,running,config,scenario,campaign,pilot,onCampaign,onPilot}){
+ return <><E1MonteCarloDashboard data={data} onRun={onRun} running={running} download={downloadBlob}/><E1ScientificCampaignPanel config={config} scenario={scenario} data={campaign} pilotData={pilot} running={running} onRun={onCampaign} onPilot={onPilot} download={downloadBlob}/></>;
 }
 
 function Sensitivity({ data, mode, setMode, onRun, running }) {
@@ -680,7 +680,7 @@ function DataTab({ trace, monteCarlo, sensitivityByMode,stability,campaign }) {
      ["Поканальный журнал сообщений", "Предложения и свидетельства по тактам с независимым балансовым контролем.", "communication_ledger.json", trace?.message_ledger],
      ["Журнал исходных событий", "Необязательные детальные события одного прогона; доступно после включения настройки.", "source_events.json", trace?.source_event_log],
     ["Серия Монте-Карло", "Паспорт, прогонные метрики, статистика, парные эффекты и скалярный первичный архив.", "monte_carlo.json", monteCarlo],
-    ["Научная кампания E1 P2","Протокол, пилотная и контрольная серии, факторные ветви, survival, проверки теоремы и исходные скалярные данные.","e1_campaign.json",campaign],
+    ["Научная кампания E1 P2","Протокол, пилотная и контрольная серии, факторные ветви, анализ цензурирования, проверки теоремы и исходные скалярные данные.","e1_campaign.json",campaign],
     ["Первичные скалярные траектории E1", "По каждому завершённому прогону и такту: четыре оценки, интенсивность, групповые индексы доверия и счётчики изоляции. Без матриц исходных свидетельств.", "e1_mc_primary.json", monteCarlo?.analytical_panel?.primary_archive],
     ["Однофакторная чувствительность", "Изменение показателей при варьировании числа нарушителей.", "sensitivity_one_factor.json", sensitivityByMode.one_factor],
     ["Многофакторная чувствительность", "Точки факторного плана, главные эффекты и взаимодействия.", "sensitivity_factorial.json", sensitivityByMode.factorial],
@@ -793,6 +793,7 @@ function App() {
   const [trace, setTrace] = useState(null);
   const [monteCarlo, setMonteCarlo] = useState(null);
   const [campaign,setCampaign]=useState(null);
+  const [pilotCampaign,setPilotCampaign]=useState(null);
   const [sensitivityByMode, setSensitivityByMode] = useState({ one_factor: null, factorial: null, ablation: null });
   const [sensitivityMode, setSensitivityMode] = useState("one_factor");
   const [running, setRunning] = useState(false);
@@ -822,7 +823,7 @@ function App() {
       const maxF=Math.floor((config.n_agents-1)/2);
       const candidates=[0,Math.round(maxF*.2),Math.round(maxF*.4),Math.round(maxF*.6),Math.round(maxF*.8),maxF];
       const effectiveConfig=scenario==="dynamic"?{...config,attack_schedule:defaultAttackPhases(config.n_steps,config.attack_start_step)}:config;
-      const payload={action,scenario,config:effectiveConfig,sensitivity_mode:mode,f_values:[...new Set(candidates)],...(action==="e1_campaign"?{protocol:options.protocol}: {})};
+      const payload={action,scenario,config:effectiveConfig,sensitivity_mode:mode,f_values:[...new Set(candidates)],...(action==="e1_campaign"?{protocol:options.protocol}:action==="e1_pilot"?{pilotRuns:options.pilotRuns}:{})};
       const terminal=await runBrowserExperiment(payload,progress=>setProgress(progress));
       const body=terminal.result;
       if(!body)throw Error("Вычислительный поток не вернул результата");
@@ -830,6 +831,7 @@ function App() {
       if(action==="trace")setTrace(wrapped);
       if(action==="monte_carlo")setMonteCarlo(wrapped);
       if(action==="e1_campaign")setCampaign(wrapped);
+      if(action==="e1_pilot")setPilotCampaign(wrapped);
       if(action==="sensitivity")setSensitivityByMode(current=>({...current,[mode]:wrapped}));
       setCacheHit(Boolean(terminal.cache_hit));
       setLastRun({action,mode,seconds:(performance.now()-started)/1000,at:new Date(),log:"IndexedDB (локально)",partial:Boolean(body.partial),cacheHit:terminal.cache_hit});
@@ -852,6 +854,7 @@ function App() {
     setTrace(null);
     setMonteCarlo(null);
     setCampaign(null);
+    setPilotCampaign(null);
     setSensitivityByMode({ one_factor: null, factorial: null, ablation: null });
     setLastRun(null);
     setProgress(null);
@@ -864,6 +867,7 @@ function App() {
   const currentTrace = trace?.client_signature === experimentSignature ? trace : null;
   const currentMonteCarlo = monteCarlo?.client_signature === experimentSignature ? monteCarlo : null;
   const currentCampaign=campaign?.client_signature===experimentSignature?campaign:null;
+  const currentPilot=pilotCampaign?.client_signature===experimentSignature?pilotCampaign:null;
   const currentSensitivityByMode = {
     one_factor: sensitivityByMode.one_factor?.client_signature === experimentSignature ? sensitivityByMode.one_factor : null,
     factorial: sensitivityByMode.factorial?.client_signature === experimentSignature ? sensitivityByMode.factorial : null,
@@ -937,7 +941,7 @@ function App() {
             >
               {activeTab==="stability"?<LyapunovPanel ref={lyapunovActionsRef} config={config} onRuntimeChange={setLyapunovRuntime} onAutoStepsChange={onAutoStepsChange} onStudyResult={setLyapunovData}/>:null}
               {activeTab==="trace"?<SingleRun data={currentTrace} config={config} trajectoryStatistics={currentMonteCarlo?.trajectory_statistics} onRunBands={() => request("monte_carlo")} running={running} onExportSvg={exportVisibleCharts}/>:null}
-              {activeTab==="mc"?<MonteCarlo data={currentMonteCarlo} onRun={() => request("monte_carlo")} running={running} config={config} scenario={scenario} campaign={currentCampaign} onCampaign={protocol=>request("e1_campaign",{protocol})}/>:null}
+              {activeTab==="mc"?<MonteCarlo data={currentMonteCarlo} onRun={() => request("monte_carlo")} running={running} config={config} scenario={scenario} campaign={currentCampaign} pilot={currentPilot} onCampaign={protocol=>request("e1_campaign",{protocol})} onPilot={pilotRuns=>request("e1_pilot",{pilotRuns})}/>:null}
               {activeTab==="sensitivity"?<Sensitivity data={currentSensitivity} mode={sensitivityMode} setMode={setSensitivityMode} onRun={mode=>request("sensitivity",{sensitivityMode:mode})} running={running}/>:null}
               {activeTab==="data"?<DataTab trace={currentTrace} monteCarlo={currentMonteCarlo} sensitivityByMode={currentSensitivityByMode} stability={currentLyapunov} campaign={currentCampaign}/>:null}
             </ExperimentLayout>}
