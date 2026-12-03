@@ -719,7 +719,7 @@ await page.locator(".topbar").getByRole("button",{name:"Запустить",exac
 await page.getByRole("heading",{name:"Итоговая таблица Монте-Карло",exact:true}).waitFor({timeout:45000});
 const modesE2=page.getByRole("group",{name:"Режим эксперимента"});
 const extensionEvidence={};
-for(const name of ["Чувствительность","Устойчивость","Оптимизация","Динамика","СМО","Данные"]){
+for(const name of ["Чувствительность","Робастность","Оптимизация","Динамика","СМО","Данные"]){
  await modesE2.getByRole("button",{name,exact:true}).click();
  await page.getByRole("heading",{name:name+" — методика исследования",exact:true}).waitFor();
  if(name!=="Данные"){
@@ -737,7 +737,7 @@ for(const name of ["Чувствительность","Устойчивость"
     await page.getByRole("spinbutton",{name:"Уровней второго фактора"}).fill("2");
     await page.getByRole("spinbutton",{name:"R — калибровок на точку"}).fill("1");
    }
-   if(name==="Устойчивость"){
+   if(name==="Робастность"){
     await page.getByRole("spinbutton",{name:"Уровней интенсивности (0–1)"}).fill("2");
     await page.getByRole("spinbutton",{name:"R — калибровок на точку"}).fill("1");
    }
@@ -760,7 +760,7 @@ for(const name of ["Чувствительность","Устойчивость"
  const payload=JSON.parse(fs.readFileSync(await download.path(),"utf8"));
  if(!payload.complete||!payload.tables.rows.length)throw Error("E2 extension result missing: "+name);
  if(name==="Чувствительность"&&payload.tables.rows.length!==4)throw Error("E2 factorial grid incomplete");
- if(name==="Устойчивость"&&payload.tables.rows.length!==2)throw Error("E2 stress grid incomplete");
+ if(name==="Робастность"&&payload.tables.rows.length!==2)throw Error("E2 stress grid incomplete");
  if(name==="Оптимизация"&&payload.tables.rows.length!==2)throw Error("E2 candidate grid incomplete");
  if(name==="Динамика"&&payload.tables.rows.length!==3)throw Error("E2 adaptive comparison incomplete");
  if(name==="СМО"&&payload.tables.rows.length!==1)throw Error("E2 queue replicates incomplete");
@@ -1056,7 +1056,7 @@ console.log("E2_STORAGE_PROFILE "+JSON.stringify(scalingEvidence));
 
 
 
-await modesE2.getByRole("button",{name:"Устойчивость",exact:true}).click();
+await modesE2.getByRole("button",{name:"Робастность",exact:true}).click();
 await page.getByRole("combobox",{name:"Тип нарушения"}).selectOption("dependenceRobust");
 await page.getByRole("textbox",{name:"Размеры групп (через запятую)"}).fill("2,2,2");
 await page.getByRole("spinbutton",{name:"M — объём калибровки на закон"}).fill("100");
