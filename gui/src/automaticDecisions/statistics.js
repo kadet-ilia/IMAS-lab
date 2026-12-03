@@ -10,9 +10,16 @@ export function paired(rows,alpha=.05){
  for(const baseline of [3,4,8,11]){const d=selected.filter(r=>r.method===baseline&&base.has(r.rep)).map(r=>r.loss-base.get(r.rep)),n=d.length;if(!n)continue;const difference=d.reduce((a,b)=>a+b,0)/n,sd=n>1?Math.sqrt(d.reduce((a,b)=>a+(b-difference)**2,0)/(n-1)):null,half=sd===null?null:studentCritical(alpha/family,n-1)*sd/Math.sqrt(n);out.push({scenario,baseline,difference,lower:half===null?null:difference-half,upper:half===null?null:difference+half,reps:n,family});}}
  return out;
 }
-export function summarize(records,alpha=.05){const raw={};for(const r of records)for(const [key,rows] of Object.entries(r.rows))(raw[key]??=[]).push(...rows);
- const keys={fixed:["scenario","method"],matched:["scenario","method"],validity:["scenario"],sensitivity:["n"],cost:["cost","method"],validation:["scenario","method"],monte_carlo:["scenario"],certificate_checks:["scenario"]};
- const tables=Object.fromEntries(Object.entries(raw).map(([key,rows])=>[key,aggregate(rows,keys[key]||[])]));if(raw.matched)tables.paired=paired(raw.matched,alpha);
+// Ratios of pooled masses, not averages of per-calibration ratios.
+// Undefined denominators stay null in JSON/CSV and are rendered as unavailable.
+export function deriveMetrics(row){
+ if(!["coverage","miss","false","true_positive","true_negative","threat_prior"].every(k=>Number.isFinite(row[k])))return row;
+ const ratio=(n,d)=>d>0?n/d:null;
+ return {...row,escalation:Math.max(0,1-row.coverage),correct_auto:row.true_positive+row.true_negative,error_given_auto:ratio(row.miss+row.false,row.coverage),miss_given_threat:ratio(row.miss,row.threat_prior),false_given_no_threat:ratio(row.false,1-row.threat_prior)};
+}
+export function summarize(records,alpha=.05){const raw={};for(const r of records)for(const [key,rows] of Object.entries(r.rows))(raw[key]??=[]).push(...rows.map(deriveMetrics));
+ const keys={fixed:["scenario","method"],matched:["scenario","method"],validity:["scenario","method"],sensitivity:["scenario","method","n"],cost:["scenario","cost","method"],validation:["scenario","method"],monte_carlo:["scenario"],certificate_checks:["scenario"]};
+ const tables=Object.fromEntries(Object.entries(raw).map(([key,rows])=>[key,aggregate(rows,keys[key]||[]).map(deriveMetrics)]));if(raw.matched)tables.paired=paired(raw.matched,alpha);
  return {raw,tables};}
 
  // Conservative numerical bracket for a beta quantile. The returned endpoints

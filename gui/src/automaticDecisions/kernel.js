@@ -78,7 +78,7 @@ const kernel = (function kernel(){
  const score=(c,p)=>Math.min(c.b*p,c.f+(c.d-c.f)*p);
  function decisions(c,l,u,cost=c.c,strict=true){const a=new Uint8Array(l.length),th=theta(c);for(let i=0;i<l.length;i++){const w0=c.b*u[i],w1=c.f+(c.d-c.f)*l[i];a[i]=strict?(u[i]<th&&w0<=cost?0:l[i]>th&&w1<=cost?1:2):Math.min(w0,w1)<=cost?(w1<w0?1:0):2;}return a;}
  function masses(c,P){return P[0].map((p,i)=>(1-c.prior)*p+c.prior*P[1][i]);}
- function metrics(c,P,a,cost=c.c,acc=null){let cov=0,miss=0,fp=0,tp=0;for(let i=0;i<a.length;i++){const keep=acc?acc[i]:+(a[i]!==2),p0=(1-c.prior)*P[0][i]*keep,p1=c.prior*P[1][i]*keep;cov+=p0+p1;if(a[i]===0)miss+=p1;if(a[i]===1){fp+=p0;tp+=p1;}}cov=clamp(cov,0,1);return {coverage:cov,loss:c.b*miss+c.f*fp+c.d*tp+cost*(1-cov),miss,false:fp};}
+ function metrics(c,P,a,cost=c.c,acc=null){let cov=0,miss=0,fp=0,tp=0;for(let i=0;i<a.length;i++){const keep=acc?acc[i]:+(a[i]!==2),p0=(1-c.prior)*P[0][i]*keep,p1=c.prior*P[1][i]*keep;cov+=p0+p1;if(a[i]===0)miss+=p1;if(a[i]===1){fp+=p0;tp+=p1;}}cov=clamp(cov,0,1);return {coverage:cov,loss:c.b*miss+c.f*fp+c.d*tp+cost*(1-cov),miss,false:fp,true_positive:tp,true_negative:Math.max(0,cov-miss-fp-tp),threat_prior:c.prior};}
  function match(c,p,z,target){const v=p.map(a=>Math.round(score(c,a)*1e12)/1e12),o=seq(v.length).sort((a,b)=>v[a]-v[b]);let mass=0,i=0;while(i<o.length-1&&mass+z[o[i]]<target)mass+=z[o[i++]];const cut=v[o[i]];let less=0,tie=0;for(let j=0;j<v.length;j++){if(v[j]<cut)less+=z[j];else if(v[j]===cut)tie+=z[j];}const frac=clamp((target-less)/Math.max(tie,1e-300),0,1);return v.map(a=>a<cut?1:a===cut?frac:0);}
  function estimate(c,q,type){return q.map(row=>row.map((p,g)=>{const n=c.groups[g],j=seq(n+1),u=clamp(dot(j,p)/n,1e-9,1-1e-9),r=(dot(j.map(k=>k*(k-1)),p)/(n*(n-1))-u*u)/(u*(1-u));return type===3?mix(n,clamp(dot(j,p)/n,0,1),0):type===8?beta(n,u,clamp(r,0,.999999)):mix(n,u,clamp(r,0,1));}));}
  function cert(c,G,q,a,s,m){const T=transforms(c,G,s,true),F=marg(T,q),P=F.map(outer),nominal=metrics(c,P,a).coverage,e=c.groups.map(n=>radius(c,n,m)),D=1-e.reduce((a,v)=>a*(1-v/2),1),rem=(e[0]*e[1]+e[0]*e[2]+e[1]*e[2]+e[0]*e[1]*e[2])/2;let d=0;
@@ -100,30 +100,41 @@ const kernel = (function kernel(){
   const [lo,hi]=bounds(c,G,hat,m),[blo,bhi]=bounds(c,G,hat,m,true),Pnom=joint(c,G,hat,s,true);
   const pm={3:post(c,joint(c,G,estimate(c,hat,3),s,true)),4:post(c,Pnom),8:post(c,joint(c,G,estimate(c,hat,8),s,true)),10:ptrue,11:post(c,joint(c,G,estimate(c,hat,11),s,true))};
   const aa=Object.fromEntries(Object.entries(pm).map(([j,p])=>[j,decisions(c,p,p)]));aa[6]=decisions(c,lo,hi);aa[7]=decisions(c,lo,hi,c.c,false);aa[9]=decisions(c,blo,bhi);
-  const record=(method,a,cost=c.c,acc=null)=>({scenario:s,rep,method,...metrics(c,P,a,cost,acc)});
+  // The representative observation is identical across methods, but the policy is not.
+  let idx=0;for(let i=1;i<z.length;i++)if(z[i]>z[idx])idx=i;
+  const ix=[Math.floor(idx/(G.shape[1]*G.shape[2])),Math.floor(idx/G.shape[2])%G.shape[1],idx%G.shape[2]];
+  const samples=[];
+  const record=(method,a,cost=c.c,acc=null,table="fixed")=>{
+   const p=pm[method]?.[idx],l=method===9?blo[idx]:method===6||method===7?lo[idx]:p,h=method===9?bhi[idx]:method===6||method===7?hi[idx]:p;
+   const admission=a[idx]===2?0:acc?acc[idx]:1;
+   samples.push({table,scenario:s,rep,method,cost,n:m,pairs:ix.map((i,g)=>G.pairs[g][i]),lo:l,hi:h,mass:z[idx],risk0:c.b*h,risk1:c.f+(c.d-c.f)*l,admissionProbability:admission,automaticAction:a[idx]===2?null:a[idx],action:admission===0?2:admission===1?a[idx]:null});
+   return {scenario:s,rep,method,...metrics(c,P,a,cost,acc)};
+  };
+  const aliasSample=table=>samples.push({...samples.find(a=>a.table==="fixed"&&a.method===6),table});
   const met=record(6,aa[6]),certificate=cert(c,G,hat,aa[6],s,m);
   let posterior_mass=0,width=0,risk_violation_mass=0;for(let i=0;i<G.size;i++){if(lo[i]>hi[i]+1e-12)throw Error("Инвертирован интервал");if(ptrue[i]>=lo[i]-1e-12&&ptrue[i]<=hi[i]+1e-12)posterior_mass+=z[i];width+=z[i]*(hi[i]-lo[i]);if(aa[6][i]!==2&&(aa[6][i]===0?c.b*ptrue[i]:c.f+(c.d-c.f)*ptrue[i])>c.c+1e-12)risk_violation_mass+=z[i];}
   const calibration_included=+(q.every((row,x)=>row.every((a,g)=>sum(a.map((v,i)=>Math.abs(v-hat[x][g][i])))<=radius(c,c.groups[g],m))));
-  const valid={scenario:s,rep,posterior_mass,width,...certificate,coverage:met.coverage,risk_violation_mass,calibration_included,assumptionsValid:![4,7,8].includes(s),...(c.mode==="custom"?{assumptionsByDesign:![4,7,8].includes(s),diagnosticStatus:"not_tested",certificateApplicable:![4,7,8].includes(s)?"conditional_on_calibration_event":"not_claimed"}:{})};
+  const assumptionsByDesign=![4,7,8].includes(s);
+  const certificateContext={assumptionsByDesign,diagnosticStatus:"not_tested",certificateApplicable:assumptionsByDesign?"conditional_on_calibration_event":"not_claimed",calibration_included,alpha:c.alpha};
+  const valid={...met,posterior_mass,width,...certificate,risk_violation_mass,calibration_included,assumptionsValid:assumptionsByDesign,...certificateContext};
   if(c.c<c.b*theta(c)&&aa[6].some((v,i)=>v!==aa[7][i]))throw Error("Нарушено совпадение M6/M7");
   if(certificate.lower>certificate.lower_tight+1e-12||certificate.lower_tight>certificate.nominal+1e-12)throw Error("Некорректные границы автоматизации");
-  const result={unit,counts,rows:{},sample:null,...(c.mode==="custom"?{appliedModel:{...appliedModel(c,s),m,rep}}:{})};
+  const result={unit,counts,rows:{},sample:null,samples,certificateContext:{...certificateContext,...certificate},...(c.mode==="custom"?{appliedModel:{...appliedModel(c,s),m,rep}}:{})};
   if(["fixed","all","control"].includes(series))result.rows.fixed=METHODS.map(j=>record(j,aa[j]));
-  if(["matched","all"].includes(series))result.rows.matched=[...Object.entries(pm).map(([j,p])=>record(+j,p.map(v=>+(v>theta(c))),c.c,match(c,p,z,met.coverage))),met].sort((a,b)=>a.method-b.method);
-  if(["validity","fixed","all","control"].includes(series))result.rows.validity=[valid];
-  if(series==="sensitivity")result.rows.sensitivity=[{n:m,rep,width,...metrics(c,P,aa[6]),lower:certificate.lower,lower_tight:certificate.lower_tight}];
-  if((series==="cost"||series==="all")&&(c.mode==="custom"||s===3)){result.rows.cost=[];for(const cost of [.75,1,1.25,1.5,c.b*theta(c),1.75,2,2.5])for(const j of [6,7]){const a=decisions(c,lo,hi,cost,j===6);let cross=0;for(let i=0;i<G.size;i++)if(a[i]!==2&&lo[i]<=theta(c)&&hi[i]>=theta(c))cross+=z[i];result.rows.cost.push({cost,rep,method:j,...metrics(c,P,a,cost),crossing_coverage:cross});}}
+  if(["matched","all"].includes(series)){aliasSample("matched");result.rows.matched=[...Object.entries(pm).map(([j,p])=>record(+j,p.map(v=>+(v>theta(c))),c.c,match(c,p,z,met.coverage),"matched")),met].sort((a,b)=>a.method-b.method);}
+  if(["validity","fixed","all","control"].includes(series)){aliasSample("validity");result.rows.validity=[valid];}
+  if(series==="sensitivity"){aliasSample("sensitivity");result.rows.sensitivity=[{...met,n:m,width,...certificate,...certificateContext,assumptionsValid:assumptionsByDesign}];}
+  if((series==="cost"||series==="all")&&(c.mode==="custom"||s===3)){result.rows.cost=[];for(const cost of [.75,1,1.25,1.5,c.b*theta(c),1.75,2,2.5])for(const j of [6,7]){const a=decisions(c,lo,hi,cost,j===6);let cross=0;for(let i=0;i<G.size;i++)if(a[i]!==2&&lo[i]<=theta(c)&&hi[i]>=theta(c))cross+=z[i];result.rows.cost.push({cost,...record(j,a,cost,null,"cost"),crossing_coverage:cross});}}
   if((series==="validation"||series==="all")&&[2,3,4,5].includes(s)){
    const vr=random((20270000+s*100+rep+c.seed-DEFAULTS.seed)>>>0),vcount=fr?.validation;
    let v;
    if(vcount){v=new Float64Array(G.size);let n=0;for(const [i,count] of vcount){if(!Number.isInteger(i)||i<0||i>=G.size||!Number.isSafeInteger(count)||count<0||v[i]!==0)throw Error("Некорректная валидационная выборка");v[i]=count;n+=count;}if(n!==m)throw Error("Неверный объём валидации");v=v.map(a=>a/m);}
    else {if(c.mode==="article")throw Error("Отсутствует эталонная валидационная выборка");v=Float64Array.from(multinomial(m,masses(c,joint(c,G,q,s,true)),vr),a=>a/m);}
    const target=dot(v,aa[6].map(x=>+(x!==2)));
-   result.rows.validation=[...[3,4,8,11].map(j=>record(j,pm[j].map(p=>+(p>theta(c))),c.c,match(c,pm[j],v,target))),met];if(c.mode==="custom")result.validation=Array.from(v.entries()).filter(([,a])=>a>0).map(([i,a])=>[i,Math.round(a*m)]);
+   aliasSample("validation");result.rows.validation=[...[3,4,8,11].map(j=>record(j,pm[j].map(p=>+(p>theta(c))),c.c,match(c,pm[j],v,target),"validation")),met];if(c.mode==="custom")result.validation=Array.from(v.entries()).filter(([,a])=>a>0).map(([i,a])=>[i,Math.round(a*m)]);
   }
-  // A real enumerated observation, not an invented time series.
-  let idx=0;for(let i=1;i<z.length;i++)if(z[i]>z[idx])idx=i;
-  const ix=[Math.floor(idx/(G.shape[1]*G.shape[2])),Math.floor(idx/G.shape[2])%G.shape[1],idx%G.shape[2]];
+  // Keep the historical M6 sample for external consumers; the General panel uses scoped samples.
+  result.samples=samples.filter(a=>Object.hasOwn(result.rows,a.table));
   result.sample={groupLikelihoods:hat.map(row=>row.map((p,g)=>dot(G.H[g][ix[g]],p))),reason:aa[6][idx]===2?(lo[idx]<=theta(c)&&hi[idx]>=theta(c)?"Интервал пересекает порог предпочтения":"Наихудшие потери превышают цену эскалации"):"Условия автоматизации выполнены",pairs:ix.map((i,g)=>G.pairs[g][i]),lo:lo[idx],hi:hi[idx],action:aa[6][idx],risk0:c.b*hi[idx],risk1:c.f+(c.d-c.f)*lo[idx],mass:z[idx],scenario:s,rep};
   if(series==="control"||(series==="all"&&rep===0)){
    const control=fr?.control;if(c.mode==="article"&&!control)throw Error("Отсутствуют контрольные первичные данные");
