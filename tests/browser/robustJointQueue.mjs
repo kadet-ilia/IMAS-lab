@@ -78,8 +78,17 @@ try{
  await page.goto("http://127.0.0.1:4173",{waitUntil:"domcontentloaded"});
  await page.getByRole("combobox",{name:"Выбор эксперимента"}).selectOption("study-uncertainty");
  await page.getByRole("group",{name:"Режим эксперимента"}).getByRole("button",{name:"СМО",exact:true}).click();
- await page.getByRole("combobox",{name:"Вид исследования СМО"}).selectOption("robustJoint");
- await page.getByRole("spinbutton",{name:"Горизонт когорты (такты)",exact:true}).fill("2");
+ const picker=page.locator('select[aria-label="Вид исследования СМО"]');
+ await picker.selectOption("robustJoint");
+ const horizon=page.locator('input[aria-label="Горизонт когорты (такты)"]');
+ try{
+  await horizon.waitFor({state:"visible",timeout:10000});
+  assert.equal(await picker.inputValue(),"robustJoint");
+  await horizon.fill("2");
+ }catch(e){
+  console.log("E2.48_BROWSER_DIAGNOSTIC",JSON.stringify({selection:await picker.inputValue().catch(()=>null),labels:await page.locator("aside input, aside select, aside textarea").evaluateAll(a=>a.map(v=>[v.tagName,v.type,v.getAttribute("aria-label"),v.value]).slice(0,100)),errors}));
+  throw e;
+ }
  await page.getByRole("textbox",{name:"Заявки E2.48 JSON"}).fill(JSON.stringify([{arrival:0,deadline:2,p:[.4,.6]},{arrival:0,deadline:1,p:[.3,.5]}]));
  await page.locator(".topbar").getByRole("button",{name:"Запустить",exact:true}).click();
  await page.getByRole("status").filter({hasText:"Экспериментальная серия завершена"}).waitFor({timeout:60000});

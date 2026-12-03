@@ -22,6 +22,20 @@ jobs:
       - run: |
           set -o pipefail
           python research/automatic-decisions/reference/robust_joint_queue_reference.py e248-controls | tee e248-controls/reference.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e248-controls
+          path: e248-controls/
+  browser:
+    needs: controls
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - name: Build frontend
         working-directory: gui
         run: npm ci && npm run build
@@ -31,11 +45,6 @@ jobs:
           npm run preview > /tmp/imas-e248-preview.log 2>&1 &
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173 >/dev/null && break || sleep 1; done
           node ../tests/browser/robustJointQueue.mjs
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: e248-controls
-          path: e248-controls/
   campaign:
     needs: controls
     runs-on: ubuntu-latest
