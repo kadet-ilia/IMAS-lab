@@ -8,6 +8,7 @@ export const MC_LABELS={coverage:"Доля автоматических реше
 export function normalizeMCRow(row,prior,variant){
  const out={...row,N:row.N??row.n??null,decisionMethod:row.method??6,algorithm:row.policy??(variant==="classic"?"Прямой MC":"Стандартный / адаптивный MC")};
  const conditional=variant==="multiRare";
+ if(conditional&&Number.isFinite(row.abstainSE))out.coverageSE=row.abstainSE;
  for(const [mass,rate,p] of [["miss","fn",prior],["false","fp",1-prior]]){
   const valid=Number.isFinite(prior)&&prior>=0&&prior<=1&&Number.isFinite(p)&&p>0&&p<=1;
   const src=conditional?rate:mass,dst=conditional?mass:rate;
