@@ -489,11 +489,22 @@ await e1Tick.fill(String(snapshotSteps.at(-1)));
 if(Number(await snapshotSelect.inputValue())!==snapshotSteps.at(-1))throw Error("E1 common tick must synchronize the snapshot selector");
 if((await analyticsPanel.locator("canvas").count())!==2)throw Error("E1 matrix and state visualization missing");
 const e1Pairs=analyticsPanel.locator(".e1-equal-grid");
-if(await e1Pairs.count()!==3)throw Error("E1 requires three equal-width panel pairs");
-for(let i=0;i<3;i++){
+if(await e1Pairs.count()!==4)throw Error("E1 requires four equal-width panel pairs");
+for(let i=0;i<4;i++){
  const pair=e1Pairs.nth(i),left=await pair.locator(":scope > .panel").nth(0).boundingBox(),right=await pair.locator(":scope > .panel").nth(1).boundingBox();
  if(!left||!right||Math.abs(left.width-right.width)>2||Math.abs(left.y-right.y)>2)throw Error("E1 equal-width pair "+i+": "+JSON.stringify({left,right}));
 }
+const residualNetwork=analyticsPanel.locator('[data-e1-pair="residual-network"]');
+const weightsAvailability=analyticsPanel.locator('[data-e1-pair="weights-availability"]');
+const expectedRows=[[residualNetwork,["Остаточное влияние нарушителей","Сетевая и функциональная диагностика"]],[weightsAvailability,["Концентрация доверительных весов","Доступность свидетельств и корректных агентов"]]];
+for(const [row,titles] of expectedRows){
+ const panels=row.locator(":scope > .panel");
+ if(await panels.count()!==2)throw Error("E1 diagnostic row must contain two panels");
+ for(let i=0;i<2;i++)if(await panels.nth(i).getByRole("heading",{name:titles[i],exact:true}).count()!==1)throw Error("E1 wrong diagnostic panel order: "+titles[i]);
+}
+const robustnessPanel=analyticsPanel.locator(":scope > .panel").filter({has:analyticsPanel.getByRole("heading",{name:"Выполнение достаточных условий робастности",exact:true})});
+const diagnosticOrder=await residualNetwork.evaluate(node=>node.nextElementSibling?.dataset.e1Pair==="weights-availability"&&node.nextElementSibling?.nextElementSibling?.querySelector("h2")?.textContent==="Выполнение достаточных условий робастности");
+if(!diagnosticOrder||await robustnessPanel.count()!==1)throw Error("E1 diagnostic rows and full-width robustness must be consecutive");
 const e1Confusion=analyticsPanel.locator(".e1-confusion-wrap"),confusionBox=await e1Confusion.boundingBox();
 if(!confusionBox||Math.abs(confusionBox.width-confusionBox.height)>2)throw Error("E1 confusion matrix wrapper not square");
 const confusionTableBox=await e1Confusion.locator("table").boundingBox();
@@ -519,7 +530,7 @@ const e1AxisValues=await e1StateAxis.evaluateAll(nodes=>nodes.map(n=>Number(n.da
 if(e1AxisValues[0]!==initialZoom.start||e1AxisValues.at(-1)!==initialZoom.end)throw Error("E1 state axis endpoints incorrect");
 const e1Y=await zoomGrid.evaluate(node=>[+node.dataset.decisionYMin,+node.dataset.decisionYMax]);
 if(!e1Y.every(Number.isFinite)||e1Y[0]>=e1Y[1])throw Error("E1 invalid dynamic decision domain");
-report.e1Presentation={overviewRatio:topologyBox.width/summaryBox.width,equalPairs:3,matrixPlayback:true,confusionSquare:true,stateAxisLabels:e1AxisValues.length,decisionDomain:e1Y};
+report.e1Presentation={overviewRatio:topologyBox.width/summaryBox.width,equalPairs:4,diagnosticOrder:true,matrixPlayback:true,confusionSquare:true,stateAxisLabels:e1AxisValues.length,decisionDomain:e1Y};
 
 await page.getByRole("spinbutton",{name:"Начальный шаг увеличения"}).fill(String(initialZoom.start+2));
 if(Number(await analyticsPanel.getAttribute("data-analytics-start"))!==initialZoom.start+2)throw Error("E1 analytical range is not synchronized");
