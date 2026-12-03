@@ -1,4 +1,4 @@
-import {makePairHist,pairedStats} from "./mcAnalytics.js";
+import {makePairHist,pairedStats,requestSE} from "./mcAnalytics.js";
 // E2.10: arbitrary groups, importance sampling by true class,
 // predeclared sequential looks and simultaneous finite-sample bounds.
 import {validateExt,lawsExt,calibration,tables,point,select,loss,seedFor,sampler,spaceSize,exactExt} from "./extendedModel.js";
@@ -35,7 +35,7 @@ export function advancedMC(raw,rep){
   const rows=methods.map((method,i)=>{
    const H=hist[i],cov=sum(H.map((a,x)=>w[x]*(a[0]+a[1])))/n,L=sum(H.map((a,x)=>w[x]*sum(a.map((v,j)=>v*loss(c,j,x)))))/n,miss=w[1]*H[1][0]/n,fp=w[0]*H[0][1]/n;
    const [ml,mh]=bernoulliBounds(H[1][0],n,alpha).map(v=>clamp(v*w[1],0,c.prior)),[fl,fh]=bernoulliBounds(H[0][1],n,alpha).map(v=>clamp(v*w[0],0,1-c.prior));
-   return {n,method,coverage:cov,coverageLow:clamp(cov-wmax*h,0,1),coverageHigh:clamp(cov+wmax*h,0,1),loss:L,lossLow:clamp(L-wmax*Lmax*h,0,Lmax),lossHigh:clamp(L+wmax*Lmax*h,0,Lmax),miss,missLow:ml,missHigh:mh,false:fp,falseLow:fl,falseHigh:fh,missEvents:H[1][0],falseEvents:H[0][1],exactCoverage:(method===6?exact:exact?.m7)?.coverage??null,exactLoss:(method===6?exact:exact?.m7)?.loss??null,exactMiss:(method===6?exact:exact?.m7)?.miss??null,exactFalse:(method===6?exact:exact?.m7)?.false??null};
+   return {n,method,...requestSE(c,H,n,w),coverage:cov,coverageLow:clamp(cov-wmax*h,0,1),coverageHigh:clamp(cov+wmax*h,0,1),loss:L,lossLow:clamp(L-wmax*Lmax*h,0,Lmax),lossHigh:clamp(L+wmax*Lmax*h,0,Lmax),miss,missLow:ml,missHigh:mh,false:fp,falseLow:fl,falseHigh:fh,missEvents:H[1][0],falseEvents:H[0][1],exactCoverage:(method===6?exact:exact?.m7)?.coverage??null,exactLoss:(method===6?exact:exact?.m7)?.loss??null,exactMiss:(method===6?exact:exact?.m7)?.miss??null,exactFalse:(method===6?exact:exact?.m7)?.false??null};
   });
   checkpoints.push(...rows);
   // Absolute errors in probabilities and loss normalized by Lmax.
