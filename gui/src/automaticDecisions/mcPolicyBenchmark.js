@@ -35,3 +35,15 @@ export function timedPolicyStudy(raw,options={},clock=()=>performance.now()){
  return {method:m,n,ms,budgetMs:budget,overshootMs:Math.max(0,ms-budget),reachedBudget:ms>=budget,requestsPerSec:ms>0?1000*n/ms:null,...matrixMetrics(c,H,n)};});
  return {config:c,gate,counts,rows,scope:"Wall time excluding shared preparation; same stream prefix, unequal realized N; no fixed-N confidence bounds under time stopping"};
 }
+
+export function timedEstimatorStudy(raw,options={},clock=()=>performance.now()){
+ const c=validateMC({...raw,exact:false}),budget=options.budgetMs??200,chunk=128,maxN=options.maxN??200000,reps=options.reps??3,proposal=options.proposal??.5;
+ if(!(budget>=20&&budget<=5000)||!Number.isInteger(maxN)||maxN<chunk||maxN>2000000||!Number.isInteger(reps)||reps<2||reps>10||!(proposal>0&&proposal<1))throw Error("Некорректный план временного сравнения");
+ const G=geometry(c),{q,test}=laws(c,c.scenario),counts=makeCalibration(c,q),B=groupBounds(c,G,counts),F=test.map(row=>row.map(a=>{let s=0;return a.map(v=>s+=v);})),params=resolveScenario(c,c.scenario),rows=[];
+ for(let rep=0;rep<reps;rep++)for(const kind of rep%2?["importance","direct"]:["direct","importance"]){
+  const p=kind==="direct"?c.prior:proposal,weights=[(1-c.prior)/(1-p),c.prior/p],seed=((c.mcSeed+Math.imul(rep+1,0x9e3779b9))>>>0)||1,r=random(seed),H=[[0,0,0],[0,0,0]],start=clock(),proposalConfig={...c,prior:p};let n=0,ms=0;
+  while(n+chunk<=maxN&&ms<budget){for(let j=0;j<chunk;j++){const {x,ix}=observation(proposalConfig,F,r,params);H[x][technicalPolicy(c,G,B,ix,6,null)]+=weights[x];}n+=chunk;ms=clock()-start;}
+  rows.push({rep,kind,seed,n,ms,budgetMs:budget,overshootMs:Math.max(0,ms-budget),reachedBudget:ms>=budget,requestsPerSec:ms>0?1000*n/ms:null,...matrixMetrics(c,H,n)});
+ }
+ return {config:c,counts,proposal,reps,rows,scope:"Fixed M6; alternating order, same calibration, wall time excluding setup, descriptive estimates only; no significance claim"};
+}
