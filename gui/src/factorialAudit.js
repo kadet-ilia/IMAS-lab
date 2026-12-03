@@ -3,7 +3,7 @@
  * Contrasts are calculated from run-level data and retain unestimable outcomes
  * as null. Normal intervals quantify within-cell simulation variation only.
  */
-export const FACTORIAL_AUDIT_VERSION="factorial-audit-1.0";
+export const FACTORIAL_AUDIT_VERSION="factorial-audit-1.1";
 const Z95=1.959963984540054;
 const finite=x=>typeof x==="number"&&Number.isFinite(x);
 const mean=a=>a.reduce((x,y)=>x+y,0)/a.length;
@@ -59,40 +59,53 @@ export function auditFactorialDesign(factors,ranges,designs){
   uncertaintyLimit:"Нормальный интервал предполагает независимые прогоны внутри ячеек и не отражает ошибку модели или смешение высших взаимодействий."};
 }
 function sampleVariance(a){
+ if(a.every(x=>x===a[0]))return 0;
  const m=mean(a);return a.reduce((sum,v)=>sum+(v-m)**2,0)/(a.length-1);
 }
 export function estimateFactorialContrasts(designs,rawRows,metrics,method="proposed_robust"){
- const rows=rawRows.filter(x=>x.method===method);
+ const byCell=new Map();
+ for(const row of rawRows)if(row.method===method){
+  if(!byCell.has(row.design_index))byCell.set(row.design_index,[]);
+  byCell.get(row.design_index).push(row);
+ }
  const terms=[];
  for(let j=0;j<6;j++)terms.push({factorIndex:[j],metricFactor:j});
  for(let i=0;i<6;i++)for(let j=i+1;j<6;j++)terms.push({factorIndex:[i,j],metricFactor:[i,j]});
- const effects=[],interactions=[];
- for(const metric of metrics)for(const term of terms){
-  const n=designs.length,positive=[],negative=[],missing=[];
-  let withinVariance=0,replicateCount=0,minReplicates=Infinity,allReplicated=true;
-  for(const point of designs){
-   const vals=rows.filter(x=>x.design_index===point.index).map(x=>x[metric]).filter(finite);
-   if(!vals.length){missing.push(point.index);continue;}
-   replicateCount+=vals.length;minReplicates=Math.min(minReplicates,vals.length);
-   const contrast=term.factorIndex.reduce((p,j)=>p*point.coded[j],1);
-   (contrast===1?positive:negative).push(mean(vals));
-   if(vals.length>=2)withinVariance+=sampleVariance(vals)/vals.length;
-   else allReplicated=false;
+ const effects=[],interactions=[],n=designs.length;
+ for(const metric of metrics){
+  const cells=designs.map(point=>{
+   const vals=(byCell.get(point.index)||[]).map(x=>x[metric]).filter(finite);
+   return {point,count:vals.length,mean:vals.length?mean(vals):null,
+    varianceOfMean:vals.length>=2?sampleVariance(vals)/vals.length:null};
+  });
+  const missing=cells.filter(x=>!x.count).length;
+  const valid=cells.filter(x=>x.count>0);
+  const replicateCount=valid.reduce((s,x)=>s+x.count,0);
+  const minReplicates=valid.length?Math.min(...valid.map(x=>x.count)):0;
+  const replicated=!missing&&valid.every(x=>x.count>=2);
+  const withinVariance=replicated?valid.reduce((s,x)=>s+x.varianceOfMean,0):null;
+  const standardError=replicated?Math.sqrt(withinVariance)*2/n:null;
+  // Welch-Satterthwaite df for independent cell means with equal absolute
+  // contrast coefficients. Zero cell variances contribute zero to both sums.
+  const dfDen=replicated?valid.reduce((s,x)=>s+x.varianceOfMean**2/(x.count-1),0):null;
+  const welch_df=dfDen>0?withinVariance**2/dfDen:null;
+  for(const term of terms){
+   const positive=[],negative=[];
+   for(const cell of valid){
+    const sign=term.factorIndex.reduce((p,j)=>p*cell.point.coded[j],1);
+    (sign===1?positive:negative).push(cell.mean);
+   }
+   const estimable=!missing&&positive.length===n/2&&negative.length===n/2;
+   const effect=estimable?mean(positive)-mean(negative):null;
+   const se=estimable?standardError:null;
+   const meta={metric,estimable,effect,ci95_low:se!==null?effect-Z95*se:null,ci95_high:se!==null?effect+Z95*se:null,
+    standard_error:se,welch_df:estimable?welch_df:null,replicates_total:replicateCount,
+    min_replicates_per_cell:minReplicates,missing_cells:missing,design_points:n,
+    intervalMethod:se===null?null:"independent-cell-normal-approx-95",
+    uncertaintyLimit:"Оценка стохастической вариации независимых прогонов внутри ячеек; без поправки на множественность и смешение высших взаимодействий."};
+   if(term.factorIndex.length===1)effects.push({...meta,factorIndex:term.metricFactor});
+   else interactions.push({...meta,factorIndices:term.metricFactor,absolute_effect:finite(effect)?Math.abs(effect):null});
   }
-  const balanced=positive.length===n/2&&negative.length===n/2;
-  const estimable=missing.length===0&&balanced;
-  const effect=estimable?mean(positive)-mean(negative):null;
-  // Each coefficient is +/- 2/n: preserve design balance and use ALL run-level data.
-  const standardError=estimable&&allReplicated?Math.sqrt(withinVariance)*2/n:null;
-  const lower=standardError!==null?effect-Z95*standardError:null;
-  const upper=standardError!==null?effect+Z95*standardError:null;
-  const meta={metric,estimable,effect,ci95_low:lower,ci95_high:upper,
-   standard_error:standardError,replicates_total:replicateCount,
-   min_replicates_per_cell:minReplicates===Infinity?0:minReplicates,
-   missing_cells:missing.length,design_points:n,intervalMethod:standardError===null?null:"independent-cell-normal-approx-95",
-   uncertaintyLimit:"Оценка только стохастической вариации независимых прогонов внутри ячеек, без поправки на множественные сравнения и без учёта смешения взаимодействий."};
-  if(term.factorIndex.length===1)effects.push({...meta,factorIndex:term.metricFactor});
-  else interactions.push({...meta,factorIndices:term.metricFactor,absolute_effect:finite(effect)?Math.abs(effect):null});
  }
  return {effects,interactions};
 }
