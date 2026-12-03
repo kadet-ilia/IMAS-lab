@@ -26,7 +26,7 @@ export function advancedMC(raw,rep){
  const c=validateAdvancedMC(raw),q=lawsExt(c),calSeed=seedFor(c.seed,2*rep+100000),testSeed=seedFor(c.seed,2*rep+100001),counts=calibration(c,q.cal,calSeed),T=tables(c,counts);
  const proposal=c.mcImportance?c.mcProposal:c.prior,w=[(1-c.prior)/(1-proposal),c.prior/proposal],wmax=Math.max(...w),Lmax=Math.max(c.b,c.f,c.d,c.c),next=sampler({...c,prior:proposal},q.test,random(testSeed)),looks=Math.ceil(c.mcN/c.mcBatch),alpha=c.mcAlpha/(c.reps*methods.length*keys.length*looks),hist=methods.map(()=>[[0,0,0],[0,0,0]]),checkpoints=[];
  let n=0,achieved=false;
- const exact=c.mcExact?exactExt(c,counts):null;
+ const exact=c.mcExact?exactExt(c,counts,true):null;
  while(n<c.mcN){
   const end=Math.min(c.mcN,n+c.mcBatch);
   for(;n<end;n++){const {x,ix}=next(),[lo,hi]=point(c,T,ix);methods.forEach((m,i)=>hist[i][x][select(c,lo,hi,m)]++);}
@@ -34,12 +34,12 @@ export function advancedMC(raw,rep){
   const rows=methods.map((method,i)=>{
    const H=hist[i],cov=sum(H.map((a,x)=>w[x]*(a[0]+a[1])))/n,L=sum(H.map((a,x)=>w[x]*sum(a.map((v,j)=>v*loss(c,j,x)))))/n,miss=w[1]*H[1][0]/n,fp=w[0]*H[0][1]/n;
    const [ml,mh]=bernoulliBounds(H[1][0],n,alpha).map(v=>clamp(v*w[1],0,c.prior)),[fl,fh]=bernoulliBounds(H[0][1],n,alpha).map(v=>clamp(v*w[0],0,1-c.prior));
-   return {n,method,coverage:cov,coverageLow:clamp(cov-wmax*h,0,1),coverageHigh:clamp(cov+wmax*h,0,1),loss:L,lossLow:clamp(L-wmax*Lmax*h,0,Lmax),lossHigh:clamp(L+wmax*Lmax*h,0,Lmax),miss,missLow:ml,missHigh:mh,false:fp,falseLow:fl,falseHigh:fh,missEvents:H[1][0],falseEvents:H[0][1],exactCoverage:method===6?exact?.coverage??null:null,exactLoss:method===6?exact?.loss??null:null};
+   return {n,method,coverage:cov,coverageLow:clamp(cov-wmax*h,0,1),coverageHigh:clamp(cov+wmax*h,0,1),loss:L,lossLow:clamp(L-wmax*Lmax*h,0,Lmax),lossHigh:clamp(L+wmax*Lmax*h,0,Lmax),miss,missLow:ml,missHigh:mh,false:fp,falseLow:fl,falseHigh:fh,missEvents:H[1][0],falseEvents:H[0][1],exactCoverage:(method===6?exact:exact?.m7)?.coverage??null,exactLoss:(method===6?exact:exact?.m7)?.loss??null,exactMiss:(method===6?exact:exact?.m7)?.miss??null,exactFalse:(method===6?exact:exact?.m7)?.false??null};
   });
   checkpoints.push(...rows);
   // Absolute errors in probabilities and loss normalized by Lmax.
   achieved=c.mcTolerance>0&&rows.every(r=>Math.max(Math.abs(r.coverage-r.coverageLow),Math.abs(r.coverageHigh-r.coverage),Math.abs(r.loss-r.lossLow)/Lmax,Math.abs(r.lossHigh-r.loss)/Lmax,Math.abs(r.miss-r.missLow),Math.abs(r.missHigh-r.miss),Math.abs(r.false-r.falseLow),Math.abs(r.falseHigh-r.false))<=c.mcTolerance);
   if(achieved)break;
  }
- return {summary:checkpoints.slice(-2).map(r=>({...r,rep,achieved})),trace:checkpoints,counts,hist,calSeed,testSeed,proposal,weights:w,alphaPerLook:alpha,looks,maxN:c.mcN,n,achieved,nominalAssumptions:c.stress==="none"||c.eta===0,warning:"Условные интервалы при фиксированной калибровке, совместные по повторам, методам, показателям и заранее заданным проверкам. Оценка средних по калибровкам не заменяет неопределённость генерального распределения калибровок."};
+ return {summary:checkpoints.slice(-2).map(r=>({...r,rep,achieved})),trace:checkpoints,counts,hist,calSeed,testSeed,proposal,weights:w,alphaPerLook:alpha,looks,maxN:c.mcN,n,achieved,nominalAssumptions:c.stress==="none"||c.eta===0,tolerance:c.mcTolerance,warning:"Условные интервалы при фиксированной калибровке, совместные по повторам, методам, показателям и заранее заданным проверкам. Оценка средних по калибровкам не заменяет неопределённость генерального распределения калибровок."};
 }
