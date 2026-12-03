@@ -1,0 +1,77 @@
+name: E2.50 final confirmation campaign
+on:
+  push:
+    branches: [IMAS_Lab_test]
+    paths: ['.github/workflows/e2-final-campaign.yml','gui/scripts/e2-final-campaign.mjs','research/automatic-decisions/reference/final_campaign_audit.py']
+  workflow_dispatch:
+jobs:
+  controls:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: |
+          set -o pipefail
+          for b in core safe joint interaction admission structure voi long queue rare; do
+            node gui/scripts/e2-final-campaign.mjs controls/$b "$b" 0 2 2
+            python research/automatic-decisions/reference/final_campaign_audit.py controls/$b | tee controls/$b/audit.json
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e250-controls
+          path: controls/
+  campaign:
+    needs: controls
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        block: [core,safe,joint,interaction,admission,structure,voi,long,queue,rare]
+        shard: [0,1,2,3,4,5,6,7]
+    env:
+      BLOCK: ${{ matrix.block }}
+      SHARD: ${{ matrix.shard }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: node gui/scripts/e2-final-campaign.mjs evidence "$BLOCK" "$((64*SHARD))" "$((64*(SHARD+1)))"
+      - run: |
+          set -o pipefail
+          python research/automatic-decisions/reference/final_campaign_audit.py evidence | tee evidence/audit.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e250-${{ matrix.block }}-${{ matrix.shard }}
+          path: evidence/
+          retention-days: 90
+  consolidate:
+    needs: campaign
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: e250-*-*
+          path: evidence
+      - run: python research/automatic-decisions/reference/final_campaign_merge.py evidence | tee final-summary.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: e250-final-summary
+          path: final-summary.json
+          retention-days: 90
