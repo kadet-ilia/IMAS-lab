@@ -1,5 +1,5 @@
 /* E2.2–E2.7: generalized grouped model, isolated from the article kernel. */
-import {DEFAULTS,extrem,boxExt,random,multinomial} from "./kernel.js";
+import {DEFAULTS,METHODS,extrem,boxExt,random,multinomial} from "./kernel.js";
 export const EXT_VERSION="E2-extension-1.0";
 export const BASE={...DEFAULTS,mode:"custom",m:2000,reps:3,drop:.4,stress:"none",eta:0,family:"l1",rhoScale:1};
 export const STRESS=["none","drift","cross","mnar","nonexchangeable","biasedMask","contamination"];
@@ -100,10 +100,38 @@ export function draw(F,u){let a=0,b=F.length-1;while(a<b){const m=(a+b)>>1;if(u<
 function coupled(q){const F=q.map(cdf),cuts=[...new Set([0,1,...F.flat()])].sort((a,b)=>a-b);return cuts.slice(1).map((b,i)=>({w:b-cuts[i],j:F.map(f=>draw(f,(b+cuts[i])/2))})).filter(a=>a.w>0);}
 function indices(shape,i){const ix=new Array(shape.length);for(let g=shape.length-1;g>=0;g--){ix[g]=i%shape[g];i=Math.floor(i/shape[g]);}return ix;}
 function prob(row,ix){return row.reduce((v,a,g)=>v*a[ix[g]],1);}
-export function exactExt(raw,counts0=null,compareM7=false){
+// Same estimation rules as the frozen article kernel, generalized to B groups.
+// Only used by the new comparison path; existing exactExt results stay unchanged.
+function comparisonLaw(c,hat,id){
+ return hat.map(row=>row.map((p,g)=>{
+  const n=c.groups[g],j=seq(n+1);if(n===1)return p.slice();
+  const raw=dot(j,p)/n,u=clamp(raw,1e-9,1-1e-9);
+  const r=(dot(j.map(k=>k*(k-1)),p)/(n*(n-1))-u*u)/(u*(1-u));
+  if(id===3)return mixLaw(n,clamp(raw,0,1),0);
+  if(id===11)return mixLaw(n,u,clamp(r,0,1));
+  const rho=clamp(r,0,.999999);
+  if(rho<=1e-8)return mixLaw(n,u,0);
+  const z=1/rho-1,a=u*z,b=(1-u)*z,q=[1];
+  for(let k=0;k<n;k++)q.push(q[k]*(n-k)/(k+1)*(a+k)/(b+n-k-1));
+  return q.map(v=>v/sum(q));
+ }));
+}
+const comparisonAccumulator=()=>({coverage:0,loss:0,miss:0,false:0,true_positive:0,true_negative:0,violation:0});
+function addComparison(r,c,a,z0,z1){
+ const z=z0+z1,w=z0*loss(c,a,0)+z1*loss(c,a,1);r.loss+=w;
+ if(a===2)return;
+ r.coverage+=z;
+ if(a===0){r.miss+=z1;r.true_negative+=z0;}else{r.false+=z0;r.true_positive+=z1;}
+ if(z>0&&w/z>c.c+1e-12)r.violation+=z;
+}
+export function exactExt(raw,counts0=null,compareM7=false,compareMethods=false){
  const c=validateExt(raw),size=spaceSize(c);if(size>300000)throw Error("Точное перечисление ограничено 300 000 конфигураций");
  const {nominal,test,cal}=lawsExt(c),counts=counts0||calibration(c,cal),B=tables(c,counts),T=transform(c,B.G,true),nomT=transform(c,B.G),f=marginal(T,test),fn=marginal(nomT,B.hat),cross=c.stress==="cross"?c.eta:0,cp=cross?test.map(coupled):null,shape=B.G.map(g=>g.pairs.length),maxLoss=Math.max(c.b,c.f,c.d,c.c);
  const m7={coverage:0,loss:0,miss:0,false:0};
+ const comparison=compareMethods?Object.fromEntries(METHODS.map(id=>[id,comparisonAccumulator()])):null;
+ const box=compareMethods?(c.family==="box"?B:tables({...c,family:"box"},counts)):null;
+ const fitted=compareMethods?Object.fromEntries([3,8,11].map(id=>[id,marginal(nomT,comparisonLaw(c,B.hat,id))])):null;
+ const pointPosterior=(law,ix)=>posterior(Math.log(c.prior)+logprod(law[1],ix),Math.log1p(-c.prior)+logprod(law[0],ix),c.prior);
  let mass=0,coverage=0,loss0=0,miss=0,false0=0,posteriorMass=0,width=0,violation=0,nomCoverage=0,nomLoss=0,identityGap=0;
  // First-order event-specific L1 certificate, with the general B remainder.
  const first=[0,1].map(()=>B.G.map(g=>new Float64Array(g.pairs.length)));
@@ -111,6 +139,12 @@ export function exactExt(raw,counts0=null,compareM7=false){
   const ix=indices(shape,i),[lo,hi]=point(c,B,ix);if(lo>hi+1e-12)throw Error("Инвертированный интервал");
   const a=select(c,lo,hi),p=[0,1].map(x=>{const base=prob(f[x],ix);return !cross?base:(1-cross)*base+cross*sum(cp[x].map(v=>v.w*T.reduce((p0,t,g)=>p0*t[ix[g]][v.j[g]],1)));});
   const z0=(1-c.prior)*p[0],z1=c.prior*p[1],z=z0+z1,v0=(1-c.prior)*prob(fn[0],ix),v1=c.prior*prob(fn[1],ix);
+  if(comparison){
+   const [blo,bhi]=point(c,box,ix),pnom=pointPosterior(fn,ix),ptrue=z>0?z1/z:c.prior;
+   const acts={4:select(c,pnom,pnom),6:a,7:select(c,lo,hi,7),9:select(c,blo,bhi),10:select(c,ptrue,ptrue)};
+   for(const id of [3,8,11]){const v=pointPosterior(fitted[id],ix);acts[id]=select(c,v,v);}
+   for(const id of METHODS)addComparison(comparison[id],c,acts[id],z0,z1);
+  }
   if(compareM7){const a7=select(c,lo,hi,7);m7.loss+=z0*loss(c,a7,0)+z1*loss(c,a7,1);if(a7!==2)m7.coverage+=z;if(a7===0)m7.miss+=z1;if(a7===1)m7.false+=z0;}
   mass+=z;loss0+=z0*loss(c,a,0)+z1*loss(c,a,1);nomLoss+=v0*loss(c,a,0)+v1*loss(c,a,1);
   if(a!==2){coverage+=z;nomCoverage+=v0+v1;if(a===0)miss+=z1;else false0+=z0;if(z>0&&(z0*loss(c,a,0)+z1*loss(c,a,1))/z>c.c+1e-12)violation+=z;
@@ -131,7 +165,7 @@ export function exactExt(raw,counts0=null,compareM7=false){
  }
  if(c.stress==="nonexchangeable"||c.stress==="biasedMask")identityGap=c.eta*(1-nominal[0][0][0]-nominal[0][0].at(-1)); // first vs last agent, X=0
  const assumptionsValid=c.eta===0||c.stress==="none";
- return {version:EXT_VERSION,config:c,counts,size,coverage,loss:loss0,miss,false:false0,posteriorMass,width,violation,nomCoverage,nomLoss,lower,tight,upperRisk:Math.min(maxLoss,nomLoss+maxLoss*B.D),assumptionsValid,identityGap,radii:B.radii,...(compareM7?{m7}: {})};
+ return {version:EXT_VERSION,config:c,counts,size,coverage,loss:loss0,miss,false:false0,posteriorMass,width,violation,nomCoverage,nomLoss,lower,tight,upperRisk:Math.min(maxLoss,nomLoss+maxLoss*B.D),assumptionsValid,identityGap,radii:B.radii,...(compareM7?{m7}: {}),...(comparison?{comparison:METHODS.map(method=>({method,...comparison[method]}))}:{})};
 }
 // Sampling only grouped observations, without constructing a joint space. Uniform delivery renders
 // identity order immaterial except in the explicitly combined nonexchangeability/biased mask stress.

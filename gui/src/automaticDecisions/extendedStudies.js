@@ -39,6 +39,7 @@ import {advancedMC,validateAdvancedMC} from "./advancedMC.js";
 import {BASE,EXT_VERSION,validateExt,uniformGroups,seedFor,spaceSize,lawsExt,calibration,tables,point,select,loss,exactExt,simulateExt,sampler,mixLaw,groupGeometry,l1Radius,draw} from "./extendedModel.js";
 import {random,multinomial,extrem} from "./kernel.js";
 import {studentCritical} from "./statistics.js";
+import {decorateSensitivity,sensitivityStats,sensitivityComparison,globalSensitivity,SENSITIVITY_METRICS} from "./sensitivityResults.js";
 const seq=n=>Array.from({length:n},(_,i)=>i),sum=a=>a.reduce((s,v)=>s+v,0),mean=a=>sum(a)/a.length,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const integer=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b,real=(v,a,b)=>Number.isFinite(v)&&v>=a&&v<=b;
 const fail=()=>{throw Error("Некорректные параметры серии");};
@@ -62,7 +63,12 @@ export function validateStudy(mode,raw){
  if(mode==="mcExtended")return validateAdvancedMC({...c,stress:c.stress==="all"?"none":c.stress});
  if(mode==="sensitivity"){
   if(!["grid","two","sobol","morris","families","scale","alternatives","interaction","interactionRegions","riskBounds","safeDecision","priorShift","hierarchy","mnarTransport","robustSources","eventCertificates","jointSafe","exactInteraction","pairedInteraction","tensorInteraction","jointInteraction"].includes(c.experiment))fail();
-  if(["grid","two"].includes(c.experiment)){range(c.from,c.to,c.levels,c.factor);if(c.experiment==="two"){if(c.factor===c.factor2)fail();range(c.from2,c.to2,c.levels2,c.factor2);if(c.levels*c.levels2*c.reps>450)throw Error("Не более 450 расчётов за серию");}}
+  if(["grid","two"].includes(c.experiment)){
+   const xs=range(c.from,c.to,c.levels,c.factor),ys=c.experiment==="two"?range(c.from2,c.to2,c.levels2,c.factor2):[null];
+   if(xs.length<2||c.experiment==="two"&&(ys.length<2||c.factor===c.factor2))throw Error("Нужны разные уровни и разные факторы");
+   if([c.factor,...(c.experiment==="two"?[c.factor2]:[])].includes("rhoScale")&&!c.rho.some((v,g)=>v>0&&c.groups[g]>1))throw Error("Множитель корреляции неактивен: нет многокомпонентной группы с ненулевой корреляцией");
+   if(xs.length*ys.length*c.reps>450)throw Error("Не более 450 расчётов за серию");
+  }
   if(["sobol","morris"].includes(c.experiment)&&!integer(c.sobolN,4,64))fail();
   if(["alternatives","riskBounds"].includes(c.experiment))validateAlternatives(c);
   if(c.experiment==="safeDecision")validateSafe(c);
@@ -156,7 +162,9 @@ export function evaluateUnit(mode,raw,unit,total=1){
  if(unit.kind==="batch")return batchEvaluate(base,unit);
  if(unit.kind==="exact"||unit.kind==="sobol"){
   const conf={...base,...unit.values,...(unit.family?{family:unit.family}:{}),...(unit.stress?{stress:unit.stress,eta:unit.x}:{}),seed:seedFor(c.seed,unit.rep??0)};
-  const r=exactExt(conf);return {unit,modelConfig:r.config,...compact(r),ms:performance.now()-t0};
+  const sensitivity=mode==="sensitivity",r=exactExt(conf,null,false,sensitivity);
+  const result={unit,modelConfig:r.config,...compact(r),ms:performance.now()-t0};
+  return sensitivity?decorateSensitivity(result,r):result;
  }
  if(unit.kind==="heterogeneous")return evaluateDesign(base,unit,total);
  if(unit.kind==="candidate"){
@@ -241,7 +249,7 @@ export function summarizeStudy(mode,c,records){
  if(mode==="dynamics"&&c.experiment==="weighted"){const groups=new Map();for(const r of records)for(const row of r.summary){const key=JSON.stringify([row.policy,row.shift]);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(row);}const rows=[...groups.values()].map(a=>{const v=a[0],mean=k=>sum(a.map(r=>r[k]))/a.length,detected=a.filter(r=>r.alarmDelay!==null);return {policy:v.policy,shift:v.shift,reps:a.length,coverage:mean("coverage"),loss:mean("loss"),miss:mean("miss"),false:mean("false"),falseAlarm:mean("preAlarm"),detectionRate:v.shift>0?detected.length/a.length:null,alarmDelay:detected.length?sum(detected.map(r=>r.alarmDelay))/detected.length:null};});return {rows,aux:(records.find(r=>r.unit.shift>0)||records[0]).trace};}
  if(mode==="mcExtended")return {rows:records.flatMap(r=>r.summary),aux:records.flatMap(r=>r.trace.map(v=>({...v,rep:r.unit.rep})))};
  if(mode==="sensitivity"&&c.experiment==="morris"){
-  const rows=[];for(const metric of ["coverage","loss","tight"])for(const factor of ["prior","c","rhoScale","drop"]){const effects=[];for(let i=0;i<c.sobolN;i++){const tr=records.filter(r=>r.unit.i===i).sort((a,b)=>a.unit.step-b.unit.step);if(tr.length!==5)continue;const j=tr.findIndex(r=>r.unit.tag===factor);effects.push((tr[j][metric]-tr[j-1][metric])/tr[j].unit.delta);}if(effects.length){const m=mean(effects);rows.push({metric,factor,N:effects.length,mu:m,muStar:mean(effects.map(Math.abs)),sigma:effects.length>1?Math.sqrt(sum(effects.map(v=>(v-m)**2))/(effects.length-1)):null});}}return {rows,aux:[]};
+  const rows=[];for(const metric of ["coverage","loss","tight"])for(const factor of ["prior","c","rhoScale","drop"]){const effects=[];for(let i=0;i<c.sobolN;i++){const tr=records.filter(r=>r.unit.i===i).sort((a,b)=>a.unit.step-b.unit.step);if(tr.length!==5)continue;const j=tr.findIndex(r=>r.unit.tag===factor);effects.push((tr[j][metric]-tr[j-1][metric])/tr[j].unit.delta);}if(effects.length){const m=mean(effects);rows.push({metric,factor,N:effects.length,mu:m,muStar:mean(effects.map(Math.abs)),sigma:effects.length>1?Math.sqrt(sum(effects.map(v=>(v-m)**2))/(effects.length-1)):null});}}return {rows,aux:[],globalComparison:globalSensitivity(c,records)};
  }
  if(mode==="sensitivity"&&c.experiment==="sobol"){
   const names=["prior","c","rhoScale","drop"],lookup=new Map(records.map(r=>[r.unit.i+":"+r.unit.tag,r]));
@@ -250,7 +258,7 @@ export function summarizeStudy(mode,c,records){
   for(const metric of ["coverage","loss","tight"]){
    const a=complete.map(i=>lookup.get(i+":A")[metric]),b=complete.map(i=>lookup.get(i+":B")[metric]),all=[...a,...b],m=mean(all),v=mean(all.map(x=>(x-m)**2));
    for(const factor of names){const ab=complete.map(i=>lookup.get(i+":"+factor)[metric]);rows.push({factor,metric,N:complete.length,variance:v,first:v>1e-20?1-mean(ab.map((x,i)=>(b[i]-x)**2))/(2*v):null,total:v>1e-20?mean(ab.map((x,i)=>(a[i]-x)**2))/(2*v):null});}
-  }return {rows,aux:[]};
+  }return {rows,aux:[],globalComparison:globalSensitivity(c,records)};
  }
  if(mode==="optimization"&&["grid","heterogeneous"].includes(c.experiment)){
   const rows=records.map(r=>({...(r.unit.spec?{candidate:r.unit.spec.name,composition:r.unit.spec.groups.join(", "),B:r.unit.spec.groups.length,algorithm:r.algorithm,nomCoverage:r.nomCoverage??null,nomLoss:r.nomLoss??null}:{B:r.unit.B,n:r.unit.n}),agents:r.agents,size:r.size,cost:r.cost,status:r.status,coverage:r.coverage??null,loss:r.loss??null,tight:r.tight??null,upperRisk:r.upperRisk??null}));
@@ -262,11 +270,18 @@ export function summarizeStudy(mode,c,records){
  if(mode==="dynamics"||mode==="optimization")return {rows:records[0].summary||[],aux:records[0].trace||[]};
  const groups=new Map();for(const r of records){const u=r.unit,k=JSON.stringify([u.stress??null,u.family??null,u.x,u.y??null]);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r);}
  const rows=[];for(const a of groups.values()){const u=a[0].unit,row={x:u.x,y:u.y??null,stress:u.stress??null,family:u.family??null,reps:a.length,assumptionsValid:a.every(r=>r.assumptionsValid)};
-  for(const k of METRICS){const s=stats(a.map(r=>r[k]),c.alpha);row[k]=s.mean;row[k+"SD"]=s.sd;row[k+"Low"]=s.lo;row[k+"High"]=s.hi;}
+  for(const k of mode==="sensitivity"?[...new Set([...METRICS,...SENSITIVITY_METRICS,"nominalLower","nominalTight","nominalUpperRisk"])]:METRICS){const s=mode==="sensitivity"?sensitivityStats(a.map(r=>r[k]),c.alpha):stats(a.map(r=>r[k]),c.alpha);row[k]=s.mean;row[k+"SD"]=s.sd;row[k+"Low"]=s.lo;row[k+"High"]=s.hi;if(mode==="sensitivity")row[k+"N"]=s.n;}
   rows.push(row);
  }
  // Interaction relative to the first row/column on the actual computed two-factor grid.
- if(mode==="sensitivity"&&c.experiment==="two"){const x0=Math.min(...rows.map(r=>r.x)),y0=Math.min(...rows.map(r=>r.y)),map=new Map(rows.map(r=>[r.x+":"+r.y,r]));for(const r of rows){const a=map.get(x0+":"+r.y),b=map.get(r.x+":"+y0),o=map.get(x0+":"+y0);r.interaction=a&&b&&o?r.loss-a.loss-b.loss+o.loss:null;}}
+ if(mode==="sensitivity"&&["grid","two","families"].includes(c.experiment)){
+  const paired=sensitivityComparison(c,records,studyPlan(mode,c));
+  if(c.experiment==="two")for(const r of rows){
+   const v=paired.contrasts.find(t=>t.kind==="interaction"&&t.method===6&&t.metric==="loss"&&t.x===r.x&&t.y===r.y);
+   Object.assign(r,{interaction:v?.effect??null,interactionLow:v?.low??null,interactionHigh:v?.high??null,interactionN:v?.n??0});
+  }
+  return {rows,aux:[],...paired};
+ }
  return {rows,aux:[]};
 }
 export function erlang(lambda,mu,s){

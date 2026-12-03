@@ -13,7 +13,7 @@ async function transaction(mode,action){
  });}finally{db.close();}
 }
 // MC P0 changes exact references and result semantics. Do not silently resume pre-P0 series.
-export async function studyKey(mode,c){return digest(JSON.stringify(mode==="mcExtended"?[STUDY_VERSION,mode,c,"mc-p1-1"]:[STUDY_VERSION,mode,c]));}
+export async function studyKey(mode,c){return digest(JSON.stringify(mode==="mcExtended"?[STUDY_VERSION,mode,c,"mc-p1-1"]:mode==="sensitivity"?[STUDY_VERSION,mode,c,"sensitivity-p0-1"]:[STUDY_VERSION,mode,c]));}
 const hashRecord=(key,index,payload)=>digest(JSON.stringify([key,index,payload]));
 const bytes=s=>new TextEncoder().encode(s).length;
 async function encode(key,start,records){
