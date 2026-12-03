@@ -73,7 +73,7 @@ export function exogenousEventRng(seed,run,stage,step,source=0,target=0){
  return createRng(seed,run,EXOGENOUS_STAGES[stage],step,source,target);
 }
 export const EXOGENOUS_EVENT_STAGES=Object.keys(EXOGENOUS_STAGES);
-export const TRUST_MODEL_VERSION="trust-js-2.20.0-e1-sensitivity-p0";
+export const TRUST_MODEL_VERSION="trust-js-2.21.0-e1-sensitivity-p1";
 const integerRanges={
  seed:[-2147483648,2147483647],n_agents:[3,160],n_byzantine:[0,159],n_sybil_agents:[0,160],
  sybil_activation_step:[1,MAX_STABILITY_STEPS],n_steps:[1,MAX_STABILITY_STEPS],n_runs:[1,10000],n_sensitivity_runs:[1,100],
@@ -639,6 +639,30 @@ export function factorialRanges(c){
   attack_intensity_multiplier:[.6,Math.min(1.4,maxBias>0?100/maxBias:1.4)],
   honest_noise_sigma:range(c.honest_noise_sigma,0,10,Math.max(.05,c.honest_noise_sigma*.4),Math.max(.05,c.honest_noise_sigma*.4))};
 }
+export function sweepDefinitions(c){
+ const maxF=Math.floor((c.n_agents-1)/2);
+ const int=(lo,hi)=>({lo,hi,integer:true});
+ const real=(lo,hi)=>({lo,hi,integer:false});
+ const maxBias=Math.max(c.static_bias,c.subtle_bias,c.collusion_bias);
+ return {n_byzantine:int(0,maxF),isolation_threshold:real(0,c.trust_model==="T2"?c.t2_admission_threshold:1),
+  ...(c.trust_model==="T2"?{t2_lambda:real(0,.999999),t2_alpha:real(0,1)}:{trust_window_steps:int(2,100),forgetting_factor:real(.000001,1)}),
+  attack_intensity_multiplier:real(0,maxBias>0?100/maxBias:4),honest_noise_sigma:real(0,10),
+  trim_each_side:int(0,maxF)};
+}
+export function defaultSweepValues(c,factor){
+ const definition=sweepDefinitions(c)[factor];
+ if(!definition)throw Error("Неизвестный фактор "+factor);
+ if(factor==="n_byzantine")return [...new Set(all(6).map(i=>Math.round(definition.hi*i/5)))];
+ const x=factor==="attack_intensity_multiplier"?1:c[factor];
+ const span=factor==="trim_each_side"?Math.max(1,Math.ceil(c.trim_each_side*.5)):factor==="trust_window_steps"?Math.max(1,Math.ceil(x*.4)):factor==="attack_intensity_multiplier"?.4:factor==="honest_noise_sigma"?Math.max(.05,x*.4):.1;
+ const lo=Math.max(definition.lo,x-span),hi=Math.min(definition.hi,x+span);
+ const round=v=>definition.integer?Math.round(v):Number(v.toPrecision(10));
+ return [...new Set([...all(5).map(i=>round(lo+(hi-lo)*i/4)),x].sort((a,b)=>a-b))];
+}
+function sweepSettings(c,factor,value){
+ if(factor==="attack_intensity_multiplier")return validateConfig({...c,static_bias:c.static_bias*value,subtle_bias:c.subtle_bias*value,collusion_bias:c.collusion_bias*value});
+ return validateConfig({...c,[factor]:value});
+}
 function factorialDesign(c,rawRanges,scenario){
  const ranges={...factorialRanges(c)};
  if(rawRanges!==undefined&&(!rawRanges||typeof rawRanges!=="object"||Array.isArray(rawRanges)))throw Error("factor_ranges: ожидается объект диапазонов");
@@ -745,7 +769,7 @@ function summarizeAblation(plan,rows,partial,completed){
  if(partial)for(const row of contrasts){row.pRaw=null;row.pMethod=null;}
  const scoped=scopedSensitivityRows(rows,"arm_id",plan.c.network_enabled);
  const ablation_controller_rows=ABLATION_ARMS.flatMap(arm=>sensitivityPointSummaries(scoped.shared,"arm_id",[arm.id],[...CONTROLLER_METRICS,...(plan.c.network_enabled?["delivery_ratio"]:[])],CONTROLLER,plan.c.n_sensitivity_runs));
- return {mode:"ablation",ablation_rows,ablation_controller_rows,shared_runs:scoped.shared,paired_runs:scoped.pairs,sensitivityPassport:sensitivityPassport(plan.c),ablation_contrasts:contrasts,raw_runs:rows,
+ return {mode:"ablation",scenario:plan.scenario,ablation_rows,ablation_controller_rows,shared_runs:scoped.shared,paired_runs:scoped.pairs,sensitivityPassport:sensitivityPassport(plan.c),ablation_contrasts:contrasts,raw_runs:rows,
   multipleTesting:{family:"all-planned-ablation-contrasts",tested:partial?0:validIndices.length,
    planned:contrasts.length,correction:"Holm-FWER-0.05",
    pMethod:"two-sided paired sign-flip (exact n≤14, seeded randomisation n>14)",
@@ -771,12 +795,15 @@ export function makePlan(payload){
  if(action==="sensitivity"){
   const mode=payload.sensitivity_mode||"one_factor";
   if(mode==="one_factor"){
-   const maxF=Math.floor((c.n_agents-1)/2);
-   const requested=payload.f_values??Array.from({length:6},(_,i)=>Math.round(maxF*i/5));
-   if(!Array.isArray(requested)||!requested.length||requested.some(f=>!Number.isInteger(f)||f<0||f>maxF))throw Error("f_values: непустой список целых значений 0≤f<N/2");
-   const fValues=[...new Set(requested)].sort((a,b)=>a-b);
-   const tasks=fValues.flatMap(f=>all(c.n_sensitivity_runs).map(run=>({index:f,c:validateConfig({...c,n_byzantine:f}),run})));
-   return{action,c,scenario,mode,tasks,total:tasks.length};
+   const factor=payload.sweep_factor??"n_byzantine",definition=sweepDefinitions(c)[factor];
+   if(!definition)throw Error("Неизвестный или неактивный фактор "+factor);
+   const requested=payload.sweep_values??(factor==="n_byzantine"?payload.f_values:undefined)??defaultSweepValues(c,factor);
+   if(!Array.isArray(requested)||!requested.length||requested.length>64||requested.some(v=>!good(v)||v<definition.lo||v>definition.hi||definition.integer&&!Number.isInteger(v)))throw Error((factor==="n_byzantine"?"f_values":"sweep_values")+": до 64 допустимых числовых уровней ["+definition.lo+"; "+definition.hi+"]");
+   const values=[...new Set(requested)].sort((a,b)=>a-b);
+   const tasks=values.flatMap(v=>all(c.n_sensitivity_runs).map(run=>({index:v,c:sweepSettings(c,factor,v),run})));
+   return{action,c,scenario,mode,tasks,total:tasks.length,sweep_factor:factor,sweep_key:factor==="n_byzantine"?"n_byzantine":"sweep_value",sweep_values:values,
+    sweep_nominal:factor==="attack_intensity_multiplier"?1:c[factor],
+    sweep_inactive:factor==="isolation_threshold"&&!c.isolation_enabled||factor==="attack_intensity_multiplier"&&(scenario==="collusion"?c.collusion_bias:scenario==="subtle_bias"?c.subtle_bias:c.static_bias)===0};
   }
   if(mode==="ablation"){
     const tasks=ABLATION_ARMS.flatMap((arm,armIndex)=>all(c.n_sensitivity_runs).map(run=>({
@@ -814,7 +841,7 @@ export function assembleResult(plan,completed){
  }
  if(mode==="ablation")
   return withMetricPassport(summarizeAblation(plan,rows,partial,completed.length));
- const pointKey=mode==="one_factor"?"n_byzantine":"design_index";
+ const pointKey=mode==="one_factor"?plan.sweep_key:"design_index";
  const scoped=scopedSensitivityRows(rows,pointKey,c.network_enabled);
  const sharedKeys=[...CONTROLLER_METRICS,...(c.network_enabled?["delivery_ratio"]:[])];
  const scopeSummary=(points,expected)=>({
@@ -822,12 +849,12 @@ export function assembleResult(plan,completed){
   controller_points:sensitivityPointSummaries(scoped.shared,pointKey,points,sharedKeys,CONTROLLER,expected),
   paired_points:sensitivityPointSummaries(scoped.pairs,pointKey,points,PAIR_METRICS,PAIR,expected)
  });
- const base={mode,raw_runs:rows,shared_runs:scoped.shared,paired_runs:scoped.pairs,sensitivityPassport:sensitivityPassport(c),
+ const base={mode,scenario,raw_runs:rows,shared_runs:scoped.shared,paired_runs:scoped.pairs,sensitivityPassport:sensitivityPassport(c),
   configuration:configDetail(c),partial,completed_tasks:completed.length,requested_tasks:total,parallel_workers_used:1,modelVersion:TRUST_MODEL_VERSION};
  if(mode==="one_factor"){
   const points=[...new Set(tasks.map(x=>x.index))],summary=scopeSummary(points,c.n_sensitivity_runs);
   // rmse alias retained for compatibility; controller/paired results are separate.
-  return withMetricPassport({...base,...summary,sensitivity:summary.aggregate_points.map(x=>({...x,rmse:x.rmse_to_truth})),f_values:points});
+  return withMetricPassport({...base,...summary,sensitivity:summary.aggregate_points.map(x=>({...x,rmse:x.rmse_to_truth})),...(plan.sweep_factor==="n_byzantine"?{f_values:points}:{}),sweep_factor:plan.sweep_factor,sweep_key:plan.sweep_key,sweep_values:points,sweep_nominal:plan.sweep_nominal,sweep_inactive:plan.sweep_inactive,scenario});
  }
  const points=plan.designs.map(d=>d.index),summary=scopeSummary(points,c.factorial_runs_per_point);
  const results=[...summary.aggregate_points,...summary.controller_points,...summary.paired_points];
@@ -873,7 +900,7 @@ export function runTask(plan,task){
      attack_active_steps:activeSteps.length,attack_off_steps:pauseSteps.length,
      attack_on_correct:pCorrect(activeSteps),attack_off_correct:pCorrect(pauseSteps)};
   }
-  if(plan.action==="sensitivity"&&plan.mode==="one_factor")return{...row,n_byzantine:task.index};
+  if(plan.action==="sensitivity"&&plan.mode==="one_factor")return{...row,n_byzantine:task.c.n_byzantine,sweep_value:task.index};
   if(plan.action==="sensitivity"&&plan.mode==="factorial"){
    const out={...row,design_index:task.index};for(const [f,v]of Object.entries(task.design.values))out["factor_"+f]=v;
    plan.factors.forEach((f,i)=>out["coded_"+f]=task.design.coded[i]);return out;
