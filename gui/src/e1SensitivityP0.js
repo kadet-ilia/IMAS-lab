@@ -78,6 +78,8 @@ export function scopedSensitivityRows(rows,pointKey,networkEnabled){
   shared.push(common);
   const pair={[pointKey]:a[pointKey],run:a.run,method:PAIR};
   for(const k of PAIR_METRICS)pair[k]=finite(a[k])&&finite(b[k])?a[k]-b[k]:null;
+  pair.rmse_m3=pair.rmse_to_truth===null?null:a.rmse_to_truth;
+  pair.rmse_m4=pair.rmse_to_truth===null?null:b.rmse_to_truth;
   pairs.push(pair);
   for(const x of g.values())aggregators.push(x);
  }
