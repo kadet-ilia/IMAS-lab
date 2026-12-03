@@ -1,5 +1,5 @@
 // P1: statistics shared by MC panels. All probabilities use the target law.
-import {MC_METRICS,normalizeMCRow} from "./mcResults.js";
+import {normalizeMCRow} from "./mcResults.js";
 const finite=Number.isFinite, cap=k=>k[0].toUpperCase()+k.slice(1);
 export const PAIR_KEYS=["coverage","loss","miss","false"];
 export const makePairHist=()=>Array.from({length:2},()=>Array.from({length:3},()=>[0,0,0]));
@@ -18,7 +18,8 @@ export function pairedStats(c,h,n,weights=[1,1],looks=1,reps=1,exact=null){
    s+=h[x][a][b]*d;ss+=h[x][a][b]*d*d;
   }
   const estimate=s/n,scale=metric==="loss"?L:1,half=2*wmax*scale*Math.sqrt(Math.log(2/alpha)/(2*n));
-  return {metric,n,estimate,SE:n>1?Math.sqrt(Math.max(0,ss-s*s/n)/(n-1)/n):null,lower:Math.max(-scale,estimate-half),upper:Math.min(scale,estimate+half),exact:finite(exact?.[6]?.[metric])&&finite(exact?.[7]?.[metric])?exact[6][metric]-exact[7][metric]:null,alpha};
+  let lower=Math.max(-scale,estimate-half),upper=Math.min(scale,estimate+half);if(lower>upper){lower=-scale;upper=scale;}
+  return {metric,n,estimate,SE:n>1?Math.sqrt(Math.max(0,ss-s*s/n)/(n-1)/n):null,lower,upper,exact:finite(exact?.[6]?.[metric])&&finite(exact?.[7]?.[metric])?exact[6][metric]-exact[7][metric]:null,alpha};
  });
 }
 export function decisionMatrix(hist,n,weights=[1,1]){
@@ -32,7 +33,7 @@ export function lossParts(c,matrix){
 export function classicTrace(result){
  if(!result)return [];
  const map=new Map();
- for(const r of result.checkpoints){const id=r.n+":"+r.method,row=map.get(id)??{n:r.n,rep:0,method:r.method};row[r.metric]=r.estimate;row[r.metric+"Low"]=r.lower;row[r.metric+"High"]=r.upper;row["exact"+cap(r.metric)]=r.exact;map.set(id,row);}
+ for(const r of result.checkpoints){const id=r.n+":"+r.method,row=map.get(id)??{n:r.n,rep:0,method:r.method};row[r.metric]=r.estimate;row[r.metric+"Low"]=r.lower;row[r.metric+"High"]=r.upper;row[r.metric+"SE"]=r.SE??null;row["exact"+cap(r.metric)]=r.exact;map.set(id,row);}
  return [...map.values()].map(r=>normalizeMCRow(r,result.config.prior,"classic"));
 }
 export function intervalRow(r,k){
@@ -57,3 +58,11 @@ export function precisionRequirement(c,looks,reps,weights=[1,1]){
  if(!(c?.mcTolerance>0)||!(looks>0)||!(reps>0))return null;
  return Math.ceil(Math.max(...weights)**2*Math.log(2*4*2*looks*reps/c.mcAlpha)/(2*c.mcTolerance**2));
 }
+
+// Descriptive standard error for independent weighted request contributions.
+export function requestSE(c,hist,n,weights=[1,1]){
+ if(!hist||!(n>1))return {};
+ return Object.fromEntries(PAIR_KEYS.map(k=>{let s=0,ss=0;for(let x=0;x<2;x++)for(let a=0;a<3;a++){const v=weights[x]*metricAt(c,x,a,k);s+=hist[x][a]*v;ss+=hist[x][a]*v*v;}return [k+"SE",Math.sqrt(Math.max(0,ss-s*s/n)/(n-1)/n)];}));
+}
+// Check both projections of paired histogram against the saved marginal counts.
+export function pairMatches(h,h6,h7){return [0,1].every(x=>[0,1,2].every(a=>h[x][a].reduce((s,v)=>s+v,0)===h6[x][a]&&h[x].reduce((s,row)=>s+row[a],0)===h7[x][a]));}
