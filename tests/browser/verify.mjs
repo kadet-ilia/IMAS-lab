@@ -452,7 +452,7 @@ if((await replay.locator(".r27-replay-notes summary").count())!==1)throw Error("
 if (!topologyBox || !summaryBox || !(summaryBox.x > topologyBox.x + topologyBox.width - 2)) {
   throw new Error("Trust topology and summary table are not side-by-side");
 }
-if (!(topologyBox.width > summaryBox.width * 1.1)) throw new Error("The topology must have more width than the summary table: "+JSON.stringify({topologyBox,summaryBox}));
+if (Math.abs(topologyBox.width*5-summaryBox.width*4)>10) throw new Error("E1 topology/summary ratio must be 4:5: "+JSON.stringify({topologyBox,summaryBox}));
 const pairedPanels = page.locator(".trust-synced-grid > .panel");
 if ((await pairedPanels.count()) !== 2) throw new Error("Two synchronized charts are required");
 const decisionBounds = await pairedPanels.nth(0).boundingBox();
@@ -488,6 +488,37 @@ if(Number(await e1Tick.inputValue())!==snapshotSteps[0]||Number(await analyticsP
 await e1Tick.fill(String(snapshotSteps.at(-1)));
 if(Number(await snapshotSelect.inputValue())!==snapshotSteps.at(-1))throw Error("E1 common tick must synchronize the snapshot selector");
 if((await analyticsPanel.locator("canvas").count())!==2)throw Error("E1 matrix and state visualization missing");
+const e1Pairs=analyticsPanel.locator(".e1-equal-grid");
+if(await e1Pairs.count()!==3)throw Error("E1 requires three equal-width panel pairs");
+for(let i=0;i<3;i++){
+ const pair=e1Pairs.nth(i),left=await pair.locator(":scope > .panel").nth(0).boundingBox(),right=await pair.locator(":scope > .panel").nth(1).boundingBox();
+ if(!left||!right||Math.abs(left.width-right.width)>2||Math.abs(left.y-right.y)>2)throw Error("E1 equal-width pair "+i+": "+JSON.stringify({left,right}));
+}
+const e1Confusion=analyticsPanel.locator(".e1-confusion-wrap"),confusionBox=await e1Confusion.boundingBox();
+if(!confusionBox||Math.abs(confusionBox.width-confusionBox.height)>2)throw Error("E1 confusion matrix wrapper not square");
+if(await e1Confusion.locator("td.e1-confusion-good").count()!==2||await e1Confusion.locator("td.e1-confusion-error").count()!==2)throw Error("E1 confusion matrix requires four classified cells");
+const colors=await e1Confusion.locator("td").evaluateAll(cells=>cells.map(c=>getComputedStyle(c).backgroundColor));
+if(colors[0]!==colors[3]||colors[1]!==colors[2]||colors[0]===colors[1])throw Error("E1 confusion colors inconsistent");
+const e1Slider=analyticsPanel.getByRole("slider",{name:"Время матрицы доверия"});
+await e1Slider.focus();await e1Slider.press("Home");
+if(Number(await e1Tick.inputValue())!==snapshotSteps[0])throw Error("E1 matrix slider did not set first saved tick");
+await e1Slider.press("ArrowRight");
+if(Number(await e1Tick.inputValue())!==snapshotSteps[1])throw Error("E1 matrix slider did not advance to next saved tick");
+await snapshotSelect.selectOption(String(snapshotSteps.at(-2)));
+await analyticsPanel.getByRole("combobox",{name:"Скорость воспроизведения матрицы"}).selectOption("8");
+await analyticsPanel.getByRole("button",{name:"Проиграть матрицу"}).click();
+await page.waitForFunction(last=>Number(document.querySelector('[aria-label="Аналитическая панель E1"]')?.dataset.analyticsTick)===last,snapshotSteps.at(-1),{timeout:10000});
+await analyticsPanel.getByRole("button",{name:"Проиграть матрицу"}).waitFor();
+if(Number(await snapshotSelect.inputValue())!==snapshotSteps.at(-1))throw Error("E1 matrix playback did not reach last saved snapshot");
+const e1StateAxis=analyticsPanel.locator(".e1-state-axis span");
+const e1StateAgents=analyticsPanel.locator(".e1-state-agents > div");
+if(await e1StateAgents.count()===0||await e1StateAxis.count()<2||await analyticsPanel.locator(".e1-state-gridlines line").count()<=await e1StateAgents.count())throw Error("E1 state heatmap labels/grid missing");
+const e1AxisValues=await e1StateAxis.evaluateAll(nodes=>nodes.map(n=>Number(n.dataset.step)));
+if(e1AxisValues[0]!==initialZoom.start||e1AxisValues.at(-1)!==initialZoom.end)throw Error("E1 state axis endpoints incorrect");
+const e1Y=await zoomGrid.evaluate(node=>[+node.dataset.decisionYMin,+node.dataset.decisionYMax]);
+if(!e1Y.every(Number.isFinite)||e1Y[0]>=e1Y[1])throw Error("E1 invalid dynamic decision domain");
+report.e1Presentation={overviewRatio:topologyBox.width/summaryBox.width,equalPairs:3,matrixPlayback:true,confusionSquare:true,stateAxisLabels:e1AxisValues.length,decisionDomain:e1Y};
+
 await page.getByRole("spinbutton",{name:"Начальный шаг увеличения"}).fill(String(initialZoom.start+2));
 if(Number(await analyticsPanel.getAttribute("data-analytics-start"))!==initialZoom.start+2)throw Error("E1 analytical range is not synchronized");
 await page.getByRole("button",{name:"Показать весь интервал"}).click();
