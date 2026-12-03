@@ -58,6 +58,22 @@ export function trustHistogram(d,point){
  }
  return {bins,n:matched.length,completed:rows.length,missing:rows.length-matched.length,comparableTicks:matched.reduce((s,x)=>s+(x.trust_comparable_ticks||0),0),unit:"run_mean_post_evidence_on_common_attack_ticks"};
 }
+export function agentTrustHistogram(d,point){
+ const rows=(d.shared_runs||[]).filter(x=>x[pointKey(d)]===point);
+ const matched=rows.filter(x=>x.trust_agent_histogram?.ticks>0);
+ const total=(a)=>a.reduce((s,v)=>s+v,0);
+ const bins=Array.from({length:10},(_,i)=>({label:(i/10).toFixed(1)+"–"+((i+1)/10).toFixed(1),lo:i/10,hi:(i+1)/10,honest:0,bad:0,honest_count:0,bad_count:0}));
+ for(const row of matched){
+  const h=row.trust_agent_histogram,nh=total(h.honest),nb=total(h.bad);
+  for(let i=0;i<10;i++){
+   bins[i].honest+=h.honest[i]/nh/matched.length;bins[i].bad+=h.bad[i]/nb/matched.length;
+   bins[i].honest_count+=h.honest[i];bins[i].bad_count+=h.bad[i];
+  }
+ }
+ return {bins,n:matched.length,completed:rows.length,missing:rows.length-matched.length,comparableTicks:matched.reduce((s,x)=>s+x.trust_agent_histogram.ticks,0),
+  honestAgentTicks:bins.reduce((s,b)=>s+b.honest_count,0),badAgentTicks:bins.reduce((s,b)=>s+b.bad_count,0),
+  unit:"mean_of_within_run_agent_tick_score_fractions_on_common_attack_ticks"};
+}
 export function isolationRows(d){
  const key=pointKey(d);
  return scopePoints(d,CONTROLLER).map(x=>({point:x[key],recall:x.detection_rate??null,fpr:x.false_honest_rate??null,delay:x.mean_detection_delay_steps??null,censored:x.right_censored_count??null,preserved:x.preserved_functionality??null,trim:x.trim_guarantee_rate??null,recall_n:x.statistics?.detection_rate?.n??0,fpr_n:x.statistics?.false_honest_rate?.n??0,delay_n:x.statistics?.mean_detection_delay_steps?.n??0,runs:x.runs}));
@@ -69,22 +85,25 @@ export function ablationBars(d){
 export function panelOverview(d,scope,metric){
  const main=rankedEffects(d,scope,metric),inter=interactionMatrix(d,scope,metric).cells.map(x=>x.contrast).filter(x=>x&&finite(x.effect)&&x.status!=="inactive_factor").sort((a,b)=>Math.abs(b.effect)-Math.abs(a.effect));
  const leader=main.find(x=>finite(x.effect)&&x.status!=="inactive_factor")||null;
+ const leaderTies=leader?main.filter(x=>finite(x.effect)&&x.status!=="inactive_factor"&&Math.abs(Math.abs(x.effect)-Math.abs(leader.effect))<=1e-12*Math.max(1,Math.abs(leader.effect))).map(x=>x.factor):[];
  const observed=(d.mode==="ablation"?[]:scopePoints(d,scope)).map(p=>p.statistics?.[metric]?.mean).filter(finite);
  const gain=advantagePoints(d),valid=gain.filter(x=>finite(x.mean)),best=valid.slice().sort((a,b)=>b.mean-a.mean)[0]||null;
  const significant=d.partial?null:main.filter(x=>x.holmReject05===true).length;
- return {leader,interaction:inter[0]||null,observedRange:observed.length?[Math.min(...observed),Math.max(...observed)]:null,
+ return {leader,leaderTies,interaction:inter[0]||null,observedRange:observed.length?[Math.min(...observed),Math.max(...observed)]:null,
   significant,validGain:valid.length,positiveGain:valid.filter(x=>x.mean>0).length,best,
   completed:d.completed_tasks??0,requested:d.requested_tasks??0,partial:!!d.partial,
   statements:[d.partial?"Частичная серия: выводы предварительные, подтверждающие проверки отключены.":"Серия завершена; выводы относятся только к исследованным условиям.",
-   leader?"Максимальный наблюдаемый главный контраст: "+leader.factor+". Это не доказательство причинного ранжирования вне выбранных уровней.":"Главный фактор не установлен для выбранного отклика.",
+   leader?Math.abs(leader.effect)<=1e-12?"Все оцениваемые активные главные контрасты практически нулевые в пределах численной точности; это не доказывает независимость.":"Максимальный наблюдаемый главный контраст: "+leaderTies.join(", ")+". Это не доказательство причинного ранжирования вне выбранных уровней.":d.mode==="factorial"?"Главный фактор не установлен для выбранного отклика.":"Ранжирование главных факторных контрастов доступно в многофакторном плане.",
    valid.length?"Положительный наблюдаемый выигрыш М4 по RMSE: "+valid.filter(x=>x.mean>0).length+" из "+valid.length+" оцениваемых точек. Это не число статистически подтверждённых преимуществ.":"Парный выигрыш М4 по RMSE не определён.",
    d.mode==="factorial"?"Двухуровневый план: нелинейная поверхность и граница применимости не восстанавливаются.":"Границы применимости и рациональные параметры не устанавливаются автоматически."]};
 }
-export function panelExport(d,scope,metric,a,b,point){
+export function panelExport(d,scope,metric,a,b,point,options={}){
  return {schema:P1_SCHEMA,mode:d.mode,configuration:d.configuration,partial:d.partial,completed_tasks:d.completed_tasks,requested_tasks:d.requested_tasks,
   sweep_factor:d.sweep_factor??null,sweep_values:d.sweep_values??null,factors:d.factors??null,factor_ranges:d.factor_ranges??null,
   designMetadata:d.designMetadata??null,multipleTesting:d.multipleTesting??null,sensitivityPassport:d.sensitivityPassport,
-  selection:{scope,metric,a,b,point},overview:panelOverview(d,scope,metric),main:rankedEffects(d,scope,metric),matrix:interactionMatrix(d,scope,metric),
+  scenario:d.scenario??null,sweep_nominal:d.sweep_nominal??null,selection:{scope,metric,a,b,point,...options},overview:panelOverview(d,scope,metric),main:rankedEffects(d,scope,metric),matrix:interactionMatrix(d,scope,metric),
   interaction:marginalPair(d,a,b,scope,metric),advantage:marginalPair(d,a,b,PAIR,"rmse_to_truth"),paired_points:advantagePoints(d),
-  trust:trustHistogram(d,point),isolation:isolationRows(d),ablation:d.mode==="ablation"?ablationBars(d):[],ablation_contrasts:d.ablation_contrasts??[]};
+  trust:trustHistogram(d,point),agent_trust:agentTrustHistogram(d,point),
+  plotted_points:d.mode==="one_factor"?(scope===CONTROLLER||scope===PAIR?scopePoints(d,scope):METHODS.flatMap(m=>scopePoints(d,m))):scopePoints(d,scope),
+  isolation:isolationRows(d),ablation:d.mode==="ablation"?ablationBars(d):[],ablation_contrasts:d.ablation_contrasts??[]};
 }
