@@ -31,7 +31,9 @@ def verify(data):
     return len(data["rows"])
 
 if __name__ == "__main__":
-    if len(sys.argv) > 1:
+    if len(sys.argv) > 1 and sys.argv[1] == "-":
+        print("Verified states:", verify(json.load(sys.stdin)))
+    elif len(sys.argv) > 1:
         with open(sys.argv[1], encoding="utf-8") as file:
             print("Verified states:", verify(json.load(file)))
     else:

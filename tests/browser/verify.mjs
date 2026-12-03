@@ -719,6 +719,23 @@ await page.locator(".topbar").getByRole("button",{name:"Запустить",exac
 await page.getByRole("heading",{name:"Итоговая таблица Монте-Карло",exact:true}).waitFor({timeout:45000});
 const modesE2=page.getByRole("group",{name:"Режим эксперимента"});
 const extensionEvidence={};
+// New deterministic Lyapunov mode: actual navigation, analytical result, export,
+// invalid probability gain, and independent linear negative control.
+await modesE2.getByRole("button",{name:"Устойчивость",exact:true}).click();
+await page.getByRole("heading",{name:"Устойчивость по Ляпунову — математическая постановка",exact:true}).waitFor();
+await page.locator(".sidebar").getByRole("spinbutton",{name:"Коэффициент адаптации k"}).fill("1");
+await page.locator(".topbar").getByRole("button",{name:"Запустить",exact:true}).click();
+await page.getByRole("heading",{name:"Траектория состояния",exact:true}).waitFor();
+const [lyapunovDownload]=await Promise.all([page.waitForEvent("download"),page.getByRole("button",{name:"Экспорт JSON",exact:true}).click()]);
+const lyapunovResult=JSON.parse(fs.readFileSync(await lyapunovDownload.path(),"utf8"));
+if(lyapunovResult.certificate.rho!==0||lyapunovResult.summary.settlingSteps!==1||lyapunovResult.summary.finalNorm!==0||!lyapunovResult.summary.simplexValidAll)throw Error("E2 Lyapunov exact reference failed");
+await page.locator(".sidebar").getByRole("spinbutton",{name:"Коэффициент адаптации k"}).fill("2.2");
+await page.locator(".topbar").getByRole("button",{name:"Запустить",exact:true}).click();
+await page.getByRole("alert").filter({hasText:"Probability adaptation requires"}).waitFor();
+await page.locator(".sidebar").getByRole("combobox",{name:"Пространство состояния"}).selectOption("linear");
+await page.locator(".topbar").getByRole("button",{name:"Запустить",exact:true}).click();
+await page.getByText("Неустойчива",{exact:true}).waitFor();
+extensionEvidence["Устойчивость"]={mode:"stability",classification:lyapunovResult.certificate.classification,rows:lyapunovResult.rows.length,complete:true};
 for(const name of ["Чувствительность","Робастность","Оптимизация","Динамика","СМО","Данные"]){
  await modesE2.getByRole("button",{name,exact:true}).click();
  await page.getByRole("heading",{name:name+" — методика исследования",exact:true}).waitFor();

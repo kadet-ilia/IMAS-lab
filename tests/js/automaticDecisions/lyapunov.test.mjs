@@ -1,3 +1,5 @@
+import {spawnSync} from "node:child_process";
+import {fileURLToPath} from "node:url";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {linearCertificate,runStability} from "../../../gui/src/automaticDecisions/lyapunov.js";
@@ -34,4 +36,13 @@ test("pulse identity and analytic settling after pulse",()=>{
 test("closed-form independent reference cases",()=>{
  const r=runStability({target:[[.25,.75]],initial:[[.75,.25]],gain:.5,steps:3,tolerance:.1});
  assert.deepEqual(r.rows.map(x=>x.V),[.5,.125,.03125,.0078125]);assert.equal(r.summary.settlingSteps,3);
+});
+
+test("independent Python closed-form parity (CI)",{skip:!process.env.E2_PYTHON},()=>{
+ const script=fileURLToPath(new URL("../../../research/automatic-decisions/reference/lyapunov_reference.py",import.meta.url));
+ for(const gain of [0,.001,.35,1,1.5,2,2.2]){
+  const data=run({gain,mode:"linear",pulse:{at:3,law:initial}});
+  const r=spawnSync(process.env.E2_PYTHON,[script,"-"],{input:JSON.stringify(data),encoding:"utf8"});
+  assert.equal(r.status,0,r.error?.message||r.stderr||r.stdout);
+ }
 });
