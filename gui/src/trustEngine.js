@@ -1,5 +1,6 @@
 import {robustnessStep,isolationAudit,traceMetric,auditTrace} from "./trustTraceDiagnostics.js";
 import {T2_DEFAULTS,createT2,updateT2,t2Admission} from "./trustArticleModel.js";
+import {scientificChecks,traceAblation} from "./trustScientific.js";
 import {ANALYTICS_SCHEMA,snapshotSteps,aggregationTrace,phaseMetrics,detectionTimeline} from "./trustAnalytics.js";
 import {attackIntensityAt,validateAttackPhases} from "./attackProfiles.js";
 import {TRUST_METHOD_IDS,TRUST_METHOD_DEFINITIONS} from "./trustMethods.js";
@@ -530,6 +531,7 @@ export function simulateRun(rawConfig={},scenario="collusion",runIndex=0,scenari
  result.analytics={schemaVersion:ANALYTICS_SCHEMA,snapshot_steps:snapshotPlan,snapshots,aggregation_series:aggregationSeries,phase_metrics:phaseMetrics(series,c.correctness_tolerance),detection_timeline:detectionTimeline(series,detection,events,agents),snapshot_semantics:"pre_evidence; delivered/stale proposals actually available; counts from preceding trust window; true labels offline only"};
  result.trace_integrity=auditTrace(result,METHODS,rows);
  if(!result.trace_integrity.valid)throw Error("E1 trace integrity: "+result.trace_integrity.issues.join(", "));
+ result.scientific={schemaVersion:1,operator_ablation:traceAblation(result),hypotheses:scientificChecks(result),criteria:{},scope:"single_trace_descriptive_only"};
  return {rows,trajectory:series,result};
 }
 const metrics=["probability_correct","decision_coverage","abstention_probability","accuracy_accepted","false_honest_rate","false_honest_count","attack_eligible_count","detected_count","right_censored_count","mae_to_truth","rmse_to_truth","bias","nominal_band_rate","consensus_error","detection_rate","mean_detection_time_steps","mean_detection_delay_steps","premature_byzantine_isolations","false_isolations","preserved_functionality","communication_messages","communication_attempted","communication_lost","communication_bandwidth_dropped","communication_expired","communication_queued","delivery_ratio","simulation_wall_ms","aggregation_bundle_wall_ms","trust_evidence_wall_ms","transport_wall_ms","completed_steps"];
