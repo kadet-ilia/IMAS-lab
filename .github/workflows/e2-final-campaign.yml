@@ -1,8 +1,5 @@
 name: E2.50 final confirmation campaign
 on:
-  push:
-    branches: [IMAS_Lab_test]
-    paths: ['.github/workflows/e2-final-campaign.yml','gui/scripts/e2-final-campaign.mjs','research/automatic-decisions/reference/final_campaign_audit.py']
   workflow_dispatch:
 jobs:
   controls:

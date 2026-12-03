@@ -1,0 +1,101 @@
+{
+  "schema": "imas-e250-original-plan-v1",
+  "root": 20261291,
+  "shardSize": 64,
+  "baseConfigurations": 5120,
+  "calculationUnits": 112640,
+  "directions": [
+    {
+      "block": "safe",
+      "stage": "E2.37",
+      "configurations": 256,
+      "units": 30,
+      "unitType": "stochastic"
+    },
+    {
+      "block": "prior",
+      "stage": "E2.38",
+      "configurations": 256,
+      "units": 30,
+      "unitType": "stochastic"
+    },
+    {
+      "block": "dependence",
+      "stage": "E2.39",
+      "configurations": 512,
+      "units": 20,
+      "unitType": "stochastic"
+    },
+    {
+      "block": "mnar",
+      "stage": "E2.40",
+      "configurations": 512,
+      "units": 20,
+      "unitType": "stochastic"
+    },
+    {
+      "block": "contamination",
+      "stage": "E2.41",
+      "configurations": 256,
+      "units": 30,
+      "unitType": "stochastic"
+    },
+    {
+      "block": "bounds",
+      "stage": "E2.42",
+      "configurations": 256,
+      "units": 30,
+      "unitType": "stochastic"
+    },
+    {
+      "block": "interaction",
+      "stage": "E2.43",
+      "configurations": 1024,
+      "units": 10,
+      "unitType": "deterministic"
+    },
+    {
+      "block": "admission",
+      "stage": "E2.44",
+      "configurations": 512,
+      "units": 30,
+      "unitType": "stochastic"
+    },
+    {
+      "block": "structure",
+      "stage": "E2.45",
+      "configurations": 256,
+      "units": 20,
+      "unitType": "stochastic"
+    },
+    {
+      "block": "voi",
+      "stage": "E2.46",
+      "configurations": 256,
+      "units": 20,
+      "unitType": "stochastic"
+    },
+    {
+      "block": "long",
+      "stage": "E2.47",
+      "configurations": 256,
+      "units": 10,
+      "unitType": "deterministic"
+    },
+    {
+      "block": "queue",
+      "stage": "E2.48",
+      "configurations": 512,
+      "units": 30,
+      "unitType": "deterministic"
+    },
+    {
+      "block": "rare",
+      "stage": "E2.49",
+      "configurations": 256,
+      "units": 30,
+      "unitType": "stochastic"
+    }
+  ],
+  "scope": "Original 13-direction allocation. Fixed synthetic design; deterministic levels are not independent random repeats. Not operational acceptance."
+}

@@ -55,7 +55,7 @@ function pack(c,r){
  return {coverage:r.coverage,loss:r.loss,miss:r.miss,false:r.false,fn:r.fn??null,fp:r.fp??null};
 }
 function hist(events,n){const H=seq(n).map(()=>[[0,0,0],[0,0,0]]);for(const v of events)v.actions.forEach((a,j)=>H[j][v.x][a]++);return H;}
-function run(block,c,i,j){
+export function run(block,c,i,j){
  const shift=i%2===0?0:.5+.5*(i%7)/6;
  if(block==="core"){
   const e=exactExt(c),m=simulateExt(c,500,seedFor(c.seed,20),e.counts);
