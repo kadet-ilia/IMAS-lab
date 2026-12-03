@@ -11,7 +11,7 @@ export function pairedStats(c,h,n,weights=[1,1],looks=1,reps=1,exact=null){
  // Separate simultaneous paired family, not a joint claim with marginal CI.
  // Difference of per-request contributions is bounded in [-wmax*s,wmax*s].
  const alpha=c.mcAlpha/(PAIR_KEYS.length*looks*reps);
- return PAIR_KEYS.map(metric=>{
+ const base=PAIR_KEYS.map(metric=>{
   let s=0,ss=0;
   for(let x=0;x<2;x++)for(let a=0;a<3;a++)for(let b=0;b<3;b++){
    const d=weights[x]*(metricAt(c,x,a,metric)-metricAt(c,x,b,metric));
@@ -21,6 +21,7 @@ export function pairedStats(c,h,n,weights=[1,1],looks=1,reps=1,exact=null){
   let lower=Math.max(-scale,estimate-half),upper=Math.min(scale,estimate+half);if(lower>upper){lower=-scale;upper=scale;}
   return {metric,n,estimate,SE:n>1?Math.sqrt(Math.max(0,ss-s*s/n)/(n-1)/n):null,lower,upper,exact:finite(exact?.[6]?.[metric])&&finite(exact?.[7]?.[metric])?exact[6][metric]-exact[7][metric]:null,alpha};
  });
+ return [...base,...[["miss","fn",c.prior],["false","fp",1-c.prior]].flatMap(([src,metric,p])=>{if(!(p>0))return [];const r=base.find(v=>v.metric===src);let lower=Math.max(-1,r.lower/p),upper=Math.min(1,r.upper/p);if(lower>upper){lower=-1;upper=1;}return [{...r,metric,estimate:r.estimate/p,SE:r.SE===null?null:r.SE/p,lower,upper,exact:r.exact===null?null:r.exact/p,derivedFrom:src}];})];
 }
 export function decisionMatrix(hist,n,weights=[1,1]){
  if(!hist||!(n>0)||hist.length!==2||hist.some(a=>a.length!==3||a.some(v=>!finite(v)||v<0)))return null;
