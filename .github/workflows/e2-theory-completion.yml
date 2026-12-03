@@ -16,6 +16,8 @@ jobs:
         with:
           python-version: '3.13'
       - run: python -m pip install -r research/automatic-decisions/reference/requirements.txt
+      - run: python research/automatic-decisions/reference/experiment.py
+      - run: python research/automatic-decisions/reference/extra_checks.py
       - run: npm run e2:fixtures && npm run e2:parity
         working-directory: gui
   prior-stages:
@@ -140,4 +142,61 @@ jobs:
         if: always()
         with:
           name: e2-admission-confirm-${{ matrix.shard }}
+          path: evidence/
+
+  joint-controls:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -r research/automatic-decisions/reference/requirements.txt
+      - run: node --test tests/js/automaticDecisions/e2JointSafeCertificate.test.mjs tests/js/automaticDecisions/fixedScenario.test.mjs tests/js/automaticDecisions/e2PriorShift.test.mjs tests/js/automaticDecisions/e2Hierarchy.test.mjs tests/js/automaticDecisions/e2MnarTransport.test.mjs tests/js/automaticDecisions/e2RobustSources.test.mjs tests/js/automaticDecisions/e2EventCertificates.test.mjs tests/js/automaticDecisions/e2ExactInteraction.test.mjs tests/js/automaticDecisions/e2InteractionTensor.test.mjs tests/js/automaticDecisions/e2SequentialAdmission.test.mjs tests/js/automaticDecisions/e2PartialAdmission.test.mjs tests/js/automaticDecisions/e2AdmissionSchedule.test.mjs
+      - run: node gui/scripts/e2-joint-safe-campaign.mjs evidence 0 8 controls
+      - run: |
+          set -o pipefail
+          python research/automatic-decisions/reference/joint_safe_reference.py evidence | tee evidence/reference.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2-joint-controls
+          path: evidence/
+  joint-campaign:
+    needs: joint-controls
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {first: 0, last: 32}
+          - {first: 32, last: 64}
+          - {first: 64, last: 96}
+          - {first: 96, last: 128}
+    env:
+      FIRST: ${{ matrix.first }}
+      LAST: ${{ matrix.last }}
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -r research/automatic-decisions/reference/requirements.txt
+      - run: node gui/scripts/e2-joint-safe-campaign.mjs evidence "$FIRST" "$LAST" campaign
+      - run: |
+          set -o pipefail
+          python research/automatic-decisions/reference/joint_safe_reference.py evidence | tee evidence/reference.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2-joint-campaign-${{ matrix.first }}
           path: evidence/
