@@ -1679,10 +1679,20 @@ await page.locator(".sensitivity-action").getByRole("button",{name:"Выполн
 await page.locator('[data-factorial-ready="6"]').waitFor({timeout:90000});
 const mainEffectsPanel=page.locator("section.panel").filter({hasText:"Главные эффекты факторов"}).first();
 const intervalsPanel=page.locator("section.panel").filter({hasText:"Интервальные оценки главных эффектов"});
-const effectBars=await mainEffectsPanel.locator(".recharts-bar-rectangle").count();
-const intervalRows=await intervalsPanel.locator("tbody tr").count();
-if(effectBars<6||intervalRows!==6)
- throw Error("E1 factorial: expected 6 graph bars and 6 effect intervals, got "+effectBars+" / "+intervalRows);
+const effectBars=await mainEffectsPanel.locator('[data-effect-row="defined"]').count();
+const intervalRows=await intervalsPanel.locator("details").first().locator("tbody tr").count();
+if(effectBars!==6||intervalRows!==6)
+ throw Error("E1 factorial: expected 6 graph effects and 6 effect rows, got "+effectBars+" / "+intervalRows);
+const matrixCells=await page.locator("[data-interaction-cell]").count(),gainCells=await page.locator("[data-advantage-cell]").count();
+if(matrixCells!==15||gainCells!==4)throw Error("E1 sensitivity P1: incomplete interaction or gain map");
+await page.locator("[data-interaction-cell]").last().click();
+const [panelFile]=await Promise.all([page.waitForEvent("download",{timeout:15000}),page.getByRole("button",{name:"Экспорт аналитики JSON",exact:true}).click()]);
+const sensitivityPanelData=JSON.parse(fs.readFileSync(await panelFile.path(),"utf8"));
+if(sensitivityPanelData.schema!=="e1-sensitivity-p1-1"||sensitivityPanelData.matrix.cells.length!==15||sensitivityPanelData.advantage.length!==4||sensitivityPanelData.interaction.length!==4||sensitivityPanelData.selection.a===sensitivityPanelData.selection.b)throw Error("E1 sensitivity P1: analytical export mismatch");
+await page.getByRole("combobox",{name:"Область показателя чувствительности"}).selectOption("shared_controller");
+await page.getByRole("combobox",{name:"Показатель чувствительности"}).selectOption("false_honest_rate");
+await page.getByRole("combobox",{name:"Область показателя чувствительности"}).selectOption("proposed_robust");
+await page.getByRole("combobox",{name:"Показатель чувствительности"}).selectOption("rmse_to_truth");
 await page.getByRole("group",{name:"Режим эксперимента"}).getByRole("button",{name:"Данные"}).click();
 const factorRow=page.locator(".data-row").filter({hasText:"Многофакторная чувствительность"});
 const [factorFile]=await Promise.all([page.waitForEvent("download",{timeout:15000}),factorRow.getByRole("button",{name:"Скачать JSON"}).click()]);
@@ -1690,7 +1700,7 @@ const factorData=JSON.parse(fs.readFileSync(await factorFile.path(),"utf8"));
 const planned=factorData.main_effects?.filter(x=>x.metric==="rmse_to_truth"&&x.method==="proposed_robust")||[];
 if(planned.length!==6||planned.some(x=>!x.estimable||!Number.isFinite(x.effect_high_minus_low)||(x.status==="estimated"&&(!Number.isFinite(x.ci95_low)||!Number.isFinite(x.ci95_high))))||factorData.controller_points?.length!==32||factorData.paired_points?.length!==32)
  throw Error("E1 factorial: incomplete numerical factors despite completed UI render");
-report.factorialRendering={bars:effectBars,intervalRows,computed:planned.length,points:factorData.design_points?.length};
+report.factorialRendering={bars:effectBars,intervalRows,computed:planned.length,points:factorData.design_points?.length,matrixCells,gainCells,analyticalExport:true};
 await page.getByRole("group",{name:"Режим эксперимента"}).getByRole("button",{name:"Чувствительность"}).click();
 await page.locator(".sensitivity-action select").selectOption("factorial");
 
