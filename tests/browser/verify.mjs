@@ -473,6 +473,25 @@ if (reducedZoom.start !== initialZoom.start+4 || reducedZoom.end !== initialZoom
 await page.getByRole("button",{name:"Показать весь интервал"}).click();
 const resetZoom = await zoomGrid.evaluate(node => ({start:+node.dataset.zoomFrom,end:+node.dataset.zoomTo}));
 if (resetZoom.start!==initialZoom.start || resetZoom.end!==initialZoom.end) throw new Error("Reset of synchronized zoom failed");
+const analyticsPanel=page.locator('section[aria-label="Аналитическая панель E1"]');
+await analyticsPanel.waitFor();
+for(const title of ["Матрица прямого доверия","Разделимость доверия","Матрица ошибок обнаружения","Декомпозиция робастного агрегирования","Сравнительная таблица по фазам"]){
+ if(await analyticsPanel.getByText(title,{exact:true}).count()!==1)throw Error("Missing E1 analytical block: "+title);
+}
+const e1Tick=page.getByRole("spinbutton",{name:"Выбранный такт E1"});
+const snapshotSelect=analyticsPanel.getByRole("combobox",{name:"Снимок матрицы доверия"});
+const snapshotSteps=await snapshotSelect.locator("option").evaluateAll(options=>options.map(o=>Number(o.value)).filter(v=>v>0));
+if(!snapshotSteps.length||snapshotSteps[0]!==initialZoom.start||snapshotSteps.at(-1)!==initialZoom.end)throw Error("E1 snapshot endpoints missing");
+await snapshotSelect.selectOption(String(snapshotSteps[0]));
+if(Number(await e1Tick.inputValue())!==snapshotSteps[0]||Number(await analyticsPanel.getAttribute("data-analytics-tick"))!==snapshotSteps[0])
+ throw Error("E1 snapshot selection must synchronize the common tick");
+await e1Tick.fill(String(snapshotSteps.at(-1)));
+if(Number(await snapshotSelect.inputValue())!==snapshotSteps.at(-1))throw Error("E1 common tick must synchronize the snapshot selector");
+if((await analyticsPanel.locator("canvas").count())!==2)throw Error("E1 matrix and state visualization missing");
+await page.getByRole("spinbutton",{name:"Начальный шаг увеличения"}).fill(String(initialZoom.start+2));
+if(Number(await analyticsPanel.getAttribute("data-analytics-start"))!==initialZoom.start+2)throw Error("E1 analytical range is not synchronized");
+await page.getByRole("button",{name:"Показать весь интервал"}).click();
+
 
 const firstPlot = page.locator(".trust-synced-grid .recharts-wrapper").first();
 await firstPlot.scrollIntoViewIfNeeded();
