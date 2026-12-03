@@ -1,0 +1,134 @@
+{
+  "schema": 1,
+  "sourceCommits": [
+    "768f8b3ea0523d5702d0cbfdcc03bc358ff66e9a",
+    "db6121ae544d96be79c5645c10cb9776fc11cd40",
+    "44400ddd0be94d5a0ec46e156f9c53e012913361"
+  ],
+  "runs": {
+    "consolidated": 47070199929,
+    "interaction": 47070907574,
+    "browser": 47071587468
+  },
+  "article": {
+    "rows": 4874,
+    "calibrations": 390,
+    "maxAbsoluteError": 2.2537527399890678e-14
+  },
+  "originalChecks": {
+    "37": 20096,
+    "38": 25088,
+    "39": 39216,
+    "40": 64584,
+    "41": 57156,
+    "42": 83360
+  },
+  "targetedTests": 43,
+  "joint": {
+    "configurations": 128,
+    "epochs": 384,
+    "inScope": 96,
+    "coveredInScope": 96,
+    "selectedInScope": 48,
+    "selectedOutside": 55,
+    "violationsOutside": 26,
+    "violationsInScope": 0,
+    "strictSelected": 0,
+    "strictInScope": 48,
+    "checksIncludingControls": 1113627,
+    "lpIncludingControls": 33260,
+    "maxAbsoluteError": 1.0458300891968975e-13
+  },
+  "interaction": {
+    "configurations": 128,
+    "controls": 4,
+    "regions": 10396,
+    "exactChecks": 548092,
+    "meanUnresolvedBayes": 0.4818115234375,
+    "meanUnresolvedFixed": 0,
+    "signs": {
+      "bayesLoss": [
+        51,
+        76,
+        1
+      ],
+      "bayesCoverage": [
+        54,
+        27,
+        47
+      ],
+      "fixedLoss": [
+        43,
+        72,
+        13
+      ],
+      "fixedCoverage": [
+        74,
+        37,
+        17
+      ]
+    },
+    "signOrder": [
+      "positive",
+      "negative",
+      "zero"
+    ]
+  },
+  "admission": {
+    "pilotConfigurations": 16,
+    "confirmationConfigurations": 128,
+    "confirmationTrajectories": 256,
+    "confirmationRuns": 1024,
+    "confirmationEvents": 12288000,
+    "selectedSchedule": "single",
+    "variants": {
+      "enhanced": {
+        "runs": 256,
+        "meanLoss": 0.6235899414062491,
+        "meanCoverage": 0.5243489583333333,
+        "partialOutside": 0,
+        "partialApplicable": 0,
+        "partialViolations": 0,
+        "fullOutside": 60747,
+        "fullApplicable": 1720191,
+        "fullViolations": 0
+      },
+      "legacy": {
+        "runs": 256,
+        "meanLoss": 0.5858895019531245,
+        "meanCoverage": 0.5570400390624999,
+        "partialOutside": 7118,
+        "partialApplicable": 200237,
+        "partialViolations": 0,
+        "fullOutside": 61034,
+        "fullApplicable": 1735730,
+        "fullViolations": 0
+      },
+      "selected": {
+        "runs": 256,
+        "meanLoss": 0.5950139485677082,
+        "meanCoverage": 0.5494026692708334,
+        "partialOutside": 7118,
+        "partialApplicable": 200237,
+        "partialViolations": 0,
+        "fullOutside": 60747,
+        "fullApplicable": 1710584,
+        "fullViolations": 0
+      },
+      "single": {
+        "runs": 256,
+        "meanLoss": 0.5950139485677082,
+        "meanCoverage": 0.5494026692708334,
+        "partialOutside": 7118,
+        "partialApplicable": 200237,
+        "partialViolations": 0,
+        "fullOutside": 60747,
+        "fullApplicable": 1710584,
+        "fullViolations": 0
+      }
+    },
+    "partialChecks": 65412,
+    "strictChecks": 386184,
+    "maxAbsoluteError": 3.1036506698001176e-11
+  }
+}
