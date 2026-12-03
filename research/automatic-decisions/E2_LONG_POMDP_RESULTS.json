@@ -383,5 +383,72 @@
       ]
     }
   ],
-  "execution": "All 128 paired configurations evaluated using fetched JS modules in V8 with adapted module loader. No raw file archive from V8. Node workflow produces full raw JSON; reference dtype bug fixed in c53fab70. Results descriptive, deterministic calculation on a frozen synthetic design; no 20 redundant identical replicates."
+  "execution": "All 128 paired configurations evaluated using fetched JS modules in V8 with adapted module loader. No raw file archive from V8. Node workflow produces full raw JSON; reference dtype bug fixed in c53fab70. Results descriptive, deterministic calculation on a frozen synthetic design; no 20 redundant identical replicates.",
+  "verification": {
+    "workflow": 47032751860,
+    "codeCommit": "c53fab70903a51a704b0afd194fd018d1e7d10bd",
+    "status": "success",
+    "nodeTests": 20,
+    "browser": "success",
+    "build": "success",
+    "configurations": 136,
+    "runs": 272,
+    "proofNodes": 248287,
+    "policyNodes": 21077,
+    "exactCases": 76,
+    "numericChecks": 321156,
+    "maxAbsoluteError": 2.6645352591003757e-14,
+    "jobs": [
+      {
+        "job": "controls",
+        "configurations": 8,
+        "runs": 16,
+        "proofNodes": 306,
+        "policyNodes": 174,
+        "exactCases": 12,
+        "numericChecks": 5940,
+        "maxAbsoluteError": 0
+      },
+      {
+        "job": "campaign (0, 32)",
+        "configurations": 32,
+        "runs": 64,
+        "proofNodes": 39909,
+        "policyNodes": 5550,
+        "exactCases": 16,
+        "numericChecks": 65610,
+        "maxAbsoluteError": 8.881784197001252e-16
+      },
+      {
+        "job": "campaign (32, 64)",
+        "configurations": 32,
+        "runs": 64,
+        "proofNodes": 70012,
+        "policyNodes": 4295,
+        "exactCases": 16,
+        "numericChecks": 90140,
+        "maxAbsoluteError": 1.7763568394002505e-15
+      },
+      {
+        "job": "campaign (64, 96)",
+        "configurations": 32,
+        "runs": 64,
+        "proofNodes": 55059,
+        "policyNodes": 6689,
+        "exactCases": 16,
+        "numericChecks": 70472,
+        "maxAbsoluteError": 3.552713678800501e-15
+      },
+      {
+        "job": "campaign (96, 128)",
+        "configurations": 32,
+        "runs": 64,
+        "proofNodes": 83001,
+        "policyNodes": 4369,
+        "exactCases": 16,
+        "numericChecks": 88994,
+        "maxAbsoluteError": 2.6645352591003757e-14
+      }
+    ]
+  }
 }
