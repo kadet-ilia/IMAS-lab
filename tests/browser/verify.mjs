@@ -526,7 +526,7 @@ for (let i=0; i<researchTabs.length; i++) {
   await page.locator("main.r27-experiment-content > .imas-experiment-heading > h2.r27-study-title").waitFor({ timeout: 10000 });
   await assertStandardWorkspace(researchTabs[i]);
   if(JSON.stringify(await navSignature())!==JSON.stringify(trustNavigation))throw Error(researchTabs[i]+": different experiment navigation markup");
-  if(i===0){const modes=page.getByRole("group",{name:"Режим эксперимента"});if(await modes.getByRole("button",{name:"Общее",exact:true}).getAttribute("aria-pressed")!=="true"||await modes.getByRole("button").count()!==11)throw Error("E2 navigation mismatch");}else {if((await page.getByRole("group",{name:"Режим эксперимента"}).getByText("Основной режим").count())!==1)throw Error("Research mode placeholder must preserve the shared navigation");if((await page.getByRole("group",{name:"Режим эксперимента"}).getByRole("button").count())!==0)throw Error("Trust-only modes displayed in unrelated experiment");}
+  if(i===0){const modes=page.getByRole("group",{name:"Режим эксперимента"});if(await modes.getByRole("button",{name:"Общее",exact:true}).getAttribute("aria-pressed")!=="true"||await modes.getByRole("button").count()!==12)throw Error("E2 navigation mismatch");}else {if((await page.getByRole("group",{name:"Режим эксперимента"}).getByText("Основной режим").count())!==1)throw Error("Research mode placeholder must preserve the shared navigation");if((await page.getByRole("group",{name:"Режим эксперимента"}).getByRole("button").count())!==0)throw Error("Trust-only modes displayed in unrelated experiment");}
   if(JSON.stringify(await toolbarSignature())!==JSON.stringify(trustToolbar))throw Error(researchTabs[i]+": different toolbar markup");
 
 
@@ -725,9 +725,11 @@ await modesE2.getByRole("button",{name:"Устойчивость",exact:true}).c
 await page.getByRole("heading",{name:"Устойчивость по Ляпунову — математическая постановка",exact:true}).waitFor();
 await page.locator(".sidebar").getByRole("spinbutton",{name:"Коэффициент адаптации k"}).fill("1");
 await page.locator(".topbar").getByRole("button",{name:"Запустить",exact:true}).click();
-await page.getByRole("heading",{name:"Траектория состояния",exact:true}).waitFor();
+await page.getByRole("heading",{name:"Динамика отклонения и функция Ляпунова",exact:true}).waitFor();
+await page.getByRole("heading",{name:"Связь динамики состояния с автоматическими решениями E2",exact:true}).waitFor();
 const [lyapunovDownload]=await Promise.all([page.waitForEvent("download"),page.getByRole("button",{name:"Экспорт JSON",exact:true}).click()]);
 const lyapunovResult=JSON.parse(fs.readFileSync(await lyapunovDownload.path(),"utf8"));
+if(lyapunovResult.decisions.status!=="exact"||lyapunovResult.decisions.rows.length===0||lyapunovResult.analytics.trace.length!==41)throw Error("E2 P1 analytics export incomplete");
 if(lyapunovResult.certificate.rho!==0||lyapunovResult.summary.settlingSteps!==1||lyapunovResult.summary.finalNorm!==0||!lyapunovResult.summary.simplexValidAll)throw Error("E2 Lyapunov exact reference failed");
 await page.locator(".sidebar").getByRole("spinbutton",{name:"Коэффициент адаптации k"}).fill("2.2");
 await page.locator(".topbar").getByRole("button",{name:"Запустить",exact:true}).click();

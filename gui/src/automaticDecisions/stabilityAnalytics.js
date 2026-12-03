@@ -1,0 +1,84 @@
+/* P1: exact deterministic diagnostics on a common nominal E2 observation law.
+ * No confidence level or time-uniform statistical certificate is inferred. */
+import {linearCertificate} from "./lyapunov.js";
+import {groupGeometry,transform,marginal,point,select,loss,mixLaw,spaceSize} from "./extendedModel.js";
+import {extrem,boxExt} from "./kernel.js";
+export const ANALYTICS_VERSION="E2-lyapunov-p1.1";
+export const METHODS_P1=[3,4,6,7,9,10];
+const sum=a=>a.reduce((s,v)=>s+v,0),dot=(a,b)=>sum(a.map((v,i)=>v*b[i])),clip=x=>Math.max(0,Math.min(1,x));
+const split=(a,B)=>[a.slice(0,B),a.slice(B)];
+const prod=(a,ix)=>a.reduce((s,b,g)=>s*b[ix[g]],1);
+const ratio=(a,b)=>b>0?a/b:null;
+const norm=a=>Math.hypot(...a.flat());
+const dist=(a,b)=>a.map((v,i)=>v.map((x,j)=>x-b[i][j]));
+export function settle(rho,e,tol){
+ if(e===0)return 0;
+ if(rho>1)return null;
+ if(e<=tol)return 0;
+ if(rho===1)return null;
+ if(rho===0)return 1;
+ return Math.max(0,Math.ceil(Math.log(tol/e)/Math.log(rho)));
+}
+export function trajectoryAnalytics(result){
+ const w=result.pulse?norm(dist(result.pulse.law,result.target)):0;
+ const trace=result.rows.map(r=>({t:r.t,norm:r.norm,V:r.V,deltaV:r.deltaV,expectedDelta:r.expectedDelta,normalizedV:result.rows[0].V>0?r.V/result.rows[0].V:null,logV:r.V>0?r.V:null,inputNorm:r.t===result.pulse?.at?w:0,phaseX:r.state[0][0]-result.target[0][0],phaseY:r.state[result.target.length/2][0]-result.target[result.target.length/2][0],simplexValid:r.simplexValid}));
+ const spectrum=Array.from({length:61},(_,i)=>{const k=i/20,C=linearCertificate(k);return {k,rho:C.rho,mu:C.mu,classification:C.classification,simplexInvariant:C.simplexInvariant}});
+ const base=norm(dist(result.initial,result.target));
+ const gains=Array.from({length:11},(_,i)=>i/10);
+ // Initial-error recovery map, not a delay/ISS map. Linear norm is exactly rho^t e0.
+ const recoveryMap=Array.from({length:11},(_,i)=>({scale:i/10,cells:gains.map(k=>({k,steps:settle(Math.abs(1-k),base*i/10,result.tolerance)}))}));
+ // Actual initial and pulse direction in UI are the same mixture direction.
+ const impulseMap=Array.from({length:11},(_,i)=>({scale:i/10,cells:gains.map(k=>({k,steps:settle(Math.abs(1-k),k*w*i/10,result.tolerance)}))}));
+ return {trace,spectrum,recoveryMap,impulseMap,gains,inputNorm:w,phaseCoordinates:"e[X=0,g=1,j=0], e[X=1,g=1,j=0]"};
+}
+function table(c,G,q,kind,radius){
+ const low=q.map((row,x)=>row.map((p,g)=>G[g].H.map(h=>clip(kind==="point"?dot(h,p):-(kind==="l1"?extrem:boxExt)(h.map(v=>-v),p,radius)))));
+ const high=kind==="point"?low:q.map(row=>row.map((p,g)=>G[g].H.map(h=>clip((kind==="l1"?extrem:boxExt)(h,p,radius)))));
+ return {low,high};
+}
+function indices(shape,i){const ix=[];for(let g=shape.length-1;g>=0;g--){ix[g]=i%shape[g];i=Math.floor(i/shape[g]);}return ix;}
+function binomial(c,q){return q.map(row=>row.map((p,g)=>mixLaw(c.groups[g],clip(sum(p.map((v,j)=>v*j))/c.groups[g]),0)));}
+function evalState(c,G,T,q,truth,observations,radius,boxRadius,reference,previous){
+ const l1=table(c,G,q,"l1",radius),box=table(c,G,q,"box",boxRadius),p4=table(c,G,q,"point",0),p3=table(c,G,binomial(c,q),"point",0),p10=table(c,G,truth,"point",0),nom=marginal(T,q),theta=c.f/(c.b+c.f-c.d),B=c.groups.length;
+ const l1Included=q.every((row,x)=>row.every((p,g)=>sum(p.map((v,j)=>Math.abs(v-truth[x][g][j])))<=radius+1e-12));
+ const acc=METHODS_P1.map(method=>({method,coverage:0,loss:0,miss:0,false:0,violation:0,unsafePreference:0,nominal:0,preferenceMargin:null,riskMargin:null,switchEq:reference?0:null,switchPrev:previous?0:null}));
+ const actions=METHODS_P1.map(()=>new Uint8Array(observations.length));
+ for(let i=0;i<observations.length;i++){
+  const {ix,z0,z1}=observations[i],z=z0+z1;if(!z)continue;
+  const p=z1/z,nomMass=(1-c.prior)*prod(nom[0],ix)+c.prior*prod(nom[1],ix);
+  for(let m=0;m<acc.length;m++){
+   const a=acc[m],method=a.method,[lo,hi]=point(c,method===3?p3:method===4?p4:method===9?box:method===10?p10:l1,ix),act=select(c,lo,hi,method===7?7:6);
+   actions[m][i]=act;a.loss+=z0*loss(c,act,0)+z1*loss(c,act,1);
+   if(reference&&act!==reference[m][i])a.switchEq+=z;
+   if(previous&&act!==previous[m][i])a.switchPrev+=z;
+   if(act===2)continue;
+   a.coverage+=z;a.nominal+=nomMass;if(act===0)a.miss+=z1;else a.false+=z0;
+   const pm=act===0?theta-hi:lo-theta,rm=c.c-(act===0?c.b*hi:c.f+(c.d-c.f)*lo);
+   a.preferenceMargin=a.preferenceMargin===null?pm:Math.min(a.preferenceMargin,pm);
+   a.riskMargin=a.riskMargin===null?rm:Math.min(a.riskMargin,rm);
+   if((z0*loss(c,act,0)+z1*loss(c,act,1))/z>c.c+1e-12)a.violation+=z;
+   if(act===0?p>=theta:p<=theta)a.unsafePreference+=z;
+  }
+ }
+ for(const a of acc){
+  a.miss_given_threat=a.miss/c.prior;a.false_given_no_threat=a.false/(1-c.prior);a.error_given_auto=ratio(a.miss+a.false,a.coverage);
+  a.lower=a.method===6&&l1Included?Math.max(0,a.nominal-(1-(1-radius/2)**B)):null;
+  a.lower_tight=null; // event-specific tightened bound needs a separately justified construction
+  a.intervalIncluded=a.method===6||a.method===7?l1Included:a.method===9?q.every((row,x)=>row.every((p,g)=>p.every((v,j)=>Math.abs(v-truth[x][g][j])<=boxRadius+1e-12))):null;
+ }
+ return {metrics:acc,actions};
+}
+export function decisionAnalytics(result,c,{radius=.1,boxRadius=.05,checkpoints=9}={}){
+ if(!Number.isFinite(radius)||radius<0||radius>2||!Number.isFinite(boxRadius)||boxRadius<0||boxRadius>1||!Number.isInteger(checkpoints)||checkpoints<2||checkpoints>21)throw Error("Некорректные параметры анализа решений");
+ const size=spaceSize(c),times=[...new Set([...Array.from({length:checkpoints},(_,i)=>Math.round(i*result.steps/(checkpoints-1))),...(result.pulse?[result.pulse.at,result.pulse.at+1]:[])])].sort((a,b)=>a-b);
+ const meta={scope:"exact_fixed_synthetic_law_deterministic_radii",radius,boxRadius,size,checkpoints:times,methods:METHODS_P1,excluded:[8,11],statisticalIntervals:null};
+ if(result.mode!=="simplex")return {...meta,status:"not_applicable_linear",rows:[]};
+ if(!result.rows.every(r=>r.simplexValid))return {...meta,status:"invalid_probability",rows:[]};
+ if(size*(times.length+1)>600000)return {...meta,status:"work_limit",rows:[]};
+ const B=c.groups.length,truth=split(result.target,B),G=c.groups.map(groupGeometry),T=transform(c,G),f=marginal(T,truth),shape=G.map(g=>g.pairs.length);
+ const observations=Array.from({length:size},(_,i)=>{const ix=indices(shape,i);return {ix,z0:(1-c.prior)*prod(f[0],ix),z1:c.prior*prod(f[1],ix)}});
+ const mass=sum(observations.map(o=>o.z0+o.z1));if(Math.abs(mass-1)>1e-8)throw Error("Нарушена нормировка контрольного закона");
+ const eq=evalState(c,G,T,truth,truth,observations,radius,boxRadius,null,null),rows=[];let prev=null;
+ for(const t of times){const r=evalState(c,G,T,split(result.rows[t].state,B),truth,observations,radius,boxRadius,eq.actions,prev);rows.push(...r.metrics.map(a=>({...a,t})));prev=r.actions;}
+ return {...meta,status:"exact",mass,rows,equilibrium:eq.metrics};
+}
