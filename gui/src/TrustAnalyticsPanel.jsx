@@ -1,0 +1,142 @@
+import React,{useEffect,useMemo,useRef,useState} from "react";
+import {Area,Bar,BarChart,CartesianGrid,ComposedChart,Legend,Line,ReferenceLine,ResponsiveContainer,Tooltip,XAxis,YAxis} from "recharts";
+import {ExperimentPanel as Panel,ExperimentKpi as Kpi} from "./ExperimentLayout.jsx";
+import {TRUST_METHOD_IDS as IDS,TRUST_METHOD_SHORT_LABELS as LABELS,TRUST_METHOD_COLORS as COLORS} from "./trustMethods.js";
+import {trustSeparation,phaseMetrics,pairedEffect,errorSeries} from "./trustAnalytics.js";
+import {traceMetric} from "./trustTraceDiagnostics.js";
+
+const H="#079b91",B="#cf5149",U="#738196",M3="trimmed_unweighted",M4="proposed_robust";
+const finite=Number.isFinite,fmt=(v,d=4)=>finite(v)?v.toFixed(d):"Н/Д",pct=v=>finite(v)?(100*v).toFixed(2)+"%":"Н/Д";
+const group=(rows)=>{const map=new Map();for(const r of rows){if(!map.has(r.step))map.set(r.step,[]);map.get(r.step).push(r);}return map;};
+const fields=[["isolationScore","Управляющий индекс"],["reputation","Глобальная репутация"],["localTrust","Локальная медиана"],["eigenReputation","EigenTrust"]];
+const within=(rows,a,b)=>rows.filter(r=>r.step>=a&&r.step<=b);
+const sample=(rows,tick,max=1500)=>{if(rows.length<=max)return rows;const stride=Math.ceil(rows.length/max);return rows.filter((r,i)=>i===0||i===rows.length-1||i%stride===0||r.step===tick);};
+
+function Chart({rows,lines,tick,onStep,domain,reference,step=false}){
+ const plot=sample(rows,tick);
+ return <><ResponsiveContainer width="100%" height={250}><ComposedChart data={plot} syncId="e1-analytics" syncMethod="value" margin={{top:12,right:18,left:0,bottom:8}} onClick={s=>{const x=Number(s?.activeLabel);if(Number.isInteger(x))onStep(x);}}>
+ <CartesianGrid stroke="#e6eaef" strokeDasharray="3 3" vertical={false}/><XAxis dataKey="step" type="number" domain={["dataMin","dataMax"]} tick={{fontSize:10}}/><YAxis domain={domain||["auto","auto"]} tick={{fontSize:10}}/><Tooltip formatter={(v,n)=>[fmt(v),n]}/><Legend wrapperStyle={{fontSize:10}}/>
+ {reference!==undefined&&<ReferenceLine y={reference} stroke={U} strokeDasharray="4 3"/>}<ReferenceLine x={tick} stroke="#64748b" strokeDasharray="4 3"/>
+ {lines.map(l=><Line key={l.key} dataKey={l.key} name={l.label} stroke={l.color} strokeWidth={2} type={step?"stepAfter":"linear"} dot={plot.length===1} connectNulls={false} isAnimationActive={false}/>)}
+ </ComposedChart></ResponsiveContainer>{plot.length<rows.length&&<p className="muted-cell">Для отображения выбрано {plot.length} из {rows.length} точек; расчёты и экспорт используют все такты.</p>}</>;
+}
+function Matrix({snapshot,agents}){
+ const canvas=useRef(null),[i,setI]=useState(1),[j,setJ]=useState(2);
+ const n=snapshot?.n||0;
+ useEffect(()=>{if(!snapshot||!canvas.current)return;const ctx=canvas.current.getContext("2d");for(let x=0;x<n;x++)for(let y=0;y<n;y++){
+  const p=y*n+x,v=snapshot.direct[p],count=snapshot.evidence_counts[p];
+  ctx.fillStyle=x===y?"#d1d5db":!count?"#94a3b8":`hsl(${120*v},55%,45%)`;ctx.fillRect(x,y,1,1);
+ }},[snapshot,n]);
+ if(!snapshot)return <p>Матрица для выбранного такта не сохранена. Выберите один из фактически записанных снимков.</p>;
+ const row=Math.min(i,n),col=Math.min(j,n),p=(row-1)*n+col-1;
+ return <div><p>Строка — оценивающий агент; столбец — оцениваемый. Перед получением свидетельств текущего такта. Серый — нет свидетельств в окне (априорная оценка); диагональ не интерпретируется.</p>
+ <canvas ref={canvas} width={n} height={n} role="img" aria-label="Матрица прямого доверия; значения доступны через выбор пары" style={{width:"min(100%, 440px)",height:"auto",aspectRatio:"1",imageRendering:"pixelated",border:"1px solid #94a3b8"}} onClick={e=>{const r=e.currentTarget.getBoundingClientRect();setI(Math.min(n,Math.max(1,1+Math.floor((e.clientY-r.top)*n/r.height))));setJ(Math.min(n,Math.max(1,1+Math.floor((e.clientX-r.left)*n/r.width))));}}/>
+ <div style={{display:"flex",gap:12,flexWrap:"wrap",alignItems:"center"}}><span>0 — низкое (красный); 1 — высокое (зелёный)</span><label>i <select value={row} onChange={e=>setI(+e.target.value)}>{agents.map(a=><option key={a.agent} value={a.agent}>{a.agent}{a.byzantine?" (нарушитель)":""}</option>)}</select></label><label>j <select value={col} onChange={e=>setJ(+e.target.value)}>{agents.map(a=><option key={a.agent} value={a.agent}>{a.agent}{a.byzantine?" (нарушитель)":""}</option>)}</select></label></div>
+ <p>D({row},{col}) = {row===col?"—":fmt(snapshot.direct[p])}; свидетельств в окне: {row===col?"—":snapshot.evidence_counts[p]}; активны до агрегации: {snapshot.active_before[row-1]?"да":"нет"} / {snapshot.active_before[col-1]?"да":"нет"}.</p></div>;
+}
+function StagePlot({snapshot}){
+ const a=snapshot?.aggregation;
+ if(!a)return <p>Подробная трассировка отсутствует на этом такте; выберите записанный снимок.</p>;
+ if(!a.points.length)return <p>Доступных предложений нет. M3 и M4 не определены.</p>;
+ const all=a.points.flatMap(p=>[p.raw,p.clipped]).concat([a.m3,a.m4]),lo=Math.min(...all),hi=Math.max(...all);
+ const x=v=>35+(v-lo)/Math.max(hi-lo,1e-12)*530;
+ return <><svg viewBox="0 0 600 200" role="img" aria-label="Исходные, ограниченные и оставшиеся после усечения предложения" style={{width:"100%"}}>
+ {["Исходные предложения","Медианное ограничение","После усечения","Итог M3 / M4"].map((s,i)=><g key={s}><text x="12" y={15+i*46} fontSize="12" fill="currentColor">{s}</text><line x1="35" x2="565" y1={28+i*46} y2={28+i*46} stroke="#94a3b8"/></g>)}
+ {a.points.map((p,i)=><g key={p.agent}>{[p.raw,p.clipped,p.clipped].map((v,j)=><circle key={j} cx={x(v)} cy={28+j*46+(i%3-1)*4} r={j===2&&p.retained?3+Math.sqrt(p.normalized_weight)*6:3} fill={p.byzantine?B:H} opacity={j===2&&!p.retained?.15:.85}><title>Агент {p.agent}: {fmt(v)}; {p.retained?"оставлен":"удалён"}</title></circle>)}</g>)}
+ <circle cx={x(a.m3)} cy="166" r="5" fill={COLORS[M3]}/><circle cx={x(a.m4)} cy="174" r="5" fill={COLORS[M4]}/><text x="35" y="195" fontSize="11" fill="currentColor">{fmt(lo,3)}</text><text x="565" y="195" textAnchor="end" fontSize="11" fill="currentColor">{fmt(hi,3)}</text></svg>
+ <p>Медиана {fmt(a.center)}; ограничение [{fmt(a.clip_low)}; {fmt(a.clip_high)}]; k={a.k}; M3 до проекции {fmt(a.m3_before_projection)}, после {fmt(a.m3)}; M4 до проекции {fmt(a.m4_before_projection)}, после {fmt(a.m4)}. {a.weight_fallback?"Нулевая сумма весов: равновесное усреднение.":""}</p>
+ <details><summary>Предложения, веса и вклады агентов</summary><div className="table-wrap"><table><thead><tr>{["Агент","Истинный класс","Исходное","Ограниченное","Оставлен","Вес","Норм. вес M4","Вклад до проекции"].map(t=><th key={t}>{t}</th>)}</tr></thead><tbody>{a.points.map(p=><tr key={p.agent}><td>{p.agent}</td><td>{p.byzantine?"Нарушитель":"Корректный"}</td><td>{fmt(p.raw)}</td><td>{fmt(p.clipped)}</td><td>{p.retained?"Да":"Нет"}</td><td>{fmt(p.weight)}</td><td>{fmt(p.normalized_weight)}</td><td>{fmt(p.contribution)}</td></tr>)}</tbody></table></div></details></>;
+}
+function StateMatrix({states,agents,steps,tick,onStep}){
+ const ref=useRef(null);const columns=useMemo(()=>sample(steps,tick,220),[steps,tick]);const ids=useMemo(()=>new Map(agents.map((a,i)=>[a.agent,i])),[agents]);const n=agents.length;
+ useEffect(()=>{if(!ref.current||!columns.length)return;const ctx=ref.current.getContext("2d"),idx=new Map(columns.map((s,i)=>[s.step,i]));
+  ctx.fillStyle="#e2e8f0";ctx.fillRect(0,0,columns.length,n*2);
+  for(const s of states){const x=idx.get(s.step),y=ids.get(s.agent);if(x===undefined||y===undefined)continue;
+   ctx.fillStyle=!s.eligible?"#94a3b8":s.byzantine?(s.attack_scheduled?B:"#d7a24a"):H;ctx.fillRect(x,2*y,1,1);
+   ctx.fillStyle=s.state==="dormant"?"#94a3b8":s.state==="isolated"?"#334155":"#89c7aa";ctx.fillRect(x,2*y+1,1,1);
+  }},[states,columns,ids,n]);
+ return <><p>Две строки на агента: верхняя — истинный класс / расписание воздействия (не факт доставки); нижняя — состояние после изоляции. Корректный — зелёный, нарушитель в активной фазе — красный, нарушитель в паузе — жёлтый, неактивированный — серый; изоляция — тёмная.</p>
+ <canvas ref={ref} width={Math.max(1,columns.length)} height={Math.max(1,n*2)} role="img" aria-label="Двухслойная тепловая карта состояний" style={{width:"100%",height:Math.min(600,Math.max(100,n*8)),imageRendering:"pixelated"}} onClick={e=>{const r=e.currentTarget.getBoundingClientRect(),i=Math.min(columns.length-1,Math.max(0,Math.floor((e.clientX-r.left)*columns.length/r.width)));if(columns[i])onStep(columns[i].step);}}/>
+ <p>Агенты по порядку 1–{n}; такты {columns[0]?.step}–{columns.at(-1)?.step}; отображается {columns.length} из {steps.length} тактов. Выбран: {tick}.</p></>;
+}
+export default function TrustAnalyticsPanel({data,start,end,tick,onStep,trustField="isolationScore"}){
+ const [relative,setRelative]=useState(false),[phasePage,setPhasePage]=useState(0);
+ const a=data.analytics,c=data.configuration,series=useMemo(()=>within(data.series,start,end),[data,start,end]);
+ const groups=useMemo(()=>group(data.reputation),[data]);
+ const separated=useMemo(()=>series.map(s=>({step:s.step,...trustSeparation((groups.get(s.step)||[]).filter(r=>r.active_before),trustField)})),[series,groups,trustField]);
+ const errors=useMemo(()=>errorSeries(series),[series]);
+ const phase=useMemo(()=>phaseMetrics(series,c.correctness_tolerance),[series,c.correctness_tolerance]);
+ useEffect(()=>setPhasePage(0),[start,end,data]);
+ if(!a)return <Panel title="Аналитическая панель E1"><p>Архив не содержит промежуточной трассировки P1. Выполните новый прогон.</p></Panel>;
+ const audit=data.isolation_audit,det=a.detection_timeline.find(s=>s.step===tick),detection=within(a.detection_timeline,start,end),agg=within(a.aggregation_series,start,end),snapshot=a.snapshots.find(s=>s.step===tick);
+ const metrics=IDS.map(m=>traceMetric(series,m,c.correctness_tolerance)),m4=metrics.find(m=>m.method===M4),effect=pairedEffect(series,c.correctness_tolerance);
+ const row=series.find(s=>s.step===tick),sep=separated.find(s=>s.step===tick);
+ const delay=audit.records.filter(r=>r.detected&&r.attack_opportunity_step+r.delay_steps<=tick).map(r=>r.delay_steps);
+ const available=series.reduce((s,r)=>s+r.honest_active_after_isolation,0)/(Math.max(1,audit.honest_count)*Math.max(1,series.length));
+ const eligible=audit.records.filter(r=>r.attack_opportunity_step!==null&&r.attack_opportunity_step<=tick);
+ const distribution=Array.from({length:10},(_,i)=>({bin:(i/10).toFixed(1),honest:0,bad:0}));
+ for(const r of (groups.get(tick)||[]).filter(r=>r.active_before&&finite(r[trustField]))){distribution[Math.max(0,Math.min(9,Math.floor(r[trustField]*10)))][r.byzantine?"bad":"honest"]++;}
+ const net=within(data.network_series,start,end).map(r=>({...r,evidence_ratio:r.evidence_attempted?r.evidence_delivered/r.evidence_attempted:null,honest_ratio:audit.honest_count?r.honest_active_after_isolation/audit.honest_count:null}));
+ const robust=series.map(s=>({step:s.step,...Object.fromEntries(["honest_majority","sufficient_trim","nonempty_remainder","conditional_trim_guarantee"].map(k=>[k,s.robustness?.[k]==null?null:Number(s.robustness[k])]))}));
+ const lines=IDS.map(m=>({key:m+(relative?"_relative":""),label:LABELS[m],color:COLORS[m]}));
+ const snapshotOptions=a.snapshot_steps.filter(s=>s>=start&&s<=end);
+ const nph=Math.max(1,Math.ceil(phase.length/20)),page=Math.min(phasePage,nph-1);
+ return <section aria-label="Аналитическая панель E1">
+ <Panel title="Ключевые результаты выбранного интервала" subtitle={`Такты ${start}–${end}; изоляция — накопленная история от начала прогона до такта ${tick}, а не только видимый интервал.`}>
+ <div className="kpi-grid">
+ <Kpi label="RMSE M4" value={fmt(m4.rmse)} note="По выданным оценкам"/>
+ <Kpi label="Парный эффект M4/M3" value={pct(effect.relative)} note={`Общие такты: ${effect.paired_steps}; отрицательное — ухудшение`}/>
+ <Kpi label="Выявлено нарушителей" value={det?det.tp+" / "+det.eligible:"Н/Д"} note={"TPR: "+pct(det?.tpr)}/>
+ <Kpi label="Ложные изоляции" value={det?det.fp+" / "+audit.honest_count:"Н/Д"} note={"FPR: "+pct(det?.fpr)}/>
+ <Kpi label="Задержка обнаружения" value={delay.length?fmt(delay.reduce((s,v)=>s+v,0)/delay.length,2):"Н/Д"} note="Такты, только выявленные"/>
+ <Kpi label="Правильность M4" value={pct(m4.probability_correct)} note="По всем тактам интервала"/>
+ <Kpi label="Покрытие M4" value={pct(m4.decision_coverage)} note="Доля выданных оценок"/>
+ <Kpi label="Доступность корректных" value={audit.honest_count?pct(available):"Н/Д"} note="Средняя доля активных после изоляции"/>
+ </div></Panel>
+ <Panel title="Профиль деструктивного воздействия" subtitle="Фактическая интенсивность из вычислительного ядра; выбранный такт отмечен вертикальной линией.">
+ <Chart rows={series} lines={[{key:"attack_intensity",label:"Интенсивность",color:B}]} tick={tick} onStep={onStep} step/>
+ <p>Такт {tick}: интенсивность {fmt(row?.attack_intensity,2)}; доступно предложений {row?.available_agents??"Н/Д"}.</p>
+ </Panel>
+ <div className="main-grid"><Panel title="Матрица прямого доверия" subtitle="Попарные оценки T1 до обновления текущими свидетельствами.">
+ <label>Сохранённый снимок <select aria-label="Снимок матрицы доверия" value={snapshot?tick:""} onChange={e=>{if(e.target.value)onStep(+e.target.value);}}><option value="">Выберите такт</option>{snapshotOptions.map(s=><option key={s} value={s}>{s}</option>)}</select></label>
+ <p>Сохранено {a.snapshot_steps.length} из {data.series.length} тактов. Снимки не интерполируются.</p><Matrix snapshot={snapshot} agents={data.agents}/>
+ </Panel><Panel title="Разделимость доверия" subtitle={`${fields.find(f=>f[0]===trustField)?.[1]||trustField}; участники, активные до агрегации; истинные классы только для исследователя.`}>
+ <Chart rows={separated} lines={[{key:"mean_gap",label:"Разность средних",color:H},{key:"strict_gap",label:"Минимальный межгрупповой разрыв",color:B},{key:"auc",label:"AUC-ROC",color:"#3266ac"}]} tick={tick} onStep={onStep} domain={[-1,1]} reference={0}/>
+ <p>Такт {tick}: AUC {fmt(sep?.auc)}; ошибочное ранжирование с половинным учётом ничьих {pct(sep?.misrank)}; n корректных / нарушителей: {sep?.honest_n??0} / {sep?.bad_n??0}.</p>
+ <ResponsiveContainer width="100%" height={180}><BarChart data={distribution}><XAxis dataKey="bin"/><YAxis allowDecimals={false}/><Tooltip/><Legend/><Bar dataKey="honest" name="Корректные" fill={H}/><Bar dataKey="bad" name="Нарушители" fill={B}/></BarChart></ResponsiveContainer><p>Интервалы шириной 0,1, последний включает 1. Не вероятностная калибровка.</p>
+ </Panel></div>
+ <div className="main-grid"><Panel title="Матрица ошибок обнаружения" subtitle="Накопленные уникальные идентичности к выбранному такту; неактивированные по расписанию нарушители исключены из положительного класса.">
+ <div className="table-wrap"><table><thead><tr><th>Истинный класс</th><th>Обнаружен</th><th>Не обнаружен</th></tr></thead><tbody><tr><th>Нарушитель</th><td>TP: {det?.tp??"Н/Д"}</td><td>FN: {det?.fn??"Н/Д"}</td></tr><tr><th>Корректный</th><td>FP: {det?.fp??"Н/Д"}</td><td>TN: {det?.tn??"Н/Д"}</td></tr></tbody></table></div>
+ <p>PPV: {det&&det.tp+det.fp?pct(det.tp/(det.tp+det.fp)):"Н/Д"}; F1: {det&&2*det.tp+det.fp+det.fn?fmt(2*det.tp/(2*det.tp+det.fp+det.fn),3):"Н/Д"}; вне положительного класса: {audit.total_byzantine-(det?.eligible||0)}.</p>
+ <details><summary>Задержки и цензурирование по нарушителям</summary><div className="table-wrap"><table><thead><tr><th>Агент</th><th>Начало возможности</th><th>Задержка</th><th>Статус</th></tr></thead><tbody>{eligible.map(r=>{const detected=r.detected&&r.attack_opportunity_step+r.delay_steps<=tick;return <tr key={r.agent}><td>{r.agent}</td><td>{r.attack_opportunity_step}</td><td>{detected?r.delay_steps:"Н/Д"}</td><td>{detected?"Выявлен":"Не выявлен к такту "+tick}</td></tr>;})}</tbody></table></div></details>
+ </Panel><Panel title="Динамика обнаружения и ложных изоляций" subtitle="Знаменатель TPR изменяется при наступлении возможности атаки новых идентичностей; история накопленная.">
+ <Chart rows={detection} lines={[{key:"tpr",label:"TPR",color:H},{key:"fpr",label:"FPR",color:B}]} tick={tick} onStep={onStep} domain={[0,1]} step/>
+ </Panel></div>
+ <Panel title="Состояния агентов: истинный класс и управляющее состояние"><StateMatrix states={data.states} agents={data.agents} steps={series} tick={tick} onStep={onStep}/></Panel>
+ <div className="main-grid"><Panel title="Погрешность коллективных оценок" headerAside={<label><input type="checkbox" checked={relative} onChange={e=>setRelative(e.target.checked)}/> Относительная к |эталону|</label>} subtitle="Отказы остаются пропусками; относительная ошибка не определена при нулевом эталоне.">
+ <Chart rows={errors} lines={lines} tick={tick} onStep={onStep} reference={relative?undefined:c.correctness_tolerance}/>
+ </Panel><Panel title="Дополнительный вклад доверия: M4 против M3" subtitle="Парная разность абсолютных ошибок M3 − M4; положительное значение означает выигрыш.">
+ <Chart rows={errors} lines={[{key:"delta",label:"|e M3| − |e M4|",color:"#3266ac"}]} tick={tick} onStep={onStep} reference={0}/>
+ <p>Парных тактов: {effect.paired_steps}; улучшено {effect.improved}; ухудшено {effect.worsened}; абсолютный выигрыш RMSE {fmt(effect.delta)}.</p>
+ </Panel></div>
+ <Panel title="Декомпозиция робастного агрегирования" subtitle="Фактическая выборка доступных, в том числе допустимо устаревших, предложений; общий отбор M3/M4. Красный — нарушители, зелёный — корректные."><StagePlot snapshot={snapshot}/></Panel>
+ <div className="main-grid"><Panel title="Остаточное влияние нарушителей" subtitle="Число предложений по истинному классу до и после усечения.">
+ <Chart rows={agg} lines={[{key:"bad_before",label:"Нарушители до",color:B},{key:"bad_after",label:"Нарушители после",color:"#a37b35"},{key:"honest_removed",label:"Удалено корректных",color:H}]} tick={tick} onStep={onStep}/>
+ </Panel><Panel title="Концентрация доверительных весов" subtitle="Нормированные веса до/после отбора; N_eff — эффективный размер по концентрации, не число независимых измерений.">
+ <Chart rows={agg} lines={[{key:"weight_bad_before",label:"Доля веса до",color:B},{key:"weight_bad_after",label:"Доля веса после",color:H}]} tick={tick} onStep={onStep} domain={[0,1]}/>
+ <p>N_eff на такте {tick}: {fmt(agg.find(s=>s.step===tick)?.effective_n,2)}.</p>
+ </Panel></div>
+ <Panel title="Выполнение достаточных условий робастности" subtitle="1 — выполнено, 0 — нарушено, пропуск — неопределённость. Гарантия только для ограниченных корректных значений до проекции.">
+ <Chart rows={robust} lines={[{key:"honest_majority",label:"n > 2f",color:H},{key:"sufficient_trim",label:"k ≥ f",color:B},{key:"nonempty_remainder",label:"n > 2k",color:"#a37b35"},{key:"conditional_trim_guarantee",label:"Совместно",color:"#3266ac"}]} tick={tick} onStep={onStep} domain={[0,1]} step/>
+ </Panel>
+ <div className="main-grid"><Panel title="Сетевая и функциональная диагностика" subtitle="Число компонент и фактически доступные предложения до изоляции.">
+ <Chart rows={net} lines={[{key:"component_count",label:"Компоненты",color:B},{key:"largest_component",label:"Крупнейшая",color:"#3266ac"},{key:"available_agents",label:"Доступные",color:H}]} tick={tick} onStep={onStep}/>
+ </Panel><Panel title="Доступность свидетельств и корректных агентов" subtitle="Свидетельства — доля доставленных среди попыток текущего такта; общая доставка — накопленная; агентская доступность после изоляции.">
+ <Chart rows={net} lines={[{key:"evidence_ratio",label:"Свидетельства",color:B},{key:"delivery_ratio",label:"Общая доставка",color:"#3266ac"},{key:"honest_ratio",label:"Корректные активны",color:H}]} tick={tick} onStep={onStep} domain={[0,1]}/>
+ <p>Очередь предложений {net.find(r=>r.step===tick)?.proposal_queue??"Н/Д"}; средняя задержка доставленных предложений {fmt(net.find(r=>r.step===tick)?.mean_message_delay,2)} такта.</p>
+ </Panel></div>
+ <Panel title="Сравнительная таблица по фазам" subtitle="Непрерывные интервалы одинаковой фактической интенсивности в выбранном диапазоне. RMSE условна по выданным оценкам; правильность — по всем тактам.">
+ <div className="table-wrap"><table><thead><tr><th>Такты</th><th>Интенсивность</th><th>Метод</th><th>RMSE</th><th>MAE</th><th>Смещение</th><th>Правильность</th><th>Покрытие</th><th>Выдано / всего</th></tr></thead><tbody>{phase.slice(page*20,page*20+20).flatMap(p=>p.methods.map(m=><tr key={p.start+"-"+m.method}><td>{p.start}–{p.end}</td><td>{fmt(p.intensity,2)}</td><td>{LABELS[m.method]}</td><td>{fmt(m.rmse)}</td><td>{fmt(m.mae)}</td><td>{fmt(m.bias)}</td><td>{pct(m.probability_correct)}</td><td>{pct(m.decision_coverage)}</td><td>{m.accepted_steps} / {m.step_count}</td></tr>))}</tbody></table></div>
+ <p><button disabled={page===0} onClick={()=>setPhasePage(page-1)}>Назад</button> Страница {page+1} / {nph} <button disabled={page+1>=nph} onClick={()=>setPhasePage(page+1)}>Далее</button></p>
+ </Panel></section>;
+}
