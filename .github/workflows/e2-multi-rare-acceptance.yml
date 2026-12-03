@@ -1,0 +1,81 @@
+name: E2.49 multicriterion importance sampling
+on:
+  push:
+    branches: [IMAS_Lab_test]
+    paths: ['.github/workflows/e2-multi-rare-acceptance.yml','gui/src/automaticDecisions/multiRareMC.js','gui/src/automaticDecisions/ExtendedStudyPanel.jsx','gui/scripts/e2-multi-rare-campaign.mjs','research/automatic-decisions/reference/multi_rare_reference.py','tests/js/automaticDecisions/e2MultiRareMC.test.mjs','tests/browser/multiRareMC.mjs']
+  workflow_dispatch:
+jobs:
+  controls:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy
+      - run: node --test tests/js/automaticDecisions/e2MultiRareMC.test.mjs tests/js/automaticDecisions/equalWorkMC.test.mjs tests/js/automaticDecisions/rareEvents.test.mjs
+      - run: node gui/scripts/e2-multi-rare-campaign.mjs e249-controls 0 8 controls
+      - run: |
+          set -o pipefail
+          python research/automatic-decisions/reference/multi_rare_reference.py e249-controls | tee e249-controls/reference.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e249-controls
+          path: e249-controls/
+  browser:
+    needs: controls
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build frontend
+        working-directory: gui
+        run: npm ci && npm run build
+      - name: Browser acceptance
+        working-directory: gui
+        run: |
+          npm run preview > /tmp/imas-e249-preview.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173 >/dev/null && break || sleep 1; done
+          node ../tests/browser/multiRareMC.mjs
+  campaign:
+    needs: controls
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {first: 0, last: 32}
+          - {first: 32, last: 64}
+          - {first: 64, last: 96}
+          - {first: 96, last: 128}
+    env:
+      FIRST: ${{ matrix.first }}
+      LAST: ${{ matrix.last }}
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy
+      - run: node gui/scripts/e2-multi-rare-campaign.mjs e249-campaign "$FIRST" "$LAST" campaign
+      - run: |
+          set -o pipefail
+          python research/automatic-decisions/reference/multi_rare_reference.py e249-campaign | tee e249-campaign/reference.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e249-campaign-${{ matrix.first }}
+          path: e249-campaign/

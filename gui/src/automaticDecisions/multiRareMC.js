@@ -19,7 +19,13 @@ export function validateMultiRare(raw){
 }
 export function multiRareModel(c,counts){
  const T=tables(c,counts),laws=lawsExt(c),q=marginal(transform(c,T.G,true),laws.test).map(row=>row.map(norm));
- const alt=q.map((row,x)=>row.map((a,g)=>norm(a.map((p,j)=>p*Math.exp(c.mrTilt*Math.max(-8,Math.min(8,Math.log(Math.max(1e-300,q[1-x][g][j]))-Math.log(Math.max(1e-300,p)))))))));
+ const alt=q.map((row,x)=>row.map((a,g)=>{
+  const w=a.map((p,j)=>{
+   const score=Math.log(Math.max(1e-300,q[1-x][g][j]))-Math.log(Math.max(1e-300,p));
+   return p*Math.exp(c.mrTilt*Math.max(-8,Math.min(8,score)));
+  });
+  return norm(w);
+ }));
  return {T,q,alt,F:q.map(row=>row.map(cdf)),A:alt.map(row=>row.map(cdf)),L:Math.max(c.b,c.f,c.d,c.c)};
 }
 export function mixtureGrid(c){
