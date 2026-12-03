@@ -46,8 +46,12 @@ export function trustSeparation(rows,field){
  // timing-specific eligibility filter. AUC counts tied pairs as one half.
  const h=rows.filter(r=>!r.byzantine&&finite(r[field])).map(r=>r[field]);
  const b=rows.filter(r=>r.byzantine&&finite(r[field])).map(r=>r[field]);
- let wins=0,ties=0;
- for(const x of h)for(const y of b){if(x>y)wins++;else if(x===y)ties++;}
+ // Mann–Whitney rank count, O(n log n), exact tie convention.
+ const ordered=[...h.map(v=>({v,h:1})),...b.map(v=>({v,h:0}))].sort((a,b)=>a.v-b.v);
+ let wins=0,ties=0,previousBad=0;
+ for(let i=0;i<ordered.length;){let j=i+1;while(j<ordered.length&&ordered[j].v===ordered[i].v)j++;
+  let nh=0;for(let k=i;k<j;k++)nh+=ordered[k].h;
+  const nb=j-i-nh;wins+=nh*previousBad;ties+=nh*nb;previousBad+=nb;i=j;}
  const pairs=h.length*b.length;
  return {honest_n:h.length,bad_n:b.length,honest_mean:avg(h),bad_mean:avg(b),
   mean_gap:pairs?avg(h)-avg(b):null,strict_gap:pairs?Math.min(...h)-Math.max(...b):null,
