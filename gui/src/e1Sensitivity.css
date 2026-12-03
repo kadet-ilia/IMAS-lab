@@ -1,0 +1,16 @@
+/* E1 P1: consistent with common panel shell, no global layout override. */
+.e1s-dashboard .e1s-svg {display:block;width:100%;height:auto;max-height:none;min-width:0;background:#fff;border-radius:4px;}
+.e1s-dashboard .e1s-cell{cursor:pointer;outline:none}
+.e1s-dashboard .e1s-cell:focus-visible rect{stroke:#172c40;stroke-width:3}
+.e1s-dashboard .e1s-inputs{display:grid;grid-template-columns:minmax(170px,1fr) minmax(200px,2fr);gap:12px;margin:10px 0}
+.e1s-dashboard label{display:flex;flex-direction:column;gap:4px;margin:8px 0;color:#34465a;font-size:13px;font-weight:600}
+.e1s-dashboard input,.e1s-dashboard select{max-width:100%;min-width:0}
+.e1s-dashboard .e1s-table{height:auto;max-height:340px}
+.e1s-dashboard .e1s-table input{width:100%;min-width:76px}
+.e1s-dashboard details{margin:8px 0;border-top:1px solid #dce4ed;padding:8px 0}
+.e1s-dashboard details summary{cursor:pointer;color:#123a63;font-size:13px;font-weight:600;padding:4px}
+.e1s-dashboard .e1s-export{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.e1s-dashboard .e1s-export button{padding:7px 10px}
+.e1s-dashboard .kpi-value{overflow-wrap:anywhere}
+.e1s-dashboard .kpi-grid{margin:8px 0}
+@media(max-width:700px){.e1s-dashboard .e1s-inputs{grid-template-columns:1fr}.e1s-dashboard .action-controls{flex-wrap:wrap}.e1s-dashboard .panel-header{flex-wrap:wrap}}
