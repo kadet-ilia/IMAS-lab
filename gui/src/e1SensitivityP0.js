@@ -68,6 +68,13 @@ export function scopedSensitivityRows(rows,pointKey,networkEnabled){
    if([...g.values()].some(x=>(x[k]??null)!==v))throw Error("E1 sensitivity: inconsistent shared metric "+k);
    common[k]=v;
   }
+  const histogram=a.trust_agent_histogram??null;
+  if([...g.values()].some(x=>JSON.stringify(x.trust_agent_histogram??null)!==JSON.stringify(histogram)))throw Error("E1 sensitivity: inconsistent agent histogram");
+  if(histogram){
+   if(!["honest","bad"].every(k=>Array.isArray(histogram[k])&&histogram[k].length===10&&histogram[k].every(v=>Number.isSafeInteger(v)&&v>=0))||histogram.ticks!==common.trust_comparable_ticks)throw Error("E1 sensitivity: malformed agent histogram");
+   if(histogram.ticks===0&&["honest","bad"].some(k=>histogram[k].some(v=>v!==0))||histogram.ticks>0&&["honest","bad"].some(k=>histogram[k].reduce((s,v)=>s+v,0)<histogram.ticks))throw Error("E1 sensitivity: inconsistent histogram counts");
+   common.trust_agent_histogram=histogram;
+  }
   shared.push(common);
   const pair={[pointKey]:a[pointKey],run:a.run,method:PAIR};
   for(const k of PAIR_METRICS)pair[k]=finite(a[k])&&finite(b[k])?a[k]-b[k]:null;
