@@ -100,14 +100,14 @@ export function multiRareStudy(raw,rep=0){
  const c=validateMultiRare(raw),calSeed=seedFor(c.seed,910000+rep*100),counts=calibration(c,lawsExt(c).cal,calSeed),M=multiRareModel(c,counts),pilot=fitMultiRare(c,M,seedFor(c.seed,910001+rep*100)),plans=[direct,balanced,...pilot.selected],truth=c.mcExact?exactMultiRare(c,M,plans):null,alpha=c.mcAlpha/(c.reps*MR_METHODS.length*MR_METRICS.length*3),summary=[],trace=[],audits=[];
  for(let k=0;k<plans.length;k++){
   const plan=plans[k],n=c.mcN-(k>=2?c.mrPilot:0),seed=seedFor(c.seed,910010+rep*100+k),r=random(seed),bounds=cap(c,plan),s=seq(4).map(()=>0),ss=seq(4).map(()=>0),hits=[0,0],h=new Map();
-  let sw=0,sw2=0,maxW=0;
+  const matrix=[[0,0,0],[0,0,0]];let sw=0,sw2=0,maxW=0;
   for(let i=0;i<n;i++){
    const {x,ix}=sample(c,M,plan,r),v=datum(c,M,x,ix),q=ratio(c,plan,x,v.t),w=2*(x?c.prior:1-c.prior)/q;
-   sw+=w;sw2+=w*w;maxW=Math.max(maxW,w);
+   matrix[x][v.a]+=w;sw+=w;sw2+=w*w;maxW=Math.max(maxW,w);
    hits[0]+=+(v.g[0]>0);hits[1]+=+(v.g[1]>0);if(c.mrAudit)histAdd(h,v);
    v.g.forEach((g,j)=>{const z=g/q;if(!Number.isFinite(z)||z<0||z>bounds[j]*(1+1e-9))throw Error("E2.49: нарушена граница вклада");s[j]+=z;ss[j]+=z*z;});
   }
-  const out={policy:MR_METHODS[k],kind:k,rep,N:n,pilotN:k>=2?c.mrPilot:0,totalN:c.mcN,totalGroupDraws:c.mcN*c.groups.length,seed,plan,meanWeight:sw/n,ess:sw*sw/sw2,maxWeight:maxW,fnEvents:hits[0],fpEvents:hits[1]};
+  const out={policy:MR_METHODS[k],kind:k,rep,N:n,matrix:matrix.map(a=>a.map(v=>v/n)),pilotN:k>=2?c.mrPilot:0,totalN:c.mcN,totalGroupDraws:c.mcN*c.groups.length,seed,plan,meanWeight:sw/n,ess:sw*sw/sw2,maxWeight:maxW,fnEvents:hits[0],fpEvents:hits[1]};
   const audit={seed,N:n,plan,bounds,sum:s,sumSquares:ss,hist:c.mrAudit?histRows(h):null};
   MR_METRICS.forEach((metric,j)=>{
    const scale=metric==="loss"?M.L:1,m=s[j]/n,v=Math.max(0,(ss[j]-s[j]*s[j]/n)/(n-1)),I=boundedIntervals(m,v,n,bounds[j],alpha),lo=I.combined[0],hi=I.combined[1],exact=truth?.truth[j],variance=truth?.variance[k][j];
