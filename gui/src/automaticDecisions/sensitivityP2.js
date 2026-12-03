@@ -174,7 +174,8 @@ export function summarizeP2(c,records,withBootstrap=true){
    const half=usable&&data.length>=4?estimateIndices(data.slice(0,Math.floor(data.length/2)),d,dep):null,k=dep?"shapley":"total";
    for(const f of estimate.factors){
     const previous=half?.factors[f.i]?.[k],change=finite(f[k])&&finite(previous)?Math.abs(f[k]-previous):null,width=finite(f[k+"Low"])&&finite(f[k+"High"])?f[k+"High"]-f[k+"Low"]:null;
-    const diagnostic=!usable?"undefined_metric":!finite(f[k])?"nonpositive_variance":!complete||!withBootstrap?"preliminary":data.length<32?"insufficient_blocks":!finite(width)||!finite(change)?"no_interval":change<=c.p2Tol&&width<=c.p2MaxWidth?"diagnostic_pass":"diagnostic_not_met";
+    const inconsistent=dep?f.shapley< -1e-10||f.shapley>1+1e-10:f.first< -1e-10||f.first>1+1e-10||f.total< -1e-10||f.total>1+1e-10||f.first>f.total+1e-10;
+    const diagnostic=!usable?"undefined_metric":!finite(f[k])?"nonpositive_variance":!complete||!withBootstrap?"preliminary":data.length<32?"insufficient_blocks":inconsistent?"index_inconsistency":!finite(width)||!finite(change)?"no_interval":change<=c.p2Tol&&width<=c.p2MaxWidth?"diagnostic_pass":"diagnostic_not_met";
     rows.push({...common,factor:p.factors[f.i].id,...f,changeHalf:change,intervalWidth:width,diagnostic});
    }
    for(const q of estimate.pairs)pairs.push({...common,factor1:p.factors[q.i].id,factor2:p.factors[q.j].id,...q});
@@ -183,5 +184,5 @@ export function summarizeP2(c,records,withBootstrap=true){
  }
  const profileEffects=[];
  if(profiles.length>1)for(const a of rows.filter(r=>r.profile==="base")){const b=rows.find(r=>r.profile==="alternative"&&r.method===a.method&&r.metric===a.metric&&r.factor===a.factor),k=dep?"shapley":"total";if(b)profileEffects.push({method:a.method,metric:a.metric,factor:a.factor,base:a[k],alternative:b[k],delta:finite(a[k])&&finite(b[k])?b[k]-a[k]:null,scope:"descriptive_distribution_comparison"});}
- return {rows,aux:pairs,p2:{version:P2_VERSION,complete,kind:c.experiment,profiles,pairs,convergence,profileEffects,diagnosticCriteria:{minBlocks:32,maxChange:c.p2Tol,maxWidth:c.p2MaxWidth,scope:"heuristic_not_proof"}}};
+ return {rows,aux:pairs,p2:{version:P2_VERSION,complete,kind:c.experiment,profiles,pairs,convergence,profileEffects,diagnosticCriteria:{minBlocks:32,maxChange:c.p2Tol,maxWidth:c.p2MaxWidth,scope:"heuristic_not_proof",theoreticalOrderCheck:true}}};
 }

@@ -1206,6 +1206,33 @@ await page.getByRole("heading",{name:"Калибровка среднего ав
 await page.getByRole("heading",{name:"Сравнение альтернативных политик",exact:true}).waitFor();
 extensionEvidence["PAC с дисперсией"]={policies:7,charts:true};
 
+// P2: actual browser controls, worker, checkpoint and export on compact model.
+for(const experiment of ["globalP2","dependentP2","factorialP2","scenarioP2"]){
+ await page.getByRole("combobox",{name:"Вид анализа"}).selectOption(experiment);
+ await page.getByRole("textbox",{name:"Размеры групп (через запятую)"}).fill("2,2,2");
+ await page.getByRole("spinbutton",{name:"M — объём калибровки на закон"}).fill("100");
+ await page.getByRole("spinbutton",{name:"Независимых калибровок P2"}).fill("2");
+ if(experiment==="scenarioP2"){
+  await page.getByRole("textbox",{name:"Объёмы M для S1–S8"}).fill("100");
+ }else{
+  await page.getByRole("textbox",{name:"Факторы P2 (JSON)",exact:true}).fill(JSON.stringify([{id:"prior",min:.1,max:.6},{id:"drop",min:.1,max:.7}]));
+  if(experiment!=="factorialP2"){await page.getByRole("spinbutton",{name:"Независимых блоков P2"}).fill("8");await page.getByRole("spinbutton",{name:"Повторов bootstrap"}).fill("99");}
+ }
+ await runE2();
+ const p=await downloadE2();
+ if(p.sensitivityP2Schema!=="sensitivity-p2-1"||!p.tables.p2?.complete||!p.tables.rows.length)throw Error("P2 browser result missing: "+experiment);
+ await page.getByTestId("sensitivity-p2").waitFor();
+ if(experiment==="globalP2"||experiment==="dependentP2"){
+  await page.getByRole("heading",{name:"Диагностика точности глобальных оценок",exact:true}).waitFor();
+  await page.getByRole("heading",{name:"Сходимость глобальных оценок",exact:true}).waitFor();
+  if(p.tables.rows.some(v=>v.diagnostic==="diagnostic_pass"))throw Error("P2 insufficient sample must not pass diagnostics");
+ }else{
+  await page.getByRole("heading",{name:"Области рационального выбора метода",exact:true}).waitFor();
+  if(p.tables.p2.domains.some(v=>v.methods.includes(10)))throw Error("P2 oracle used in rational selection");
+ }
+ extensionEvidence["Чувствительность P2 "+experiment]={blocks:p.records.length,rows:p.tables.rows.length,complete:true};
+}
+
 await modesE2.getByRole("button",{name:"Монте-Карло",exact:true}).click();
 await page.getByRole("button",{name:"Расширенный Монте-Карло",exact:true}).click();
 await page.getByRole("combobox",{name:"Метод имитации"}).selectOption("rare");
