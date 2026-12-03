@@ -48,7 +48,7 @@ export function auditRecord(config,record,unit){
  // the matched experiment actually has equal automation mass.
  const m6=Object.entries(rows).filter(([table])=>["fixed","matched","validation","validity","sensitivity"].includes(table)).flatMap(([,a])=>Array.isArray(a)?a.filter(r=>r?.method===6):[]);
  if(m6.some(r=>[...probs,"loss"].some(k=>!near(r[k],m6[0][k]))))fail("Метрики M6 между сериями не совпадают");
- if(Array.isArray(rows.matched)&&rows.matched.some(r=>!near(r.coverage,rows.matched.find(x=>x.method===6)?.coverage)))fail("Нарушена равная автоматизация");
+ if(Array.isArray(rows.matched)&&rows.matched.some(r=>!near(r?.coverage,rows.matched.find(x=>x?.method===6)?.coverage)))fail("Нарушена равная автоматизация");
  if(cert?.assumptionsByDesign&&cert.calibration_included===1){
   if(m6.some(r=>r.coverage+1e-8<cert.lower_tight))fail("Истинная автоматизация ниже условной нижней границы");
   if(cert.risk_violation_mass>1e-8)fail("Нарушено поточечное ограничение риска при выполненных предпосылках");

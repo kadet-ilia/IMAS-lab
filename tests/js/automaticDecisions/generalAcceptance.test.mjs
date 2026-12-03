@@ -17,7 +17,7 @@ test("P2 validates plan prefix and keeps partial inference disabled",()=>{
  const full=conclusions(records,"complete");assert.equal(full.evidence.complete,true);assert.ok(full.result.tables.paired.length);assert.equal(full.evidence.scientificAcceptance,false);
 });
 test("P2 rejects reorder, duplicate, missing tables and broken mass balance",()=>{
- for(const bad of [[records[1]],[records[0],records[0]],[{...records[0],rows:{}}],[{...records[0],rows:{matched:records[0].rows.matched.map((r,i)=>i===0?{...r,loss:r.loss+1}:r)}}]]){
+ for(const bad of [[{...records[0],rows:{matched:[null,...records[0].rows.matched.slice(1)]}}],[records[1]],[records[0],records[0]],[{...records[0],rows:{}}],[{...records[0],rows:{matched:records[0].rows.matched.map((r,i)=>i===0?{...r,loss:r.loss+1}:r)}}]]){
   const e=runEvidence(c,bad,"running");assert.equal(e.integrity,false);assert.equal(presentationResults(bad,c.alpha,e),null);
  }
  assert.equal(runEvidence(c,records.slice(0,1),"complete").status,"invalid");
