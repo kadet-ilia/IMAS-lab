@@ -33,16 +33,16 @@ export function rareStudy(raw,rep){
  const methods=["Обычная выборка","По классу","По классу и внутри класса"],Lmax=Math.max(c.b,c.f,c.d,c.c),keys=["coverage","loss","miss","false"],maxClass=Math.max(c.prior/c.mcProposal,(1-c.prior)/(1-c.mcProposal)),truth=c.mcExact?exactExt(c,counts):null,alpha=c.mcAlpha/(c.reps*methods.length*keys.length),N=c.mcN;
  const summary=methods.map((policy,k)=>{
   const r=random(seeds[k]),nom=sampler(k?{...c,prior:c.mcProposal}:c,q,r),alt=sampler({...c,prior:c.mcProposal},tilted,r),s=keys.map(()=>0),ss=keys.map(()=>0);
-  let sw=0,sw2=0,maxW=0,missEvents=0,falseEvents=0;
+  const matrix=[[0,0,0],[0,0,0]];let sw=0,sw2=0,maxW=0,missEvents=0,falseEvents=0;
   const bound=k===0?1:k===1?maxClass:maxClass/c.rareDefensive;
   for(let i=0;i<N;i++){
    const row=k===2&&r()>=c.rareDefensive?alt():nom(),a=select(c,...point(c,T,row.ix)),w=k===0?1:k===1?(row.x?c.prior/c.mcProposal:(1-c.prior)/(1-c.mcProposal)):mixtureWeight(c,q,tilted,row);
    if(!Number.isFinite(w)||w<=0||w>bound*(1+1e-10))throw Error("Нарушена граница веса");
-   sw+=w;sw2+=w*w;maxW=Math.max(maxW,w);
+   matrix[row.x][a]+=w;sw+=w;sw2+=w*w;maxW=Math.max(maxW,w);
    const v=[+(a!==2),loss(c,a,row.x),+(a===0&&row.x===1),+(a===1&&row.x===0)];
    missEvents+=v[2];falseEvents+=v[3];v.forEach((y,j)=>{s[j]+=w*y;ss[j]+=(w*y)**2;});
   }
-  const out={policy,method:6,rep,N,ess:sw*sw/sw2,meanWeight:sw/N,maxWeight:maxW,weightBound:bound,missEvents,falseEvents,seed:seeds[k]};
+  const out={policy,method:6,rep,N,matrix:matrix.map(a=>a.map(v=>v/N)),ess:sw*sw/sw2,meanWeight:sw/N,maxWeight:maxW,weightBound:bound,missEvents,falseEvents,seed:seeds[k]};
   keys.forEach((name,j)=>{
    const m=s[j]/N,L=name==="loss"?Lmax:1,h=bound*L*Math.sqrt(Math.log(2/alpha)/(2*N)),variance=Math.max(0,(ss[j]-s[j]*s[j]/N)/(N-1));
    out[name]=m;out[name+"SE"]=Math.sqrt(variance/N);out[name+"Low"]=Math.min(L,Math.max(0,m-h));out[name+"High"]=Math.min(L,Math.max(0,m+h));
