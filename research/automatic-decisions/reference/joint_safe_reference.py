@@ -148,4 +148,4 @@ def verify(folder):
             else:assert e["violation"] is None
     assert configs>0
     return dict(configurations=configs,epochs=epochs,candidates=candidates,lp_calls=lp,numeric_checks=checks,max_absolute_error=worst,selected=selected_count,in_scope=scope_count,violations_in_scope=scope_violations)
-if __name__=="__main__":print(json.dumps(verify(sys.argv[1]),indent=2))
+if __name__=="__main__":print(json.dumps(verify(sys.argv[1]),indent=2,default=lambda v:v.item()))
