@@ -521,13 +521,13 @@ if(confusionCells.some(([w,h])=>Math.abs(w-h)>2))throw Error("E1 individual conf
 if(await e1Confusion.getByRole("columnheader",{name:"Истинный класс"}).evaluate(n=>getComputedStyle(n).whiteSpace)!=="nowrap")throw Error("E1 true-class heading must not wrap");
 const e1Spacing=await analyticsPanel.evaluate(n=>({rows:getComputedStyle(n).rowGap,pairs:[...n.querySelectorAll(".e1-equal-grid")].map(x=>getComputedStyle(x).columnGap)}));
 if(e1Spacing.rows!=="10px"||e1Spacing.pairs.some(g=>g!=="10px"))throw Error("E1 panel spacing must be 10px");
-const relativeDecisionToggle=zoomGrid.getByRole("checkbox",{name:"Относительная к эталону",exact:true});
-if(await relativeDecisionToggle.isEnabled()){
- if(!await relativeDecisionToggle.isChecked()||await zoomGrid.getAttribute("data-decision-relative")!=="true"||await zoomGrid.getByText("Относительная оценка x/x*, безразм.",{exact:true}).count()!==1)throw Error("E1 default normalized axis missing");
- await relativeDecisionToggle.uncheck();
- if(await zoomGrid.getAttribute("data-decision-relative")!=="false"||await zoomGrid.getByText("Коллективная оценка x, усл. ед.",{exact:true}).count()!==1)throw Error("E1 original action scale missing");
- await relativeDecisionToggle.check();
-}else if(await zoomGrid.getByText("Коллективная оценка x, усл. ед.",{exact:true}).count()!==1)throw Error("E1 zero-reference fallback axis missing");
+if(await zoomGrid.getByRole("checkbox",{name:"Относительная к эталону",exact:true}).count()!==0)throw Error("E1 decision scale toggle must be removed");
+if(await zoomGrid.getAttribute("data-decision-relative")!=="true"||await zoomGrid.getByText("Относительная оценка x/x*, безразм.",{exact:true}).count()!==1)throw Error("E1 mandatory normalized axis missing for nonzero reference");
+if(await zoomGrid.getByText("Эталон (x/x* = 1)",{exact:true}).count()===0)throw Error("E1 unit reference legend missing");
+for(const title of ["Экспорт абляции CSV","Экспорт критериев CSV","Экспорт полной траектории CSV"]){
+ const button=analyticsPanel.getByRole("button",{name:title,exact:true});
+ if(await button.count()!==1||!await button.evaluate(n=>n.classList.contains("panel-export-trigger")&&n.type==="button"))throw Error("E1 CSV export control must use standard project style: "+title);
+}
 if(await e1Confusion.locator("td.e1-confusion-good").count()!==2||await e1Confusion.locator("td.e1-confusion-error").count()!==2)throw Error("E1 confusion matrix requires four classified cells");
 const colors=await e1Confusion.locator("td").evaluateAll(cells=>cells.map(c=>getComputedStyle(c).backgroundColor));
 if(colors[0]!==colors[3]||colors[1]!==colors[2]||colors[0]===colors[1])throw Error("E1 confusion colors inconsistent");
