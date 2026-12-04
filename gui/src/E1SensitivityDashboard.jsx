@@ -169,8 +169,8 @@ function SensitivityP1({data,mode,setMode,onRun,running,config,options,setOption
  <Kpi label="Проверено контрастов" value={d.multipleTesting?d.multipleTesting.tested+" / "+d.multipleTesting.planned:"—"} note="Вся запланированная семья"/>
  <Kpi label="RMSE М4 в выбранной точке" value={fmt(m4At?.rmse_to_truth??m4At?.conditional_rmse)} note={label(selectedPoint)+" · условно по принятым оценкам"}/>
  <Kpi label="Покрытие М4" value={fmt(m4At?.decision_coverage)} note={label(selectedPoint)+" · доля всех тактов"}/>
- <Kpi label="Полнота / FPR" value={fmt(isoAt?.recall)+" / "+fmt(isoAt?.fpr)} note="Общий контроллер · "+label(selectedPoint)}/>
- <Kpi label="Разделимость доверия" value={fmt(trustAt?.trust_separation)} note="Общие активные такты атаки · "+label(selectedPoint)}/>
+ <Kpi label="Полнота / FPR" value={fmt(isoAt?.recall)+" / "+fmt(isoAt?.fpr)} note={"Общий контроллер · "+label(selectedPoint)}/>
+ <Kpi label="Разделимость доверия" value={fmt(trustAt?.trust_separation)} note={"Общие активные такты атаки · "+label(selectedPoint)}/>
  <Kpi label="Задержка / цензурировано" value={fmt(isoAt?.delay)+" / "+fmt(isoAt?.censored)} note="Такты среди выявленных / среднее число невыявленных"/>
  <Kpi label="Рациональная конфигурация" value="Не определена" note="Требуется P2 и заданные ограничения"/>
  </div><div className="e1s-export"><button type="button" onClick={()=>save("e1-sensitivity-panel.json",JSON.stringify(panelExport(d,scope,selected,a,b,selectedPoint,{trustUnit,gainUnit,abMetric,abContrast}),null,2),"application/json;charset=utf-8")}>Экспорт аналитики JSON</button><button type="button" onClick={()=>save("e1-sensitivity-full.json",JSON.stringify(d,null,2),"application/json;charset=utf-8")}>Экспорт полного эксперимента JSON</button></div>
