@@ -1,0 +1,1838 @@
+{
+  "schema": "e2-opt-p2-campaign-1",
+  "source": "4f2a450eb3874f5fd2140ddba8e393b2549510ce",
+  "mode": "pilot",
+  "indexes": [
+    51,
+    56,
+    54,
+    61
+  ],
+  "reps": 3,
+  "units": [
+    {
+      "index": 51,
+      "rep": 0,
+      "scenario": {
+        "index": 51,
+        "N": 12,
+        "strict": false,
+        "correlated": false,
+        "queue": true,
+        "strongStress": true
+      },
+      "algorithms": [
+        {
+          "algorithm": "graph",
+          "status": "best_found",
+          "id": "12:1,10 | 2,12 | 3,9 | 4,8 | 5,6 | 7,11:M11:S2",
+          "method": 11,
+          "agents": 12,
+          "staff": 2,
+          "objective": 1.6082540477922902,
+          "tight": 0.773957658701285,
+          "fnUpper": 0.3216392299756165,
+          "fpUpper": 0.28115491868208087,
+          "robustRadius": 0.281957658701285,
+          "cost": 26,
+          "queueWait": 0.007145003389608568,
+          "gap": null,
+          "epsilon": null,
+          "recall": null,
+          "rules": 70,
+          "candidates": 210,
+          "front": 10,
+          "nominal": 0.23766666666666666,
+          "stress": 0.2931666666666667,
+          "stressWithinRadius": false,
+          "testStatus": "feasible",
+          "gain": 0.6138333333333341,
+          "gainLow": -0.7072933124568455,
+          "gainHigh": 1.9349599791235137,
+          "price": 0.30000000000000004,
+          "marginal": [
+            {
+              "agents": 11,
+              "gain": null
+            },
+            {
+              "agents": 12,
+              "gain": 0.012499999999999956
+            }
+          ],
+          "seeds": [
+            1054563394,
+            3708999163,
+            2068467636,
+            427936109,
+            3082371878
+          ]
+        },
+        {
+          "algorithm": "local",
+          "status": "best_found",
+          "id": "12:1,10 | 2,12 | 3,9 | 4,8 | 5,6 | 7,11:M11:S2",
+          "method": 11,
+          "agents": 12,
+          "staff": 2,
+          "objective": 1.6082540477922902,
+          "tight": 0.773957658701285,
+          "fnUpper": 0.3216392299756165,
+          "fpUpper": 0.28115491868208087,
+          "robustRadius": 0.281957658701285,
+          "cost": 26,
+          "queueWait": 0.007145003389608568,
+          "gap": null,
+          "epsilon": null,
+          "recall": null,
+          "rules": 168,
+          "candidates": 504,
+          "front": 22,
+          "nominal": 0.23766666666666666,
+          "stress": 0.2931666666666667,
+          "stressWithinRadius": false,
+          "testStatus": "feasible",
+          "gain": 0.6138333333333341,
+          "gainLow": -0.7072933124568455,
+          "gainHigh": 1.9349599791235137,
+          "price": 0.30000000000000004,
+          "marginal": [
+            {
+              "agents": 11,
+              "gain": null
+            },
+            {
+              "agents": 12,
+              "gain": 0.012499999999999956
+            }
+          ],
+          "seeds": [
+            1054563394,
+            3708999163,
+            2068467636,
+            427936109,
+            3082371878
+          ]
+        },
+        {
+          "algorithm": "nsga2",
+          "status": "best_found",
+          "id": "12:1,10 | 2,12 | 3,9 | 4,8 | 5,6 | 7,11:M11:S2",
+          "method": 11,
+          "agents": 12,
+          "staff": 2,
+          "objective": 1.6082540477922902,
+          "tight": 0.773957658701285,
+          "fnUpper": 0.3216392299756165,
+          "fpUpper": 0.28115491868208087,
+          "robustRadius": 0.281957658701285,
+          "cost": 26,
+          "queueWait": 0.007145003389608568,
+          "gap": null,
+          "epsilon": null,
+          "recall": null,
+          "rules": 168,
+          "candidates": 504,
+          "front": 26,
+          "nominal": 0.23766666666666666,
+          "stress": 0.2931666666666667,
+          "stressWithinRadius": false,
+          "testStatus": "feasible",
+          "gain": 0.6138333333333341,
+          "gainLow": -0.7072933124568455,
+          "gainHigh": 1.9349599791235137,
+          "price": 0.30000000000000004,
+          "marginal": [
+            {
+              "agents": 11,
+              "gain": null
+            },
+            {
+              "agents": 12,
+              "gain": 0.012499999999999956
+            }
+          ],
+          "seeds": [
+            1054563394,
+            3708999163,
+            2068467636,
+            427936109,
+            3082371878
+          ]
+        }
+      ]
+    },
+    {
+      "index": 51,
+      "rep": 1,
+      "scenario": {
+        "index": 51,
+        "N": 12,
+        "strict": false,
+        "correlated": false,
+        "queue": true,
+        "strongStress": true
+      },
+      "algorithms": [
+        {
+          "algorithm": "graph",
+          "status": "best_found",
+          "id": "12:1,2 | 3,12 | 4,7 | 5,10 | 6,9 | 8,11:M11:S2",
+          "method": 11,
+          "agents": 12,
+          "staff": 2,
+          "objective": 1.5725040477922902,
+          "tight": 0.768957658701285,
+          "fnUpper": 0.34546290217757,
+          "fpUpper": 0.2691983489227033,
+          "robustRadius": 0.2879159920346183,
+          "cost": 26,
+          "queueWait": 0.007514157344395985,
+          "gap": null,
+          "epsilon": null,
+          "recall": null,
+          "rules": 70,
+          "candidates": 210,
+          "front": 12,
+          "nominal": 0.2421666666666667,
+          "stress": 0.24699999999999997,
+          "stressWithinRadius": false,
+          "testStatus": "feasible",
+          "gain": 0.6563333333333343,
+          "gainLow": -0.6647933124568453,
+          "gainHigh": 1.977459979123514,
+          "price": 0.30000000000000004,
+          "marginal": [
+            {
+              "agents": 11,
+              "gain": null
+            },
+            {
+              "agents": 12,
+              "gain": 0.006249999999999867
+            }
+          ],
+          "seeds": [
+            3434728066,
+            1794196539,
+            153665012,
+            2808100781,
+            1167569254
+          ]
+        },
+        {
+          "algorithm": "local",
+          "status": "best_found",
+          "id": "12:1,2 | 3,12 | 4,7 | 5,10 | 6,9 | 8,11:M11:S2",
+          "method": 11,
+          "agents": 12,
+          "staff": 2,
+          "objective": 1.5725040477922902,
+          "tight": 0.768957658701285,
+          "fnUpper": 0.34546290217757,
+          "fpUpper": 0.2691983489227033,
+          "robustRadius": 0.2879159920346183,
+          "cost": 26,
+          "queueWait": 0.007514157344395985,
+          "gap": null,
+          "epsilon": null,
+          "recall": null,
+          "rules": 168,
+          "candidates": 504,
+          "front": 28,
+          "nominal": 0.2421666666666667,
+          "stress": 0.24699999999999997,
+          "stressWithinRadius": false,
+          "testStatus": "feasible",
+          "gain": 0.6563333333333343,
+          "gainLow": -0.6647933124568453,
+          "gainHigh": 1.977459979123514,
+          "price": 0.30000000000000004,
+          "marginal": [
+            {
+              "agents": 11,
+              "gain": null
+            },
+            {
+              "agents": 12,
+              "gain": 0.006249999999999867
+            }
+          ],
+          "seeds": [
+            3434728066,
+            1794196539,
+            153665012,
+            2808100781,
+            1167569254
+          ]
+        },
+        {
+          "algorithm": "nsga2",
+          "status": "best_found",
+          "id": "12:1,2 | 3,12 | 4,7 | 5,10 | 6,9 | 8,11:M11:S2",
+          "method": 11,
+          "agents": 12,
+          "staff": 2,
+          "objective": 1.5725040477922902,
+          "tight": 0.768957658701285,
+          "fnUpper": 0.34546290217757,
+          "fpUpper": 0.2691983489227033,
+          "robustRadius": 0.2879159920346183,
+          "cost": 26,
+          "queueWait": 0.007514157344395985,
+          "gap": null,
+          "epsilon": null,
+          "recall": null,
+          "rules": 168,
+          "candidates": 504,
+          "front": 19,
+          "nominal": 0.2421666666666667,
+          "stress": 0.24699999999999997,
+          "stressWithinRadius": false,
+          "testStatus": "feasible",
+          "gain": 0.6563333333333343,
+          "gainLow": -0.6647933124568453,
+          "gainHigh": 1.977459979123514,
+          "price": 0.30000000000000004,
+          "marginal": [
+            {
+              "agents": 11,
+              "gain": null
+            },
+            {
+              "agents": 12,
+              "gain": 0.003249999999999975
+            }
+          ],
+          "seeds": [
+            3434728066,
+            1794196539,
+            153665012,
+            2808100781,
+            1167569254
+          ]
+        }
+      ]
+    },
+    {
+      "index": 51,
+      "rep": 2,
+      "scenario": {
+        "index": 51,
+        "N": 12,
+        "strict": false,
+        "correlated": false,
+        "queue": true,
+        "strongStress": true
+      },
+      "algorithms": [
+        {
+          "algorithm": "graph",
+          "status": "best_found",
+          "id": "11:1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11:M11:S2",
+          "method": 11,
+          "agents": 11,
+          "staff": 2,
+          "objective": 1.6217540477922903,
+          "tight": 0.7439576587012849,
+          "fnUpper": 0.3618515818076716,
+          "fpUpper": 0.2683536507944897,
+          "robustRadius": 0.27970765870128494,
+          "cost": 35,
+          "queueWait": 0.009540381191182817,
+          "gap": null,
+          "epsilon": null,
+          "recall": null,
+          "rules": 70,
+          "candidates": 210,
+          "front": 10,
+          "nominal": 0.2778333333333333,
+          "stress": 0.35,
+          "stressWithinRadius": false,
+          "testStatus": "feasible",
+          "gain": 0.5281666666666677,
+          "gainLow": -0.7929599791235119,
+          "gainHigh": 1.8492933124568474,
+          "price": 0.30000000000000004,
+          "marginal": [
+            {
+              "agents": 11,
+              "gain": null
+            },
+            {
+              "agents": 12,
+              "gain": -0.011749999999999927
+            }
+          ],
+          "seeds": [
+            1519925442,
+            4174361211,
+            2533829684,
+            893298157,
+            3547733926
+          ]
+        },
+        {
+          "algorithm": "local",
+          "status": "best_found",
+          "id": "11:1,2 | 3 | 4,11 | 5,6 | 7,8 | 9,10:M11:S2",
+          "method": 11,
+          "agents": 11,
+          "staff": 2,
+          "objective": 1.6217540477922903,
+          "tight": 0.7439576587012849,
+          "fnUpper": 0.3618515818076716,
+          "fpUpper": 0.2683536507944897,
+          "robustRadius": 0.27970765870128494,
+          "cost": 25,
+          "queueWait": 0.009540381191182817,
+          "gap": null,
+          "epsilon": null,
+          "recall": null,
+          "rules": 168,
+          "candidates": 504,
+          "front": 13,
+          "nominal": 0.27949999999999997,
+          "stress": 0.32966666666666666,
+          "stressWithinRadius": false,
+          "testStatus": "feasible",
+          "gain": 0.526500000000001,
+          "gainLow": -0.7946266457901786,
+          "gainHigh": 1.8476266457901804,
+          "price": 0.30000000000000004,
+          "marginal": [
+            {
+              "agents": 11,
+              "gain": null
+            },
+            {
+              "agents": 12,
+              "gain": -0.011749999999999927
+            }
+          ],
+          "seeds": [
+            1519925442,
+            4174361211,
+            2533829684,
+            893298157,
+            3547733926
+          ]
+        },
+        {
+          "algorithm": "nsga2",
+          "status": "best_found",
+          "id": "11:1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11:M11:S2",
+          "method": 11,
+          "agents": 11,
+          "staff": 2,
+          "objective": 1.6217540477922903,
+          "tight": 0.7439576587012849,
+          "fnUpper": 0.3618515818076716,
+          "fpUpper": 0.2683536507944897,
+          "robustRadius": 0.27970765870128494,
+          "cost": 35,
+          "queueWait": 0.009540381191182817,
+          "gap": null,
+          "epsilon": null,
+          "recall": null,
+          "rules": 168,
+          "candidates": 504,
+          "front": 13,
+          "nominal": 0.2778333333333333,
+          "stress": 0.35,
+          "stressWithinRadius": false,
+          "testStatus": "feasible",
+          "gain": 0.5281666666666677,
+          "gainLow": -0.7929599791235119,
+          "gainHigh": 1.8492933124568474,
+          "price": 0.30000000000000004,
+          "marginal": [
+            {
+              "agents": 11,
+              "gain": null
+            },
+            {
+              "agents": 12,
+              "gain": -0.011749999999999927
+            }
+          ],
+          "seeds": [
+            1519925442,
+            4174361211,
+            2533829684,
+            893298157,
+            3547733926
+          ]
+        }
+      ]
+    },
+    {
+      "index": 56,
+      "rep": 0,
+      "scenario": {
+        "index": 56,
+        "N": 12,
+        "strict": true,
+        "correlated": false,
+        "queue": false,
+        "strongStress": false
+      },
+      "algorithms": [
+        {
+          "algorithm": "graph",
+          "status": "no_certified_candidate",
+          "id": null,
+          "method": null,
+          "agents": null,
+          "staff": null,
+          "objective": null,
+          "tight": null,
+          "fnUpper": null,
+          "fpUpper": null,
+          "robustRadius": null,
+          "cost": null,
+          "queueWait": null,
+          "gap": null,
+          "epsilon": null,
+          "recall": null,
+          "rules": 49,
+          "candidates": 49,
+          "front": 0,
+          "nominal": null,
+          "stress": null,
+          "stressWithinRadius": true,
+          "testStatus": null,
+          "gain": null,
+          "gainLow": null,
+          "gainHigh": null,
+          "price": null,
+          "marginal": [
+            {
+              "agents": 11,
+              "gain": null
+            },
+            {
+              "agents": 12,
+              "gain": null
+            }
+          ],
+          "seeds": [
+            2489176130,
+            848644603,
+            3503080372,
+            1862548845,
+            222017318
+          ]
+        },
+        {
+          "algorithm": "local",
+          "status": "no_certified_candidate",
+          "id": null,
+          "method": null,
+          "agents": null,
+          "staff": null,
+          "objective": null,
+          "tight": null,
+          "fnUpper": null,
+          "fpUpper": null,
+          "robustRadius": null,
+          "cost": null,
+          "queueWait": null,
+          "gap": null,
+          "epsilon": null,
+          "recall": null,
+          "rules": 168,
+          "candidates": 168,
+          "front": 0,
+          "nominal": null,
+          "stress": null,
+          "stressWithinRadius": true,
+          "testStatus": null,
+          "gain": null,
+          "gainLow": null,
+          "gainHigh": null,
+          "price": null,
+          "marginal": [
+            {
+              "agents": 11,
+              "gain": null
+            },
+            {
+              "agents": 12,
+              "gain": null
+            }
+          ],
+          "seeds": [
+            2489176130,
+            848644603,
+            3503080372,
+            1862548845,
+            222017318
+          ]
+        },
+        {
+          "algorithm": "nsga2",
+          "status": "no_certified_candidate",
+          "id": null,
+          "method": null,
+          "agents": null,
+          "staff": null,
+          "objective": null,
+          "tight": null,
+          "fnUpper": null,
+          "fpUpper": null,
+          "robustRadius": null,
+          "cost": null,
+          "queueWait": null,
+          "gap": null,
+          "epsilon": null,
+          "recall": null,
+          "rules": 168,
+          "candidates": 168,
+          "front": 0,
+          "nominal": null,
+          "stress": null,
+          "stressWithinRadius": true,
+          "testStatus": null,
+          "gain": null,
+          "gainLow": null,
+          "gainHigh": null,
+          "price": null,
+          "marginal": [
+            {
+              "agents": 11,
+              "gain": null
+            },
+            {
+              "agents": 12,
+              "gain": null
+            }
+          ],
+          "seeds": [
+            2489176130,
+            848644603,
+            3503080372,
+            1862548845,
+            222017318
+          ]
+        }
+      ]
+    },
+    {
+      "index": 56,
+      "rep": 1,
+      "scenario": {
+        "index": 56,
+        "N": 12,
+        "strict": true,
+        "correlated": false,
+        "queue": false,
+        "strongStress": false
+      },
+      "algorithms": [
+        {
+          "algorithm": "graph",
+          "status": "no_certified_candidate",
+          "id": null,
+          "method": null,
+          "agents": null,
+          "staff": null,
+          "objective": null,
+          "tight": null,
+          "fnUpper": null,
+          "fpUpper": null,
+          "robustRadius": null,
+          "cost": null,
+          "queueWait": null,
+          "gap": null,
+          "epsilon": null,
+          "recall": null,
+          "rules": 63,
+          "candidates": 63,
+          "front": 0,
+          "nominal": null,
+          "stress": null,
+          "stressWithinRadius": true,
+          "testStatus": null,
+          "gain": null,
+          "gainLow": null,
+          "gainHigh": null,
+          "price": null,
+          "marginal": [
+            {
+              "agents": 11,
+              "gain": null
+            },
+            {
+              "agents": 12,
+              "gain": null
+            }
+          ],
+          "seeds": [
+            574373506,
+            3228809275,
+            1588277748,
+            4242713517,
+            2602181990
+          ]
+        },
+        {
+          "algorithm": "local",
+          "status": "no_certified_candidate",
+          "id": null,
+          "method": null,
+          "agents": null,
+          "staff": null,
+          "objective": null,
+          "tight": null,
+          "fnUpper": null,
+          "fpUpper": null,
+          "robustRadius": null,
+          "cost": null,
+          "queueWait": null,
+          "gap": null,
+          "epsilon": null,
+          "recall": null,
+          "rules": 168,
+          "candidates": 168,
+          "front": 0,
+          "nominal": null,
+          "stress": null,
+          "stressWithinRadius": true,
+          "testStatus": null,
+          "gain": null,
+          "gainLow": null,
+          "gainHigh": null,
+          "price": null,
+          "marginal": [
+            {
+              "agents": 11,
+              "gain": null
+            },
+            {
+              "agents": 12,
+              "gain": null
+            }
+          ],
+          "seeds": [
+            574373506,
+            3228809275,
+            1588277748,
+            4242713517,
+            2602181990
+          ]
+        },
+        {
+          "algorithm": "nsga2",
+          "status": "no_certified_candidate",
+          "id": null,
+          "method": null,
+          "agents": null,
+          "staff": null,
+          "objective": null,
+          "tight": null,
+          "fnUpper": null,
+          "fpUpper": null,
+          "robustRadius": null,
+          "cost": null,
+          "queueWait": null,
+          "gap": null,
+          "epsilon": null,
+          "recall": null,
+          "rules": 168,
+          "candidates": 168,
+          "front": 0,
+          "nominal": null,
+          "stress": null,
+          "stressWithinRadius": true,
+          "testStatus": null,
+          "gain": null,
+          "gainLow": null,
+          "gainHigh": null,
+          "price": null,
+          "marginal": [
+            {
+              "agents": 11,
+              "gain": null
+            },
+            {
+              "agents": 12,
+              "gain": null
+            }
+          ],
+          "seeds": [
+            574373506,
+            3228809275,
+            1588277748,
+            4242713517,
+            2602181990
+          ]
+        }
+      ]
+    },
+    {
+      "index": 56,
+      "rep": 2,
+      "scenario": {
+        "index": 56,
+        "N": 12,
+        "strict": true,
+        "correlated": false,
+        "queue": false,
+        "strongStress": false
+      },
+      "algorithms": [
+        {
+          "algorithm": "graph",
+          "status": "no_certified_candidate",
+          "id": null,
+          "method": null,
+          "agents": null,
+          "staff": null,
+          "objective": null,
+          "tight": null,
+          "fnUpper": null,
+          "fpUpper": null,
+          "robustRadius": null,
+          "cost": null,
+          "queueWait": null,
+          "gap": null,
+          "epsilon": null,
+          "recall": null,
+          "rules": 84,
+          "candidates": 84,
+          "front": 0,
+          "nominal": null,
+          "stress": null,
+          "stressWithinRadius": true,
+          "testStatus": null,
+          "gain": null,
+          "gainLow": null,
+          "gainHigh": null,
+          "price": null,
+          "marginal": [
+            {
+              "agents": 11,
+              "gain": null
+            },
+            {
+              "agents": 12,
+              "gain": null
+            }
+          ],
+          "seeds": [
+            2954538178,
+            1314006651,
+            3968442420,
+            2327910893,
+            687379366
+          ]
+        },
+        {
+          "algorithm": "local",
+          "status": "no_certified_candidate",
+          "id": null,
+          "method": null,
+          "agents": null,
+          "staff": null,
+          "objective": null,
+          "tight": null,
+          "fnUpper": null,
+          "fpUpper": null,
+          "robustRadius": null,
+          "cost": null,
+          "queueWait": null,
+          "gap": null,
+          "epsilon": null,
+          "recall": null,
+          "rules": 168,
+          "candidates": 168,
+          "front": 0,
+          "nominal": null,
+          "stress": null,
+          "stressWithinRadius": true,
+          "testStatus": null,
+          "gain": null,
+          "gainLow": null,
+          "gainHigh": null,
+          "price": null,
+          "marginal": [
+            {
+              "agents": 11,
+              "gain": null
+            },
+            {
+              "agents": 12,
+              "gain": null
+            }
+          ],
+          "seeds": [
+            2954538178,
+            1314006651,
+            3968442420,
+            2327910893,
+            687379366
+          ]
+        },
+        {
+          "algorithm": "nsga2",
+          "status": "no_certified_candidate",
+          "id": null,
+          "method": null,
+          "agents": null,
+          "staff": null,
+          "objective": null,
+          "tight": null,
+          "fnUpper": null,
+          "fpUpper": null,
+          "robustRadius": null,
+          "cost": null,
+          "queueWait": null,
+          "gap": null,
+          "epsilon": null,
+          "recall": null,
+          "rules": 168,
+          "candidates": 168,
+          "front": 0,
+          "nominal": null,
+          "stress": null,
+          "stressWithinRadius": true,
+          "testStatus": null,
+          "gain": null,
+          "gainLow": null,
+          "gainHigh": null,
+          "price": null,
+          "marginal": [
+            {
+              "agents": 11,
+              "gain": null
+            },
+            {
+              "agents": 12,
+              "gain": null
+            }
+          ],
+          "seeds": [
+            2954538178,
+            1314006651,
+            3968442420,
+            2327910893,
+            687379366
+          ]
+        }
+      ]
+    },
+    {
+      "index": 54,
+      "rep": 0,
+      "scenario": {
+        "index": 54,
+        "N": 12,
+        "strict": false,
+        "correlated": true,
+        "queue": true,
+        "strongStress": false
+      },
+      "algorithms": [
+        {
+          "algorithm": "graph",
+          "status": "best_found",
+          "id": "12:1,2 | 3,4 | 5,6 | 7,8 | 9,10 | 11,12:M11:S2",
+          "method": 11,
+          "agents": 12,
+          "staff": 2,
+          "objective": 1.6242540477922902,
+          "tight": 0.753957658701285,
+          "fnUpper": 0.33941182632372824,
+          "fpUpper": 0.29560202633045496,
+          "robustRadius": 0.2792909920346183,
+          "cost": 26,
+          "queueWait": 0.008692991542143256,
+          "gap": null,
+          "epsilon": null,
+          "recall": null,
+          "rules": 56,
+          "candidates": 168,
+          "front": 10,
+          "nominal": 0.25399999999999995,
+          "stress": 0.3031666666666667,
+          "stressWithinRadius": true,
+          "testStatus": "feasible",
+          "gain": 0.6428333333333339,
+          "gainLow": -0.6782933124568457,
+          "gainHigh": 1.9639599791235134,
+          "price": 0.30000000000000004,
+          "marginal": [
+            {
+              "agents": 11,
+              "gain": null
+            },
+            {
+              "agents": 12,
+              "gain": 0.020000000000000018
+            }
+          ],
+          "seeds": [
+            3633317954,
+            1992786427,
+            352254900,
+            3006690669,
+            1366159142
+          ]
+        },
+        {
+          "algorithm": "local",
+          "status": "best_found",
+          "id": "11:1,2 | 3,4 | 5,6 | 7,8 | 9,11 | 10:M11:S2",
+          "method": 11,
+          "agents": 11,
+          "staff": 2,
+          "objective": 1.61725404779229,
+          "tight": 0.753957658701285,
+          "fnUpper": 0.33941182632372824,
+          "fpUpper": 0.287665518393947,
+          "robustRadius": 0.280457658701285,
+          "cost": 25,
+          "queueWait": 0.008692991542143256,
+          "gap": null,
+          "epsilon": null,
+          "recall": null,
+          "rules": 168,
+          "candidates": 504,
+          "front": 13,
+          "nominal": 0.30133333333333334,
+          "stress": 0.306,
+          "stressWithinRadius": true,
+          "testStatus": "feasible",
+          "gain": 0.5955000000000006,
+          "gainLow": -0.725626645790179,
+          "gainHigh": 1.9166266457901802,
+          "price": 0.30000000000000004,
+          "marginal": [
+            {
+              "agents": 11,
+              "gain": null
+            },
+            {
+              "agents": 12,
+              "gain": -0.003750000000000142
+            }
+          ],
+          "seeds": [
+            3633317954,
+            1992786427,
+            352254900,
+            3006690669,
+            1366159142
+          ]
+        },
+        {
+          "algorithm": "nsga2",
+          "status": "best_found",
+          "id": "11:1,2 | 3,8 | 4,5 | 6,10 | 7,11 | 9:M11:S2",
+          "method": 11,
+          "agents": 11,
+          "staff": 2,
+          "objective": 1.6177540477922903,
+          "tight": 0.763957658701285,
+          "fnUpper": 0.33941182632372824,
+          "fpUpper": 0.29560202633045496,
+          "robustRadius": 0.28037432536795165,
+          "cost": 25,
+          "queueWait": 0.00789507380457287,
+          "gap": null,
+          "epsilon": null,
+          "recall": null,
+          "rules": 168,
+          "candidates": 504,
+          "front": 5,
+          "nominal": 0.28883333333333333,
+          "stress": 0.30833333333333335,
+          "stressWithinRadius": true,
+          "testStatus": "feasible",
+          "gain": 0.6080000000000005,
+          "gainLow": -0.713126645790179,
+          "gainHigh": 1.9291266457901801,
+          "price": 0.30000000000000004,
+          "marginal": [
+            {
+              "agents": 11,
+              "gain": null
+            },
+            {
+              "agents": 12,
+              "gain": 0
+            }
+          ],
+          "seeds": [
+            3633317954,
+            1992786427,
+            352254900,
+            3006690669,
+            1366159142
+          ]
+        }
+      ]
+    },
+    {
+      "index": 54,
+      "rep": 1,
+      "scenario": {
+        "index": 54,
+        "N": 12,
+        "strict": false,
+        "correlated": true,
+        "queue": true,
+        "strongStress": false
+      },
+      "algorithms": [
+        {
+          "algorithm": "graph",
+          "status": "best_found",
+          "id": "11:1,2 | 3,4 | 5,6 | 7,8 | 9,10 | 11:M11:S2",
+          "method": 11,
+          "agents": 11,
+          "staff": 2,
+          "objective": 1.6247540477922902,
+          "tight": 0.7439576587012849,
+          "fnUpper": 0.3475658675219573,
+          "fpUpper": 0.29143057387141275,
+          "robustRadius": 0.279207658701285,
+          "cost": 25,
+          "queueWait": 0.009540381191182817,
+          "gap": null,
+          "epsilon": null,
+          "recall": null,
+          "rules": 28,
+          "candidates": 84,
+          "front": 11,
+          "nominal": 0.23333333333333334,
+          "stress": 0.2423333333333333,
+          "stressWithinRadius": true,
+          "testStatus": "feasible",
+          "gain": 0.6686666666666675,
+          "gainLow": -0.6524599791235121,
+          "gainHigh": 1.9897933124568472,
+          "price": 0.30000000000000004,
+          "marginal": [
+            {
+              "agents": 11,
+              "gain": null
+            },
+            {
+              "agents": 12,
+              "gain": -0.006750000000000034
+            }
+          ],
+          "seeds": [
+            1718515330,
+            77983803,
+            2732419572,
+            1091888045,
+            3746323814
+          ]
+        },
+        {
+          "algorithm": "local",
+          "status": "best_found",
+          "id": "12:1 | 2 | 3,4 | 5,6 | 7,8 | 9,10 | 11,12:M11:S2",
+          "method": 11,
+          "agents": 12,
+          "staff": 2,
+          "objective": 1.61525404779229,
+          "tight": 0.753957658701285,
+          "fnUpper": 0.3475658675219573,
+          "fpUpper": 0.29143057387141275,
+          "robustRadius": 0.2807909920346183,
+          "cost": 28,
+          "queueWait": 0.008692991542143256,
+          "gap": null,
+          "epsilon": null,
+          "recall": null,
+          "rules": 168,
+          "candidates": 504,
+          "front": 21,
+          "nominal": 0.23649999999999996,
+          "stress": 0.2595,
+          "stressWithinRadius": true,
+          "testStatus": "feasible",
+          "gain": 0.6655000000000009,
+          "gainLow": -0.6556266457901787,
+          "gainHigh": 1.9866266457901804,
+          "price": 0.30000000000000004,
+          "marginal": [
+            {
+              "agents": 11,
+              "gain": null
+            },
+            {
+              "agents": 12,
+              "gain": 0.009500000000000064
+            }
+          ],
+          "seeds": [
+            1718515330,
+            77983803,
+            2732419572,
+            1091888045,
+            3746323814
+          ]
+        },
+        {
+          "algorithm": "nsga2",
+          "status": "best_found",
+          "id": "11:1,2 | 3,4 | 5,6 | 7,8 | 9,10 | 11:M11:S2",
+          "method": 11,
+          "agents": 11,
+          "staff": 2,
+          "objective": 1.6247540477922902,
+          "tight": 0.7439576587012849,
+          "fnUpper": 0.3475658675219573,
+          "fpUpper": 0.29143057387141275,
+          "robustRadius": 0.279207658701285,
+          "cost": 25,
+          "queueWait": 0.009540381191182817,
+          "gap": null,
+          "epsilon": null,
+          "recall": null,
+          "rules": 168,
+          "candidates": 504,
+          "front": 13,
+          "nominal": 0.23333333333333334,
+          "stress": 0.2423333333333333,
+          "stressWithinRadius": true,
+          "testStatus": "feasible",
+          "gain": 0.6686666666666675,
+          "gainLow": -0.6524599791235121,
+          "gainHigh": 1.9897933124568472,
+          "price": 0.30000000000000004,
+          "marginal": [
+            {
+              "agents": 11,
+              "gain": null
+            },
+            {
+              "agents": 12,
+              "gain": -0.006750000000000034
+            }
+          ],
+          "seeds": [
+            1718515330,
+            77983803,
+            2732419572,
+            1091888045,
+            3746323814
+          ]
+        }
+      ]
+    },
+    {
+      "index": 54,
+      "rep": 2,
+      "scenario": {
+        "index": 54,
+        "N": 12,
+        "strict": false,
+        "correlated": true,
+        "queue": true,
+        "strongStress": false
+      },
+      "algorithms": [
+        {
+          "algorithm": "graph",
+          "status": "best_found",
+          "id": "12:1,2 | 3,4 | 5,6 | 7,8 | 9,10 | 11,12:M3:S2",
+          "method": 3,
+          "agents": 12,
+          "staff": 2,
+          "objective": 1.6440040477922901,
+          "tight": 0.758957658701285,
+          "fnUpper": 0.3200366246616679,
+          "fpUpper": 0.29954906903432493,
+          "robustRadius": 0.27599932536795163,
+          "cost": 26,
+          "queueWait": 0.008287951351528607,
+          "gap": null,
+          "epsilon": null,
+          "recall": null,
+          "rules": 42,
+          "candidates": 126,
+          "front": 8,
+          "nominal": 0.2718333333333333,
+          "stress": 0.32016666666666665,
+          "stressWithinRadius": true,
+          "testStatus": "feasible",
+          "gain": 0.621333333333334,
+          "gainLow": -0.6997933124568456,
+          "gainHigh": 1.9424599791235135,
+          "price": 0.30000000000000004,
+          "marginal": [
+            {
+              "agents": 11,
+              "gain": null
+            },
+            {
+              "agents": 12,
+              "gain": 0.02950000000000008
+            }
+          ],
+          "seeds": [
+            4098680002,
+            2458148475,
+            817616948,
+            3472052717,
+            1831521190
+          ]
+        },
+        {
+          "algorithm": "local",
+          "status": "best_found",
+          "id": "12:1,2 | 3,4 | 5,6 | 7,8 | 9 | 10 | 11,12:M11:S2",
+          "method": 11,
+          "agents": 12,
+          "staff": 2,
+          "objective": 1.6402540477922902,
+          "tight": 0.753957658701285,
+          "fnUpper": 0.3200366246616679,
+          "fpUpper": 0.2908534168604119,
+          "robustRadius": 0.2766243253679516,
+          "cost": 28,
+          "queueWait": 0.008692991542143256,
+          "gap": null,
+          "epsilon": null,
+          "recall": null,
+          "rules": 168,
+          "candidates": 504,
+          "front": 14,
+          "nominal": 0.22966666666666669,
+          "stress": 0.306,
+          "stressWithinRadius": true,
+          "testStatus": "feasible",
+          "gain": 0.6635000000000006,
+          "gainLow": -0.6576266457901789,
+          "gainHigh": 1.9846266457901802,
+          "price": 0.30000000000000004,
+          "marginal": [
+            {
+              "agents": 11,
+              "gain": null
+            },
+            {
+              "agents": 12,
+              "gain": 0.00374999999999992
+            }
+          ],
+          "seeds": [
+            4098680002,
+            2458148475,
+            817616948,
+            3472052717,
+            1831521190
+          ]
+        },
+        {
+          "algorithm": "nsga2",
+          "status": "best_found",
+          "id": "12:1,12 | 2,3 | 4,9 | 5,6 | 7,11 | 8,10:M3:S2",
+          "method": 3,
+          "agents": 12,
+          "staff": 2,
+          "objective": 1.63125404779229,
+          "tight": 0.773957658701285,
+          "fnUpper": 0.3200366246616679,
+          "fpUpper": 0.29954906903432493,
+          "robustRadius": 0.2781243253679517,
+          "cost": 26,
+          "queueWait": 0.007145003389608568,
+          "gap": null,
+          "epsilon": null,
+          "recall": null,
+          "rules": 168,
+          "candidates": 504,
+          "front": 11,
+          "nominal": 0.2718333333333333,
+          "stress": 0.3486666666666666,
+          "stressWithinRadius": true,
+          "testStatus": "feasible",
+          "gain": 0.6213333333333338,
+          "gainLow": -0.6997933124568457,
+          "gainHigh": 1.9424599791235133,
+          "price": 0.30000000000000004,
+          "marginal": [
+            {
+              "agents": 11,
+              "gain": null
+            },
+            {
+              "agents": 12,
+              "gain": 0.009500000000000064
+            }
+          ],
+          "seeds": [
+            4098680002,
+            2458148475,
+            817616948,
+            3472052717,
+            1831521190
+          ]
+        }
+      ]
+    },
+    {
+      "index": 61,
+      "rep": 0,
+      "scenario": {
+        "index": 61,
+        "N": 12,
+        "strict": true,
+        "correlated": true,
+        "queue": false,
+        "strongStress": true
+      },
+      "algorithms": [
+        {
+          "algorithm": "graph",
+          "status": "no_certified_candidate",
+          "id": null,
+          "method": null,
+          "agents": null,
+          "staff": null,
+          "objective": null,
+          "tight": null,
+          "fnUpper": null,
+          "fpUpper": null,
+          "robustRadius": null,
+          "cost": null,
+          "queueWait": null,
+          "gap": null,
+          "epsilon": null,
+          "recall": null,
+          "rules": 42,
+          "candidates": 42,
+          "front": 0,
+          "nominal": null,
+          "stress": null,
+          "stressWithinRadius": false,
+          "testStatus": null,
+          "gain": null,
+          "gainLow": null,
+          "gainHigh": null,
+          "price": null,
+          "marginal": [
+            {
+              "agents": 11,
+              "gain": null
+            },
+            {
+              "agents": 12,
+              "gain": null
+            }
+          ],
+          "seeds": [
+            3923788866,
+            2283257339,
+            642725812,
+            3297161581,
+            1656630054
+          ]
+        },
+        {
+          "algorithm": "local",
+          "status": "no_certified_candidate",
+          "id": null,
+          "method": null,
+          "agents": null,
+          "staff": null,
+          "objective": null,
+          "tight": null,
+          "fnUpper": null,
+          "fpUpper": null,
+          "robustRadius": null,
+          "cost": null,
+          "queueWait": null,
+          "gap": null,
+          "epsilon": null,
+          "recall": null,
+          "rules": 168,
+          "candidates": 168,
+          "front": 0,
+          "nominal": null,
+          "stress": null,
+          "stressWithinRadius": false,
+          "testStatus": null,
+          "gain": null,
+          "gainLow": null,
+          "gainHigh": null,
+          "price": null,
+          "marginal": [
+            {
+              "agents": 11,
+              "gain": null
+            },
+            {
+              "agents": 12,
+              "gain": null
+            }
+          ],
+          "seeds": [
+            3923788866,
+            2283257339,
+            642725812,
+            3297161581,
+            1656630054
+          ]
+        },
+        {
+          "algorithm": "nsga2",
+          "status": "no_certified_candidate",
+          "id": null,
+          "method": null,
+          "agents": null,
+          "staff": null,
+          "objective": null,
+          "tight": null,
+          "fnUpper": null,
+          "fpUpper": null,
+          "robustRadius": null,
+          "cost": null,
+          "queueWait": null,
+          "gap": null,
+          "epsilon": null,
+          "recall": null,
+          "rules": 168,
+          "candidates": 168,
+          "front": 0,
+          "nominal": null,
+          "stress": null,
+          "stressWithinRadius": false,
+          "testStatus": null,
+          "gain": null,
+          "gainLow": null,
+          "gainHigh": null,
+          "price": null,
+          "marginal": [
+            {
+              "agents": 11,
+              "gain": null
+            },
+            {
+              "agents": 12,
+              "gain": null
+            }
+          ],
+          "seeds": [
+            3923788866,
+            2283257339,
+            642725812,
+            3297161581,
+            1656630054
+          ]
+        }
+      ]
+    },
+    {
+      "index": 61,
+      "rep": 1,
+      "scenario": {
+        "index": 61,
+        "N": 12,
+        "strict": true,
+        "correlated": true,
+        "queue": false,
+        "strongStress": true
+      },
+      "algorithms": [
+        {
+          "algorithm": "graph",
+          "status": "no_certified_candidate",
+          "id": null,
+          "method": null,
+          "agents": null,
+          "staff": null,
+          "objective": null,
+          "tight": null,
+          "fnUpper": null,
+          "fpUpper": null,
+          "robustRadius": null,
+          "cost": null,
+          "queueWait": null,
+          "gap": null,
+          "epsilon": null,
+          "recall": null,
+          "rules": 28,
+          "candidates": 28,
+          "front": 0,
+          "nominal": null,
+          "stress": null,
+          "stressWithinRadius": false,
+          "testStatus": null,
+          "gain": null,
+          "gainLow": null,
+          "gainHigh": null,
+          "price": null,
+          "marginal": [
+            {
+              "agents": 11,
+              "gain": null
+            },
+            {
+              "agents": 12,
+              "gain": null
+            }
+          ],
+          "seeds": [
+            2008986242,
+            368454715,
+            3022890484,
+            1382358957,
+            4036794726
+          ]
+        },
+        {
+          "algorithm": "local",
+          "status": "no_certified_candidate",
+          "id": null,
+          "method": null,
+          "agents": null,
+          "staff": null,
+          "objective": null,
+          "tight": null,
+          "fnUpper": null,
+          "fpUpper": null,
+          "robustRadius": null,
+          "cost": null,
+          "queueWait": null,
+          "gap": null,
+          "epsilon": null,
+          "recall": null,
+          "rules": 168,
+          "candidates": 168,
+          "front": 0,
+          "nominal": null,
+          "stress": null,
+          "stressWithinRadius": false,
+          "testStatus": null,
+          "gain": null,
+          "gainLow": null,
+          "gainHigh": null,
+          "price": null,
+          "marginal": [
+            {
+              "agents": 11,
+              "gain": null
+            },
+            {
+              "agents": 12,
+              "gain": null
+            }
+          ],
+          "seeds": [
+            2008986242,
+            368454715,
+            3022890484,
+            1382358957,
+            4036794726
+          ]
+        },
+        {
+          "algorithm": "nsga2",
+          "status": "no_certified_candidate",
+          "id": null,
+          "method": null,
+          "agents": null,
+          "staff": null,
+          "objective": null,
+          "tight": null,
+          "fnUpper": null,
+          "fpUpper": null,
+          "robustRadius": null,
+          "cost": null,
+          "queueWait": null,
+          "gap": null,
+          "epsilon": null,
+          "recall": null,
+          "rules": 168,
+          "candidates": 168,
+          "front": 0,
+          "nominal": null,
+          "stress": null,
+          "stressWithinRadius": false,
+          "testStatus": null,
+          "gain": null,
+          "gainLow": null,
+          "gainHigh": null,
+          "price": null,
+          "marginal": [
+            {
+              "agents": 11,
+              "gain": null
+            },
+            {
+              "agents": 12,
+              "gain": null
+            }
+          ],
+          "seeds": [
+            2008986242,
+            368454715,
+            3022890484,
+            1382358957,
+            4036794726
+          ]
+        }
+      ]
+    },
+    {
+      "index": 61,
+      "rep": 2,
+      "scenario": {
+        "index": 61,
+        "N": 12,
+        "strict": true,
+        "correlated": true,
+        "queue": false,
+        "strongStress": true
+      },
+      "algorithms": [
+        {
+          "algorithm": "graph",
+          "status": "no_certified_candidate",
+          "id": null,
+          "method": null,
+          "agents": null,
+          "staff": null,
+          "objective": null,
+          "tight": null,
+          "fnUpper": null,
+          "fpUpper": null,
+          "robustRadius": null,
+          "cost": null,
+          "queueWait": null,
+          "gap": null,
+          "epsilon": null,
+          "recall": null,
+          "rules": 42,
+          "candidates": 42,
+          "front": 0,
+          "nominal": null,
+          "stress": null,
+          "stressWithinRadius": false,
+          "testStatus": null,
+          "gain": null,
+          "gainLow": null,
+          "gainHigh": null,
+          "price": null,
+          "marginal": [
+            {
+              "agents": 11,
+              "gain": null
+            },
+            {
+              "agents": 12,
+              "gain": null
+            }
+          ],
+          "seeds": [
+            94183618,
+            2748619387,
+            1108087860,
+            3762523629,
+            2121992102
+          ]
+        },
+        {
+          "algorithm": "local",
+          "status": "no_certified_candidate",
+          "id": null,
+          "method": null,
+          "agents": null,
+          "staff": null,
+          "objective": null,
+          "tight": null,
+          "fnUpper": null,
+          "fpUpper": null,
+          "robustRadius": null,
+          "cost": null,
+          "queueWait": null,
+          "gap": null,
+          "epsilon": null,
+          "recall": null,
+          "rules": 168,
+          "candidates": 168,
+          "front": 0,
+          "nominal": null,
+          "stress": null,
+          "stressWithinRadius": false,
+          "testStatus": null,
+          "gain": null,
+          "gainLow": null,
+          "gainHigh": null,
+          "price": null,
+          "marginal": [
+            {
+              "agents": 11,
+              "gain": null
+            },
+            {
+              "agents": 12,
+              "gain": null
+            }
+          ],
+          "seeds": [
+            94183618,
+            2748619387,
+            1108087860,
+            3762523629,
+            2121992102
+          ]
+        },
+        {
+          "algorithm": "nsga2",
+          "status": "no_certified_candidate",
+          "id": null,
+          "method": null,
+          "agents": null,
+          "staff": null,
+          "objective": null,
+          "tight": null,
+          "fnUpper": null,
+          "fpUpper": null,
+          "robustRadius": null,
+          "cost": null,
+          "queueWait": null,
+          "gap": null,
+          "epsilon": null,
+          "recall": null,
+          "rules": 168,
+          "candidates": 168,
+          "front": 0,
+          "nominal": null,
+          "stress": null,
+          "stressWithinRadius": false,
+          "testStatus": null,
+          "gain": null,
+          "gainLow": null,
+          "gainHigh": null,
+          "price": null,
+          "marginal": [
+            {
+              "agents": 11,
+              "gain": null
+            },
+            {
+              "agents": 12,
+              "gain": null
+            }
+          ],
+          "seeds": [
+            94183618,
+            2748619387,
+            1108087860,
+            3762523629,
+            2121992102
+          ]
+        }
+      ]
+    }
+  ]
+}
