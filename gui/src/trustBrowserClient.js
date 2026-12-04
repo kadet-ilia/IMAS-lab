@@ -86,7 +86,7 @@ export const cacheKeyForPayload=p=>JSON.stringify({
  modelVersion:TRUST_MODEL_VERSION,
  action:p.action||"trace",scenario:p.scenario||"collusion",config:p.config,
  sensitivity_mode:p.sensitivity_mode||"one_factor",f_values:p.f_values||null,
- factor_ranges:p.factor_ranges||null,sweep_factor:p.sweep_factor||null,sweep_values:p.sweep_values||null,run_index:p.run_index||0,protocol:p.action==="e1_campaign"?p.protocol:null,pilotRuns:p.action==="e1_pilot"?p.pilotRuns:null
+ factor_ranges:p.factor_ranges||null,sweep_factor:p.sweep_factor||null,sweep_values:p.sweep_values||null,p2:p.p2||null,run_index:p.run_index||0,protocol:p.action==="e1_campaign"?p.protocol:null,pilotRuns:p.action==="e1_pilot"?p.pilotRuns:null
 });
 export const isBrowserOnly=()=>true;
 export const TRUST_CHECKPOINT_SCHEMA=2;
