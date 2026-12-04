@@ -16,13 +16,14 @@ const same=(a,b)=>a===b;
 const scenario=(r,c)=>r.unit?.shift??(c.experiment==="adaptive"?c.shift:null);
 const replica=r=>r.unit?.rep??0;
 const uniq=a=>[...new Set(a)];
+const array=a=>Array.isArray(a)?a:[];
 const keyOf=(p,s)=>JSON.stringify([p,s]);
 const empirical=c=>!["pomdp","robustVOI"].includes(c.experiment);
 const metrics=[...MAIN,"cumulativeLoss","miss","false","violation","delay","upperRisk"];
 export function buildDynamicsAnalytics(c,d,records,complete){
  if(!d)return null;
  const checks=d.ledgerChecks??[],series=d.requestSeries??[],rows=d.rows??[],paired=d.paired??[];
- const invalid=(r,k)=>{if(!empirical(c))return false;const v=checks.find(x=>x.key===r.key&&x.rep===r.rep);return !v||v.status!=="reconciled"||v.timingErrors>0||v.releaseErrors>0||v.labelUseErrors>0;};
+ const invalid=r=>{if(!empirical(c))return false;const v=checks.find(x=>x.key===r.key&&x.rep===r.rep);return !v||v.status!=="reconciled"||v.timingErrors>0||v.releaseErrors>0||v.labelUseErrors>0;};
  const policies=(d.policies??[]).map(p=>{
   const a=rows.filter(r=>r.key===p.key),distinct=uniq(a.map(r=>r.rep)).length===a.length,valid=distinct&&a.every(r=>!invalid(r));
   const stats=Object.fromEntries(metrics.map(k=>[k,distribution(a.map(r=>valid?r[k]:null),{interval:empirical(c)})]));
@@ -49,7 +50,7 @@ export function selectDynamics(a,c,records,d,shift,policy,rep="all"){
  const stats=selectedRep==="all"?p?.stats:Object.fromEntries(metrics.map(k=>[k,distribution([valid?row?.[k]:null],{interval:false})]));
  const points=selectedRep==="all"?a.trajectories.find(v=>v.key===p?.key)?.points??[]:valid?(series?.points??[]).map(v=>({start:v.start,end:v.end,n:v.n,stats:Object.fromEntries([...MAIN,"cumulativeLoss","violation"].map(k=>[k,distribution([v[k]],{interval:false})]))})):[];
  const eligibleRep=x=>x.key===p?.key&&(selectedRep==="all"||x.rep===selectedRep);
- return {shift:s,ctx,policies,p,rep:selectedRep,record,row,raw,stats,points,valid,recovery:a.recovery.filter(eligibleRep),checks:a.checks.filter(eligibleRep),records:records.filter(r=>same(scenario(r,c),s))};
+ return {shift:s,ctx,policies,p,rep:selectedRep,record,row,raw,stats,points,valid,recovery:a.recovery.filter(eligibleRep).map(v=>valid?v:{...v,sourceStatus:v.status,status:"unavailable",time:null,confirmedAt:null,censorAt:null}),checks:a.checks.filter(eligibleRep),records:records.filter(r=>same(scenario(r,c),s))};
 }
 export function empiricalFront(policies){
  const a=policies.filter(p=>p.valid&&MAIN.every(k=>finite(p.stats[k]?.mean)));
@@ -64,7 +65,7 @@ export function recordDiagnostics(c,r){
  if(!r)return null;
  const trace=r.trace??[],keys=uniq(trace.flatMap(v=>Object.keys(v))).filter(k=>trace.some(v=>finite(v[k])));
  const fields=names=>names.filter(k=>keys.includes(k));
- const detector=fields(["scanScore","eScore","threshold","score","cusumScore","phScore","adwinScore","bocpdScore","mmdScore","triggerAlarm"]);
+ const detector=fields(["scanScore","eScore","score","cusumScore","phScore","adwinScore","bocpdScore","mmdScore","triggerAlarm"]);
  const effective=fields(["effectiveN","multiMinN","cusumN","phN","adwinN","bocpdN","mmdN"]);
  const windows=fields(["activeWindow","multiWindow","cal0","cal1","train0","train1","val0","val1"]);
  const audits=fields(["released","auditRequested","auditReleased","auditRandomReleased","audits","auditTraining"]);
@@ -75,9 +76,10 @@ export function recordDiagnostics(c,r){
  const partition=[];
  if(c.experiment==="regroup"){const names=r.summary?.map(v=>v.policy)??[];if(r.events?.some(e=>Array.isArray(e.partitions)))names.forEach((name,i)=>partition.push({name,runs:stateRuns(r.events,e=>e.partitions?.[i])}));else partition.push({name:"Активная перегруппировка",runs:stateRuns(r.events,e=>e.partition)});}
  const economics=(r.economics?.realizations??r.commits?.filter(v=>v.comparison)??[]).map((v,i)=>({index:i+1,start:v.start,end:v.endExclusive,lower:v.forecastLower??v.comparison?.lowerNPV??null,upper:v.forecastUpper??v.comparison?.upperNPV??null,realized:v.realizedNPV??null,complete:v.complete??(finite(v.endExclusive)&&v.endExclusive<=c.steps),from:v.from??null,to:v.to??v.partition??null}));
- const voi=(r.policies??[]).flatMap(p=>(p.rootOptions??[]).map(o=>({policy:p.mode,source:r.appliedModel?.sources?.[o.query]?.name??String(o.query),queryUpper:o.queryUpper,queryLower:o.queryLower,minimaxVOI:o.minimaxVOI,uniformVOILower:o.uniformVOILower,cost:o.cost,selected:p.root?.query===o.query})));
+ const voi=array(r.policies).flatMap(p=>(p.rootOptions??[]).map(o=>({policy:p.mode,source:r.appliedModel?.sources?.[o.query]?.name??String(o.query),queryUpper:o.queryUpper,queryLower:o.queryLower,minimaxVOI:o.minimaxVOI,uniformVOILower:o.uniformVOILower,cost:o.cost,selected:p.root?.query===o.query})));
  const history=r.long?.history??r.resources?.history??r.controlled?.history??[];
- return {trace,detector,effective,windows,audits,states,partition,economics,voi,history,agents:r.agentStats??[],eligibility:r.resources?.initialEligibility??r.long?.initialEligibility??[],blocked:(r.resources?.policyStats??[]).flatMap(p=>(p.blocked??[]).map(v=>({policy:p.policy,agent:v.agent,reason:v.reason,expectedBlockedEpochs:v.nominal}))),plans:r.plans??{},summary:r.summary??[],changes:fields(["groups","changes","searches"]),costs:fields(["searchCost","operatingCost","netRealized"]),events:[...(r.transitions??[]).map(v=>({t:v.t,type:"phase",detail:v.phase,reason:v.reason})),...(r.alarms??[]).map(v=>({t:v.t,type:"alarm",detail:v.feature})),...(r.updates??[]).filter(v=>finite(v.t)).map(v=>({t:v.t,type:"update",detail:v.selected??v.partition??v.changed})),...(r.attempts??[]).map(v=>({t:v.at,type:"gate",detail:v.selected}))].filter(v=>finite(v.t)).sort((a,b)=>a.t-b.t)};
+ const resourceActions=array(r.resources?.actions).filter(v=>v.kind==="query").map(v=>({agent:v.name,quota:v.quota,capacity:v.capacity,initialTokens:v.initialTokens,refill:v.refill,units:v.units,cooldown:v.cooldown,delay:v.delay,cost:v.cost}));
+ return {trace,detector,effective,windows,audits,states,partition,economics,voi,history,agents:r.agentStats??[],eligibility:r.resources?.initialEligibility??r.long?.initialEligibility??[],blocked:(r.resources?.policyStats??[]).flatMap(p=>(p.blocked??[]).map(v=>({policy:p.policy,agent:v.agent,reason:v.reason,expectedBlockedEpochs:v.nominal}))),plans:r.plans??{},resourceActions,summary:r.summary??[],changes:fields(["groups","changes","searches"]),costs:fields(["searchCost","operatingCost","netRealized"]),events:[...array(r.transitions).map(v=>({t:v.t,type:"phase",detail:v.phase,reason:v.reason})),...array(r.alarms).map(v=>({t:v.t,type:"alarm",detail:v.feature})),...array(r.updates).filter(v=>finite(v.t)).map(v=>({t:v.t,type:"update",detail:v.selected??v.partition??v.changed})),...array(r.attempts).map(v=>({t:v.at,type:"gate",detail:v.selected}))].filter(v=>finite(v.t)).sort((a,b)=>a.t-b.t)};
 }
 // Bounded view, including DAG references; branch labels are native when present.
 export function policyTree(plan,maxNodes=100,maxDepth=5){
@@ -89,7 +91,7 @@ export function policyTree(plan,maxNodes=100,maxDepth=5){
   if(ref!==null&&seen.has(ref)){edges.push({from:parent,to:seen.get(ref),branch,reference:true});return;}
   const id=nodes.length;if(ref!==null)seen.set(ref,id);
   const label=typeof v.action==="string"?v.action:v.type==="stop"||Number.isInteger(v.a)?["Не реагировать","Реагировать","Эскалация"][v.a]??"Остановка":Number.isInteger(v.i)?"Действие "+v.i:v.type??"Узел";
-  nodes.push({id,depth,label,t:finite(v.t)?v.t:null,upper:finite(v.upper)?v.upper:null,nominal:finite(v.nominal)?v.nominal:null});
+  nodes.push({id,depth,label,t:finite(v.t)?v.t:finite(v.time)?v.time:null,upper:finite(v.upper)?v.upper:null,nominal:finite(v.nominal)?v.nominal:null});
   if(parent!==null)edges.push({from:parent,to:id,branch,reference:false});
   (v.children??[]).forEach((w,i)=>visit(w,depth+1,id,w?.observation??"Ветвь "+(i+1)));
  };
@@ -103,4 +105,10 @@ export function exportRows(selection){
 export function safeCsv(rows){
  const keys=uniq(rows.flatMap(Object.keys)),q=v=>{let s=v==null?"":typeof v==="object"?JSON.stringify(v):String(v);if(typeof v==="string"&&/^[\s]*[=+\-@]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';};
  return "\ufeff"+keys.map(q).join(";")+"\n"+rows.map(r=>keys.map(k=>q(r[k])).join(";")).join("\n");
+}
+
+export function transitionProfile(points,recoveries){
+ const extrema=(a,k,minimum=false)=>{const v=a.map(p=>p.stats[k]?.mean);return v.length&&v.every(finite)?v.reduce((s,x)=>minimum?Math.min(s,x):Math.max(s,x)):null;};
+ return recoveries.map(r=>{const a=points.filter(p=>p.start>=r.changeAt&&p.end<=r.horizon),pre=points.filter(p=>p.end<=r.changeAt).at(-1),peak=extrema(a,"loss");
+ return {rep:r.rep,changeAt:r.changeAt,horizon:r.horizon,peakLoss:peak,minCoverage:extrema(a,"coverage",true),peakFN:extrema(a,"fn"),peakFP:extrema(a,"fp"),preLoss:pre?.stats.loss?.mean??null,overshoot:finite(peak)&&finite(pre?.stats.loss?.mean)?peak-pre.stats.loss.mean:null};});
 }

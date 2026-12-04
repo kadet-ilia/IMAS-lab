@@ -84,6 +84,8 @@ try{
  for(const [name,value] of [["Горизонт в тактах","4"],["Общий бюджет ресурсных единиц","2"],["Общий лимит запросов","2"],["Максимальная глубина поиска действий","3"]])await page.getByRole("spinbutton",{name,exact:true}).fill(value);
  await page.locator(".topbar").getByRole("button",{name:"Запустить",exact:true}).click();
  await page.getByRole("status").filter({hasText:"Экспериментальная серия завершена"}).waitFor({timeout:60000});
+ await page.getByTestId("dynamics-analytics").getByRole("heading",{name:"Динамика — аналитическая панель",exact:true}).waitFor();
+ await page.locator("summary").filter({hasText:"Исходные специализированные графики и протоколы (диагностические данные)"}).click();
  for(const name of ["Ресурсный минимакс и границы глубины","Ресурсы и пропускная способность агентов","Зависимость источников и риски концов смеси","Деревья ресурсных политик"])await page.getByRole("heading",{name,exact:true}).waitFor();
  const [file]=await Promise.all([page.waitForEvent("download"),page.locator("main.content").getByRole("button",{name:"Скачать JSON",exact:true}).click()]);
  const records=JSON.parse(fs.readFileSync(await file.path(),"utf8")).records;

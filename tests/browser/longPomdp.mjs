@@ -84,6 +84,8 @@ try{
  await page.getByRole("textbox",{name:"Индивидуальные источники JSON"}).fill(JSON.stringify([{name:"A",u0:.05,u1:.95,availability:.95,delay:1,cost:.01,radius:.02,quota:2,capacity:2,initialTokens:2,refill:1}]));
  await page.locator(".topbar").getByRole("button",{name:"Запустить",exact:true}).click();
  await page.getByRole("status").filter({hasText:"Экспериментальная серия завершена"}).waitFor({timeout:60000});
+ await page.getByTestId("dynamics-analytics").getByRole("heading",{name:"Динамика — аналитическая панель",exact:true}).waitFor();
+ await page.locator("summary").filter({hasText:"Исходные специализированные графики и протоколы (диагностические данные)"}).click();
  for(const name of ["E2.47 — границы длинногоризонтного минимакса","Фиксированные законы и риски политик"])await page.getByRole("heading",{name,exact:true}).waitFor();
  const [file]=await Promise.all([page.waitForEvent("download"),page.locator("main.content").getByRole("button",{name:"Скачать JSON",exact:true}).click()]);
  const records=JSON.parse(fs.readFileSync(await file.path(),"utf8")).records;assert.equal(records.length,1);const r=records[0];assert.ok(r.long.searches.length>0&&r.lowerBound<=r.upperBound+1e-8&&r.summary.length===4);assert.deepEqual(errors,[]);console.log("E2.47_BROWSER_ACCEPTANCE long minimax and proof export");

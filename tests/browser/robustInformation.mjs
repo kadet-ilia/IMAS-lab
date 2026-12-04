@@ -84,6 +84,8 @@ try{
  await page.getByRole("textbox",{name:"Источники E2.46 JSON"}).fill(JSON.stringify([{name:"A1",cost:.3,delay:1,units:1,drop0:0,drop1:0},{name:"A2",cost:.001,delay:1,units:1,drop0:0,drop1:0}]));
  await page.locator(".topbar").getByRole("button",{name:"Запустить",exact:true}).click();
  await page.getByRole("status").filter({hasText:"Экспериментальная серия завершена"}).waitFor({timeout:60000});
+ await page.getByTestId("dynamics-analytics").getByRole("heading",{name:"Динамика — аналитическая панель",exact:true}).waitFor();
+ await page.locator("summary").filter({hasText:"Исходные специализированные графики и протоколы (диагностические данные)"}).click();
  for(const name of ["E2.46 — робастная оценка ценности информации","Выбор первого запроса и интервалы ценности","Применимость области неопределённости"])await page.getByRole("heading",{name,exact:true}).waitFor();
  const [file]=await Promise.all([page.waitForEvent("download"),page.locator("main.content").getByRole("button",{name:"Скачать JSON",exact:true}).click()]);
  const records=JSON.parse(fs.readFileSync(await file.path(),"utf8")).records;

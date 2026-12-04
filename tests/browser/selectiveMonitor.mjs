@@ -88,6 +88,8 @@ try{
  for(const [name,value] of [["Порядок паритетной зависимости","4"],["Количество запросов","300"],["Размер окна каждого класса","100"],["Короткое окно","20"],["Минимум аудитов каждого класса","20"],["Объём независимого эталона","500"],["Повторов на режим","1"],["Размер нового калибровочного блока","100"],["Размер независимого контрольного блока","100"],["Базовая вероятность случайного аудита","0.5"],["Дополнительная вероятность аудита эскалации","0.75"],["Цена одного аудита","0.02"]])await page.getByRole("spinbutton",{name,exact:true}).fill(value);
  await page.locator(".topbar").getByRole("button",{name:"Запустить",exact:true}).click();
  await page.getByRole("status").filter({hasText:"Экспериментальная серия завершена"}).waitFor({timeout:60000});
+ await page.getByTestId("dynamics-analytics").getByRole("heading",{name:"Динамика — аналитическая панель",exact:true}).waitFor();
+ await page.locator("summary").filter({hasText:"Исходные специализированные графики и протоколы (диагностические данные)"}).click();
  await page.getByRole("heading",{name:"Селективная разметка и стоимость аудитов",exact:true}).waitFor();
  await page.getByRole("heading",{name:"Оценки риска по известным вероятностям включения",exact:true}).waitFor();
  const [file]=await Promise.all([page.waitForEvent("download"),page.locator("main.content").getByRole("button",{name:"Скачать JSON",exact:true}).click()]);

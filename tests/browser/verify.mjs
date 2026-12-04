@@ -1008,10 +1008,27 @@ await page.getByRole("spinbutton",{name:"Короткое окно"}).fill("20")
 await page.getByRole("spinbutton",{name:"Повторов на режим"}).fill("1");
 await runE2();
 const weightedE2=await downloadE2();
+const dynPanel=page.getByTestId("dynamics-analytics");
+await dynPanel.getByRole("heading",{name:"Динамика — аналитическая панель",exact:true}).waitFor();
+if(weightedE2.dynamicsAnalyticsSchema!=="dynamics-p1-1"||weightedE2.dynamicsAnalytics.contexts.length!==2)throw Error("Dynamics P1 schema/context");
+await dynPanel.getByRole("combobox",{name:"Сценарий динамики"}).selectOption({index:1});
+await dynPanel.getByRole("combobox",{name:"Политика динамики"}).selectOption({index:1});
+await dynPanel.getByRole("combobox",{name:"Повторность динамики"}).selectOption("0");
+await dynPanel.getByRole("button",{name:"Временные траектории",exact:true}).click();
+await dynPanel.getByRole("heading",{name:"Синхронизированные временные траектории",exact:true}).waitFor();
+await dynPanel.getByRole("slider",{name:"Курсор по запросам"}).fill("50");
+const [dynSVG]=await Promise.all([page.waitForEvent("download",{timeout:15000}),dynPanel.getByRole("button",{name:"SVG текущих графиков"}).click()]);
+if(!fs.readFileSync(await dynSVG.path(),"utf8").includes("<svg"))throw Error("Dynamics SVG export");
+await dynPanel.getByRole("button",{name:"Верификация и данные",exact:true}).click();
+const [dynJSON]=await Promise.all([page.waitForEvent("download",{timeout:15000}),dynPanel.getByRole("button",{name:"JSON аналитики",exact:true}).click()]);
+const dy=JSON.parse(fs.readFileSync(await dynJSON.path(),"utf8"));
+if(dy.schema!=="dynamics-p1-1"||dy.selection.rep!==0||dy.selection.shift===0||dy.operationalApproval!==false)throw Error("Dynamics selection export");
+extensionEvidence["Динамика P1"]={schema:dy.schema,rep:dy.selection.rep,shift:dy.selection.shift};
 if(weightedE2.records.length!==2||weightedE2.tables.rows.length!==8||weightedE2.records[0].stationaryGuarantee!==true)throw Error("E2.13 weighted adaptation missing");
 extensionEvidence["Взвешенная калибровка"]={series:weightedE2.records.length,policies:4};
 await page.getByRole("combobox",{name:"Вид динамического исследования"}).selectOption("optimal");
 await page.getByRole("spinbutton",{name:"Бюджет запросов сообщений"}).fill("3");
+await page.getByRole("spinbutton",{name:"R — калибровок на точку",exact:true}).fill("1");
 await page.getByRole("spinbutton",{name:"M — объём калибровки на закон"}).fill("500");
 await runE2();
 const optimalE2=await downloadE2();
@@ -1285,6 +1302,7 @@ await page.getByRole("spinbutton",{name:"Минимум аудитов кажд�
 await runE2();
 const monitorE2=await downloadE2();
 if(monitorE2.records.length!==2||monitorE2.tables.rows.length!==8||monitorE2.records.some(r=>r.events.length!==200))throw Error("E2.23/25 monitor incomplete");
+{const legacy=page.locator("details").filter({has:page.locator("summary").filter({hasText:"Исходные специализированные графики и протоколы (диагностические данные)"})}).last();if(!await legacy.evaluate(e=>e.open))await legacy.locator(":scope > summary").click();}
 await page.getByRole("heading",{name:"Сигналы контроля адекватности",exact:true}).waitFor();
 extensionEvidence["Контроль адекватности"]={runs:2,policies:4,requests:200};
 
@@ -1299,6 +1317,7 @@ await page.getByRole("combobox",{name:"Технический допуск a1"})
 await runE2();
 const admissionE2=await downloadE2();
 if(admissionE2.tables.rows.length<3||admissionE2.records.some(r=>r.attempts[0].selected!==null||r.events.some(v=>v.actions[2]!==2)))throw Error("E2.44 fail-closed regression");
+{const legacy=page.locator("details").filter({has:page.locator("summary").filter({hasText:"Исходные специализированные графики и протоколы (диагностические данные)"})}).last();if(!await legacy.evaluate(e=>e.open))await legacy.locator(":scope > summary").click();}
 await page.getByRole("heading",{name:"Независимые проверки кандидатов",exact:true}).waitFor();
 extensionEvidence["Повторный допуск"]={policies:3,failClosed:true};
 
@@ -1411,6 +1430,7 @@ await page.getByRole("spinbutton",{name:"Минимум запросов меж�
 await runE2();
 const regroupE2=await downloadE2();
 if(regroupE2.records.length!==2||regroupE2.tables.rows.length!==6||regroupE2.records.some(r=>r.events.length!==300||r.events.some(v=>v.fitLast>=v.t)))throw Error("E2.26 regroup experiment incomplete");
+{const legacy=page.locator("details").filter({has:page.locator("summary").filter({hasText:"Исходные специализированные графики и протоколы (диагностические данные)"})}).last();if(!await legacy.evaluate(e=>e.open))await legacy.locator(":scope > summary").click();}
 await page.getByRole("heading",{name:"Протокол выбора структуры",exact:true}).waitFor();
 extensionEvidence["Динамическая перегруппировка"]={runs:2,policies:3,requests:300};
 
@@ -1420,6 +1440,7 @@ await page.getByRole("spinbutton",{name:"Горизонт в тактах"}).fil
 await runE2();
 const pomdpE2=await downloadE2();
 if(pomdpE2.tables.rows.length!==6||pomdpE2.records[0].lowerBound>pomdpE2.records[0].upperBound+1e-10||pomdpE2.tables.rows.some(v=>v.loss>v.upperRisk+1e-9||v.stressLoss>v.upperRisk+1e-9))throw Error("E2.27/28 POMDP incomplete");
+{const legacy=page.locator("details").filter({has:page.locator("summary").filter({hasText:"Исходные специализированные графики и протоколы (диагностические данные)"})}).last();if(!await legacy.evaluate(e=>e.open))await legacy.locator(":scope > summary").click();}
 await page.getByRole("heading",{name:"Сравнение индивидуальных политик POMDP",exact:true}).waitFor();
 extensionEvidence["Робастная динамическая POMDP"]={policies:6,horizon:2,nodes:pomdpE2.records[0].states};
 

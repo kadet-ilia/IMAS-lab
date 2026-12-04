@@ -84,6 +84,8 @@ try{
  for(const [name,value] of [["Количество запросов","300"],["Размер каждого блока данных","80"],["Повторов исследования","1"],["Минимальный интервал поиска (запросы)","100"],["Максимум аудитов кандидата","100"],["Горизонт окупаемости","100"],["Внешний горизонт стабильности","100"]])await page.getByRole("spinbutton",{name,exact:true}).fill(value);
  await page.locator(".topbar").getByRole("button",{name:"Запустить",exact:true}).click();
  await page.getByRole("status").filter({hasText:"Экспериментальная серия завершена"}).waitFor({timeout:60000});
+ await page.getByTestId("dynamics-analytics").getByRole("heading",{name:"Динамика — аналитическая панель",exact:true}).waitFor();
+ await page.locator("summary").filter({hasText:"Исходные специализированные графики и протоколы (диагностические данные)"}).click();
  for(const name of ["Экономика реконфигурации","Прогноз и фактическая окупаемость","Последовательные проверки фиксированных кандидатов"])await page.getByRole("heading",{name,exact:true}).waitFor();
  const [file]=await Promise.all([page.waitForEvent("download"),page.locator("main.content").getByRole("button",{name:"Скачать JSON",exact:true}).click()]);
  const records=JSON.parse(fs.readFileSync(await file.path(),"utf8")).records;

@@ -85,6 +85,8 @@ try{
  for(const [name,value] of [["Горизонт в тактах","12"],["Начальное число делений сетки","8"],["Число уровней сетки","1"],["Бюджет оценок параметрических ячеек","16"],["Максимум итераций добавления сценариев","1"]])await page.getByRole("spinbutton",{name,exact:true}).fill(value);
  await page.locator(".topbar").getByRole("button",{name:"Запустить",exact:true}).click();
  await page.getByRole("status").filter({hasText:"Экспериментальная серия завершена"}).waitFor({timeout:60000});
+ await page.getByTestId("dynamics-analytics").getByRole("heading",{name:"Динамика — аналитическая панель",exact:true}).waitFor();
+ await page.locator("summary").filter({hasText:"Исходные специализированные графики и протоколы (диагностические данные)"}).click();
  for(const name of ["Управляемые переходы и минимаксные границы","Переходы по действиям","Политики управления (дерево или граф состояний)"])await page.getByRole("heading",{name,exact:true}).waitFor();
  const [file]=await Promise.all([page.waitForEvent("download"),page.locator("main.content").getByRole("button",{name:"Скачать JSON",exact:true}).click()]);
  const records=JSON.parse(fs.readFileSync(await file.path(),"utf8")).records;
