@@ -1,0 +1,105 @@
+{
+  "config": {
+    "dynScenario": "markov",
+    "dynCompound": true,
+    "dynPeriod": 100,
+    "dynSwitchProbability": 0.03,
+    "dynGateN": 30,
+    "dynGateAttempts": 2,
+    "dynViolationMax": 0.01,
+    "dynWindow": 300,
+    "dynP2Reps": 1,
+    "experiment": "scenarioP2",
+    "steps": 100,
+    "delay": 5,
+    "updateEvery": 10,
+    "changeAt": 0.25,
+    "shift": 1,
+    "prior": 0.4,
+    "drop": 0.05,
+    "alpha": 0.05,
+    "alarmAlpha": 0.05,
+    "seed": 8764321,
+    "family": "l1",
+    "groups": [
+      4,
+      4
+    ],
+    "u": [
+      [
+        0.02,
+        0.03
+      ],
+      [
+        0.98,
+        0.97
+      ]
+    ],
+    "rho": [
+      0.02,
+      0.02
+    ],
+    "rhoScale": 1,
+    "b": 4,
+    "f": 2,
+    "d": 0.1,
+    "c": 1.5,
+    "dynRiskMax": 1.5,
+    "dynCoverageMin": 0.1,
+    "dynFNMax": 0.2,
+    "dynFPMax": 0.2
+  },
+  "unit": {
+    "kind": "scenarioP2",
+    "rep": 0,
+    "shift": 1
+  },
+  "seeds": {
+    "history": 81338106,
+    "stream": 2735773875,
+    "regime": 1095242348
+  },
+  "changes": [
+    25,
+    56,
+    80,
+    94
+  ],
+  "hash": 1525916069,
+  "actions": "0000111111112222000011111111000000000000111100000000000000002222111122220000000000000000000011110000111100002222000000000000000000000000000022221111111100001111111122222222000000002222111122220000111122222222222200002222111111111111000011110000111100000000222200001111111100000000111111110000111122220000111100001111000000000000111122220000111122221111111100002222000000000000000011111111000022221111",
+  "sumPosterior": 52.24999645138207,
+  "summary": [
+    {
+      "loss": 1.1289999999999991,
+      "coverage": 0.81,
+      "fn": 0.32,
+      "fp": 0.18,
+      "violation": 0.2,
+      "preferenceViolation": 0.2
+    },
+    {
+      "loss": 1.1289999999999991,
+      "coverage": 0.81,
+      "fn": 0.32,
+      "fp": 0.18,
+      "violation": 0.2,
+      "preferenceViolation": 0.2
+    },
+    {
+      "loss": 1.1289999999999991,
+      "coverage": 0.81,
+      "fn": 0.32,
+      "fp": 0.18,
+      "violation": 0.2,
+      "preferenceViolation": 0.2
+    },
+    {
+      "loss": 1.1289999999999991,
+      "coverage": 0.81,
+      "fn": 0.32,
+      "fp": 0.18,
+      "violation": 0.2,
+      "preferenceViolation": 0.2
+    }
+  ]
+}
