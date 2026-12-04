@@ -14,7 +14,9 @@
     "e2:parity": "node ../tests/reference/check-e2-parity.mjs",
     "prebuild": "node scripts/prepare-e2.mjs",
     "predev": "node scripts/prepare-e2.mjs",
-    "e2:assets": "node scripts/prepare-e2.mjs"
+    "e2:assets": "node scripts/prepare-e2.mjs",
+    "e2:dynamics-p2": "node scripts/e2-dynamics-p2-campaign.mjs",
+    "e2:dynamics-p2:merge": "node scripts/e2-dynamics-p2-merge.mjs"
   },
   "dependencies": {
     "react": "^19.1.0",
