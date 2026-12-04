@@ -10,6 +10,7 @@ test("Independent planned repeats and complete finite bound objective; oracle ne
  assert.ok(result.rows.filter(v=>v.method===10).every(v=>v.status==="oracle"&&!v.pareto));
  assert.ok(!result.optimization.bestId.endsWith(":10"));assert.equal(summarizeStudy("optimization",c,r.slice(0,-1)).optimization.objectiveGap,null);
  assert.equal(summarizeStudy("optimization",c,[...r,r[0]]).optimization.complete,false);
+ assert.equal(summarizeStudy("optimization",c,[...r,{...r[0],unit:{...r[0].unit,rep:99}}]).optimization.bestId,null);
 });
 test("Conditional errors use class denominators; TV monotone; hard gates fail closed",()=>{
  const conf={...c,prior:.2,requiredCoverage:.5,riskLimit:1,optFNMax:.3,optFPMax:.2};
@@ -20,6 +21,7 @@ test("Conditional errors use class denominators; TV monotone; hard gates fail cl
  assert.equal(constraints({...conf,optFNMax:0},a).status,"not_certified");
  assert.equal(constraints({...conf,optRequireTechnical:true},a).status,"not_certified");
  assert.equal(constraints({...conf,optRequireStability:true},a).status,"not_certified");
+ assert.equal(constraints({...conf,optRequireDeadline:true},a).status,"not_certified");
  assert.equal(constraints({...conf,optRequirePointwise:true},b).status,"not_certified");
 });
 test("Skipped points do not establish completeness and limits cannot be bypassed",()=>{

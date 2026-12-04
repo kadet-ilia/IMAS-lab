@@ -1,0 +1,41 @@
+name: E2 optimization P0 mathematical acceptance
+on:
+  push:
+    branches: [IMAS_Lab_test]
+    paths:
+      - 'gui/src/automaticDecisions/optimizationP0.js'
+      - 'gui/src/automaticDecisions/designOptimization.js'
+      - 'gui/src/automaticDecisions/structureOptimization.js'
+      - 'gui/src/automaticDecisions/extendedModel.js'
+      - 'gui/src/automaticDecisions/extendedStudies.js'
+      - 'gui/src/automaticDecisions/ExtendedStudyPanel.jsx'
+      - 'tests/js/automaticDecisions/*Optimization.test.mjs'
+      - 'tests/js/automaticDecisions/optimizationP0.test.mjs'
+      - 'tests/js/automaticDecisions/extendedStudies.test.mjs'
+      - 'tests/reference/*optimization-p0*'
+      - '.github/workflows/e2-optimization-p0.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  numerical:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: node --test tests/js/automaticDecisions/optimizationP0.test.mjs tests/js/automaticDecisions/designOptimization.test.mjs tests/js/automaticDecisions/structureOptimization.test.mjs tests/js/automaticDecisions/extendedStudies.test.mjs
+      - run: node tests/reference/run-optimization-p0.mjs e2-optimization-p0.json
+      - run: python tests/reference/check-optimization-p0.py e2-optimization-p0.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2-optimization-p0-evidence
+          path: e2-optimization-p0.json
+          if-no-files-found: warn
+          retention-days: 30

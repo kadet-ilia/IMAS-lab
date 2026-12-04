@@ -41,7 +41,7 @@ export function evaluateDesign(raw,unit,K){
  // separate half of the global alpha budget covers all candidates/repeats/methods.
  const testHist=samplePolicies(c,q.nominal,base.optMethods,act,testSeed,base.optConfirmN);
  const testFields=method=>{
-  const v=histMetrics(c,testHist[method]),z=structureBounds({...base,optTV:0,optRequirePointwise:false,optRequireTechnical:false,optRequireStability:false},{...v,cost},base.optMethods.length,alphaTest);
+  const v=histMetrics(c,testHist[method]),z=structureBounds({...base,optTV:0,optRequirePointwise:false,optRequireTechnical:false,optRequireStability:false,optRequireDeadline:false},{...v,cost},base.optMethods.length,alphaTest);
   return {testN:v.N,testN0:v.N0,testN1:v.N1,testCoverage:v.coverage,testLoss:v.loss,testFN:v.fn,testFP:v.fp,testTight:z.tight,testUpperRisk:z.upperRisk,testFNUpper:z.fnUpper,testFPUpper:z.fpUpper,testStatus:method===10?"oracle":z.status,testScope:"independent_nominal_synthetic_aggregate"};
  };
  const stressConf=base.eta>0&&base.stress!=="none"&&base.stress!=="contamination"?{...c,stress:base.stress,eta:base.eta}:null;
