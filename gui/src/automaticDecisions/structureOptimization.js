@@ -6,6 +6,7 @@ import {random} from "./kernel.js";
 import {pairedRisk} from "./pairedRisk.js";
 import {centeredGain,economicPayback,validateEconomics,annuity} from "./structureEconomics.js";
 import {evolvePartitions} from "./partitionEvolution.js";
+import {OPT_DEFAULTS,structureBounds} from "./optimizationP0.js";
 const sum=a=>a.reduce((s,v)=>s+v,0),seq=n=>Array.from({length:n},(_,i)=>i),mean=a=>sum(a)/a.length,real=(v,a,b)=>Number.isFinite(v)&&v>=a&&v<=b,int=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b;
 const canonical=p=>p.map(g=>g.slice().sort((a,b)=>a-b)).sort((a,b)=>a[0]-b[0]),key=p=>JSON.stringify(canonical(p));
 export function partitionDistance(a,b){
@@ -307,3 +308,52 @@ export function dynamicStructure(raw,unit){
 
 // E2.45 reuses the physical stream and partition neighbourhood, not the legacy decision model.
 export {source as structureSource,candidates as structureCandidates,residual as structureResidual};
+
+// P0 static selection. Keep the historical structureStudy/dynamicStructure
+// entry points for the frozen reference campaigns; the live optimization
+// experiment uses this constrained version.
+export function constrainedStructureStudy(raw,unit){
+ const c=validateStructure(validateExt({...OPT_DEFAULTS,...raw,stress:"none",eta:0})),N=sum(c.groups),L=Math.max(c.b,c.f,c.d,c.c);
+ const seed=seedFor(c.seed,101000+unit.rep*2),testSeed=seedFor(c.seed,101001+unit.rep*2),gen=source(c,seed),testGen=source(c,testSeed),n=c.structBlock,original=originalPartition(c.groups);
+ const [discovery,calibration,validation]=split(seq(3*n).map(i=>gen(i)),n);
+ const test=seq(c.structTest).map(i=>testGen(3*n+i)),start=performance.now();
+ const S=chooseStructure(c,discovery,calibration,validation,original);
+ const conditional=(model,rows)=>{
+  const v=score(c,model,rows),N1=rows.filter(r=>r.x===1).length,N0=rows.length-N1;
+  return {...v,N0,N1,fn:N1?v.miss*rows.length/N1:null,fp:N0?v.false*rows.length/N0:null};
+ };
+ const exact=N<=6?enumeratePartitions(N,c.structMax):null,K=exact?.length??S.models.length,alpha=c.alpha/(2*c.structReps);
+ const calc=(model,base)=>structureBounds(c,{...base,...conditional(model,validation)},K,alpha);
+ const candidates=S.rows.map((r,i)=>calc(S.models[i],r));
+ const pick=rows=>rows.filter(r=>r.status==="feasible").sort((a,b)=>a.upperRisk-b.upperRisk||a.cost-b.cost||a.objective-b.objective||a.partition.localeCompare(b.partition))[0]??null;
+ const valid=candidates.filter(r=>r.status==="feasible"),flags=paretoFlags(valid.map(r=>({...r,nonCoverage:1-r.tight})),["upperRisk","nonCoverage","dependence","cost"]);
+ candidates.forEach(r=>r.pareto=false);valid.forEach((r,i)=>r.pareto=flags[i]);
+ const best=pick(candidates),ids=[S.original,S.cmi,best?.id??null],names=["Исходная структура (контроль)","Минимум остаточной CMI (контроль)","Оптимизация с ограничениями"];
+ const summary=ids.map((id,i)=>{
+  if(id===null)return {policy:names[i],candidate:null,selected:false,status:"no_certified_candidate",loss:null,coverage:null,fn:null,fp:null,certified:false};
+  const v=candidates[id],metrics=conditional(S.models[id],test);
+  return {policy:names[i],candidate:id,partition:v.partition,...metrics,validationObjective:v.objective,dependence:v.dependence,cost:v.cost,status:v.status,selected:i===2,certified:false,tight:v.tight,upperRisk:v.upperRisk,fnUpper:v.fnUpper,fpUpper:v.fpUpper,robustRadius:v.robustRadius,certificateScope:v.certificateScope};
+ });
+ let gain=null;
+ if(best){
+  const A=S.models[S.original],B=S.models[best.id],diff=test.map(r=>loss(c,action(A,r),r.x)-loss(c,action(B,r),r.x)),m=mean(diff),h=L*Math.sqrt(2*Math.log(2/alpha)/diff.length);
+  gain={mean:m,lo:Math.max(-L,m-h),hi:Math.min(L,m+h),N:diff.length,scope:"independent_test_paired_hoeffding"};
+  Object.assign(summary[2],{gain:gain.mean,gainLow:gain.lo,gainHigh:gain.hi});
+ }
+ const searchMs=performance.now()-start,diagnostics=ids.flatMap((id,i)=>id===null?[]:structureDiagnostics(S.models[id].p,test).map(v=>({policy:names[i],...v})));
+ // Small-N exact constrained benchmark: common validation radius and same
+ // gates/objective. Reference does not enter selected policy or test.
+ let benchmark=null;
+ if(exact&&c.structSearch!=="exact"){
+  const all=exact.map((partition,id)=>{
+   const model=fit(c,partition,calibration),cost=c.agentCost*N+c.groupCost*partition.length,dependence=residual(S.holdout,partition),dist=partitionDistance(partition,original);
+   const v=calc(model,{id,partition:partition.map(g=>g.map(j=>j+1).join(",")).join(" | "),cost,dependence,dist});
+   const objective=c.structRiskWeight*v.upperRisk/L+c.structCoverageWeight*(1-v.tight)+c.structDependenceWeight*dependence+c.structCostWeight*cost/Math.max(1,c.agentCost*N+c.groupCost*N)+(c.structReconfWeight??0)*dist;
+   return {...v,objective};
+  });
+  const exactBest=pick(all),V=all.filter(r=>r.status==="feasible"),F=paretoFlags(V.map(r=>({...r,nonCoverage:1-r.tight})),["upperRisk","nonCoverage","dependence","cost"]),front=V.filter((_,i)=>F[i]),found=new Set(candidates.map(r=>r.partition));
+  benchmark={universe:all.length,found:candidates.length,exactFront:front.length,foundFront:candidates.filter(r=>r.pareto).length,exactFrontFound:front.filter(r=>found.has(r.partition)).length,regret:best&&exactBest?Math.max(0,best.upperRisk-exactBest.upperRisk):null,exactBest:exactBest?.partition??null,foundBest:best?.partition??null,referenceFront:front,scope:"finite_constrained_bound_objective"};
+ }
+ const optimization={bestId:best?.id??null,objective:best?.upperRisk??null,objectiveGap:best?(c.structSearch==="exact"?0:benchmark?.regret??null):null,trueRiskGap:null,status:!best?"no_certified_candidate":c.structSearch==="exact"?"exact_finite_bound_objective":benchmark?"bounded_by_exact_reference":"best_found",universe:exact?.length??null,evaluated:candidates.length,operationalApproval:false};
+ return {unit,summary,trace:candidates,candidates,evolution:S.evolution,benchmark,diagnostics,searchMs,chosen:ids,seed,testSeed,split:{discovery:n,calibration:n,validation:n,test:c.structTest},counts:ids.map(i=>i===null?null:S.models[i].counts),gain,optimization,warning:"P0: фиксированные правила, независимая iid валидация, одновременные границы риска/автоматизации/FN/FP; затем независимый тест. CMI не доказывает независимость. Веса используются только при равных границе потерь и стоимости; обязательные ограничения не компенсируются. Предметная безопасность и устойчивость не подтверждены. Исторический неограниченный эксперимент сохранён отдельно."};
+}

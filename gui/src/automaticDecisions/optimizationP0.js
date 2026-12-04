@@ -10,6 +10,7 @@ export function validateOptimization(c){
  if(!Number.isInteger(c.optReps)||c.optReps<1||c.optReps>30||!Array.isArray(c.optMethods)||!c.optMethods.length||new Set(c.optMethods).size!==c.optMethods.length||c.optMethods.some(m=>!STATIC_METHODS.includes(m)))throw Error("Некорректный план методов/повторов оптимизации");
  for(const k of ["optRequirePointwise","optRequireTechnical","optRequireStability"])if(typeof c[k]!=="boolean")throw Error("Некорректный предикат: "+k);
  if(c.experiment==="structure"&&c.optMethods.some(m=>m!==6))throw Error("Группировка использует M6; сравнение методов — в поиске конфигураций");
+ if(["grid","heterogeneous"].includes(c.experiment)&&c.alpha/(2*designCount(c)*c.optReps)<1e-8)throw Error("Бюджет alpha на расчёт ниже поддерживаемого диапазона");
  return c;
 }
 export function designCount(c){return c.experiment==="heterogeneous"?c.designSpec.length:(c.groupsMax-c.groupsMin+1)*(c.agentsMax-c.agentsMin+1);}
@@ -63,14 +64,32 @@ export function summarizeOptimization(c,records,planned,interval){
  const baseline=candidateKey(planned[0])+":6",base=groups.get(baseline)??[];
  const rows=[...groups].map(([id,a])=>{
   const first=a[0],u=first.unit,m=METHOD_CATALOG.find(x=>x.id===first.method),full=a.length===c.optReps&&new Set(a.map(v=>v.rep)).size===c.optReps&&!a.some(v=>dupes.has(candidateKey(v.unit)+":"+v.rep));
-  const status=first.method===10?"oracle":!full?"incomplete":a.some(v=>v.status==="not_evaluated")?"not_evaluated":a.every(v=>v.status==="feasible")?"feasible":"not_certified";
+  const status=!full?"incomplete":a.some(v=>v.status==="not_evaluated")?"not_evaluated":first.method===10?"oracle":a.every(v=>v.status==="feasible")?"feasible":"not_certified";
   const delta=a.map(v=>{const b=base.find(b=>b.rep===v.rep);return finite(v.loss)&&finite(b?.loss)?b.loss-v.loss:null;});
   const effect=full&&delta.every(finite)?interval(delta,c.alpha):null,baseLoss=mean(a.map(v=>base.find(b=>b.rep===v.rep)?.loss));
-  return {id,method:first.method,ordinal:m?.ordinal,methodScope:m?.scope,...(u.spec?{candidate:u.spec.name,composition:u.spec.groups.join(", "),B:u.spec.groups.length}:{B:u.B,n:u.n}),agents:first.agents,size:first.size,cost:first.cost,algorithm:first.algorithm,reps:a.length,plannedReps:c.optReps,status,coverage:mean(a.map(v=>v.coverage)),loss:mean(a.map(v=>v.loss)),miss:mean(a.map(v=>v.miss)),false:mean(a.map(v=>v.false)),fn:mean(a.map(v=>v.fn)),fp:mean(a.map(v=>v.fp)),tight:min(a.map(v=>v.tight)),upperRisk:max(a.map(v=>v.upperRisk)),fnUpper:max(a.map(v=>v.fnUpper)),fpUpper:max(a.map(v=>v.fpUpper)),nomCoverage:mean(a.map(v=>v.nomCoverage)),nomLoss:mean(a.map(v=>v.nomLoss)),robustRadius:min(a.map(v=>v.robustRadius)),failed:[...new Set(a.flatMap(v=>v.failed??[]))].join(", "),missing:[...new Set(a.flatMap(v=>v.missing??[]))].join(", "),pointwiseSafety:a.every(v=>v.pointwiseSafety==="conditional_model")?"conditional_model":"not_established",technicalSafety:"not_modelled",dynamicStability:"not_modelled",certificateScope:"fixed_prior_class_TV_conditional",gain:effect?.mean??null,gainLow:effect?.lo??null,gainHigh:effect?.hi??null,gainPercent:effect&&baseLoss>0?100*effect.mean/baseLoss:null};
+  return {id,method:first.method,ordinal:m?.ordinal,methodScope:m?.scope,...(u.spec?{candidate:u.spec.name,composition:u.spec.groups.join(", "),B:u.spec.groups.length}:{B:u.B,n:u.n}),agents:first.agents,size:first.size,cost:first.cost,algorithm:first.algorithm,reps:a.length,plannedReps:c.optReps,status,coverage:mean(a.map(v=>v.coverage)),loss:mean(a.map(v=>v.loss)),miss:mean(a.map(v=>v.miss)),false:mean(a.map(v=>v.false)),fn:mean(a.map(v=>v.fn)),fp:mean(a.map(v=>v.fp)),tight:min(a.map(v=>v.tight)),upperRisk:max(a.map(v=>v.upperRisk)),fnUpper:max(a.map(v=>v.fnUpper)),fpUpper:max(a.map(v=>v.fpUpper)),nomCoverage:mean(a.map(v=>v.nomCoverage)),nomLoss:mean(a.map(v=>v.nomLoss)),stressLoss:mean(a.map(v=>v.stressLoss)),stressCoverage:mean(a.map(v=>v.stressCoverage)),stressFN:mean(a.map(v=>v.stressFN)),stressFP:mean(a.map(v=>v.stressFP)),robustRadius:min(a.map(v=>v.robustRadius)),failed:[...new Set(a.flatMap(v=>v.failed??[]))].join(", "),missing:[...new Set(a.flatMap(v=>v.missing??[]))].join(", "),pointwiseSafety:a.every(v=>v.pointwiseSafety==="conditional_model")?"conditional_model":"not_established",technicalSafety:"not_modelled",dynamicStability:"not_modelled",certificateScope:"fixed_prior_class_TV_conditional",gain:effect?.mean??null,gainLow:effect?.lo??null,gainHigh:effect?.hi??null,gainPercent:effect&&baseLoss>0?100*effect.mean/baseLoss:null};
  });
  for(const r of rows){const q=constraints(c,r);r.margins=q.margins;for(const [k,v] of Object.entries(q.margins))r["margin_"+k]=v;}
  const aux=paretoAdmissible(rows).sort((a,b)=>a.cost-b.cost||a.upperRisk-b.upperRisk);
  const best=rows.filter(r=>r.status==="feasible").sort((a,b)=>a.upperRisk-b.upperRisk||a.cost-b.cost||a.id.localeCompare(b.id))[0]??null;
  const full=complete&&rows.length===designCount(c)*c.optMethods.length&&rows.every(r=>!["not_evaluated","incomplete"].includes(r.status)&& (r.method===10||finite(r.upperRisk)));
  return {rows,aux,optimization:{schema:OPT_SCHEMA,complete,fullSearch:full,bestId:best?.id??null,objective:best?.upperRisk??null,objectiveGap:best&&full?0:null,trueRiskGap:null,status:!complete?"incomplete":!best?"no_certified_candidate":full?"exact_finite_bound_objective":"best_found",baseline,objectiveDefinition:"minimize_max_repetition_upper_risk_bound",intervalScope:"descriptive_pointwise_paired_calibration_repetitions",operationalApproval:false}};
+}
+
+// Conditional validation bounds for an arbitrary frozen rule on iid labelled
+// rows. Condition on the class counts for FN/FP. Never divide by nominal prior
+// in a finite sample. No product/exchangeability assumption for this certificate.
+export function structureBounds(c,r,K,alpha){
+ const L=Math.max(c.b,c.f,c.d,c.c),N=r.N;
+ if(!Number.isInteger(K)||K<1||!finite(alpha)||alpha<=0||alpha>=1||!Number.isInteger(N)||N<1)throw Error("Invalid structure validation budget");
+ const h=n=>Math.sqrt(Math.log(4*K/alpha)/(2*n)),eps=c.optTV;
+ const row={...r,method:6,pointwiseSafety:"not_established",technicalSafety:"not_modelled",dynamicStability:"not_modelled",
+  nominalTight:clip(r.coverage-h(N)),nominalUpperRisk:Math.min(L,r.loss+L*h(N)),
+  nominalFNUpper:r.N1>0?clip(r.fn+h(r.N1)):null,nominalFPUpper:r.N0>0?clip(r.fp+h(r.N0)):null,
+  validationAlpha:alpha,validationCandidates:K,validationHalfWidth:h(N),certificateScope:"iid_validation_fixed_prior_class_TV_conditional"};
+ Object.assign(row,{tight:clip(row.nominalTight-eps),upperRisk:Math.min(L,row.nominalUpperRisk+L*eps),fnUpper:finite(row.nominalFNUpper)?clip(row.nominalFNUpper+eps):null,fpUpper:finite(row.nominalFPUpper)?clip(row.nominalFPUpper+eps):null});
+ const q=constraints(c,row);
+ const rr=[c.requiredCoverage===0?1:row.nominalTight-c.requiredCoverage,c.riskLimit>=L?1:(c.riskLimit-row.nominalUpperRisk)/L,c.optFNMax===1?1:finite(row.nominalFNUpper)?c.optFNMax-row.nominalFNUpper:-1,c.optFPMax===1?1:finite(row.nominalFPUpper)?c.optFPMax-row.nominalFPUpper:-1];
+ const ok=finite(row.nominalFNUpper)&&finite(row.nominalFPUpper)&&rr.every(v=>v>=-1e-12)&&r.cost<=c.optCostMax&&!c.optRequirePointwise&&!c.optRequireTechnical&&!c.optRequireStability;
+ return {...row,...q,robustRadius:ok?clip(Math.min(...rr)):null};
 }

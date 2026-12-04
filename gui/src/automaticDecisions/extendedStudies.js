@@ -16,7 +16,7 @@ import {validateQueueAcquisition} from "./queueAcquisition.js";
 import {JQ_DEFAULTS,validateJointRobust,robustJointQueue} from "./robustJointQueue.js";
 import {DEFAULT_AGENTS,validateDynamicPomdp,dynamicPomdp} from "./dynamicPomdp.js";
 import {LONG_DEFAULTS} from "./longPomdp.js";
-import {validateStructure,structureStudy,dynamicStructure} from "./structureOptimization.js";
+import {validateStructure,constrainedStructureStudy,dynamicStructure} from "./structureOptimization.js";
 import {STRUCT_SAFE_DEFAULTS,validateSafeStructure,safeStructureStudy} from "./safeStructure.js";
 import {rareStudy,validateRare} from "./rareEvents.js";
 import {splittingStudy,validateSplitting} from "./splittingMC.js";
@@ -110,7 +110,7 @@ export function validateStudy(mode,raw){
  if(mode==="queue"){if(!["stationary","closed","joint","heterogeneous","heterogeneousDesign","acquisitionQueue"].includes(c.queueExperiment))fail();if(c.queueExperiment!=="stationary")validateClosedQueue(c);if(c.queueExperiment==="joint")jointPlan(c);if(["heterogeneous","acquisitionQueue"].includes(c.queueExperiment))validateHeterogeneousQueue(c);if(c.queueExperiment==="acquisitionQueue")validateQueueAcquisition(c);if(c.queueExperiment==="heterogeneousDesign")heterogeneousPlan(c);}
  if(mode==="data"&&(!["complete","partial","identified","observed","jointObserved","latentLP"].includes(c.calibrationMode)||!["arbitrary","bounded","uniform","boundedGlobal","uniformGlobal","marIndividual","mnarIndividual","completionIndividual"].includes(c.latentMask)||!integer(c.latentGlobalNodes,1,31)||!real(c.latentGlobalTolerance,1e-8,.1)||!real(c.marLatentTV,0,1)||!real(c.marDeliveryRatio,1,100)||!real(c.marCalibrationRatio,1,100)||!real(c.observedTV,0,1)||!real(c.observedPriorShift,0,1)||!["hoeffding","kl"].includes(c.observedInterval)||!real(c.selectionGamma,1,10000)||!integer(c.emIterations,1,1000)||!real(c.emTolerance,1e-12,.01)))fail();
  if(mode==="data"&&(!real(c.trainFraction,.1,.9)||typeof c.iidTest!=="boolean"||typeof c.discoverGroups!=="boolean"||!real(c.discoveryFraction,.1,.9)||!real(c.groupThreshold,1e-8,1)||!["complete","components"].includes(c.groupMethod)||!integer(c.groupMaxSize,1,50)))fail();
- return {...c,...base,stress:c.stress,experiment:c.experiment};
+ return {...c,...base,stress:c.stress,...(mode==="optimization"?{eta:c.eta}:{}),experiment:c.experiment};
 }
 export function studyPlan(mode,raw){
  const c=validateStudy(mode,raw),units=[];
@@ -220,7 +220,7 @@ export function evaluateUnit(mode,raw,unit,total=1){
  if(unit.kind==="equalWorkMC")return {unit,...equalWorkStudy(base,unit.rep),ms:performance.now()-t0};
  if(unit.kind==="splittingMC")return {unit,...splittingStudy(base,unit.rep),ms:performance.now()-t0};
  if(unit.kind==="rareMC")return {unit,...rareStudy(base,unit.rep),ms:performance.now()-t0};
- if(unit.kind==="structure")return {...structureStudy(base,unit),ms:performance.now()-t0};
+ if(unit.kind==="structure")return {...constrainedStructureStudy(base,unit),ms:performance.now()-t0};
  if(unit.kind==="regroup")return {...(base.structGate==="pareto_safe"?safeStructureStudy(base,unit):dynamicStructure(base,unit)),ms:performance.now()-t0};
  if(unit.kind==="admission")return {...sequentialAdmissionStudy(base,unit),ms:performance.now()-t0};
  if(unit.kind==="monitor")return {...monitorStudy(base,unit),ms:performance.now()-t0};
@@ -241,7 +241,7 @@ export function summarizeStudy(mode,c,records){
  if(!records.length)return {rows:[],aux:[]};
  if(mode==="sensitivity"&&P2_MODES.includes(c.experiment))return summarizeP2(c,records);
  if(mode==="batch")return batchSummary(records);
- if(mode==="optimization"&&c.experiment==="structure")return {rows:records.flatMap(r=>r.summary.map(v=>({...v,rep:r.unit.rep}))),aux:records[0].candidates};
+ if(mode==="optimization"&&c.experiment==="structure")return {rows:records.flatMap(r=>r.summary.map(v=>({...v,rep:r.unit.rep}))),aux:records.flatMap(r=>r.candidates.map(v=>({...v,rep:r.unit.rep}))),optimization:{complete:new Set(records.map(r=>r.unit.rep)).size===c.structReps&&records.length===c.structReps,selected:records.filter(r=>r.optimization?.bestId!=null).length,byRepeat:records.map(r=>({rep:r.unit.rep,...r.optimization})),operationalApproval:false}};
  if(mode==="dynamics"&&c.experiment==="robustVOI")return {rows:records.flatMap(r=>r.summary.map(v=>({...v,rep:r.unit.rep}))),aux:records[0].trace};
  if(mode==="dynamics"&&c.experiment==="regroup")return {rows:records.flatMap(r=>r.summary),aux:(records.find(r=>r.unit.shift>0)||records[0]).trace};
  if(mode==="robustness"&&c.stress==="compoundP2")return summarizeRobustP2(c,records);

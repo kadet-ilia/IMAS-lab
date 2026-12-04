@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {EXTRA_DEFAULTS,studyPlan,evaluateUnit,summarizeStudy} from "../../../gui/src/automaticDecisions/extendedStudies.js";
-import {boundedPolicy,constraints,STATIC_METHODS} from "../../../gui/src/automaticDecisions/optimizationP0.js";
+import {boundedPolicy,constraints,STATIC_METHODS,structureBounds} from "../../../gui/src/automaticDecisions/optimizationP0.js";
 const c={...EXTRA_DEFAULTS,experiment:"grid",groupsMin:1,groupsMax:1,agentsMin:2,agentsMax:3,m:500,requiredCoverage:0,riskLimit:1000,optFNMax:1,optFPMax:1,optReps:2,optMethods:STATIC_METHODS};
 test("Independent planned repeats and complete finite bound objective; oracle never selected",()=>{
  const p=studyPlan("optimization",c);assert.equal(p.length,4);
@@ -27,4 +27,15 @@ test("Skipped points do not establish completeness and limits cannot be bypassed
  const p=studyPlan("optimization",z),r=p.map(u=>evaluateUnit("optimization",z,u));
  assert.equal(r[0].status,"not_evaluated");assert.equal(summarizeStudy("optimization",z,r).optimization.fullSearch,false);
  assert.throws(()=>studyPlan("optimization",{...c,optTV:-.1}));assert.throws(()=>studyPlan("optimization",{...c,optMethods:[15]}));
+});
+test("Structure validation uses actual class counts and fails closed on empty class",()=>{
+ const z={...c,prior:.1,requiredCoverage:.2,riskLimit:1000};
+ const row={cost:10,N:100,N0:90,N1:10,coverage:.8,loss:.2,fn:.1,fp:.03};
+ const a=structureBounds(z,row,15,.025),b=structureBounds({...z,optTV:.1},row,15,.025);
+ assert.ok(a.fnUpper>a.fpUpper&&a.fnUpper>=a.fn&&b.fnUpper>=a.fnUpper&&b.upperRisk>=a.upperRisk);
+ assert.equal(structureBounds(z,{...row,N1:0,N0:100,fn:null},15,.025).status,"not_certified");
+});
+test("Stress diagnostics preserve calibration and alpha budget",()=>{
+ const z={...c,optMethods:[6],optReps:1,stress:"drift",eta:.6},u=studyPlan("optimization",z)[0],r=evaluateUnit("optimization",z,u),q=evaluateUnit("optimization",{...z,stress:"none",eta:0},u);
+ assert.deepEqual(r.counts,q.counts);assert.equal(r.upperRisk,q.upperRisk);assert.ok(Number.isFinite(r.policies[0].stressLoss));
 });

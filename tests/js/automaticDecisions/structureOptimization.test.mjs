@@ -1,13 +1,18 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {EXTRA_DEFAULTS,studyPlan,evaluateUnit,summarizeStudy} from "../../../gui/src/automaticDecisions/extendedStudies.js";
-import {enumeratePartitions,partitionDistance,paretoFlags,structureStudy,dynamicStructure,paybackGate,sequentialPayback,partitionNeighbours,structureDiagnostics} from "../../../gui/src/automaticDecisions/structureOptimization.js";
+import {enumeratePartitions,partitionDistance,paretoFlags,structureStudy,constrainedStructureStudy,dynamicStructure,paybackGate,sequentialPayback,partitionNeighbours,structureDiagnostics} from "../../../gui/src/automaticDecisions/structureOptimization.js";
 const c={...EXTRA_DEFAULTS,groups:[2,2],u:[[.15,.15],[.85,.85]],rho:[.8,.8],prior:.5,structMax:4,structBlock:80,structTest:200,structReps:1,structPeriod:50,structDwell:100,steps:300,delay:5,experiment:"structure",structSearch:"exact"};
 test("Bell numbers, no duplicate partitions, size constraint and label invariant distance",()=>{
  assert.equal(enumeratePartitions(4,4).length,15);assert.equal(enumeratePartitions(6,6).length,203);const p=enumeratePartitions(6,2);assert.equal(new Set(p.map(v=>JSON.stringify(v))).size,p.length);assert.ok(p.every(v=>v.every(g=>g.length<=2)));assert.equal(partitionDistance([[0,1],[2,3]],[[3,2],[1,0]]),0);assert.equal(partitionDistance([[0,1],[2,3]],[[0,2],[1,3]]),4/6);
 });
 test("Pareto dominance uses all criteria",()=>assert.deepEqual(paretoFlags([{a:1,b:2},{a:2,b:1},{a:2,b:2}],["a","b"]),[true,true,false]));
-test("All candidate partitions on validation; test only selected policies",()=>{const p=studyPlan("optimization",c),r=evaluateUnit("optimization",c,p[0]);assert.equal(r.candidates.length,15);assert.equal(r.summary.length,3);assert.equal(r.summary[2].candidate,r.candidates.reduce((a,b)=>b.objective<a.objective-1e-12?b:a).id);assert.ok(r.summary.every(v=>v.N===200&&!v.certified));assert.deepEqual(r.chosen,structureStudy({...c,structTest:100},p[0]).chosen);assert.equal(summarizeStudy("optimization",c,[r]).rows.length,3);});
+test("All candidate partitions on validation; constrained selection and frozen independent test",()=>{
+ const z={...c,requiredCoverage:0,riskLimit:1000,optFNMax:1,optFPMax:1},p=studyPlan("optimization",z),r=evaluateUnit("optimization",z,p[0]);assert.equal(r.candidates.length,15);assert.equal(r.summary.length,3);
+ const valid=r.candidates.filter(v=>v.status==="feasible").sort((a,b)=>a.upperRisk-b.upperRisk||a.cost-b.cost||a.objective-b.objective||a.partition.localeCompare(b.partition));assert.equal(r.summary[2].candidate,valid[0].id);
+ assert.ok(r.summary.every(v=>v.N===200&&!v.certified));assert.deepEqual(r.chosen,constrainedStructureStudy({...z,structTest:100},p[0]).chosen);assert.equal(summarizeStudy("optimization",z,[r]).rows.length,3);
+ const blocked=constrainedStructureStudy({...z,optRequireTechnical:true},p[0]);assert.equal(blocked.chosen[2],null);assert.equal(blocked.summary[2].loss,null);assert.ok(blocked.candidates.every(v=>!v.pareto));assert.equal(blocked.optimization.objectiveGap,null);
+});
 test("Dynamic partitions use only released labels and respect dwell time",()=>{const z={...c,experiment:"regroup"},p=studyPlan("dynamics",z);assert.equal(p.length,2);const a=p.map(u=>evaluateUnit("dynamics",z,u)),r=a[1];assert.equal(r.events.length,z.steps);for(const v of r.events){assert.equal(v.released,Math.max(0,v.t-z.delay+1));assert.ok(v.fitLast<v.t);}for(const u of r.updates)assert.ok(u.validationLast<=u.t-z.delay&&u.discoveryLast<u.calibrationLast&&u.calibrationLast<u.validationLast);const ch=r.updates.filter(u=>u.changed);if(ch.length)assert.ok(ch[0].t>=z.structDwell);for(let i=1;i<ch.length;i++)assert.ok(ch[i].t-ch[i-1].t>=z.structDwell);assert.ok(Math.abs(r.summary[2].loss-r.summary[2].decisionLoss-r.summary[2].reconfCost/z.steps)<1e-10);assert.equal(summarizeStudy("dynamics",z,a).rows.length,6);assert.deepEqual(r.summary,dynamicStructure(z,p[1]).summary);});
 
 test("Fresh holdout payback rejects insignificant and expensive changes",()=>{
