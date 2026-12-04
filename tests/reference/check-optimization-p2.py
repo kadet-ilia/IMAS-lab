@@ -137,7 +137,7 @@ def check_run(c,r):
     if a=="exact":
         assert n<=6 and r["fullUniverse"] and len(r["rules"])==sum(restricted_bell(i,c["structMax"]) for i in range(c["optP2MinAgents"],n+1))*len(c["optMethods"])
     else:assert all(v["count"]<=c["optP2Budget"] for v in r["archives"])
-    qcs={s:qcov(c,s) for s in staff_list(c)}
+    qcs={s:qcov(c,s) for s in staff_list(c)} if c["optP2Queue"] else {}
     for v in r["rules"]:
         for key,x in metrics(c,v["validation"]["hist"]).items():eq(v["validation"][key],x)
     ref=[row(c,v,s,c["optTV"],K,alpha,qcs) for v in r["rules"] for s in staff_list(c)]
