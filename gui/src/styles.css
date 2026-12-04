@@ -739,3 +739,12 @@ main[data-study="trust"]:has(> .e1-overview-ratio) > :is(.kpi-grid,.e1-overview-
  width:auto;height:auto;min-width:0;min-height:0;
 }
 .e1-confusion-table th:first-child{width:auto;white-space:nowrap;font-size:clamp(8px,.85vw,11px)}
+
+
+/* E1: vertically stacked attack/detection charts and a spanning separation panel. */
+.e1-impact-separation-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:stretch;min-width:0}
+.e1-impact-stack{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:1fr 1fr;gap:10px;min-width:0}
+.e1-impact-separation-grid>.panel,.e1-impact-stack>.panel{margin:0;min-width:0}
+.e1-impact-stack>.panel{display:flex;flex-direction:column}
+.e1-impact-stack>.panel>.panel-body{flex:1;display:flex;flex-direction:column;justify-content:center;min-width:0}
+@media(max-width:800px){.e1-impact-separation-grid{grid-template-columns:minmax(0,1fr)}.e1-impact-stack{grid-template-rows:auto auto}}
