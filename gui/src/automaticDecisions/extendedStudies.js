@@ -190,7 +190,7 @@ export function evaluateUnit(mode,raw,unit,total=1){
  }
  if(unit.kind==="heterogeneous")return evaluateDesign(c,unit,designCount(c)*c.optReps);
  if(unit.kind==="candidate"){
-  const spec={...uniformGroups(unit.B,unit.n,base),costs:Array(unit.B).fill(c.groupCost+unit.n*c.agentCost)};
+  const spec={id:(unit.B-c.groupsMin)*(c.agentsMax-c.agentsMin+1)+unit.n-c.agentsMin+1,...uniformGroups(unit.B,unit.n,base),costs:Array(unit.B).fill(c.groupCost+unit.n*c.agentCost)};
   const r=evaluateDesign(c,{...unit,spec},designCount(c)*c.optReps);
   return {...r,unit,policies:r.policies.map(v=>({...v,unit}))};
  }

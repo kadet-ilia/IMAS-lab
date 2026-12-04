@@ -39,3 +39,13 @@ test("Stress diagnostics preserve calibration and alpha budget",()=>{
  const z={...c,optMethods:[6],optReps:1,stress:"drift",eta:.6},u=studyPlan("optimization",z)[0],r=evaluateUnit("optimization",z,u),q=evaluateUnit("optimization",{...z,stress:"none",eta:0},u);
  assert.deepEqual(r.counts,q.counts);assert.equal(r.upperRisk,q.upperRisk);assert.ok(Number.isFinite(r.policies[0].stressLoss));
 });
+test("Large-space all-method MC and independent test budgets",()=>{
+ const z={...c,optReps:1,groupsMin:4,groupsMax:4,agentsMin:20,agentsMax:20,mcN:1000,optConfirmN:100,approxLarge:true};
+ const p=studyPlan("optimization",z),r=evaluateUnit("optimization",z,p[0]);
+ assert.equal(r.policies.length,8);assert.ok(r.policies.filter(v=>v.method!==10).every(v=>v.algorithm==="mc_certificate"&&v.testN===100));
+ assert.equal(r.policies.find(v=>v.method===10).status,"oracle");
+ assert.ok(Math.abs(r.alphaCal+r.alphaMC+r.alphaTest-z.alpha)<1e-12);assert.notEqual(r.nomSeed,r.testSeed);
+ assert.ok(summarizeStudy("optimization",z,[r]).optimization.fullSearch);
+ const q=evaluateUnit("optimization",{...z,optConfirmN:200},p[0]);assert.deepEqual(r.counts,q.counts);
+ assert.deepEqual(r.policies.map(v=>v.upperRisk),q.policies.map(v=>v.upperRisk));
+});

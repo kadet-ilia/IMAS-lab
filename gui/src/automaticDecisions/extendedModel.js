@@ -245,3 +245,17 @@ export function simulateExt(raw,N,seed,counts0=null){
  const h=Math.sqrt(Math.log(4/c.alpha)/(2*N)),maxLoss=Math.max(c.b,c.f,c.d,c.c);
  return {version:EXT_VERSION,config:c,counts,N,seed,hist,coverage,loss:L,miss,false:fp,coverageLow:clamp(coverage-h,0,1),coverageHigh:clamp(coverage+h,0,1),lossLow:clamp(L-maxLoss*h,0,maxLoss),lossHigh:clamp(L+maxLoss*h,0,maxLoss),size:spaceSize(c)};
 }
+
+// Frozen policy evaluator for large finite spaces. Exactly the same static
+// methods as exactExt; M10 knows the nominal synthetic law only.
+export function optimizationPolicyEvaluator(c,B,counts,methods){
+ const T=transform(c,B.G),nom=marginal(T,B.hat),oracle=methods.includes(10)?marginal(T,lawsExt(c).nominal):null,box=methods.includes(9)&&c.family!=="box"?tables({...c,family:"box"},counts):B;
+ const fitted=Object.fromEntries(methods.filter(id=>[3,8,11].includes(id)).map(id=>[id,marginal(T,comparisonLaw(c,B.hat,id))]));
+ const pp=(law,ix)=>posterior(Math.log(c.prior)+logprod(law[1],ix),Math.log1p(-c.prior)+logprod(law[0],ix),c.prior);
+ return (id,ix)=>{
+  if(id===6||id===7)return select(c,...point(c,B,ix),id);
+  if(id===9)return select(c,...point(c,box,ix));
+  const q=pp(id===4?nom:id===10?oracle:fitted[id],ix);
+  return select(c,q,q);
+ };
+}

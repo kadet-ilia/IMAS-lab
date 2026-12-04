@@ -323,10 +323,10 @@ export function constrainedStructureStudy(raw,unit){
   return {...v,N0,N1,fn:N1?v.miss*rows.length/N1:null,fp:N0?v.false*rows.length/N0:null};
  };
  const exact=N<=6?enumeratePartitions(N,c.structMax):null,K=exact?.length??S.models.length,alpha=c.alpha/(2*c.structReps);
- const calc=(model,base)=>structureBounds(c,{...base,...conditional(model,validation)},K,alpha);
+ const calc=(model,base)=>{const v=structureBounds(c,{...base,...conditional(model,validation)},K,alpha);return {...v,objective:c.structRiskWeight*v.upperRisk/L+c.structCoverageWeight*(1-v.tight)+c.structDependenceWeight*v.dependence+c.structCostWeight*v.cost/Math.max(1,c.agentCost*N+c.groupCost*N)+(c.structReconfWeight??0)*v.dist};};
  const candidates=S.rows.map((r,i)=>calc(S.models[i],r));
  const pick=rows=>rows.filter(r=>r.status==="feasible").sort((a,b)=>a.upperRisk-b.upperRisk||a.cost-b.cost||a.objective-b.objective||a.partition.localeCompare(b.partition))[0]??null;
- const valid=candidates.filter(r=>r.status==="feasible"),flags=paretoFlags(valid.map(r=>({...r,nonCoverage:1-r.tight})),["upperRisk","nonCoverage","dependence","cost"]);
+ const valid=candidates.filter(r=>r.status==="feasible"),flags=paretoFlags(valid.map(r=>({...r,nonCoverage:1-r.tight})),["upperRisk","nonCoverage","dependence","cost",...((c.structReconfWeight??0)>0?["dist"]:[])]);
  candidates.forEach(r=>r.pareto=false);valid.forEach((r,i)=>r.pareto=flags[i]);
  const best=pick(candidates),ids=[S.original,S.cmi,best?.id??null],names=["Исходная структура (контроль)","Минимум остаточной CMI (контроль)","Оптимизация с ограничениями"];
  const summary=ids.map((id,i)=>{
@@ -351,7 +351,7 @@ export function constrainedStructureStudy(raw,unit){
    const objective=c.structRiskWeight*v.upperRisk/L+c.structCoverageWeight*(1-v.tight)+c.structDependenceWeight*dependence+c.structCostWeight*cost/Math.max(1,c.agentCost*N+c.groupCost*N)+(c.structReconfWeight??0)*dist;
    return {...v,objective};
   });
-  const exactBest=pick(all),V=all.filter(r=>r.status==="feasible"),F=paretoFlags(V.map(r=>({...r,nonCoverage:1-r.tight})),["upperRisk","nonCoverage","dependence","cost"]),front=V.filter((_,i)=>F[i]),found=new Set(candidates.map(r=>r.partition));
+  const exactBest=pick(all),V=all.filter(r=>r.status==="feasible"),F=paretoFlags(V.map(r=>({...r,nonCoverage:1-r.tight})),["upperRisk","nonCoverage","dependence","cost",...((c.structReconfWeight??0)>0?["dist"]:[])]),front=V.filter((_,i)=>F[i]),found=new Set(candidates.map(r=>r.partition));
   benchmark={universe:all.length,found:candidates.length,exactFront:front.length,foundFront:candidates.filter(r=>r.pareto).length,exactFrontFound:front.filter(r=>found.has(r.partition)).length,regret:best&&exactBest?Math.max(0,best.upperRisk-exactBest.upperRisk):null,exactBest:exactBest?.partition??null,foundBest:best?.partition??null,referenceFront:front,scope:"finite_constrained_bound_objective"};
  }
  const optimization={bestId:best?.id??null,objective:best?.upperRisk??null,objectiveGap:best?(c.structSearch==="exact"?0:benchmark?.regret??null):null,trueRiskGap:null,status:!best?"no_certified_candidate":c.structSearch==="exact"?"exact_finite_bound_objective":benchmark?"bounded_by_exact_reference":"best_found",universe:exact?.length??null,evaluated:candidates.length,operationalApproval:false};
