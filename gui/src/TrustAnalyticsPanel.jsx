@@ -81,11 +81,11 @@ function MatrixPlayback({steps,tick,onStep,trace}){
   <div className="e1-matrix-controls">
    <button type="button" className="panel-export-trigger" aria-label={playing?"Пауза матрицы":"Проиграть матрицу"} disabled={steps.length<2} onClick={toggle}>{playing?"❚❚ Пауза":"▶ Проиграть"}</button>
    <label>Скорость <select aria-label="Скорость воспроизведения матрицы" value={speed} onChange={e=>setSpeed(+e.target.value)}>{[1,2,4,8].map(v=><option key={v} value={v}>{v} сним./с</option>)}</select></label>
+   <label>Сохранённый снимок <select aria-label="Снимок матрицы доверия" value={exact?tick:""} onChange={e=>{setPlaying(false);if(e.target.value)onStep(+e.target.value);}}><option value="">Выберите такт</option>{steps.map(s=><option key={s} value={s}>{s}</option>)}</select></label>
    <strong aria-live="polite">Такт {tick}{exact?" · "+(current+1)+" / "+steps.length:" · снимок отсутствует"}</strong>
   </div>
   <input type="range" aria-label="Время матрицы доверия" aria-valuetext={current>=0?"Сохранённый такт "+steps[current]:"Нет снимков"} min={0} max={Math.max(0,steps.length-1)} step={1} value={Math.max(0,current)} disabled={steps.length<2} onChange={e=>{setPlaying(false);onStep(steps[+e.target.value]);}}/>
   <div className="e1-matrix-range-labels"><span>Такт {steps[0]??"—"}</span><span>Такт {steps.at(-1)??"—"}</span></div>
-  <label>Сохранённый снимок <select aria-label="Снимок матрицы доверия" value={exact?tick:""} onChange={e=>{setPlaying(false);if(e.target.value)onStep(+e.target.value);}}><option value="">Выберите такт</option>{steps.map(s=><option key={s} value={s}>{s}</option>)}</select></label>
   {!steps.length&&<p>В выбранном интервале нет сохранённых матриц. Расширьте общий временной интервал.</p>}
  </div>;
 }
@@ -100,7 +100,7 @@ function Matrix({snapshot,agents}){
  return <div><p>Строка — оценивающий агент; столбец — оцениваемый. Перед получением свидетельств текущего такта. Серый — нет свидетельств в недавнем окне (T2 может сохранять более раннее доверие); диагональ не интерпретируется.</p>
  <canvas ref={canvas} width={n} height={n} role="img" aria-label="Матрица прямого доверия; значения доступны через выбор пары" className="e1-direct-matrix" onClick={e=>{const r=e.currentTarget.getBoundingClientRect();setI(Math.min(n,Math.max(1,1+Math.floor((e.clientY-r.top)*n/r.height))));setJ(Math.min(n,Math.max(1,1+Math.floor((e.clientX-r.left)*n/r.width))));}}/>
  <div style={{display:"flex",gap:12,flexWrap:"wrap",alignItems:"center"}}><span>0 — низкое (красный); 1 — высокое (зелёный)</span><label>i <select value={row} onChange={e=>setI(+e.target.value)}>{agents.map(a=><option key={a.agent} value={a.agent}>{a.agent}{a.byzantine?" (нарушитель)":""}</option>)}</select></label><label>j <select value={col} onChange={e=>setJ(+e.target.value)}>{agents.map(a=><option key={a.agent} value={a.agent}>{a.agent}{a.byzantine?" (нарушитель)":""}</option>)}</select></label></div>
- <button type="button" className="panel-export-trigger" onClick={()=>saveTrustMatrix(snapshot)}>Матрица PNG</button><p>D({row},{col}) = {row===col?"—":fmt(snapshot.direct[p])}; свидетельств в окне: {row===col?"—":snapshot.evidence_counts[p]}; активны до агрегации: {snapshot.active_before[row-1]?"да":"нет"} / {snapshot.active_before[col-1]?"да":"нет"}.</p></div>;
+ <p>D({row},{col}) = {row===col?"—":fmt(snapshot.direct[p])}; свидетельств в окне: {row===col?"—":snapshot.evidence_counts[p]}; активны до агрегации: {snapshot.active_before[row-1]?"да":"нет"} / {snapshot.active_before[col-1]?"да":"нет"}.</p></div>;
 }
 function StagePlot({snapshot}){
  const a=snapshot?.aggregation;
@@ -111,7 +111,7 @@ function StagePlot({snapshot}){
  return <><svg viewBox="0 0 600 200" role="img" aria-label="Исходные, ограниченные и оставшиеся после усечения предложения" style={{width:"100%"}}>
  {["Исходные предложения","Медианное ограничение","После усечения","Итог M3 / M4"].map((s,i)=><g key={s}><text x="12" y={15+i*46} className="e1-stage-label" fontSize="10" fill="currentColor">{s}</text><line x1="35" x2="565" y1={28+i*46} y2={28+i*46} stroke="#94a3b8"/></g>)}
  {a.points.map((p,i)=><g key={p.agent}>{[p.raw,p.clipped,p.clipped].map((v,j)=><circle key={j} cx={x(v)} cy={28+j*46+(i%3-1)*4} r={j===2&&p.retained?3+Math.sqrt(p.normalized_weight)*6:3} fill={p.byzantine?B:H} opacity={j===2&&!p.retained ? .15 : .85}><title>Агент {p.agent}: {fmt(v)}; {p.retained?"оставлен":"удалён"}</title></circle>)}</g>)}
- <circle cx={x(a.m3)} cy="166" r="5" fill={COLORS[M3]}/><circle cx={x(a.m4)} cy="174" r="5" fill={COLORS[M4]}/><text x="35" y="195" fontSize="11" fill="currentColor">{fmt(lo,3)}</text><text x="565" y="195" textAnchor="end" fontSize="11" fill="currentColor">{fmt(hi,3)}</text></svg>
+ <circle cx={x(a.m3)} cy="166" r="5" fill={COLORS[M3]}/><circle cx={x(a.m4)} cy="174" r="5" fill={COLORS[M4]}/><text x="35" y="195" fontSize="10" fill="currentColor">{fmt(lo,3)}</text><text x="565" y="195" textAnchor="end" fontSize="10" fill="currentColor">{fmt(hi,3)}</text></svg>
  <p>Медиана {fmt(a.center)}; ограничение [{fmt(a.clip_low)}; {fmt(a.clip_high)}]; k={a.k}; M3 до проекции {fmt(a.m3_before_projection)}, после {fmt(a.m3)}; M4 до проекции {fmt(a.m4_before_projection)}, после {fmt(a.m4)}. {a.weight_fallback?"Нулевая сумма весов: равновесное усреднение.":""}</p>
  <details><summary>Предложения, веса и вклады агентов</summary><div className="table-wrap"><table><thead><tr>{["Агент","Истинный класс","Исходное","Ограниченное","Оставлен","Вес","Норм. вес M4","Вклад до проекции"].map(t=><th key={t}>{t}</th>)}</tr></thead><tbody>{a.points.map(p=><tr key={p.agent}><td>{p.agent}</td><td>{p.byzantine?"Нарушитель":"Корректный"}</td><td>{fmt(p.raw)}</td><td>{fmt(p.clipped)}</td><td>{p.retained?"Да":"Нет"}</td><td>{fmt(p.weight)}</td><td>{fmt(p.normalized_weight)}</td><td>{fmt(p.contribution)}</td></tr>)}</tbody></table></div></details></>;
 }
@@ -176,27 +176,34 @@ export default function TrustAnalyticsPanel({data,start,end,tick,onStep,trustFie
  <Kpi label="Покрытие M4" value={pct(m4.decision_coverage)} note="Доля выданных оценок"/>
  <Kpi label="Доступность корректных" value={audit.honest_count?pct(available):"Н/Д"} note="Средняя доля активных после изоляции"/>
  </div></Panel>
- <Panel title="Профиль деструктивного воздействия" subtitle="Фактическая интенсивность из вычислительного ядра; выбранный такт отмечен вертикальной линией.">
+
+ <div className="e1-equal-grid">
+     <Panel title="Профиль деструктивного воздействия" subtitle="Фактическая интенсивность из вычислительного ядра; выбранный такт отмечен вертикальной линией.">
  <Chart rows={series} lines={[{key:"attack_intensity",label:"Интенсивность",color:B}]} tick={tick} onStep={onStep} step/>
  <p>Такт {tick}: интенсивность {fmt(row?.attack_intensity,2)}; доступно предложений {row?.available_agents??"Н/Д"}.</p>
  </Panel>
- <div className="e1-equal-grid"><Panel title="Матрица прямого доверия" exportAction={snapshot?()=>saveTrustMatrix(snapshot):undefined} subtitle={"Попарные оценки "+(c.trust_model||"T1")+" до обновления текущими свидетельствами."}>
- <MatrixPlayback steps={snapshotOptions} tick={tick} onStep={onStep} trace={data}/>
- <p>Сохранено {a.snapshot_steps.length} из {data.series.length} тактов. Ползунок и проигрыватель используют только фактически сохранённые снимки; интерполяции нет.</p><Matrix snapshot={snapshot} agents={data.agents}/>
- </Panel><Panel title="Разделимость доверия" subtitle={`${fields.find(f=>f[0]===trustField)?.[1]||trustField}; участники, активные до агрегации; истинные классы только для исследователя.`}>
+    <Panel title="Динамика обнаружения и ложных изоляций" subtitle="Знаменатель TPR изменяется при наступлении возможности атаки новых идентичностей; история накопленная.">
+ <Chart rows={detection} lines={[{key:"tpr",label:"TPR",color:H},{key:"fpr",label:"FPR",color:B}]} tick={tick} onStep={onStep} domain={[0,1]} step/>
+ </Panel>
+     <Panel title="Разделимость доверия" subtitle={`${fields.find(f=>f[0]===trustField)?.[1]||trustField}; участники, активные до агрегации; истинные классы только для исследователя.`}>
  <Chart rows={separated} lines={[{key:"mean_gap",label:"Разность средних",color:H},{key:"strict_gap",label:"Минимальный межгрупповой разрыв",color:B},{key:"auc",label:"AUC-ROC",color:"#3266ac"}]} tick={tick} onStep={onStep} domain={[-1,1]} reference={0} preserveGaps/>
- <p>Разрывы: на {separated.filter(s=>s.auc==null).length} из {separated.length} тактов отсутствует хотя бы одна группа с определёнными оценками среди активных агентов. Показатели не определены; линии не интерполируются.</p>
  <Chart rows={separated} lines={[{key:"honest_n",label:"Корректные с оценкой",color:H},{key:"bad_n",label:"Нарушители с оценкой",color:B}]} tick={tick} onStep={onStep} domain={[0,"auto"]} step/>
  <p>Такт {tick}: AUC {fmt(sep?.auc)}; ошибочное ранжирование с половинным учётом ничьих {pct(sep?.misrank)}; n корректных / нарушителей: {sep?.honest_n??0} / {sep?.bad_n??0}. Первый такт строгого разделения в выбранном интервале: {separated.find(s=>s.strict_gap>0)?.step??"не наблюдался"} (не гарантия сохранения разделения).</p>
  <ResponsiveContainer width="100%" height={180}><BarChart data={distribution}><XAxis dataKey="bin"/><YAxis allowDecimals={false}/><Tooltip/><Legend/><Bar dataKey="honest" name="Корректные" fill={H}/><Bar dataKey="bad" name="Нарушители" fill={B}/></BarChart></ResponsiveContainer><p>Интервалы шириной 0,1, последний включает 1. Не вероятностная калибровка.</p>
  </Panel></div>
- <div className="e1-equal-grid"><Panel title="Матрица ошибок обнаружения" subtitle="Накопленные уникальные идентичности к выбранному такту; неактивированные по расписанию нарушители исключены из положительного класса.">
+
+ <div className="e1-equal-grid"><Panel title="Матрица прямого доверия" exportAction={snapshot?()=>saveTrustMatrix(snapshot):undefined} subtitle={"Попарные оценки "+(c.trust_model||"T1")+" до обновления текущими свидетельствами."}>
+ <MatrixPlayback steps={snapshotOptions} tick={tick} onStep={onStep} trace={data}/>
+ <p>Сохранено {a.snapshot_steps.length} из {data.series.length} тактов. Ползунок и проигрыватель используют только фактически сохранённые снимки; интерполяции нет.</p><Matrix snapshot={snapshot} agents={data.agents}/>
+ </Panel>
+ <Panel title="Матрица ошибок обнаружения" subtitle="Накопленные уникальные идентичности к выбранному такту; неактивированные по расписанию нарушители исключены из положительного класса.">
  <p className="e1-confusion-tick">Результат обнаружения на такте {tick}</p><div className="e1-confusion-wrap"><table className="e1-confusion-table" aria-label={"Матрица ошибок обнаружения 2 на 2, такт "+tick}><thead><tr><th scope="col">Истинный класс</th><th scope="col">Обнаружен</th><th scope="col">Не обнаружен</th></tr></thead><tbody><tr><th scope="row">Нарушитель</th><td className="e1-confusion-good"><div className="e1-confusion-cell"><strong>TP</strong><b>{det?.tp??"Н/Д"}</b><span>Верно выявлен</span></div></td><td className="e1-confusion-error"><div className="e1-confusion-cell"><strong>FN</strong><b>{det?.fn??"Н/Д"}</b><span>Пропущен</span></div></td></tr><tr><th scope="row">Корректный</th><td className="e1-confusion-error"><div className="e1-confusion-cell"><strong>FP</strong><b>{det?.fp??"Н/Д"}</b><span>Ложная изоляция</span></div></td><td className="e1-confusion-good"><div className="e1-confusion-cell"><strong>TN</strong><b>{det?.tn??"Н/Д"}</b><span>Сохранён</span></div></td></tr></tbody></table></div>
  <p>PPV: {det&&det.tp+det.fp?pct(det.tp/(det.tp+det.fp)):"Н/Д"}; F1: {det&&2*det.tp+det.fp+det.fn?fmt(2*det.tp/(2*det.tp+det.fp+det.fn),3):"Н/Д"}; вне положительного класса: {audit.total_byzantine-(det?.eligible||0)}; преждевременно изолировано нарушителей: {new Set(data.events.filter(e=>e.step<=tick&&e.prematureByzantineIsolation).map(e=>e.agent)).size} (отдельно от TP/FP).</p>
  <details><summary>Задержки и цензурирование по нарушителям</summary><div className="table-wrap"><table><thead><tr><th>Агент</th><th>Начало возможности</th><th>Задержка</th><th>Статус</th></tr></thead><tbody>{eligible.map(r=>{const detected=r.detected&&r.attack_opportunity_step+r.delay_steps<=tick;return <tr key={r.agent}><td>{r.agent}</td><td>{r.attack_opportunity_step}</td><td>{detected?r.delay_steps:"Н/Д"}</td><td>{detected?"Выявлен":"Не выявлен к такту "+tick}</td></tr>;})}</tbody></table></div></details>
- </Panel><Panel title="Динамика обнаружения и ложных изоляций" subtitle="Знаменатель TPR изменяется при наступлении возможности атаки новых идентичностей; история накопленная.">
- <Chart rows={detection} lines={[{key:"tpr",label:"TPR",color:H},{key:"fpr",label:"FPR",color:B}]} tick={tick} onStep={onStep} domain={[0,1]} step/>
- </Panel></div>
+ </Panel>
+ </div>
+
+ <div className="e1-equal-grid"></div>
  {c.trust_model==="T2"&&<Panel title="Накопительный критерий и пороговый допуск T2" subtitle="Максимальный накопленный дефицит среди активных до агрегации участников; порог применим только к z. Исключение из допуска не равно изоляции."><Chart rows={cumulative} lines={[{key:"h",label:"max z корректных",color:H},{key:"b",label:"max z нарушителей",color:B}]} tick={tick} onStep={onStep} reference={c.t2_cusum_limit}/><Chart rows={cumulative} lines={[{key:"excluded",label:"Исключено порогом допуска",color:U}]} tick={tick} onStep={onStep} step/></Panel>}
  <Panel title="Состояния агентов: истинный класс и управляющее состояние" exportAction={()=>saveStateMap(data.states,data.agents,series,tick)}><StateMatrix states={data.states} agents={data.agents} steps={series} tick={tick} onStep={onStep}/></Panel>
  <div className="e1-equal-grid"><Panel title="Погрешность коллективных оценок" headerAside={<label><input type="checkbox" checked={relative} onChange={e=>setRelative(e.target.checked)}/> Относительная к |эталону|</label>} subtitle="Отказы остаются пропусками; относительная ошибка не определена при нулевом эталоне.">
