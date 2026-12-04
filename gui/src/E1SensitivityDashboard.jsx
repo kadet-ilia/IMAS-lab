@@ -45,7 +45,7 @@ function Forest({rows,title,bar=false,compact=false}){
  <text x={L} y={15} fill="#34465a" fontSize="12">Контраст; 95% ДИ, если определён</text>
  {ticks(lo,hi).map((v,i)=><g key={i}><line x1={x(v)} x2={x(v)} y1={top} y2={H-38} stroke="#dce4ed"/><text x={x(v)} y={H-20} textAnchor="middle" fill="#34465a" fontSize="11">{fmt(v,3)}</text></g>)}
  <line x1={x(0)} x2={x(0)} y1={top} y2={H-38} stroke="#68798b" strokeDasharray="4 3"/>
- {rows.map((r,i)=>{const y=top+i*h+15,ok=finite(r.value),ci=finite(r.low)&&finite(r.high),color=r.inactive?"#8b97a4":r.value<0?"#bf6040":"#087c7b";return <g key={r.id||i} data-effect-row={ok?"defined":"missing"}>
+ {rows.map((r,i)=>{const y=compact?top+(H-top-45)*(i+.5)/rows.length:top+i*h+15,ok=finite(r.value),ci=finite(r.low)&&finite(r.high),color=r.inactive?"#8b97a4":r.value<0?"#bf6040":"#087c7b";return <g key={r.id||i} data-effect-row={ok?"defined":"missing"}>
  <title>{r.label+"; "+fmt(r.value,7)+"; ДИ "+interval(r.low,r.high)+"; "+(r.note||"")}</title>
  <text x={8} y={y+4} fill="#253b50" fontSize="12">{r.label.length>(compact?13:44)?r.label.slice(0,compact?12:43)+"…":r.label}</text>
  {ok&&bar?<rect x={Math.min(x(0),x(r.value))} y={y-7} width={Math.max(1,Math.abs(x(r.value)-x(0)))} height="14" fill={color} opacity=".68"/>:null}
@@ -81,13 +81,14 @@ function Lines({title,points,series,nominal,referenceZero=false,xLabel="",numeri
  </svg>;
 }
 function Bars({title,points,series,compact=false}){
- const W=compact?560:920,H=compact?345:315,L=compact?62:70,R=22,T=40,B=compact?76:64;
+ const W=compact?560:920,H=compact?345:315,L=compact?62:70,R=22,T=40,B=compact?88:64;
  if(!points.length||!points.some(p=>series.some(s=>finite(p.values[s.key]))))return <Empty/>;
  const [lo,hi]=range(points.flatMap(p=>series.map(s=>p.values[s.key]))),y=v=>T+(H-T-B)*(hi-v)/(hi-lo),gw=(W-L-R)/points.length,bw=Math.min(38,gw/(series.length+1));
+ const labelStep=Math.max(1,Math.ceil(points.length/7));
  return <svg className="e1s-svg" viewBox={`0 0 ${W} ${H}`} {...svgTitle(title)}>
  {series.map((s,i)=>{const lx=L+i*(compact?Math.min(200,(W-L-R)/Math.max(1,series.length)):205);return <g key={s.key}><rect x={lx} y="8" width="12" height="12" fill={s.color}/><text x={lx+17} y="19" fontSize={compact?"13":"12"} fill="#253b50">{s.label}</text></g>})}
  {ticks(lo,hi).map((v,i)=><g key={i}><line x1={L} x2={W-R} y1={y(v)} y2={y(v)} stroke="#dce4ed"/><text x={L-6} y={y(v)+4} textAnchor="end" fontSize="11" fill="#34465a">{fmt(v,3)}</text></g>)}
- {points.map((p,i)=><g key={i}>{!compact||points.length<=10||i===0||i===points.length-1||i%Math.ceil(points.length/7)===0?<text x={L+gw*(i+.5)} y={H-B+20} textAnchor={compact&&points.length>6?"end":"middle"} transform={compact&&points.length>6?`rotate(-38 ${L+gw*(i+.5)} ${H-B+20})`:undefined} fill="#253b50" fontSize={compact?"12":points.length>6?"10":"12"}>{p.label}</text>:null}{series.map((s,j)=>{const v=p.values[s.key],px=L+gw*(i+.5)+(j-series.length/2)*bw;return finite(v)?<g key={s.key}><rect x={px} y={Math.min(y(v),y(0))} width={Math.max(1,bw-2)} height={Math.abs(y(v)-y(0))} fill={s.color}><title>{p.label+"; "+s.label+"; "+fmt(v,7)}</title></rect></g>:<text key={s.key} x={px+bw/2} y={y(0)-3} textAnchor="middle" fontSize="10" fill="#758397">—</text>})}</g>)}
+ {points.map((p,i)=><g key={i}>{!compact||points.length<=10||i===0||i===points.length-1||(i%labelStep===0&&points.length-1-i>=labelStep)?<text x={L+gw*(i+.5)} y={H-B+20} textAnchor={compact&&points.length>6?"end":"middle"} transform={compact&&points.length>6?`rotate(-38 ${L+gw*(i+.5)} ${H-B+20})`:undefined} fill="#253b50" fontSize={compact?"12":points.length>6?"10":"12"}>{p.label}</text>:null}{series.map((s,j)=>{const v=p.values[s.key],px=L+gw*(i+.5)+(j-series.length/2)*bw;return finite(v)?<g key={s.key}><rect x={px} y={Math.min(y(v),y(0))} width={Math.max(1,bw-2)} height={Math.abs(y(v)-y(0))} fill={s.color}><title>{p.label+"; "+s.label+"; "+fmt(v,7)}</title></rect></g>:<text key={s.key} x={px+bw/2} y={y(0)-3} textAnchor="middle" fontSize="10" fill="#758397">—</text>})}</g>)}
  </svg>;
 }
 const heatColor=(v,max)=>!finite(v)?"#e9edf1":!max||v===0?"#f4f6f7":v>0?`rgba(8,124,123,${.16+.75*Math.abs(v)/max})`:`rgba(191,96,64,${.16+.75*Math.abs(v)/max})`;
