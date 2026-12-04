@@ -1387,6 +1387,19 @@ if(!structE2.records[0].cmiGraph||structE2.optimizationAnalyticsSchema!=="optimi
 await page.getByRole("button",{name:"Верификация и данные",exact:true}).click();
 await page.getByRole("heading",{name:"Связанные исследования E2.26 и E2.45–E2.48",exact:true}).waitFor();
 extensionEvidence["Многокритериальная группировка"]={partitions:15,policies:3,test:200};
+await page.getByRole("combobox",{name:"Вид оптимизации / расширения"}).selectOption("jointP2");
+await page.getByRole("spinbutton",{name:"Повторов исследования",exact:true}).fill("1");
+await page.getByRole("spinbutton",{name:"Размер каждого блока данных",exact:true}).fill("100");
+await page.getByRole("spinbutton",{name:"Объём каждого тестового блока",exact:true}).fill("100");
+for(const [name,value] of [["Требуемая автоматизация","0"],["Допустимые потери","1000"],["Максимальная условная FN","1"],["Максимальная условная FP","1"]])await page.getByRole("spinbutton",{name,exact:true}).fill(value);
+await page.getByRole("checkbox",{name:"Совместная оптимизация с M/M/s (время ожидания)",exact:true}).check();
+await runE2();const jointP2=await downloadE2();
+if(jointP2.optimizationP2Schema!=="optimization-p2-1"||jointP2.records.length!==1||jointP2.records[0].rules.length!==154||jointP2.records[0].rows.length!==462||!jointP2.records[0].selected||jointP2.records[0].operationalApproval!==false)throw Error("E2 optimization P2 evidence missing");
+await page.getByRole("button",{name:"Цена робастности",exact:true}).click();await page.getByRole("heading",{name:"Цена робастности и достижимость требований",exact:true}).waitFor();
+await page.getByRole("button",{name:"Предельная полезность",exact:true}).click();await page.getByRole("heading",{name:"Предельная полезность дополнительного агента",exact:true}).waitFor();
+const [jointView]=await Promise.all([page.waitForEvent("download"),page.getByRole("button",{name:"Экспорт P2 JSON",exact:true}).click()]);
+if(JSON.parse(fs.readFileSync(await jointView.path(),"utf8")).schema!=="optimization-p2-1")throw Error("E2 P2 view export");
+extensionEvidence["Совместная оптимизация P2"]={rules:154,candidates:462};
 
 await modesE2.getByRole("button",{name:"Динамика",exact:true}).click();
 await page.getByRole("combobox",{name:"Вид динамического исследования"}).selectOption("regroup");

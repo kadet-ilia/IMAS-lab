@@ -1,6 +1,6 @@
 // P2: finite joint library of physical prefixes, partitions, frozen policies and staff.
 // Validation is on the full observation law, without product/exchangeability claims.
-import {lawsExt,draw,seedFor,loss,optimizationPolicyEvaluator} from "./extendedModel.js";
+import {validateExt,lawsExt,draw,seedFor,loss,optimizationPolicyEvaluator} from "./extendedModel.js";
 import {random} from "./kernel.js";
 import {originalPartition} from "./groupDiscovery.js";
 import {enumeratePartitions,optimizationArchive,fitOptimizationPartition} from "./structureOptimization.js";
@@ -10,7 +10,7 @@ export const P2_METHODS=[3,4,6,7,8,9,11];
 export const OPT_P2_DEFAULTS={optP2MinAgents:2,optP2Budget:24,optP2Compare:false,optP2Radii:5,optP2Drift:.1,optP2Cross:.1,optP2MNAR:.1,optP2Bias:.1,optP2Queue:false,optP2StaffMin:1,optP2StaffMax:3,optP2StaffCost:1,optP2Arrival:4,optP2Service:5,optP2Deadline:.25,optP2WaitMax:.1};
 const finite=Number.isFinite,seq=n=>Array.from({length:n},(_,i)=>i),sum=a=>a.reduce((s,v)=>s+v,0),clip=x=>Math.max(0,Math.min(1,x)),integer=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b,real=(v,a,b)=>finite(v)&&v>=a&&v<=b;
 export function validateOptP2(raw){
- const c={...OPT_DEFAULTS,...OPT_P2_DEFAULTS,...raw},N=sum(c.groups);
+ const c=validateExt({...OPT_DEFAULTS,...OPT_P2_DEFAULTS,...raw,stress:"none",eta:0}),N=sum(c.groups);
  if(!real(c.alpha,1e-8,1-1e-8)||!real(c.optTV,0,1)||!real(c.requiredCoverage,0,1)||!real(c.riskLimit,0,1000)||!real(c.optFNMax,0,1)||!real(c.optFPMax,0,1)||!real(c.optCostMax,0,1e9)||!real(c.agentCost,0,1000)||!real(c.groupCost,0,1000))throw Error("P2: неверные ограничения");
  if(!integer(N,2,12)||!integer(c.optP2MinAgents,2,N)||!integer(c.structMax,Math.max(...c.groups),N)||!["exact","graph","local","nsga2"].includes(c.structSearch)||c.structSearch==="exact"&&N>6||c.family!=="l1")throw Error("P2: L1, 2–12 физических агентов, точный перебор до 6");
  if(!integer(c.structBlock,80,4000)||!integer(c.structTest,100,10000)||!integer(c.structReps,1,30)||!integer(c.optP2Budget,12,128)||!integer(c.optP2Radii,2,11)||!integer(c.structPopulation,12,64)||!integer(c.structGenerations,1,30)||!real(c.structMutation,0,1))throw Error("P2: неверный бюджет поиска или выборок");
@@ -24,7 +24,7 @@ export function validateOptP2(raw){
 function sizes(c){return seq(sum(c.groups)-c.optP2MinAgents+1).map(i=>i+c.optP2MinAgents);}
 function partitionBudget(c){return sum(sizes(c).map(n=>sum(c.groups)<=6?enumeratePartitions(n,Math.min(n,c.structMax)).length:c.optP2Budget));}
 // Common finite upper budget for all archives; exact reference only N<=6.
-export function plannedBounds(c){return {partitions:partitionBudget(c),rules:partitionBudget(c)*c.optMethods.length*(sum(c.groups)>6&&c.optP2Compare?3:1),alphaValidation:c.alpha/(2*c.structReps),alphaTest:c.alpha/(2*c.structReps)};}
+export function plannedBounds(c){return {partitions:partitionBudget(c),rules:partitionBudget(c)*c.optMethods.length*(sum(c.groups)>6&&c.optP2Compare?3:1),alphaValidation:c.alpha/(2*c.structReps),alphaTest:c.alpha/(2*c.structReps*(c.optP2Compare?(sum(c.groups)<=6?4:3):1))};}
 // Independent synthetic labelled blocks, physical identities preserved.
 // Compound stress: first-group class-1 drift, shared count quantile, MNAR
 // observation mask, then preferential mask (same number of received bits).
@@ -83,14 +83,14 @@ export function queueCoverage(c,s){
  // Outward rounding: require at least this coverage, then verify explicitly.
  return clip(1-lo/c.optP2Arrival+1e-12);
 }
-function rowAt(c,rule,s,epsilon,K,alpha){
- const queue=c.optP2Queue,required=queue?Math.max(c.requiredCoverage,queueCoverage(c,s)):c.requiredCoverage,cost=rule.projectCost+(queue?s*c.optP2StaffCost:0);
+function rowAt(c,rule,s,epsilon,K,alpha,minQueueCoverage=null){
+ const queue=c.optP2Queue,qcov=queue?(minQueueCoverage??queueCoverage(c,s)):null,required=queue?Math.max(c.requiredCoverage,qcov):c.requiredCoverage,cost=rule.projectCost+(queue?s*c.optP2StaffCost:0);
  const b=structureBounds({...c,optTV:epsilon,requiredCoverage:required,optRequireDeadline:false},{...rule.validation,cost},K,alpha);
  const arrival=queue?c.optP2Arrival*(1-b.tight):null,q=queue?queueWait(arrival,c.optP2Service,s,c.optP2Deadline):null;
  const missing=[...b.missing],failed=[...b.failed];
- if(c.optRequireDeadline&&!queue)missing.push("queue_not_modelled");
+ if(c.optRequireDeadline)missing.push("full_response_SLA_not_modelled");
  if(queue&&(!q.stable||q.waitTail>c.optP2WaitMax))failed.push("queue_wait");
- return {id:rule.id+":S"+s,ruleId:rule.id,method:rule.method,agents:rule.agents,partition:rule.partition,staff:s,cost,upperRisk:b.upperRisk,tight:b.tight,fnUpper:b.fnUpper,fpUpper:b.fpUpper,robustRadius:missing.length?null:b.robustRadius,requiredCoverage:required,queueCoverage:queue?queueCoverage(c,s):null,queueArrival:arrival,queueRho:q?.rho??null,queueWait:q?.waitTail??null,queueStable:q?.stable??null,failed,missing,status:failed.length||missing.length?"not_certified":"feasible"};
+ return {id:rule.id+":S"+s,ruleId:rule.id,method:rule.method,agents:rule.agents,partition:rule.partition,staff:s,cost,upperRisk:b.upperRisk,tight:b.tight,fnUpper:b.fnUpper,fpUpper:b.fpUpper,robustRadius:missing.length?null:b.robustRadius,requiredCoverage:required,queueCoverage:qcov,queueArrival:arrival,queueRho:q?.rho??null,queueWait:q?.waitTail??null,queueStable:q?.stable??null,failed,missing,status:failed.length||missing.length?"not_certified":"feasible"};
 }
 const order=(a,b)=>a.upperRisk-b.upperRisk||a.cost-b.cost||a.id.localeCompare(b.id);
 export function p2Front(rows){
@@ -108,10 +108,10 @@ export function p2Front(rows){
 }
 export function radiusProfile(c,rules,K,alpha){
  const staff=c.optP2Queue?seq(c.optP2StaffMax-c.optP2StaffMin+1).map(i=>i+c.optP2StaffMin):[0];
- const radii=[...new Set([0,c.optTV,...seq(c.optP2Radii).map(i=>i/(c.optP2Radii-1))])].sort((a,b)=>a-b);
- const baseline=rules.flatMap(r=>staff.map(s=>rowAt(c,r,s,0,K,alpha))).filter(r=>r.status==="feasible").sort(order)[0];
+ const radii=[...new Set([0,c.optTV,...seq(c.optP2Radii).map(i=>i/(c.optP2Radii-1))])].sort((a,b)=>a-b),qcov=new Map(staff.map(s=>[s,c.optP2Queue?queueCoverage(c,s):null]));
+ const baseline=rules.flatMap(r=>staff.map(s=>rowAt(c,r,s,0,K,alpha,qcov.get(s)))).filter(r=>r.status==="feasible").sort(order)[0];
  return radii.map(epsilon=>{
-  const rows=rules.flatMap(r=>staff.map(s=>rowAt(c,r,s,epsilon,K,alpha))),best=rows.filter(r=>r.status==="feasible").sort(order)[0]??null;
+  const rows=rules.flatMap(r=>staff.map(s=>rowAt(c,r,s,epsilon,K,alpha,qcov.get(s)))),best=rows.filter(r=>r.status==="feasible").sort(order)[0]??null;
   return {epsilon,rows,selected:best?.id??null,upperRisk:best?.upperRisk??null,tight:best?.tight??null,cost:best?.cost??null,feasible:rows.filter(r=>r.status==="feasible").length,price:best&&baseline?best.upperRisk-baseline.upperRisk:null,fixedInflation:best?best.upperRisk-rowsAtZero(c,rules,best,K,alpha).upperRisk:null};
  });
 }
@@ -119,11 +119,12 @@ function rowsAtZero(c,rules,best,K,alpha){return rowAt(c,rules.find(r=>r.id===be
 function paired(c,a,b,alpha){const L=Math.max(c.b,c.f,c.d,c.c),N=a.length,mean=sum(a.map((x,i)=>x-b[i]))/N,h=L*Math.sqrt(2*Math.log(2/alpha)/N);return {N,mean,lo:Math.max(-L,mean-h),hi:Math.min(L,mean+h)};}
 function epsilonFront(found,exact){
  if(!found.length||!exact.length)return null;
- const val=r=>[r.upperRisk,1-r.tight,r.cost,-(r.robustRadius??0)],scale=val(exact[0]).map((_,i)=>Math.max(1e-12,Math.max(...exact.map(r=>val(r)[i]),...found.map(r=>val(r)[i]))-Math.min(...exact.map(r=>val(r)[i]),...found.map(r=>val(r)[i]))));
- return Math.max(...exact.map(r=>Math.min(...found.map(q=>Math.max(0,...val(q).map((v,i)=>(v-val(r)[i])/scale[i]))))));
+ const val=r=>[r.upperRisk,1-r.tight,r.cost,-(r.robustRadius??0)],vectors=a=>[...new Map(a.map(r=>{const v=val(r);return [JSON.stringify(v),v];})).values()],F=vectors(found),E=vectors(exact),all=[...F,...E],scale=E[0].map((_,i)=>Math.max(1e-12,Math.max(...all.map(v=>v[i]))-Math.min(...all.map(v=>v[i]))));
+ return Math.max(...E.map(r=>Math.min(...F.map(q=>Math.max(0,...q.map((v,i)=>(v-r[i])/scale[i]))))));
 }
 export function jointOptimization(raw,unit={rep:0}){
  const c=validateOptP2(raw),rep=unit.rep??0,t0=performance.now(),N=sum(c.groups),B=plannedBounds(c),data=blocks(c,rep),archives=[],rules=[],actions=new Map(),fullN=N<=6;
+ if(!integer(rep,0,c.structReps-1))throw Error("P2: незапланированный повтор");
  if([0,1].some(x=>data.calibration.filter(r=>r.x===x).length<2))return {unit,status:"insufficient_calibration",rules:[],rows:[],front:[],profile:[],selected:null,planned:B,seeds:data.seeds,operationalApproval:false};
  for(const n of sizes(c)){
   const cfg=truncate(c,n),original=originalPartition(cfg.groups),archive=optimizationArchive(cfg,sliceRows(data.discovery,n),original,c.optP2Budget,seedFor(c.seed,200000+rep*64+16+n));
@@ -150,6 +151,7 @@ export function jointOptimization(raw,unit={rep:0}){
  return {unit,status:best?(c.structSearch==="exact"?"exact_finite_bound_objective":"best_found"):"no_certified_candidate",rules,rows,front,profile:profile.map(({rows,...v})=>v),selected:best,baseline:strip(baseline),test:strip(selected),testBounds,stress:strip(stress),stressTV,stressWithinRadius:Math.max(...stressTV)<=c.optTV,gain:baseline&&selected?paired(c,baseline.losses,selected.losses,B.alphaTest/2):null,utility,archives,planned:B,seeds:data.seeds,split:{discovery:c.structBlock,calibration:c.structBlock,validation:c.structBlock,test:c.structTest,stress:c.structTest},fullUniverse:fullN&&c.structSearch==="exact",gap:best&&c.structSearch==="exact"?0:null,trueRiskGap:null,ms:performance.now()-t0,operationalApproval:false};
 }
 export function compareJoint(c,unit,algorithms=sum(c.groups)<=6?["exact","graph","local","nsga2"]:["graph","local","nsga2"]){
+ if(new Set(algorithms).size!==algorithms.length||algorithms.length>4||algorithms.some(a=>!["exact","graph","local","nsga2"].includes(a))||sum(c.groups)>6&&algorithms.includes("exact"))throw Error("P2: недопустимый набор поисков");
  const runs=algorithms.map(structSearch=>({algorithm:structSearch,...jointOptimization({...c,optP2Compare:true,structSearch},unit)})),exact=runs.find(r=>r.algorithm==="exact");
  for(const r of runs){
   r.referenceGap=r.selected&&exact?.selected?Math.max(0,r.selected.upperRisk-exact.selected.upperRisk):null;
