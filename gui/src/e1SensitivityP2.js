@@ -10,6 +10,12 @@ const hash=(...args)=>{let h=0x9e3779b9;for(const x of args){h=Math.imul(h^(x|0)
 const quantile=(a,p)=>{const s=a.slice().sort((x,y)=>x-y),i=(s.length-1)*p,k=Math.floor(i);return s[k]+(s[Math.min(k+1,s.length-1)]-s[k])*(i-k);};
 const ci=a=>{const m=avg(a),s=sd(a),h=s>0?studentCritical95(a.length-1)*s/Math.sqrt(a.length):null;return {mean:m,n:a.length,sd:s,low:h===null?null:m-h,high:h===null?null:m+h};};
 export const P2_MODES=["grid_p2","morris_p2","sobol_p2","confirm_p2"];
+export const P2_NAMES={grid_p2:"Сетка параметров / f × b",morris_p2:"Глобальный скрининг Морриса",sobol_p2:"Глобальные индексы Соболя",confirm_p2:"Независимая контрольная серия"};
+export function defaultP2Protocol(c,mode){
+ const max=Math.floor((c.n_agents-1)/2);
+ const factors=[{id:"n_byzantine",lo:0,hi:Math.min(max,Math.max(1,c.n_byzantine*2))},{id:"trim_each_side",lo:0,hi:Math.min(max,Math.max(1,c.trim_each_side*2))}];
+ return {factors,repeats:4,blocks:16,levels:5,bootstrap:199,scope:"proposed_robust",metric:"probability_correct",limits:{rmse:.25,coverage:.95,fpr:.05,recall:.8,halfwidth:.03},...(mode==="confirm_p2"?{discoverySeed:null,candidates:[Object.fromEntries(factors.map(f=>[f.id,c[f.id]]))]}:{})};
+}
 export function makeP2Plan(c,scenario,payload,definitions,apply,validate){
  const mode=payload.sensitivity_mode,p=payload.p2||{},r=integer(p.repeats??4,2,100,"repeats"),blocks=integer(p.blocks??16,4,512,"blocks"),boot=integer(p.bootstrap??199,99,999,"bootstrap");
  const defaultFactors=[{id:"n_byzantine",lo:0,hi:Math.min(definitions.n_byzantine.hi,Math.max(1,c.n_byzantine*2))},{id:"trim_each_side",lo:0,hi:Math.min(definitions.trim_each_side.hi,Math.max(1,c.trim_each_side*2))}];
@@ -78,9 +84,19 @@ export function rocPr(histograms){
 export function kaplanMeier(records){
  const a=records.filter(x=>x.attack_opportunity_step!==null).map(x=>({time:x.detected?x.delay_steps:x.observation_steps,event:x.detected}));
  if(a.some(x=>!Number.isInteger(x.time)||x.time<0))throw Error("P2 survival: invalid time");
- const times=[...new Set(a.map(x=>x.time))].sort((x,y)=>x-y);let risk=a.length,s=1;
- const curve=times.map(time=>{const events=a.filter(x=>x.time===time&&x.event).length,censored=a.filter(x=>x.time===time&&!x.event).length;const atRisk=risk;s*=1-events/risk;risk-=events+censored;return {time,atRisk,events,censored,survival:s};});
+ const counts=new Map();for(const x of a){if(!counts.has(x.time))counts.set(x.time,{events:0,censored:0});counts.get(x.time)[x.event?"events":"censored"]++;}
+ const times=[...counts.keys()].sort((x,y)=>x-y);let risk=a.length,s=1;
+ const curve=times.map(time=>{const {events,censored}=counts.get(time);const atRisk=risk;s*=1-events/risk;risk-=events+censored;return {time,atRisk,events,censored,survival:s};});
  return {n:a.length,events:a.filter(x=>x.event).length,censored:a.filter(x=>!x.event).length,median:curve.find(x=>x.survival<=.5)?.time??null,curve,definition:"time from first attack opportunity; tied events before censoring; pooled agent records descriptive, not independent"};
+}
+function restrictedMean(curve,tau){let last=0,s=1,area=0;for(const x of curve){if(x.time>tau)break;area+=(x.time-last)*s;last=x.time;s=x.survival;}return area+(tau-last)*s;}
+export function survivalByRun(rows,bootstrap=199,seed=1){
+ const groups=rows.map(x=>x.detection_records||[]),records=groups.flat(),eligible=records.filter(x=>x.attack_opportunity_step!==null),km=kaplanMeier(records);
+ const tau=eligible.length?eligible.reduce((m,x)=>Math.min(m,x.observation_steps),Infinity):null;
+ const rmst=tau!==null?restrictedMean(km.curve,tau):null;
+ const exposedGroups=groups.filter(g=>g.some(x=>x.attack_opportunity_step!==null));
+ let valid=[];if(exposedGroups.length>=10&&tau>0){const rng=uniform(seed);for(let i=0;i<bootstrap;i++){const a=resample(groups,rng).flat(),k=kaplanMeier(a);if(k.n)valid.push(restrictedMean(k.curve,tau));}}
+ return {...km,tau,rmst,rmst_low:valid.length>=.95*bootstrap?quantile(valid,.025):null,rmst_high:valid.length>=.95*bootstrap?quantile(valid,.975):null,bootstrapValid:valid.length,runClusters:groups.length,exposedRunClusters:exposedGroups.length,intervalLimit:"cluster bootstrap by run; descriptive, unadjusted; horizon min potential follow-up"};
 }
 const cov=(a,b)=>{if(a.length<2)return null;const ma=avg(a),mb=avg(b);return a.reduce((s,x,i)=>s+(x-ma)*(b[i]-mb),0)/(a.length-1);};
 export function sobolEstimate(blocks,factors){
@@ -130,7 +146,7 @@ export function assembleP2(plan,scoped,partial){
   const precision=Object.fromEntries(Object.entries(stats).map(([k,s])=>[k,s.low===null?null:Math.max(2,Math.ceil(s.n*((s.high-s.low)/2/limits.halfwidth)**2))]));
   const sufficient=Object.fromEntries(Object.entries(stats).map(([k,s])=>[k,s.low===null?null:s.n===r&&(s.high-s.low)/2<=limits.halfwidth]));
   return {...point,stats,exposed,feasible,confirmed,requirements:requirements.map(([k,d,l])=>({metric:k,direction:d,limit:l,bound:bound(k,d)})),precision,sufficient,completed:rr.length,
-   roc:rocPr(ss.map(x=>x.trust_agent_histogram)),survival:kaplanMeier(ss.flatMap(x=>x.detection_records||[])),decomposition:operatorDecomposition(arms)};
+   roc:rocPr(ss.map(x=>x.trust_agent_histogram)),survival:plan.mode==="grid_p2"||plan.mode==="confirm_p2"?survivalByRun(ss,p.bootstrap,hash(plan.c.seed,22024,point.index)):kaplanMeier(ss.flatMap(x=>x.detection_records||[])),decomposition:operatorDecomposition(arms)};
  });
  const eligible=plan.mode==="grid_p2"&&!partial?grid.filter(x=>x.feasible===true):[];
  const pareto=eligible.filter(x=>!eligible.some(y=>y!==x&&y.exposed===x.exposed&&["rmse","fpr"].every(k=>y.stats[k].mean<=x.stats[k].mean)&&y.stats.coverage.mean>=x.stats.coverage.mean&&(!x.exposed||y.stats.recall.mean>=x.stats.recall.mean)&&(["rmse","fpr"].some(k=>y.stats[k].mean<x.stats[k].mean)||y.stats.coverage.mean>x.stats.coverage.mean||x.exposed&&y.stats.recall.mean>x.stats.recall.mean))).map(x=>x.index);
@@ -140,13 +156,13 @@ export function assembleP2(plan,scoped,partial){
   for(let block=0;block<p.blocks;block++){const ps=points.filter(x=>x.block===block),vs=ps.map(completeValues);if(vs.some(x=>!x))continue;complete++;
    for(let j=1;j<ps.length;j++){const id=ps[j].role,f=factors.find(x=>x.id===id),delta=(ps[j].values[id]-ps[j-1].values[id])/(f.hi-f.lo);effects[id].push((avg(vs[j])-avg(vs[j-1]))/delta);}
   }
-  global={kind:"morris",completedBlocks:complete,plannedBlocks:p.blocks,indices:ids.map(factor=>{const a=effects[factor],absolute=a.map(Math.abs);return {factor,mu:complete===p.blocks&&!partial?avg(a):null,mu_star:complete===p.blocks&&!partial?avg(absolute):null,sigma:complete===p.blocks&&!partial?sd(a):null,n:a.length,mu_star_interval:complete===p.blocks&&!partial?ci(absolute):null};}),raw_effects:effects,limitation:"Morris OAT with actual normalized increments; finite-repeat noise contributes to sigma and mu*"};
+  global={kind:"morris",completedBlocks:complete,plannedBlocks:p.blocks,convergence:complete===p.blocks&&!partial?[...new Set([4,8,16,32,64,128,256,p.blocks].filter(n=>n<=p.blocks))].map(n=>({blocks:n,indices:ids.map(factor=>({factor,mu_star:avg(effects[factor].slice(0,n).map(Math.abs))}))})):[],indices:ids.map(factor=>{const a=effects[factor],absolute=a.map(Math.abs);return {factor,mu:complete===p.blocks&&!partial?avg(a):null,mu_star:complete===p.blocks&&!partial?avg(absolute):null,sigma:complete===p.blocks&&!partial?sd(a):null,n:a.length,mu_star_interval:complete===p.blocks&&!partial?ci(absolute):null};}),raw_effects:effects,limitation:"Morris OAT with actual normalized increments; finite-repeat noise contributes to sigma and mu*"};
  }else if(plan.mode==="sobol_p2"){
   const blocks=[];for(let block=0;block<p.blocks;block++){const ps=points.filter(x=>x.block===block),vs=ps.map(completeValues);if(vs.some(x=>!x))continue;blocks.push(Object.fromEntries(ps.map((x,i)=>[x.role,[avg(vs[i].slice(0,r/2)),avg(vs[i].slice(r/2))]])));}
   // Missing blocks can induce selection bias: do not report an index for incomplete design.
   const e=blocks.length===p.blocks&&!partial?sobolEstimate(blocks,ids):null;
   const noiseOfHalfMean=blocks.length===p.blocks&&!partial?avg(blocks.flatMap(b=>[b.A,b.B].map(x=>(x[0]-x[1])**2/2))):null;
-  global={kind:"sobol",completedBlocks:blocks.length,plannedBlocks:p.blocks,variance:e?.variance??null,noiseOfHalfMean,indices:e?.indices??ids.map(factor=>({factor,first:null,total:null})),intervals:e?.variance>1e-14?bootstrapIntervals(blocks,ids,p.bootstrap,hash(plan.c.seed,22023)):[],raw_blocks:blocks,limitation:"independent uniform physical inputs (discrete uniform for integers); conditional-mean variance via independent replicate halves; finite-sample indices not clipped; bootstrap entire independent blocks"};
+  global={kind:"sobol",completedBlocks:blocks.length,plannedBlocks:p.blocks,convergence:e?[...new Set([4,8,16,32,64,128,256,p.blocks].filter(n=>n<=p.blocks))].map(n=>({blocks:n,...sobolEstimate(blocks.slice(0,n),ids)})):[],variance:e?.variance??null,noiseOfHalfMean,indices:e?.indices??ids.map(factor=>({factor,first:null,total:null})),intervals:e?.variance>1e-14?bootstrapIntervals(blocks,ids,p.bootstrap,hash(plan.c.seed,22023)):[],raw_blocks:blocks,limitation:"independent uniform physical inputs (discrete uniform for integers); conditional-mean variance via independent replicate halves; finite-sample indices not clipped; bootstrap entire independent blocks"};
  }
  return {schema:P2_SCHEMA,protocol:p,grid,pareto,global,partial,acceptance:{status:plan.mode==="confirm_p2"&&!partial?"evaluated":"exploratory",confirmed:plan.mode==="confirm_p2"?grid.filter(x=>x.confirmed).map(x=>x.index):[],freshness:"different declared seed; independence from external prior experiments not certified",limits,limitation:"internal simulation acceptance only; exploratory Pareto on observed means; no universal boundary; simultaneous Hoeffding one-sided bounds for fixed candidates; recall not applicable if no attack opportunity"}};
 }
