@@ -65,7 +65,7 @@ function observations(model,r){return model.p.map(g=>{let m=0,k=0;for(const j of
 function score(c,act,rows){
  const H=[[0,0,0],[0,0,0]],losses=[];for(const r of rows){const a=act(r);H[r.x][a]++;losses.push(loss(c,a,r.x));}
  const N=rows.length,N0=sum(H[0]),N1=sum(H[1]);
- return {N,N0,N1,coverage:1-(H[0][2]+H[1][2])/N,loss:sum(losses)/N,miss:H[1][0]/N,false:H[0][1]/N,fn:N1?H[1][0]/N1:null,fp:N0?H[0][1]/N0:null,hist:H,losses};
+ return {N,N0,N1,coverage:1-(H[0][2]+H[1][2])/N,loss:sum(H.map((row,x)=>sum(row.map((count,a)=>count*loss(c,a,x)))))/N,miss:H[1][0]/N,false:H[0][1]/N,fn:N1?H[1][0]/N1:null,fp:N0?H[0][1]/N0:null,hist:H,losses};
 }
 // M/M/s conditional waiting-time tail. Independent Poisson thinning and
 // exponential service are assumed, NOT inferred from the classifier data.

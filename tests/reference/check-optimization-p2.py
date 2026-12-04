@@ -134,7 +134,7 @@ def check_run(c,r):
     # Compute front on the actual numeric vectors to avoid changing strict
     # dominance on floating-point near ties across languages; arithmetic checked above.
     assert front_ids(r["rows"])=={v["id"] for v in r["front"]}
-    best=pick(ref);actual=r["selected"]
+    best=pick(r["rows"]);actual=r["selected"]
     if best is None:assert actual is None and r["gain"] is None
     else:
         assert actual["status"]=="feasible";eq(actual["upperRisk"],best["upperRisk"]);eq(actual["cost"],best["cost"])
