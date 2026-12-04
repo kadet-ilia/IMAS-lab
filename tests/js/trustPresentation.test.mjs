@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {decisionDomain,nearestSnapshotIndex,nextSnapshot,stateAxisLabels} from "../../gui/src/trustPresentation.js";
+import {decisionDomain,relativeDecisionRow,nearestSnapshotIndex,nextSnapshot,stateAxisLabels} from "../../gui/src/trustPresentation.js";
 const methods=["m1","m2"];
 test("E1 adaptive Y-axis contains outliers and ignores absent decisions",()=>{
  const rows=[{truth:.5,m1:-7,m2:null},{truth:.5,m1:.6,m2:3}];
@@ -40,4 +40,36 @@ test("E1 heatmap axis labels refer to actual plotted columns",()=>{
  assert.deepEqual(stateAxisLabels([{step:17}]),[{index:0,step:17}]);
  assert.deepEqual(stateAxisLabels([]),[]);
  assert.deepEqual(stateAxisLabels(steps,1),[{index:0,step:1}]);
+});
+
+test("E1 relative decision scale preserves exact signed ratios, original trace and absent estimates",()=>{
+ const row={step:3,truth:.5,m1:.6,m2:null,tolerance_band:[.4,.6],m1_mean:.55,m1_band1:[.4,.7],attack_intensity:.8};
+ const result=relativeDecisionRow(row,methods);
+ assert.equal(result.truth,1);
+ assert.equal(result.m1,1.2);
+ assert.equal(result.m2,null);
+ assert.deepEqual(result.tolerance_band,[.8,1.2]);
+ assert.equal(result.m1_mean,1.1);
+ assert.deepEqual(result.m1_band1,[.8,1.4]);
+ assert.equal(result.attack_intensity,.8);
+ assert.equal(row.truth,.5);
+ assert.equal(row.m1,.6);
+});
+test("E1 relative scale orders transformed bounds with negative reference and rejects zero",()=>{
+ const row={truth:-2,m1:1,m2:-4,tolerance_band:[-2.5,-1.5],m1_band90:[-4,2],m1_band1:null,m2_band2:[null,2]};
+ const r=relativeDecisionRow(row,methods);
+ assert.equal(r.truth,1);
+ assert.equal(r.m1,-.5);
+ assert.equal(r.m2,2);
+ assert.deepEqual(r.tolerance_band,[.75,1.25]);
+ assert.deepEqual(r.m1_band90,[-1,2]);
+ assert.equal(r.m1_band1,null);
+ assert.equal(r.m2_band2,null);
+ assert.equal(relativeDecisionRow({truth:0,m1:4},methods),null);
+ assert.equal(relativeDecisionRow({truth:null,m1:4},methods),null);
+});
+test("E1 adaptive Y-domain includes displayed mean but excludes hidden mean",()=>{
+ const row={truth:1,m1:1,m2:.9,m1_mean:3};
+ assert.ok(decisionDomain([row],methods,{hasBands:true,bandMode:"sigma",bandMethod:"m1"})[1]>3);
+ assert.ok(decisionDomain([row],methods,{hasBands:true,bandMode:"none",bandMethod:"m1"})[1]<2);
 });
