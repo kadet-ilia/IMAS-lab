@@ -1821,7 +1821,38 @@ const e1MC=JSON.parse(fs.readFileSync(await e1MCFile.path(),"utf8"));
 if(e1MC.completed_runs!==3||e1MC.analytical_panel.primary_archive.runs.length!==3||e1MC.analytical_panel.ticks.length!==20)throw Error("E1 MC P1: incomplete primary data");
 const [e1MCcsv]=await Promise.all([page.waitForEvent("download",{timeout:15000}),page.getByRole("button",{name:"Траектория прогона CSV",exact:true}).click()]);
 if(fs.readFileSync(await e1MCcsv.path(),"utf8").trim().split(/\r?\n/).length!==21)throw Error("E1 MC P1: invalid per-run export");
-report.e1MCPanel={runs:e1MC.completed_runs,ticks:e1MC.analytical_panel.ticks.length,primaryArchive:true,sharedRange:true};
+// Actual browser geometry: equal columns and 10px section spacing, including P2.
+const verifyE1MCLayout=()=>page.locator(".e1mc-workspace").evaluate(root=>{
+ const near=(a,b)=>Math.abs(a-b)<.75;
+ const require=(ok,label)=>{if(!ok)throw Error("E1 MC layout: "+label);};
+ const rect=e=>e.getBoundingClientRect();
+ const title=e=>e.querySelector(".panel-header h2")?.textContent;
+ const pairs=[["trust-forest","Ансамблевая динамика доверия","Forest plot парных эффектов"],["convergence-phases","Сходимость статистических оценок Монте-Карло","Сравнение фактических фаз воздействия"]];
+ for(const [id,left,right] of pairs){
+  const grid=root.querySelector('[data-layout="'+id+'"]');
+  require(grid&&grid.children.length===2,id+" children");
+  const [a,b]=grid.children,ar=rect(a),br=rect(b);
+  require(title(a)===left&&title(b)===right,id+" titles/order");
+  require(near(ar.width,br.width)&&near(ar.top,br.top),id+" equal columns");
+  require(near(br.left-ar.right,10),id+" horizontal spacing");
+ }
+ const groups=[root,...root.querySelectorAll(".e1mc-dashboard,.e1mc-grid,.kpi-grid")];
+ for(const group of groups){
+  const style=getComputedStyle(group);
+  require(near(parseFloat(style.rowGap),10)&&near(parseFloat(style.columnGap),10),"computed gap "+group.className);
+  const items=[...group.children].filter(e=>e.getBoundingClientRect().height>0).map(rect);
+  const rows=[];
+  for(const item of items){let row=rows.find(r=>near(r.top,item.top));if(!row){row={top:item.top,bottom:item.bottom,items:[]};rows.push(row);}row.bottom=Math.max(row.bottom,item.bottom);row.items.push(item);}
+  rows.sort((a,b)=>a.top-b.top);
+  for(const row of rows){row.items.sort((a,b)=>a.left-b.left);for(let i=1;i<row.items.length;i++)require(near(row.items[i].left-row.items[i-1].right,10),"actual horizontal gap "+group.className);}
+  for(let i=1;i<rows.length;i++)require(near(rows[i].top-rows[i-1].bottom,10),"actual vertical gap "+group.className);
+ }
+ const content=getComputedStyle(root.closest("main"));
+ require(near(parseFloat(content.paddingLeft),10)&&near(parseFloat(content.paddingRight),10)&&near(parseFloat(content.paddingBottom),10),"outer padding");
+ return {pairs:2,groups:groups.length,gap:10};
+});
+const e1MCLayout=await verifyE1MCLayout();
+report.e1MCPanel={runs:e1MC.completed_runs,ticks:e1MC.analytical_panel.ticks.length,primaryArchive:true,sharedRange:true,layout:e1MCLayout};
 await page.getByRole("spinbutton",{name:"Пилотных прогонов E1 P2",exact:true}).fill("2");
 await page.getByRole("button",{name:"Выполнить пилотную серию E1 P2",exact:true}).click();
 await page.getByRole("button",{name:"Сохранить пилот E1 P2 JSON",exact:true}).waitFor({timeout:60000});
@@ -1840,7 +1871,7 @@ const mainEffect=await page.getByRole("img",{name:"Контрольный эфф
 if(Number(mainEffect)!==e1P2.primary.mean)throw Error("E1 P2 effect graph/export mismatch");
 const survivalNodes=await page.getByRole("img",{name:"Кривые Kaplan–Meier E1 P2",exact:true}).locator("path[data-arm]").evaluateAll(nodes=>nodes.map(n=>({...n.dataset})));
 for(const v of survivalNodes){const a=e1P2.arms.find(a=>a.id===v.arm);if(!a||Number(v.atRisk)!==a.survival.n||Number(v.events)!==a.survival.events||Number(v.censored)!==a.survival.censored||Number(v.finalSurvival)!==a.survival.curve.at(-1).survival)throw Error("E1 P2 survival graph/export mismatch");}
-report.e1P2={tasks:e1P2.completed_tasks,arms:e1P2.arms.length,operators:e1P2.operators.length,integrity:e1P2.integrity.valid,graphParity:true};
+report.e1P2={tasks:e1P2.completed_tasks,arms:e1P2.arms.length,operators:e1P2.operators.length,integrity:e1P2.integrity.valid,graphParity:true,layout:await verifyE1MCLayout()};
 
 report.unifiedFourMethods={oneRun:trustNames.length,stability:lyapunovVerification.methods,
  ablation:report.ablationRows,dataRegistry:true,monteCarloVerifiedByNodeTests:true};

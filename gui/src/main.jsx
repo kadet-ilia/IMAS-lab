@@ -578,7 +578,7 @@ function SingleRun({ data, config, trajectoryStatistics, onRunBands, running,onE
 }
 
 function MonteCarlo({data,onRun,running,config,scenario,campaign,pilot,onCampaign,onPilot}){
- return <><E1MonteCarloDashboard data={data} onRun={onRun} running={running} download={downloadBlob}/><E1ScientificCampaignPanel config={config} scenario={scenario} data={campaign} pilotData={pilot} running={running} onRun={onCampaign} onPilot={onPilot} download={downloadBlob}/></>;
+ return <div className="e1mc-workspace"><E1MonteCarloDashboard data={data} onRun={onRun} running={running} download={downloadBlob}/><E1ScientificCampaignPanel config={config} scenario={scenario} data={campaign} pilotData={pilot} running={running} onRun={onCampaign} onPilot={onPilot} download={downloadBlob}/></div>;
 }
 
 function downloadBlob(name, content, type) {
