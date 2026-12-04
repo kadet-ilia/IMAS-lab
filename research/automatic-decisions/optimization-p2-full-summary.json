@@ -1,0 +1,307 @@
+{
+  "schema": "e2-opt-p2-campaign-1",
+  "source": "16d3ad7f4980cf6d32ae3d3211fcb0d9fa6a37fa",
+  "configurations": 64,
+  "reps": 5,
+  "units": 320,
+  "algorithms": 1120,
+  "uniqueSampleStreams": 1600,
+  "checks": 6720,
+  "admitted": 560,
+  "strictRuns": 560,
+  "strictAdmissions": 0,
+  "looseRuns": 560,
+  "looseAdmissions": 560,
+  "ruleEvaluations": 179312,
+  "candidateEvaluations": 358610,
+  "testConfirmed": 560,
+  "positiveGain": 540,
+  "negativeGain": 20,
+  "zeroGain": 0,
+  "confirmedGain": 0,
+  "meanGain": 0.3352154761904759,
+  "stressWithin": 280,
+  "weakStress": {
+    "n": 280,
+    "mean": -0.003608333333333331
+  },
+  "strongStress": {
+    "n": 280,
+    "mean": 0.07375773809523813
+  },
+  "meanPrice": 0.30000000000000115,
+  "priceMin": 0.30000000000000004,
+  "priceMax": 0.30000000000000004,
+  "marginal": {
+    "total": 720,
+    "positive": 604,
+    "negative": 93,
+    "zero": 23
+  },
+  "repeatability": {
+    "contexts": 112,
+    "stable": 0,
+    "methodStable": 24,
+    "agreed": 107,
+    "methodAgreed": 595,
+    "pairs": 1120
+  },
+  "queue": {
+    "n": 280,
+    "staff": {
+      "1": 0,
+      "2": 280,
+      "3": 0
+    }
+  },
+  "methodCounts": {
+    "3": 106,
+    "4": 82,
+    "6": 4,
+    "7": 0,
+    "8": 0,
+    "9": 0,
+    "11": 368
+  },
+  "byAlgorithm": [
+    {
+      "algorithm": "exact",
+      "units": 160,
+      "admitted": 80,
+      "strictAdmitted": 0,
+      "rules": 66080,
+      "candidates": 132160,
+      "meanGap": 0,
+      "maxGap": 0,
+      "exactMatches": 80,
+      "compared": 80,
+      "meanRecall": 1,
+      "meanEpsilon": 0,
+      "meanLoss": 0.4258416666666668,
+      "meanStress": 0.4628354166666668,
+      "meanGain": 0.2054375,
+      "positiveGain": 75,
+      "negativeGain": 5,
+      "zeroGain": 0,
+      "confirmedGain": 0,
+      "testConfirmed": 80,
+      "stressIn": 40,
+      "meanPrice": 0.30000000000000043,
+      "queueAdmissions": 40,
+      "staff": {
+        "1": 0,
+        "2": 40,
+        "3": 0
+      },
+      "methods": {
+        "3": 10,
+        "4": 22,
+        "6": 1,
+        "7": 0,
+        "8": 0,
+        "9": 0,
+        "11": 47
+      }
+    },
+    {
+      "algorithm": "graph",
+      "units": 320,
+      "admitted": 160,
+      "strictAdmitted": 0,
+      "rules": 15701,
+      "candidates": 31423,
+      "meanGap": 0.008937500000000011,
+      "maxGap": 0.05174999999999996,
+      "exactMatches": 31,
+      "compared": 80,
+      "meanRecall": 0.3339411379312264,
+      "meanEpsilon": 0.29094060214760054,
+      "meanLoss": 0.3539020833333335,
+      "meanStress": 0.38847499999999974,
+      "meanGain": 0.3591166666666671,
+      "positiveGain": 156,
+      "negativeGain": 4,
+      "zeroGain": 0,
+      "confirmedGain": 0,
+      "testConfirmed": 160,
+      "stressIn": 80,
+      "meanPrice": 0.2999999999999994,
+      "queueAdmissions": 80,
+      "staff": {
+        "1": 0,
+        "2": 80,
+        "3": 0
+      },
+      "methods": {
+        "3": 43,
+        "4": 6,
+        "6": 1,
+        "7": 0,
+        "8": 0,
+        "9": 0,
+        "11": 110
+      }
+    },
+    {
+      "algorithm": "local",
+      "units": 320,
+      "admitted": 160,
+      "strictAdmitted": 0,
+      "rules": 48251,
+      "candidates": 96467,
+      "meanGap": 0.0024718749999999984,
+      "maxGap": 0.022499999999999964,
+      "exactMatches": 57,
+      "compared": 80,
+      "meanRecall": 0.6383491593596546,
+      "meanEpsilon": 0.19288678710979754,
+      "meanLoss": 0.35678437500000026,
+      "meanStress": 0.39125416666666657,
+      "meanGain": 0.35623437500000027,
+      "positiveGain": 154,
+      "negativeGain": 6,
+      "zeroGain": 0,
+      "confirmedGain": 0,
+      "testConfirmed": 160,
+      "stressIn": 80,
+      "meanPrice": 0.2999999999999994,
+      "queueAdmissions": 80,
+      "staff": {
+        "1": 0,
+        "2": 80,
+        "3": 0
+      },
+      "methods": {
+        "3": 29,
+        "4": 20,
+        "6": 1,
+        "7": 0,
+        "8": 0,
+        "9": 0,
+        "11": 110
+      }
+    },
+    {
+      "algorithm": "nsga2",
+      "units": 320,
+      "admitted": 160,
+      "strictAdmitted": 0,
+      "rules": 49280,
+      "candidates": 98560,
+      "meanGap": 0.0023343749999999996,
+      "maxGap": 0.02124999999999999,
+      "exactMatches": 56,
+      "compared": 80,
+      "meanRecall": 0.7260299086885298,
+      "meanEpsilon": 0.12709837595173176,
+      "meanLoss": 0.35783437500000026,
+      "meanStress": 0.3930562499999999,
+      "meanGain": 0.35518437500000044,
+      "positiveGain": 155,
+      "negativeGain": 5,
+      "zeroGain": 0,
+      "confirmedGain": 0,
+      "testConfirmed": 160,
+      "stressIn": 80,
+      "meanPrice": 0.2999999999999994,
+      "queueAdmissions": 80,
+      "staff": {
+        "1": 0,
+        "2": 80,
+        "3": 0
+      },
+      "methods": {
+        "3": 24,
+        "4": 34,
+        "6": 1,
+        "7": 0,
+        "8": 0,
+        "9": 0,
+        "11": 101
+      }
+    }
+  ],
+  "bySize": [
+    {
+      "N": 4,
+      "units": 80,
+      "algorithmRuns": 320,
+      "admitted": 160,
+      "strictAdmitted": 0,
+      "meanLoss": 0.47416979166666684,
+      "meanStress": 0.5140020833333334,
+      "meanGain": 0.10962187499999983,
+      "confirmed": 0,
+      "methods": {
+        "3": 32,
+        "4": 20,
+        "6": 4,
+        "7": 0,
+        "8": 0,
+        "9": 0,
+        "11": 104
+      }
+    },
+    {
+      "N": 6,
+      "units": 80,
+      "algorithmRuns": 320,
+      "admitted": 160,
+      "strictAdmitted": 0,
+      "meanLoss": 0.37451874999999996,
+      "meanStress": 0.4117322916666666,
+      "meanGain": 0.3042479166666666,
+      "confirmed": 0,
+      "methods": {
+        "3": 28,
+        "4": 35,
+        "6": 0,
+        "7": 0,
+        "8": 0,
+        "9": 0,
+        "11": 97
+      }
+    },
+    {
+      "N": 8,
+      "units": 80,
+      "algorithmRuns": 240,
+      "admitted": 120,
+      "strictAdmitted": 0,
+      "meanLoss": 0.3191083333333335,
+      "meanStress": 0.3436319444444444,
+      "meanGain": 0.4290458333333336,
+      "confirmed": 0,
+      "methods": {
+        "3": 24,
+        "4": 19,
+        "6": 0,
+        "7": 0,
+        "8": 0,
+        "9": 0,
+        "11": 77
+      }
+    },
+    {
+      "N": 12,
+      "units": 80,
+      "algorithmRuns": 240,
+      "admitted": 120,
+      "strictAdmitted": 0,
+      "meanLoss": 0.2578958333333333,
+      "meanStress": 0.29432638888888885,
+      "meanGain": 0.5834666666666675,
+      "confirmed": 0,
+      "methods": {
+        "3": 22,
+        "4": 8,
+        "6": 0,
+        "7": 0,
+        "8": 0,
+        "9": 0,
+        "11": 90
+      }
+    }
+  ],
+  "operationalApproval": false
+}
