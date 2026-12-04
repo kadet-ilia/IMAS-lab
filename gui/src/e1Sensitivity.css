@@ -18,3 +18,25 @@
 .e1s-dashboard textarea{width:100%;min-height:180px;resize:vertical;font:12px/1.45 monospace;border:1px solid #cbd6e2;border-radius:4px;padding:8px;box-sizing:border-box}
 .e1s-dashboard [data-p2-grid-cell]{cursor:pointer;outline:none}.e1s-dashboard [data-p2-grid-cell]:focus-visible rect{stroke:#172c40;stroke-width:3}
 .e1s-dashboard .panel-body>button{margin:4px 8px 4px 0}
+
+
+/* E1 sensitivity: pair panels by the available content width, not viewport width. */
+.e1s-dashboard{container-name:e1-sensitivity;container-type:inline-size;min-width:0}
+.e1s-dashboard .e1s-pair-grid{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:stretch;min-width:0
+}
+.e1s-dashboard .e1s-pair-grid>.panel{min-width:0;margin:0}
+.e1s-dashboard .e1s-pair-grid>.panel>.panel-body{min-width:0}
+.e1s-dashboard .e1s-pair-grid .panel-header>div:first-child{min-width:0;overflow-wrap:anywhere}
+.e1s-dashboard .e1s-pair-grid .panel-header-actions{flex-shrink:0}
+.e1s-dashboard .e1s-pair-grid select{width:100%;text-overflow:ellipsis}
+.e1s-dashboard .e1s-pair-grid .table-wrap{max-width:100%;overflow:auto}
+.e1s-dashboard .e1s-diagnostic-kpis.four{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.e1s-dashboard .e1s-diagnostic-kpis .kpi{min-width:0;overflow-wrap:anywhere}
+.e1s-dashboard .e1s-forest-scroll{max-height:420px;overflow-y:auto;overflow-x:hidden}
+@container e1-sensitivity (max-width:880px){
+ .e1s-pair-grid{grid-template-columns:minmax(0,1fr)!important}
+}
+@container e1-sensitivity (max-width:420px){
+ .e1s-diagnostic-kpis.four{grid-template-columns:minmax(0,1fr)!important}
+}
