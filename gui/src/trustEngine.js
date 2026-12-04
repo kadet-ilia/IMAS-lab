@@ -12,6 +12,7 @@ import {pairedDifference95,pairedSignFlipP,holmAdjusted} from "./statistics2027.
 import {auditFactorialDesign,estimateFactorialContrasts,FACTORIAL_AUDIT_VERSION} from "./factorialAudit.js";
 import {METRIC_PASSPORT_VERSION,passportForStudy,auditResultMetrics} from "./metricPassport.js";
 import {CONTROLLER,PAIR,AGGREGATOR_METRICS,CONTROLLER_METRICS,PAIR_METRICS,sensitivityRunDiagnostics,scopedSensitivityRows,sensitivityPointSummaries,sensitivityContrasts,sensitivityPassport} from "./e1SensitivityP0.js";
+import {P2_MODES,makeP2Plan,assembleP2} from "./e1SensitivityP2.js";
 /**
  * IMAS_LaB_test — browser-only JavaScript port of experiment.py.
  *
@@ -73,7 +74,7 @@ export function exogenousEventRng(seed,run,stage,step,source=0,target=0){
  return createRng(seed,run,EXOGENOUS_STAGES[stage],step,source,target);
 }
 export const EXOGENOUS_EVENT_STAGES=Object.keys(EXOGENOUS_STAGES);
-export const TRUST_MODEL_VERSION="trust-js-2.21.0-e1-sensitivity-p1";
+export const TRUST_MODEL_VERSION="trust-js-2.22.0-e1-sensitivity-p2";
 const integerRanges={
  seed:[-2147483648,2147483647],n_agents:[3,160],n_byzantine:[0,159],n_sybil_agents:[0,160],
  sybil_activation_step:[1,MAX_STABILITY_STEPS],n_steps:[1,MAX_STABILITY_STEPS],n_runs:[1,10000],n_sensitivity_runs:[1,100],
@@ -528,7 +529,7 @@ export function simulateRun(rawConfig={},scenario="collusion",runIndex=0,scenari
       communication_messages:delivered,communication_attempted:attempted,communication_lost:lost,communication_bandwidth_dropped:dropped,communication_expired:expired,communication_queued:queued,
       delivery_ratio:ratio,simulation_wall_ms:performance.now()-startWall,aggregation_bundle_wall_ms:aggregateBundleWallMs,trust_evidence_wall_ms:trustWallMs,transport_wall_ms:transportWallMs,completed_steps:c.n_steps};
  });
- if(!detail)return{rows,trajectory:series,...(collectScience?{detection}: {}),...(sensitivityTrust?{sensitivityTrust}: {})};
+ if(!detail)return{rows,trajectory:series,...(collectScience||collectSensitivity?{detection}: {}),...(sensitivityTrust?{sensitivityTrust}: {})};
  const sourceEventLog=sourceJournal?{
     schemaVersion:2,modelVersion:TRUST_MODEL_VERSION,seed:c.seed,runIndex,scenario,
     totalEvents:sourceJournal.events.length,limit:sourceJournal.limit,complete:true,
@@ -799,6 +800,7 @@ export function makePlan(payload){
  if(action==="e1_campaign"){const p=makeCampaignPlan(c,scenario,payload.protocol);for(const t of p.tasks)validateConfig(t.c);return p;}
  if(action==="sensitivity"){
   const mode=payload.sensitivity_mode||"one_factor";
+  if(P2_MODES.includes(mode))return makeP2Plan(c,scenario,payload,sweepDefinitions(c),sweepSettings,validateConfig);
   if(mode==="one_factor"){
    const factor=payload.sweep_factor??"n_byzantine",definition=sweepDefinitions(c)[factor];
    if(!definition)throw Error("Неизвестный или неактивный фактор "+factor);
@@ -846,6 +848,10 @@ export function assembleResult(plan,completed){
  }
  if(mode==="ablation")
   return withMetricPassport(summarizeAblation(plan,rows,partial,completed.length));
+ if(P2_MODES.includes(mode)){
+  const scoped=scopedSensitivityRows(rows,"design_index",c.network_enabled);
+  return withMetricPassport({mode,scenario,configuration:configDetail(c),sensitivityPassport:sensitivityPassport(c),modelVersion:TRUST_MODEL_VERSION,partial,completed_tasks:completed.length,requested_tasks:total,parallel_workers_used:1,raw_runs:rows,shared_runs:scoped.shared,paired_runs:scoped.pairs,p2:assembleP2(plan,scoped,partial)});
+ }
  const pointKey=mode==="one_factor"?plan.sweep_key:"design_index";
  const scoped=scopedSensitivityRows(rows,pointKey,c.network_enabled);
  const sharedKeys=[...CONTROLLER_METRICS,...(c.network_enabled?["delivery_ratio"]:[])];
@@ -895,7 +901,7 @@ export function runTask(plan,task){
  if(plan.action==="trace")return{detail:value.result,rows:value.rows,trajectory:value.trajectory};
  const sensitivity=plan.action==="sensitivity"?sensitivityRunDiagnostics(value.trajectory,task.c):null;
  const rows=value.rows.map(raw=>{
-  const row=sensitivity?{...raw,...sensitivity.shared,...sensitivity.methods[raw.method],trust_agent_histogram:value.sensitivityTrust,delivery_ratio:raw.communication_attempted>0?raw.delivery_ratio:null}:raw;
+  const row=sensitivity?{...raw,...sensitivity.shared,...sensitivity.methods[raw.method],trust_agent_histogram:value.sensitivityTrust,...(task.p2Point?{detection_records:value.detection.records}:{}),delivery_ratio:raw.communication_attempted>0?raw.delivery_ratio:null}:raw;
   if(plan.action==="sensitivity"&&plan.mode==="ablation"){
    const activeSteps=value.trajectory.filter(step=>step.attack_active);
    const pauseSteps=value.trajectory.filter(step=>step.step>=task.c.attack_start_step&&!step.attack_active);
@@ -905,6 +911,7 @@ export function runTask(plan,task){
      attack_active_steps:activeSteps.length,attack_off_steps:pauseSteps.length,
      attack_on_correct:pCorrect(activeSteps),attack_off_correct:pCorrect(pauseSteps)};
   }
+  if(task.p2Point)return {...row,design_index:task.index,seed:task.c.seed,block:task.p2Point.block,role:task.p2Point.role,...Object.fromEntries(Object.entries(task.p2Point.values).map(([k,v])=>["factor_"+k,v]))};
   if(plan.action==="sensitivity"&&plan.mode==="one_factor")return{...row,n_byzantine:task.c.n_byzantine,sweep_value:task.index};
   if(plan.action==="sensitivity"&&plan.mode==="factorial"){
    const out={...row,design_index:task.index};for(const [f,v]of Object.entries(task.design.values))out["factor_"+f]=v;
