@@ -25,8 +25,8 @@ export function normalizeDynamicRow(r,row,c){
  // POMDP terminal class can differ from initial class: never use initial prior.
  const exact=c.experiment==="robustVOI",pomdp=c.experiment==="pomdp";
  const p1=classes?classes[1]/n:exact?c.prior:pomdp?rate(row.terminalThreat):null,p0=classes?classes[0]/n:exact?1-c.prior:pomdp&&p1!==null?1-p1:null;
- const miss=rate(row.miss)??(finite(p1)&&finite(row.fn)?rate(p1*row.fn):null);
- const fpMass=rate(row.false)??(finite(p0)&&finite(row.fp)?rate(p0*row.fp):null);
+ const miss=rate(row.miss)??(p1===0?0:finite(p1)&&finite(row.fn)?rate(p1*row.fn):null);
+ const fpMass=rate(row.false)??(p0===0?0:finite(p0)&&finite(row.fp)?rate(p0*row.fp):null);
  const fn=p1===0?null:rate(row.fn)??ratio(miss,p1),fp=p0===0?null:rate(row.fp)??ratio(fpMass,p0),coverage=rate(row.coverage);
  const totalRate=num(row.totalLoss)??num(row.loss);
  // 'unsafe' differs across kernels (count, mass or other diagnostic); do not alias it.
@@ -126,6 +126,9 @@ export function analyzeRequests(raw,r,rows){
  const timing=ev.filter(e=>Number.isInteger(e.reveal)&&e.audited!==false&&e.auditRequested!==false);
  const timingErrors=timing.filter(e=>e.reveal<e.t+Math.max(1,c.delay??0)).length;
  const releasedChecks=["adaptive","weighted"].includes(c.experiment)?ev.filter(e=>Number.isInteger(e.released)):[],releaseErrors=releasedChecks.filter(e=>e.released>Math.max(0,e.t-Math.max(1,c.delay??0)+1)).length;
+ const labelUse=[];
+ for(const a of [...(r.attempts??[]).filter(v=>!v.initial),...(r.partialGates??[])])for(const t of [...(a.trainTimes??[]).flat(),...(a.valTimes??[]).flat()])labelUse.push({time:t,at:a.at});
+ const labelUseErrors=labelUse.filter(({time,at})=>!Number.isInteger(time)||!Number.isInteger(at)||!ev[time]?.audited||!Number.isInteger(ev[time]?.reveal)||ev[time].reveal>at).length;
  const limits={loss:{direction:"max",value:c.dynRiskMax},coverage:{direction:"min",value:c.dynCoverageMin},fn:{direction:"max",value:c.dynFNMax},fp:{direction:"max",value:c.dynFPMax}};
  rows.forEach((row,j)=>{
   let cumulative=0,allCosts=true;
@@ -138,7 +141,7 @@ export function analyzeRequests(raw,r,rows){
   const mean=k=>points.reduce((s,p)=>s+p[k]*p.n,0)/n;
   const classificationOK=close(mean("coverage"),row.coverage)&&close(mean("miss"),row.miss)&&close(mean("false"),row.false);
   const status=lossOK&&classificationOK?"reconciled":!allCosts?"missing_costs":"mismatch";
-  checks.push({key:row.key,policy:row.policy,rep:row.rep,shift,status,lossOK,classificationOK,timingChecks:timing.length,timingErrors,releasedChecks:releasedChecks.length,releaseErrors,causalityScope:"logged_reveal_schedule_and_released_count_only"});
+  checks.push({key:row.key,policy:row.policy,rep:row.rep,shift,status,lossOK,classificationOK,timingChecks:timing.length,timingErrors,releasedChecks:releasedChecks.length,releaseErrors,labelUseChecks:labelUse.length,labelUseErrors,causalityScope:"logged_reveal_schedule_released_count_and_admission_gate_labels_only"});
   if(!lossOK)for(const p of points){p.loss=null;p.cumulativeLoss=null;}
   if(!classificationOK)for(const p of points)for(const k of ["coverage","miss","false","fn","fp"])p[k]=null;
   series.push({key:row.key,policy:row.policy,rep:row.rep,shift,points,status});
