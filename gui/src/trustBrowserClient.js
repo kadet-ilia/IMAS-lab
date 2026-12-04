@@ -129,7 +129,8 @@ export async function registerSeedUse(plan,key,store=storage){
   if(!previous)await store(seedKey(p.confirmSeed),{kind:"confirmation",key});
  }
  const seed=plan.c.seed,previous=await store(seedKey(seed));
- if(!previous)await store(seedKey(seed),{kind:plan.action==="e1_campaign"||plan.action==="e1_pilot"?"pilot":"simulation",key});
+ if(plan.mode==="confirm_p2"&&previous&&!(previous.kind==="p2_confirmation"&&previous.key===key))throw Error("Контрольный seed P2 уже использован в другом локальном протоколе");
+ if(!previous)await store(seedKey(seed),{kind:plan.mode==="confirm_p2"?"p2_confirmation":plan.action==="e1_campaign"||plan.action==="e1_pilot"?"pilot":"simulation",key});
 }
 const stoppedError=()=>Error("Расчет остановлен до получения результатов");
 
