@@ -1016,7 +1016,8 @@ await dynPanel.getByRole("combobox",{name:"Политика динамики"}).
 await dynPanel.getByRole("combobox",{name:"Повторность динамики"}).selectOption("0");
 await dynPanel.getByRole("button",{name:"Временные траектории",exact:true}).click();
 await dynPanel.getByRole("heading",{name:"Синхронизированные временные траектории",exact:true}).waitFor();
-await dynPanel.getByRole("slider",{name:"Курсор по запросам"}).fill("50");
+await dynPanel.getByRole("slider",{name:"Курсор по запросам"}).press("Home");
+await dynPanel.getByRole("slider",{name:"Курсор по запросам"}).press("ArrowRight");
 const [dynSVG]=await Promise.all([page.waitForEvent("download",{timeout:15000}),dynPanel.getByRole("button",{name:"SVG текущих графиков"}).click()]);
 if(!fs.readFileSync(await dynSVG.path(),"utf8").includes("<svg"))throw Error("Dynamics SVG export");
 await dynPanel.getByRole("button",{name:"Верификация и данные",exact:true}).click();
