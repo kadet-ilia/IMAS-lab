@@ -1,0 +1,108 @@
+// E2 dynamics P0: additive result contract; native results remain unchanged.
+export const DYNAMICS_SCHEMA="e2-dynamics-p0-1";
+const finite=Number.isFinite;
+const avg=a=>a.length&&a.every(finite)?a.reduce((s,x)=>s+x,0)/a.length:null;
+const rate=x=>finite(x)&&x>=-1e-10&&x<=1+1e-10?Math.min(1,Math.max(0,x)):null;
+const num=x=>finite(x)?x:null;
+const ratio=(x,n)=>finite(x)&&finite(n)&&n>0?rate(x/n):null;
+const key=(policy,shift)=>JSON.stringify([policy,shift]);
+const sampleMode=c=>!["pomdp","robustVOI"].includes(c.experiment);
+const scenario=(r,c)=>r.unit?.shift??(c.experiment==="adaptive"?c.shift:null);
+const identity=u=>JSON.stringify([u?.kind,u?.rep??0,u?.shift??null]);
+export function traceKind(c){
+ return c.experiment==="pomdp"?"not_time_series":["sequential","optimal","admission","robustVOI"].includes(c.experiment)||c.experiment==="regroup"&&c.structGate==="pareto_safe"?"cumulative":"interval";
+}
+function cohort(r,c){
+ if(!sampleMode(c))return null;
+ if(Array.isArray(r.classCounts)&&r.classCounts.length===2&&r.classCounts.every(n=>Number.isInteger(n)&&n>=0)&&r.classCounts[0]+r.classCounts[1]===c.steps)return r.classCounts;
+ if(r.events?.length===c.steps&&r.events.every(e=>e.x===0||e.x===1)){
+  const n=r.events.reduce((s,e)=>s+e.x,0);return [c.steps-n,n];
+ }
+ return null;
+}
+export function normalizeDynamicRow(r,row,c){
+ const n=sampleMode(c)?c.steps:null,classes=cohort(r,c),shift=scenario(r,c);
+ // POMDP terminal class can differ from initial class: never use initial prior.
+ const exact=c.experiment==="robustVOI",pomdp=c.experiment==="pomdp";
+ const p1=classes?classes[1]/n:exact?c.prior:null,p0=classes?classes[0]/n:exact?1-c.prior:null;
+ const miss=rate(row.miss)??(finite(p1)&&finite(row.fn)?rate(p1*row.fn):null);
+ const fpMass=rate(row.false)??(finite(p0)&&finite(row.fp)?rate(p0*row.fp):null);
+ const fn=p1===0?null:rate(row.fn)??ratio(miss,p1),fp=p0===0?null:rate(row.fp)??ratio(fpMass,p0),coverage=rate(row.coverage);
+ const totalRate=num(row.totalLoss)??num(row.loss);
+ // 'unsafe' differs across kernels (count, mass or other diagnostic); do not alias it.
+ const violation=rate(row.violation);
+ const correctAuto=coverage!==null&&miss!==null&&fpMass!==null?rate(coverage-miss-fpMass):null;
+ const autoError=coverage!==null&&miss!==null&&fpMass!==null?ratio(miss+fpMass,coverage):null;
+ return {policy:row.policy,rep:r.unit?.rep??0,shift,key:key(row.policy,shift),estimator:pomdp?"model_expectation":exact?"exact_expectation":"empirical_requests",n,class0:classes?.[0]??null,class1:classes?.[1]??null,coverage,loss:totalRate,decisionLoss:num(row.decisionLoss),cumulativeLoss:n!==null&&totalRate!==null?n*totalRate:null,miss,false:fpMass,fn,fp,correctAuto,autoError,violation,upperRisk:num(row.upperRisk),delay:num(row.delay),delayUnit:c.experiment==="optimal"?"queries":["pomdp","robustVOI"].includes(c.experiment)?"ticks":c.experiment==="sequential"?"reveal_stages":null,alarm:Number.isInteger(row.firstAlarm)?row.firstAlarm:null,alarmDelay:finite(row.alarmDelay)&&row.alarmDelay>=0?row.alarmDelay:null,admissionAt:num(row.gateAt),guarantee:"not_asserted_by_contract"};
+}
+// Recovery is observable only on a chronological series with all requested metrics.
+// Missing observations cannot be used to confirm recovery.
+export function recoveryTime(blocks,changeAt,window,limits,horizon){
+ if(!Number.isInteger(changeAt)||changeAt<0||!Number.isInteger(window)||window<1||!Number.isInteger(horizon)||horizon<changeAt||!Object.keys(limits).length||!Object.values(limits).every(v=>v&&finite(v.value)&&["min","max"].includes(v.direction)))throw Error("invalid recovery definition");
+ let start=null,last=null,unknown=false;
+ for(const b of blocks){
+  if(!Number.isInteger(b.start)||!Number.isInteger(b.end)||b.end<=b.start||last!==null&&b.start<last||b.end>horizon)throw Error("invalid chronological blocks");
+  if(b.start<changeAt){if(b.end>changeAt)unknown=true;last=b.end;continue;}
+  if(last!==b.start){start=null;if(b.start>changeAt)unknown=true;}
+  const known=Object.keys(limits).every(k=>finite(b[k]));unknown||=!known;
+  const pass=known&&Object.entries(limits).every(([k,v])=>v.direction==="min"?b[k]>=v.value:b[k]<=v.value);
+  if(pass){start??=b.start;if(b.end-start>=window)return {status:unknown?"first_observed":"observed",time:start-changeAt,confirmedAt:b.end,window};}else start=null;
+  last=b.end;
+ }
+ return {status:unknown||last!==horizon?"unavailable":"right_censored",time:null,censorAt:horizon-changeAt,window};
+}
+export function intervalLossTrace(trace,kind){
+ if(kind==="not_time_series")return [];
+ let prev=0,previous={};
+ return (trace??[]).map(row=>{
+  const t=row.t;if(!Number.isInteger(t)||t<=prev)throw Error("invalid dynamics time grid");
+  const out={t,start:prev,n:t-prev};
+  for(const [k,v] of Object.entries(row))if(k.endsWith("Loss")&&finite(v)){
+   out[k]=kind==="interval"?v:prev===0?v:finite(previous[k])?(t*v-prev*previous[k])/(t-prev):null;
+  }
+  prev=t;previous=row;return out;
+ });
+}
+function timeline(r,c){
+ const shift=scenario(r,c),out=[];
+ const push=(type,t,policy=null)=>{if(Number.isInteger(t)&&t>=0)out.push({type,t,policy,rep:r.unit?.rep??0,shift});};
+ if(shift>0)push("environment_change",r.switchAt);
+ if(shift>0)push("second_environment_change",r.secondAt);
+ if(c.experiment==="adaptive")push("signal",r.alarm);
+ if(c.experiment==="weighted"&&c.adaptiveWindowMode!=="detectors"){push("signal",r.firstAlarm);push("multiscale_signal",r.multiAlarm);}
+ if(c.experiment==="monitor"){push("window_signal",r.scanAlarm);push("e_signal",r.eAlarm);push("fit",r.recovery?.fitAt);push("gate_evaluation",r.recovery?.gateAt);}
+ for(const d of r.detectors??[]){push("signal",d.alarm,d.name);push("fit",d.fitAt,d.name);push("gate_evaluation",d.gateAt,d.name);}
+ return {events:out.sort((a,b)=>a.t-b.t),nativeTransitions:r.transitions??[],nativeAlarms:r.alarms??[],nativeAttempts:r.attempts??[]};
+}
+export function buildDynamics(c,records,plan){
+ const kind=traceKind(c),rows=[],groups=new Map(),scenarios=new Map(),events=[],paired=[];
+ const planned=plan??[],units=new Set(records.map(r=>identity(r.unit)));
+ const complete=planned.length>0&&units.size===planned.length&&records.length===planned.length&&planned.every(u=>units.has(identity(u)));
+ for(const r of records){
+  const shift=scenario(r,c),id=JSON.stringify(shift);
+  if(!scenarios.has(id))scenarios.set(id,{shift,traces:[],reps:[]});
+  const sc=scenarios.get(id);sc.traces.push(intervalLossTrace(r.trace,kind));sc.reps.push(r.unit?.rep??0);
+  events.push({rep:r.unit?.rep??0,shift,...timeline(r,c)});
+  const normalized=(r.summary??[]).map(row=>normalizeDynamicRow(r,row,c));
+  for(const v of normalized){rows.push(v);if(!groups.has(v.key))groups.set(v.key,[]);groups.get(v.key).push(v);}
+  const control=normalized[0];
+  if(control&&finite(control.loss))for(const v of normalized.slice(1))if(finite(v.loss))paired.push({key:v.key,policy:v.policy,control:control.policy,rep:v.rep,shift:v.shift,gain:control.loss-v.loss});
+ }
+ const metrics=["coverage","loss","cumulativeLoss","miss","false","fn","fp","correctAuto","autoError","violation","upperRisk","delay"];
+ const policies=[...groups.values()].map(a=>{
+  const v=a[0],z={key:v.key,policy:v.policy,shift:v.shift,reps:a.length,estimator:v.estimator,delayUnit:v.delayUnit};
+  for(const k of metrics){z[k]=avg(a.map(x=>x[k]));z[k+"N"]=a.filter(x=>finite(x[k])).length;}
+  return z;
+ });
+ for(const v of policies){const a=paired.filter(p=>p.key===v.key);v.pairedGain=avg(a.map(p=>p.gain));v.pairedN=a.length;}
+ const traces=[...scenarios.values()].map(s=>{
+  const t=s.traces[0]??[],compatible=s.traces.every(a=>a.length===t.length&&a.every((v,i)=>v.t===t[i].t&&v.start===t[i].start));
+  return {shift:s.shift,reps:s.reps,compatible,points:compatible?t.map((v,i)=>{
+   const p={t:v.t,start:v.start,n:v.n,reps:s.traces.length};
+   for(const k of Object.keys(v).filter(k=>k.endsWith("Loss"))){const a=s.traces.map(x=>x[i][k]);p[k]=avg(a);p[k+"N"]=a.filter(finite).length;}
+   return p;
+  }):[]};
+ });
+ const bounds=c.experiment==="pomdp"?records.map(r=>({rep:r.unit?.rep??0,lower:num(r.lowerBound),upper:num(r.upperBound),gap:finite(r.lowerBound)&&finite(r.upperBound)&&r.upperBound>=r.lowerBound-1e-10?Math.max(0,r.upperBound-r.lowerBound):null,scope:c.pomdpAmbiguity})):null;
+ return {schema:DYNAMICS_SCHEMA,complete,planned:planned.length,completed:units.size,traceKind:kind,timeUnit:"requests",rows,policies,paired,traces,events,bounds,operationalApproval:false,scope:"synthetic_or_model_conditional"};
+}

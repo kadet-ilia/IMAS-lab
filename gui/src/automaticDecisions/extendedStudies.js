@@ -1,3 +1,4 @@
+import {buildDynamics} from "./dynamicsResults.js";
 import {OPT_P2_DEFAULTS,validateOptP2,evaluateJoint,summarizeJoint} from "./optimizationP2.js";
 import {ADMISSION_DEFAULTS,validateAdmission,sequentialAdmissionStudy} from "./sequentialAdmission.js";
 import {TENSOR_DEFAULTS,validateTensor,tensorStudy} from "./interactionTensor.js";
@@ -167,6 +168,7 @@ export function studyPlan(mode,raw){
  else if(mode==="dynamics"&&c.experiment==="admission"){for(let rep=0;rep<c.adaptiveReps;rep++)for(const shift of [...new Set([0,c.shift])])units.push({kind:"admission",rep,shift});}
  else if(mode==="dynamics"&&c.experiment==="monitor"){for(let rep=0;rep<c.monitorReps;rep++)for(const shift of [...new Set([0,c.shift])])units.push({kind:"monitor",rep,shift});}
  else if(mode==="dynamics"&&c.experiment==="weighted"){for(let rep=0;rep<c.adaptiveReps;rep++)for(const shift of [...new Set([0,c.shift])])units.push({kind:"weighted",rep,shift});}
+ else if(mode==="dynamics"&&["adaptive","sequential","optimal"].includes(c.experiment)){for(let rep=0;rep<c.reps;rep++)units.push({kind:c.experiment,rep});}
  else units.push({kind:mode==="optimization"?"multiclass":mode==="dynamics"?c.experiment:mode});
  if(!units.length)fail();
  return units;
@@ -231,17 +233,21 @@ export function evaluateUnit(mode,raw,unit,total=1){
  if(unit.kind==="weighted")return {unit,...adaptiveNext(base,unit),ms:performance.now()-t0};
  if(unit.kind==="pomdp")return {...dynamicPomdp(base,unit),ms:performance.now()-t0};
  if(unit.kind==="robustVOI")return {unit,...robustVOIStudy(base,unit.rep),ms:performance.now()-t0};
- if(unit.kind==="optimal")return {unit,...optimalStopping(base),ms:performance.now()-t0};
+ if(unit.kind==="optimal")return {unit,...optimalStopping({...base,seed:(unit.rep??0)===0?c.seed:seedFor(c.seed,unit.rep)}),ms:performance.now()-t0};
  if(unit.kind==="heterogeneousDesign")return {...heterogeneousDesign(base,unit),ms:performance.now()-t0};
  if(unit.kind==="heterogeneousQueue")return {...heterogeneousQueue(base,unit),ms:performance.now()-t0};
  if(unit.kind==="closedQueue"||unit.kind==="jointQueue")return {unit,...closedQueue(base,unit),ms:performance.now()-t0};
- if(unit.kind==="adaptive")return {unit,...adaptiveStudy(c),ms:performance.now()-t0};
- if(unit.kind==="sequential")return {unit,...sequentialStudy(c),ms:performance.now()-t0};
+ if(unit.kind==="adaptive")return {unit,...adaptiveStudy({...c,seed:(unit.rep??0)===0?c.seed:seedFor(c.seed,unit.rep)}),ms:performance.now()-t0};
+ if(unit.kind==="sequential")return {unit,...sequentialStudy({...c,seed:(unit.rep??0)===0?c.seed:seedFor(c.seed,unit.rep)}),ms:performance.now()-t0};
  if(unit.kind==="multiclass")return {unit,...multiStudy(c),ms:performance.now()-t0};
  throw Error("Данные обрабатываются отдельным модулем");
 }
 function stats(a,alpha){const m=mean(a),s=a.length>1?Math.sqrt(sum(a.map(v=>(v-m)**2))/(a.length-1)):null,h=s===null?null:studentCritical(alpha,a.length-1)*s/Math.sqrt(a.length);return {mean:m,sd:s,lo:h===null?null:m-h,hi:h===null?null:m+h};}
 export function summarizeStudy(mode,c,records){
+ const result=summarizeLegacyStudy(mode,c,records);
+ return mode==="dynamics"?{...result,dynamics:buildDynamics(c,records,studyPlan(mode,c))}:result;
+}
+function summarizeLegacyStudy(mode,c,records){
  if(!records.length)return {rows:[],aux:[]};
  if(mode==="sensitivity"&&P2_MODES.includes(c.experiment))return summarizeP2(c,records);
  if(mode==="batch")return batchSummary(records);
@@ -291,7 +297,8 @@ export function summarizeStudy(mode,c,records){
  if(mode==="optimization"&&["grid","heterogeneous"].includes(c.experiment))return summarizeOptimization(c,records,studyPlan(mode,c),stats);
  if(mode==="sensitivity"&&c.experiment==="scale")return {rows:records.map(({unit,modelConfig,counts,hist,...r})=>({B:unit.B,n:unit.n,...r})),aux:[]};
  if(mode==="queue"){const rows=records.map(({unit,trace,model,...r})=>({rep:unit.rep,...r}));return {rows,aux:records[0].trace||[]};}
- if(mode==="dynamics"||mode==="optimization")return {rows:records[0].summary||[],aux:records[0].trace||[]};
+ if(mode==="dynamics")return {rows:records.flatMap(r=>(r.summary??[]).map(v=>({...v,rep:r.unit?.rep??0}))),aux:records[0].trace||[]};
+ if(mode==="optimization")return {rows:records[0].summary||[],aux:records[0].trace||[]};
  if(mode==="sensitivity"&&c.experiment==="tornado"){const analytics=buildSensitivityAnalytics(c,records,studyPlan(mode,c));return {rows:analytics.effects.filter(r=>r.method===6&&r.metric==="loss"),aux:[],analytics};}
  const groups=new Map();for(const r of records){const u=r.unit,k=JSON.stringify([u.stress??null,u.family??null,u.x,u.y??null]);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r);}
  const rows=[];for(const a of groups.values()){const u=a[0].unit,row={x:u.x,y:u.y??null,stress:u.stress??null,family:u.family??null,reps:a.length,assumptionsValid:a.every(r=>r.assumptionsValid)};
@@ -348,19 +355,19 @@ export function adaptiveStudy(c){
   pending.push({x,full,reveal:t+Math.max(1,c.delay)});
   if((t+1)%c.updateEvery===0||t===c.steps-1){trace.push({t:t+1,staticLoss:lossWindow[0]/windowN,adaptiveLoss:lossWindow[1]/windowN,triggerLoss:lossWindow[2]/windowN,staticCoverage:autoWindow[0]/windowN,adaptiveCoverage:autoWindow[1]/windowN,triggerCoverage:autoWindow[2]/windowN,released,lastUpdate});lossWindow=[0,0,0];autoWindow=[0,0,0];windowN=0;}
  }
- return {summary:[scoreSummary("Фиксированная",acc[0],c.steps),scoreSummary("Скользящее окно",acc[1],c.steps),scoreSummary("Перекалибровка по сигналу",acc[2],c.steps)],trace,initialCounts:initial,finalCounts:counts,initialSeed:seedFor(c.seed,40000),testSeed,switchAt,alarm,alarmDelay:alarm===null?null:alarm-switchAt,stationaryGuarantee:c.shift===0,labelsReleased:released,alphaPerUpdate:base.alpha,warning:"Полные счётчики становятся доступны вместе с отложенной истинной меткой; при сдвиге интервалы эвристические."};
+ return {summary:[scoreSummary("Фиксированная",acc[0],c.steps),scoreSummary("Скользящее окно",acc[1],c.steps),scoreSummary("Перекалибровка по сигналу",acc[2],c.steps)],trace,classCounts:[pending.filter(v=>v.x===0).length,pending.filter(v=>v.x===1).length],initialCounts:initial,finalCounts:counts,initialSeed:seedFor(c.seed,40000),testSeed,switchAt,alarm,alarmDelay:alarm===null||c.shift===0||alarm<switchAt?null:alarm-switchAt,preAlarm:+(alarm!==null&&(c.shift===0||alarm<switchAt)),stationaryGuarantee:c.shift===0,labelsReleased:released,alphaPerUpdate:base.alpha,warning:"Полные счётчики становятся доступны вместе с отложенной истинной меткой; при сдвиге интервалы эвристические."};
 }
 export function sequentialStudy(c){
- const base=baseFor(c),counts=calibration(base,lawsExt(base).cal),T=tables(base,counts),r=random(seedFor(c.seed,50000)),next=sampler(base,lawsExt(base).test,r),acc=[accumulator(),accumulator(),accumulator()],trace=[];
+ const base=baseFor(c),counts=calibration(base,lawsExt(base).cal),T=tables(base,counts),r=random(seedFor(c.seed,50000)),next=sampler(base,lawsExt(base).test,r),acc=[accumulator(),accumulator(),accumulator()],trace=[],classCounts=[0,0];
  // Nested reveal: given total J, sampling source identities without replacement is hypergeometric.
- for(let t=0;t<c.steps;t++){const {x,full}=next();let m=base.groups.map(()=>0),k=m.slice(),remaining=full.slice(),actions=[],stopAt=null;
+ for(let t=0;t<c.steps;t++){const {x,full}=next();classCounts[x]++;let m=base.groups.map(()=>0),k=m.slice(),remaining=full.slice(),actions=[],stopAt=null;
   for(let step=0;step<c.rounds;step++){for(let g=0;g<m.length;g++){const target=Math.floor(base.groups[g]*(step+1)/c.rounds);while(m[g]<target){const y=+(r()<remaining[g]/(base.groups[g]-m[g]));m[g]++;k[g]+=y;remaining[g]-=y;}}
    const ix=m.map((n,g)=>n*(n+1)/2+k[g]),a=select(base,...point(base,T,ix));actions.push(a);if(stopAt===null&&a!==2)stopAt=step;
   }
   const stop=stopAt??(c.rounds-1);add(acc[0],base,actions[0],x);add(acc[1],base,actions.at(-1),x,c.rounds-1,c.waitCost);add(acc[2],base,actions[stop],x,stop,c.waitCost);
   if((t+1)%Math.max(1,Math.floor(c.steps/100))===0||t===c.steps-1)trace.push({t:t+1,firstLoss:acc[0].loss/(t+1),fullLoss:acc[1].loss/(t+1),sequentialLoss:acc[2].loss/(t+1),sequentialDelay:acc[2].delay/(t+1)});
  }
- return {summary:[scoreSummary("Первый этап",acc[0],c.steps),scoreSummary("Полное наблюдение",acc[1],c.steps),scoreSummary("Первый допустимый",acc[2],c.steps)],trace,counts,testSeed:seedFor(c.seed,50000),warning:"Модель вложенного раскрытия до полного наблюдения; drop не используется. Не оптимальная остановка, а сравнение фиксированных политик."};
+ return {summary:[scoreSummary("Первый этап",acc[0],c.steps),scoreSummary("Полное наблюдение",acc[1],c.steps),scoreSummary("Первый допустимый",acc[2],c.steps)],trace,classCounts,counts,testSeed:seedFor(c.seed,50000),warning:"Модель вложенного раскрытия до полного наблюдения; drop не используется. Не оптимальная остановка, а сравнение фиксированных политик."};
 }
 export function defaultClasses(c){return {priors:[1-c.prior,c.prior/2,c.prior/2],u:[c.u[0],c.u[0].map((v,g)=>(v+c.u[1][g])/2),c.u[1]],losses:[[0,2,6],[1,.3,3],[4,1,.5]]};}
 function ratioExtreme(lo,hi,v){

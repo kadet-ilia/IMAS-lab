@@ -13,7 +13,7 @@ async function transaction(mode,action){
  });}finally{db.close();}
 }
 // MC P0 changes exact references and result semantics. Do not silently resume pre-P0 series.
-export async function studyKey(mode,c){return digest(JSON.stringify(mode==="mcExtended"?[STUDY_VERSION,mode,c,"mc-p1-1"]:mode==="robustness"?[STUDY_VERSION,mode,c,c.stress==="compoundP2"?"robustness-p2-1":"robustness-p1-1"]:mode==="optimization"?[STUDY_VERSION,mode,c,c.experiment==="jointP2"?"optimization-p2-1":"optimization-p1-1"]:mode==="sensitivity"?[STUDY_VERSION,mode,c,["globalP2","dependentP2","factorialP2","scenarioP2"].includes(c.experiment)?"sensitivity-p2-1":"sensitivity-p1-1"]:[STUDY_VERSION,mode,c]));}
+export async function studyKey(mode,c){return digest(JSON.stringify(mode==="mcExtended"?[STUDY_VERSION,mode,c,"mc-p1-1"]:mode==="robustness"?[STUDY_VERSION,mode,c,c.stress==="compoundP2"?"robustness-p2-1":"robustness-p1-1"]:mode==="optimization"?[STUDY_VERSION,mode,c,c.experiment==="jointP2"?"optimization-p2-1":"optimization-p1-1"]:mode==="dynamics"?[STUDY_VERSION,mode,c,"e2-dynamics-p0-1"]:mode==="sensitivity"?[STUDY_VERSION,mode,c,["globalP2","dependentP2","factorialP2","scenarioP2"].includes(c.experiment)?"sensitivity-p2-1":"sensitivity-p1-1"]:[STUDY_VERSION,mode,c]));}
 const hashRecord=(key,index,payload)=>digest(JSON.stringify([key,index,payload]));
 const bytes=s=>new TextEncoder().encode(s).length;
 async function encode(key,start,records){
