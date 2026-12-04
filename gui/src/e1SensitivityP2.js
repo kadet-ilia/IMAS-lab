@@ -85,13 +85,21 @@ export function rocPr(histograms){
  for(let i=0;i<10;i++){const prev=curve.at(-1);tp+=b[i];fp+=h[i];const tpr=tp/B,fpr=fp/H,precision=tp/(tp+fp)||0;auc+=(fpr-prev.fpr)*(tpr+prev.tpr)/2;ap+=(tpr-prev.tpr)*precision;curve.push({threshold:(i+1)/10,tpr,fpr,precision:tp+fp?precision:null});}
  return {auc,ap,curve,honest:H,bad:B,prevalence:B/(B+H),definition:"binned score, lower isolation score indicates attack; pooled dependent agent-ticks, descriptive"};
 }
+export function rocPrByRun(rows,bootstrap=199,seed=1){
+ const hist=rows.map(x=>x.trust_agent_histogram??null),estimate=rocPr(hist),valid=[];
+ const comparable=hist.filter(h=>h&&h.honest.some(v=>v>0)&&h.bad.some(v=>v>0)).length;
+ if(comparable>=10&&hist.length*bootstrap<=5e6&&finite(estimate.auc)){const rng=uniform(seed);for(let i=0;i<bootstrap;i++){const e=rocPr(resample(hist,rng));if(finite(e.auc)&&finite(e.ap))valid.push(e);}}
+ const bounds=k=>valid.length>=.95*bootstrap?[quantile(valid.map(e=>e[k]),.025),quantile(valid.map(e=>e[k]),.975)]:[null,null];
+ const [auc_low,auc_high]=bounds("auc"),[ap_low,ap_high]=bounds("ap");
+ return {...estimate,auc_low,auc_high,ap_low,ap_high,runClusters:hist.length,comparableRunClusters:comparable,bootstrapValid:valid.length,intervalLimit:"unadjusted cluster bootstrap by independent run; binned score conditional on common active attack ticks"};
+}
 export function kaplanMeier(records){
  const a=records.filter(x=>x.attack_opportunity_step!==null).map(x=>({time:x.detected?x.delay_steps:x.observation_steps,event:x.detected}));
  if(a.some(x=>!Number.isInteger(x.time)||x.time<0))throw Error("P2 survival: invalid time");
  const counts=new Map();for(const x of a){if(!counts.has(x.time))counts.set(x.time,{events:0,censored:0});counts.get(x.time)[x.event?"events":"censored"]++;}
  const times=[...counts.keys()].sort((x,y)=>x-y);let risk=a.length,s=1;
  const curve=times.map(time=>{const {events,censored}=counts.get(time);const atRisk=risk;s*=1-events/risk;risk-=events+censored;return {time,atRisk,events,censored,survival:s};});
- return {n:a.length,events:a.filter(x=>x.event).length,censored:a.filter(x=>!x.event).length,median:curve.find(x=>x.survival<=.5)?.time??null,curve,definition:"time from first attack opportunity; tied events before censoring; pooled agent records descriptive, not independent"};
+ return {n:a.length,events:a.filter(x=>x.event).length,censored:a.filter(x=>!x.event).length,unexposed:records.length-a.length,premature:records.filter(x=>x.premature_isolation===true).length,median:curve.find(x=>x.survival<=.5)?.time??null,curve,definition:"time from first attack opportunity; tied events before censoring; pooled agent records descriptive, not independent"};
 }
 function restrictedMean(curve,tau){let last=0,s=1,area=0;for(const x of curve){if(x.time>tau)break;area+=(x.time-last)*s;last=x.time;s=x.survival;}return area+(tau-last)*s;}
 export function survivalByRun(rows,bootstrap=199,seed=1){
@@ -159,15 +167,15 @@ export function assembleP2(plan,scoped,partial){
   const rangeRMSE=Math.max(Math.abs(plan.c.safe_action_min-plan.c.desired_action),Math.abs(plan.c.safe_action_max-plan.c.desired_action));
   const family=points.length*(limits.gainMin===null?4:5),alpha=.05/family;
   const responseRange=k=>k==="rmse"?rangeRMSE:k==="gain"?2*rangeRMSE:1;
-  const bound=(k,dir)=>{const st=stats[k],width=responseRange(k)*Math.sqrt(Math.log(1/alpha)/(2*r));return st.n===r?st.mean+(dir==="max"?width:-width):null;};
-  const requiredR=(k,dir,l)=>{const m=stats[k].mean;if(!finite(m))return null;const margin=dir==="max"?l-m:m-l;return margin>0?Math.ceil(responseRange(k)**2*Math.log(1/alpha)/(2*margin**2)):null;};
+  const bound=(k,dir)=>{const st=stats[k],width=responseRange(k)*Math.sqrt(Math.log(1/alpha)/(2*r));if(st.n!==r)return null;const lower=k==="gain"?-rangeRMSE:0,upper=k==="gain"||k==="rmse"?rangeRMSE:1;return dir==="max"?Math.min(upper,st.mean+width):Math.max(lower,st.mean-width);};
+  const requiredR=(k,dir,l)=>{const m=stats[k].mean;if(!finite(m))return null;const lower=k==="gain"?-rangeRMSE:0,upper=k==="gain"||k==="rmse"?rangeRMSE:1;if(dir==="max"?l>=upper:l<=lower)return 2;const margin=dir==="max"?l-m:m-l;return margin>0?Math.max(2,Math.ceil(responseRange(k)**2*Math.log(1/alpha)/(2*margin**2))):null;};
   const exposureKnown=ss.length===r&&ss.every(x=>Number.isInteger(x.attack_eligible_count))&&(!exposed||ss.every(x=>x.attack_eligible_count>0));
   const confirmed=plan.mode==="confirm_p2"&&!partial&&defined&&exposureKnown&&requirements.every(([k,dir,l])=>dir==="max"?bound(k,dir)<=l:bound(k,dir)>=l);
   const precision=Object.fromEntries(Object.entries(stats).map(([k,s])=>[k,s.low===null?null:Math.max(2,Math.ceil(s.n*((s.high-s.low)/2/limits.halfwidth)**2))]));
   const sufficient=Object.fromEntries(Object.entries(stats).map(([k,s])=>[k,s.low===null?null:s.n===r&&(s.high-s.low)/2<=limits.halfwidth]));
   const gainStatus=stats.gain.n!==r?"undefined":stats.gain.low===null?"descriptive_only":stats.gain.low>0?"positive_interval":stats.gain.high<0?"negative_interval":"interval_crosses_zero";
   return {...point,stats,exposed,feasible,confirmed,gainStatus,requirements:requirements.map(([k,d,l])=>({metric:k,direction:d,limit:l,bound:bound(k,d),plannedRAtObservedMargin:requiredR(k,d,l)})),precision,sufficient,completed:rr.length,
-   roc:rocPr(ss.map(x=>x.trust_agent_histogram)),survival:plan.mode==="grid_p2"||plan.mode==="confirm_p2"?survivalByRun(ss,p.bootstrap,hash(plan.c.seed,22024,point.index)):kaplanMeier(ss.flatMap(x=>x.detection_records||[])),decomposition:operatorDecomposition(arms)};
+   roc:plan.mode==="grid_p2"||plan.mode==="confirm_p2"?rocPrByRun(ss,p.bootstrap,hash(plan.c.seed,22025,point.index)):rocPr(ss.map(x=>x.trust_agent_histogram)),survival:plan.mode==="grid_p2"||plan.mode==="confirm_p2"?survivalByRun(ss,p.bootstrap,hash(plan.c.seed,22024,point.index)):kaplanMeier(ss.flatMap(x=>x.detection_records||[])),decomposition:operatorDecomposition(arms)};
  });
  const contextFactors=ids.filter(id=>["n_byzantine","attack_intensity_multiplier","honest_noise_sigma"].includes(id));
  const designFactors=ids.filter(id=>!contextFactors.includes(id));
