@@ -139,6 +139,8 @@ export function exactExt(raw,counts0=null,compareM7=false,compareMethods=false,a
  // fixes admission threshold; this is not an operationally calibrated policy.
  const robust=!!analytics?.robustness,robustRows=robust&&comparison?Object.fromEntries(METHODS.map(id=>[id,initRobust(maxLoss)])):null,thresholds=marginThresholds(maxLoss),f0=robust?marginal(nomT,nominal):null;
  let actualTV=0;
+ const clean=robust&&comparison&&c.stress==="contamination"&&c.eta>0&&!counts0?tables(c,calibration(c,nominal)):null,cleanBox=clean?(c.family==="box"?clean:tables({...c,family:"box"},calibration(c,nominal))):null,cleanNom=clean?marginal(nomT,clean.hat):null,cleanFit=clean?Object.fromEntries([3,8,11].map(id=>[id,marginal(nomT,comparisonLaw(c,clean.hat,id))])):null;
+ if(robustRows)for(const id of METHODS){robustRows[id].transitionMatrix=Array.from({length:3},()=>[0,0,0]);robustRows[id].transitionScope="nominal_rule_to_current_on_current_test_law";}
  const matchedIds=[3,4,8,10,11],analysis=analytics&&!robust&&compareMethods?{z0:new Float64Array(size),z1:new Float64Array(size),p:Object.fromEntries(matchedIds.map(id=>[id,new Float64Array(size)])),transitions:Array.from({length:3},()=>[0,0,0]),referenceMass:0}:null;
  let reference=null;
  if(analysis&&analytics.baseline){
@@ -161,7 +163,9 @@ export function exactExt(raw,counts0=null,compareM7=false,compareMethods=false,a
    if(analysis){analysis.z0[i]=z0;analysis.z1[i]=z1;analysis.p[4][i]=pnom;analysis.p[10][i]=ptrue;}
    const bounds={4:[pnom,pnom],6:[lo,hi],7:[lo,hi],9:[blo,bhi],10:[ptrue,ptrue]};
    for(const id of [3,8,11]){const v=pointPosterior(fitted[id],ix);acts[id]=select(c,v,v);bounds[id]=[v,v];if(analysis)analysis.p[id][i]=v;}
-   for(const id of METHODS){addComparison(comparison[id],c,acts[id],z0,z1);if(robust)accumulateRobust(robustRows[id],c,acts[id],...bounds[id],z0,z1,thresholds);}
+   let refActs=null;
+   if(robust){refActs={...acts};const p0=pointPosterior(f0,ix);refActs[10]=select(c,p0,p0);if(clean){const [l,h]=point(c,clean,ix),[bl,bh]=point(c,cleanBox,ix),v=pointPosterior(cleanNom,ix);Object.assign(refActs,{4:select(c,v,v),6:select(c,l,h),7:select(c,l,h,7),9:select(c,bl,bh)});for(const id of [3,8,11]){const p=pointPosterior(cleanFit[id],ix);refActs[id]=select(c,p,p);}}}
+   for(const id of METHODS){addComparison(comparison[id],c,acts[id],z0,z1);if(robust){accumulateRobust(robustRows[id],c,acts[id],...bounds[id],z0,z1,thresholds);robustRows[id].transitionMatrix[refActs[id]][acts[id]]+=z;}}
    if(reference){
     const q=reference.q,[l,h]=point(q,reference.tab,ix),a0=select(q,l,h),w=(1-q.prior)*prob(reference.law[0],ix)+q.prior*prob(reference.law[1],ix);
     analysis.transitions[a0][a]+=w;analysis.referenceMass+=w;

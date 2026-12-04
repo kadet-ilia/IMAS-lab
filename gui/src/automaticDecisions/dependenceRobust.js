@@ -83,10 +83,12 @@ export function dependenceStudy(raw,unit){
  const intersectionIncluded=intersection?intersection.every((v,x)=>tv(v.hat,trueJoint[x])<=v.radius&&v.marginals.every((p,g)=>tv(p,q[x][g])<=v.marginalRadii[g])):null;
  const Lmax=Math.max(c.b,c.f,c.d,c.c),thresholds=marginThresholds(Lmax),robustDiagnostics=Array.from({length:intersection?4:joint||global?3:2},()=>initRobust(Lmax));
  const exact=size<=300000&&size*c.groups.reduce((s,n)=>s+n+1,0)*c.groups.length<=150000000,metrics=Array(intersection?4:joint||global?3:2).fill(0).map(()=>({coverage:0,loss:0,miss:0,false:0,posteriorMass:0,width:0,violation:0,unsafePreference:0})),Ds=intersection?[base,rob,null,null]:joint||global?[base,rob,null]:[base,rob];
+ for(const r of robustDiagnostics){r.transitionMatrix=Array.from({length:3},()=>[0,0,0]);r.transitionScope="R1_to_variant_same_current_observation";}
  let mass=0;const testSeed=seedFor(c.seed,301001);
  function add(ix,p0,p1,weight,x=null){
-  const z=p0+p1;if(z<=0)return;const p=p1/z;mass+=weight;
+  const z=p0+p1;if(z<=0)return;const p=p1/z;mass+=weight;let baselineAction=null;
   Ds.forEach((D,i)=>{const bounds=D?dependencePoint(c,D,ix):global?(()=>{const h=global[0].states.map(js=>prod(js.map((j,g)=>G[g].H[ix[g]][j]))),v=global.map(L=>residualLikelihood(h,L,{maxNodes:c.depGlobalNodes??7,tolerance:c.depLPTolerance})),gap=Math.max(...v.map(a=>a.gap));globalGap=Math.max(globalGap,gap);globalWeightedGap+=weight*gap;for(const a of v){globalNodes+=a.nodes;globalPivots+=a.pivots;globalCalls++;globalWithinTolerance+=+a.withinTolerance;}const z=posterior(c,v.map(a=>a.bounds[0]),v.map(a=>a.bounds[1])),b=dependencePoint(c,rob,ix),lo=Math.max(z[0],b[0]),hi=Math.min(z[1],b[1]);return lo<=hi?[lo,hi]:b;})():(()=>{const h=jointStates.map(js=>prod(js.map((j,g)=>G[g].H[ix[g]][j]))),v=i===3?intersection.map((q,j)=>lpModels?intersectionLPLikelihood(h,q,lpModels[j],c.depLPTolerance):intersectionLikelihood(h,q)):joint.map(q=>({bounds:jointLikelihood(h,q),gap:0}));if(i===3){const gap=Math.max(...v.map(a=>a.gap));maxDualGap=Math.max(maxDualGap,gap);weightedDualGap+=weight*gap;if(lpModels)for(const r of v){lpCalls++;lpWithinTolerance+=+r.withinTolerance;lpPivots+=r.iterations;for(const st of r.status)lpStatuses[st]=(lpStatuses[st]??0)+1;}}return posterior(c,v.map(a=>a.bounds[0]),v.map(a=>a.bounds[1]));})(),[lo,hi]=bounds,a=select(c,lo,hi),m=metrics[i],l0=x===null?p0/z:+(x===0),l1=x===null?p1/z:+(x===1);
+   if(i===0)baselineAction=a;robustDiagnostics[i].transitionMatrix[baselineAction][a]+=weight;
    accumulateRobust(robustDiagnostics[i],c,a,lo,hi,weight*(1-p),weight*p,thresholds);
    m.loss+=weight*(l0*loss(c,a,0)+l1*loss(c,a,1));m.width+=weight*(hi-lo);
    if(p>=lo-1e-10&&p<=hi+1e-10)m.posteriorMass+=weight;
