@@ -32,6 +32,7 @@ import {runBrowserExperiment,stopBrowserExperiment} from "./trustBrowserClient.j
 import {validateConfig,TRUST_MODEL_VERSION} from "./trustEngine.js";
 import {factorialRanges,sweepDefinitions,defaultSweepValues} from "./trustEngine.js";
 import Sensitivity from "./E1SensitivityDashboard.jsx";
+import {P2_MODES,P2_NAMES,defaultP2Protocol} from "./e1SensitivityP2.js";
 import {formatE1Effect} from "./e1MonteCarlo.js";
 import E1MonteCarloDashboard from "./E1MonteCarloDashboard.jsx";
 import E1ScientificCampaignPanel from "./E1ScientificCampaignPanel.jsx";
@@ -598,6 +599,7 @@ function DataTab({ trace, monteCarlo, sensitivityByMode,stability,campaign }) {
     ["Однофакторная чувствительность", "Изменение показателей при варьировании выбранного параметра с фиксированными остальными параметрами.", "sensitivity_one_factor.json", sensitivityByMode.one_factor],
     ["Многофакторная чувствительность", "Точки факторного плана, главные эффекты и взаимодействия.", "sensitivity_factorial.json", sensitivityByMode.factorial],
     ["Абляция: атака и управляющая изоляция", "Четыре режима, раздельные вклады агрегатора и контроллера, ограничения парности.", "sensitivity_ablation.json", sensitivityByMode.ablation],
+    ...P2_MODES.map(mode=>[P2_NAMES[mode],"Протокол P2, исходные прогоны, аналитика и ограничения.", "sensitivity_"+mode+".json",sensitivityByMode[mode]]),
     ["Устойчивость и точность: полная запись", "Все четыре метода, параметры фаз и обратной связи, индивидуальные и обобщённые результаты.", "stability.json", stability],
   ];
   return <div className="data-grid">{items.map(([title, text, filename, value]) => <section className="data-row" key={title}><div><h3>{title}</h3><p>{text}</p>{value?.log_file ? <small>Основной журнал: {value.log_file}</small> : null}{value?.trajectory_log_file ? <small>Пошаговая статистика: {value.trajectory_log_file}</small> : null}{value?.bootstrap_log_file ? <small>Bootstrap: {value.bootstrap_log_file}</small> : null}</div><button onClick={() => downloadBlob(filename, JSON.stringify(value, null, 2), "application/json;charset=utf-8")} disabled={!value}><Icon name="download" />Скачать JSON</button></section>)}</div>;
@@ -738,6 +740,7 @@ function App() {
       const candidates=[0,Math.round(maxF*.2),Math.round(maxF*.4),Math.round(maxF*.6),Math.round(maxF*.8),maxF];
       const effectiveConfig=scenario==="dynamic"?{...config,attack_schedule:defaultAttackPhases(config.n_steps,config.attack_start_step)}:config;
       const sensitivityInput=action==="sensitivity"?(()=>{
+       if(P2_MODES.includes(mode)){const raw=sensitivityOptions.p2Texts?.[mode];return {p2:raw===undefined?defaultP2Protocol(effectiveConfig,mode):JSON.parse(raw)};}
        if(mode==="one_factor"){
         const c=validateConfig(effectiveConfig),definitions=sweepDefinitions(c),factor=definitions[sensitivityOptions.sweepFactor]?sensitivityOptions.sweepFactor:"n_byzantine";
         const raw=sensitivityOptions.sweepTexts?.[factor]??(factor==="n_byzantine"?sensitivityOptions.fText:undefined);
@@ -795,6 +798,7 @@ function App() {
   const currentCampaign=campaign?.client_signature===experimentSignature?campaign:null;
   const currentPilot=pilotCampaign?.client_signature===experimentSignature?pilotCampaign:null;
   const currentSensitivityByMode = {
+    ...Object.fromEntries(P2_MODES.map(mode=>[mode,sensitivityByMode[mode]?.client_signature===experimentSignature?sensitivityByMode[mode]:null])),
     one_factor: sensitivityByMode.one_factor?.client_signature === experimentSignature ? sensitivityByMode.one_factor : null,
     factorial: sensitivityByMode.factorial?.client_signature === experimentSignature ? sensitivityByMode.factorial : null,
     ablation: sensitivityByMode.ablation?.client_signature === experimentSignature ? sensitivityByMode.ablation : null,
