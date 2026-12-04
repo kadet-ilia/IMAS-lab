@@ -1248,6 +1248,18 @@ const depE2=await downloadE2();
 if(depE2.records.length!==3||depE2.tables.rows.length!==6||!depE2.tables.rows[1].assumptionsValid||depE2.tables.rows[3].assumptionsValid)throw Error("E2.21 TV experiment incomplete");
 await page.getByRole("heading",{name:"Робастность к остаточной зависимости",exact:true}).waitFor();
 extensionEvidence["Межгрупповая TV"]={points:3,policies:2};
+await page.getByRole("combobox",{name:"Тип нарушения"}).selectOption("compoundP2");
+await page.getByRole("spinbutton",{name:"P2: уровней на фактор"}).fill("2");
+await page.getByRole("spinbutton",{name:"R — калибровок на точку"}).fill("1");
+await runE2();
+const robustP2=await downloadE2();
+if(robustP2.robustnessP2Schema!=="robustness-p2-1"||robustP2.records.length!==4||robustP2.tables.rp2.cells.length!==32)throw Error("E2 robustness P2 plan incomplete");
+await page.getByRole("heading",{name:"P2 — расширение исследований робастности",exact:true}).waitFor();
+await page.getByRole("heading",{name:"Наихудшие законы и уточнённые TV-радиусы",exact:true}).waitFor();
+await page.getByRole("combobox",{name:"P2: метод результатов"}).selectOption("3");
+await page.getByRole("combobox",{name:"P2: точка результатов"}).selectOption("3");
+await page.getByRole("button",{name:"Скачать P2 JSON",exact:true}).waitFor();
+extensionEvidence["Робастность P2"]={units:4,cells:32};
 
 await modesE2.getByRole("button",{name:"Данные",exact:true}).click();
 await page.getByRole("combobox",{name:"Вид калибровочных наблюдений"}).selectOption("identified");

@@ -143,7 +143,7 @@ export function exactExt(raw,counts0=null,compareM7=false,compareMethods=false,a
  const robust=!!analytics?.robustness,robustRows=robust&&comparison?Object.fromEntries(METHODS.map(id=>[id,initRobust(maxLoss)])):null,thresholds=marginThresholds(maxLoss),f0=robust?marginal(nomT,nominal):null;
  let actualTV=0;
  const evidence=p2&&comparison?Object.fromEntries(METHODS.map(id=>[id,{classAction:[[0,0,0],[0,0,0]],attainable:[false,false,false],representative:[null,null,null]}])):null;
- const matchedIdsP2=[3,4,8,11],mp=p2&&comparison?{z0:new Float64Array(size),z1:new Float64Array(size),p:Object.fromEntries(matchedIdsP2.map(id=>[id,new Float64Array(size)]))}:null;
+ const monitorActions=analytics?.p2Monitor?new Uint8Array(size):null,matchedIdsP2=[3,4,8,11],mp=p2&&comparison?{z0:new Float64Array(size),z1:new Float64Array(size),p:Object.fromEntries(matchedIdsP2.map(id=>[id,new Float64Array(size)]))}:null;
  const clean=robust&&comparison&&(compound?.contamination>0||c.stress==="contamination"&&c.eta>0)&&!counts0?tables(c,calibration(c,nominal)):null,cleanBox=clean?(c.family==="box"?clean:tables({...c,family:"box"},calibration(c,nominal))):null,cleanNom=clean?marginal(nomT,clean.hat):null,cleanFit=clean?Object.fromEntries([3,8,11].map(id=>[id,marginal(nomT,comparisonLaw(c,clean.hat,id))])):null;
  if(robustRows)for(const id of METHODS){robustRows[id].transitionMatrix=Array.from({length:3},()=>[0,0,0]);robustRows[id].transitionScope="nominal_rule_to_current_on_current_test_law";}
  const matchedIds=[3,4,8,10,11],analysis=analytics&&!robust&&compareMethods?{z0:new Float64Array(size),z1:new Float64Array(size),p:Object.fromEntries(matchedIds.map(id=>[id,new Float64Array(size)])),transitions:Array.from({length:3},()=>[0,0,0]),referenceMass:0}:null;
@@ -168,6 +168,7 @@ export function exactExt(raw,counts0=null,compareM7=false,compareMethods=false,a
    if(analysis){analysis.z0[i]=z0;analysis.z1[i]=z1;analysis.p[4][i]=pnom;analysis.p[10][i]=ptrue;}
    const bounds={4:[pnom,pnom],6:[lo,hi],7:[lo,hi],9:[blo,bhi],10:[ptrue,ptrue]};
    for(const id of [3,8,11]){const v=pointPosterior(fitted[id],ix);acts[id]=select(c,v,v);bounds[id]=[v,v];if(analysis)analysis.p[id][i]=v;}
+   if(monitorActions)monitorActions[i]=acts[6];
    if(mp){mp.z0[i]=z0;mp.z1[i]=z1;for(const id of matchedIdsP2)mp.p[id][i]=bounds[id][0];}
    if(evidence)for(const id of METHODS){const e=evidence[id],a=acts[id];e.classAction[0][a]+=z0;e.classAction[1][a]+=z1;e.attainable[a]=true;if(e.representative[a]===null)e.representative[a]=i;}
    let refActs=null;
@@ -219,7 +220,7 @@ export function exactExt(raw,counts0=null,compareM7=false,compareMethods=false,a
   const byDesign=compound?!Object.values(compound).some(v=>v>0):c.eta===0||c.stress==="none"||c.stress==="nonexchangeable"||(c.stress==="cross"&&c.groups.length===1);
   robustness={actualTV:Math.min(1,actualTV),calibrationTVMax,structural,distances,included,certificateScope:included?(byDesign?"conditional_pointwise":"synthetic_membership_only"):"not_applicable"};
  }
- let p2Evidence=null;if(evidence&&mp){const z=mp.z0.map((v,i)=>v+mp.z1[i]),target=clamp(coverage,0,1),matched=[{method:6,...comparison[6]}],theta=c.f/(c.b+c.f-c.d);for(const id of matchedIdsP2){const ps=mp.p[id],accept=match(c,ps,z,target),r=comparisonAccumulator();for(let i=0;i<size;i++){const w=accept[i],p0=mp.z0[i],p1=mp.z1[i];addComparison(r,c,ps[i]>theta?1:0,p0*w,p1*w);r.loss+=c.c*(p0+p1)*(1-w);}if(Math.abs(r.coverage-target)>1e-8)throw Error("P2: matched coverage");matched.push({method:id,...r});}p2Evidence={actions:evidence,matched,matchedScope:"synthetic_test_mass_diagnostic",target};}
+ let p2Evidence=null;if(evidence&&mp){const z=mp.z0.map((v,i)=>v+mp.z1[i]),target=clamp(coverage,0,1),matched=[{method:6,...comparison[6]}],theta=c.f/(c.b+c.f-c.d);for(const id of matchedIdsP2){const ps=mp.p[id],accept=match(c,ps,z,target),r=comparisonAccumulator();for(let i=0;i<size;i++){const w=accept[i],p0=mp.z0[i],p1=mp.z1[i];addComparison(r,c,ps[i]>theta?1:0,p0*w,p1*w);r.loss+=c.c*(p0+p1)*(1-w);}if(Math.abs(r.coverage-target)>1e-8)throw Error("P2: matched coverage");matched.push({method:id,...r});}p2Evidence={actions:evidence,matched,matchedScope:"synthetic_test_mass_diagnostic",target,...(monitorActions?{monitorLaw:{joint:[Array.from(mp.z0),Array.from(mp.z1)],actions:Array.from(monitorActions)}}:{})};}
  return {version:EXT_VERSION,config:c,counts,size,coverage,loss:loss0,miss,false:false0,posteriorMass,width,violation,nomCoverage,nomLoss,lower,tight,upperRisk:Math.min(maxLoss,nomLoss+maxLoss*B.D),assumptionsValid,identityGap,radii:B.radii,...(compareM7?{m7}: {}),...(comparison?{comparison:METHODS.map(method=>({method,...comparison[method],...(robustRows?robustRows[method]:{})}))}:{}),...(analytical?{analytical}:{}),...(robustness?{robustness}:{}),...(p2Evidence?{p2Evidence}:{})};
 }
 // Sampling only grouped observations, without constructing a joint space. Uniform delivery renders

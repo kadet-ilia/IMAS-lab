@@ -168,7 +168,7 @@ export function studyPlan(mode,raw){
 }
 export function evaluateUnit(mode,raw,unit,total=1){
  const c=validateStudy(mode,raw),base=baseFor(c),t0=performance.now();
- if(unit.kind==="robustP2")return {...evaluateRobustP2(c,unit),ms:performance.now()-t0};
+ if(unit.kind==="robustP2"||unit.kind==="robustP2Monitor")return {...evaluateRobustP2(c,unit),ms:performance.now()-t0};
  if(unit.kind==="sensitivityP2")return {...evaluateP2(c,unit),ms:performance.now()-t0};
  if(unit.kind==="dependenceRobust")return {...decorateDependence(c,dependenceStudy(base,unit)),ms:performance.now()-t0};
  if(unit.kind==="batch")return batchEvaluate(base,unit);

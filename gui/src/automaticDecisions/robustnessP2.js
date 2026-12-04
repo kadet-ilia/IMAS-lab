@@ -2,10 +2,11 @@
 import {exactExt,calibration,lawsExt,spaceSize,seedFor,loss} from "./extendedModel.js";
 import {metricsFor,criteria,tvBounds,fixedRadius} from "./robustnessResults.js";
 import {pairedContrast} from "./sensitivityResults.js";
+import {validateRobustMonitor,robustMonitorStudy,MONITOR_EPOCHS} from "./robustnessMonitorP2.js";
 export const RP2_SCHEMA="robustness-p2-1";
 export const RP2_FACTORS=["drift","cross","mnar","biasedMask","contamination"];
 export const RP2_FAMILIES=["l1","box","wasserstein","kl","moments"];
-export const RP2_DEFAULTS={rpFactorA:"drift",rpFactorB:"mnar",rpFactorC:"none",rpLevels:3,rpFamilyMode:"selected",rpTV:.1,rpAlpha:.05};
+export const RP2_DEFAULTS={rpFactorA:"drift",rpFactorB:"mnar",rpFactorC:"none",rpLevels:3,rpFamilyMode:"selected",rpTV:.1,rpAlpha:.05,rpMonitor:false,rpAuditN:20000};
 export const RP2_METRICS=["loss","coverage","fn","fp","violation"];
 const finite=Number.isFinite,sum=a=>a.reduce((s,v)=>s+v,0),mean=a=>a.length?sum(a)/a.length:null,seq=n=>Array.from({length:n},(_,i)=>i);
 const limits={loss:"robustRiskMax",coverage:"robustCoverageMin",fn:"robustFNMax",fp:"robustFPMax",violation:"robustViolationMax"};
@@ -16,11 +17,12 @@ export const modes=c=>factors(c).includes("contamination")?["fixed","recalibrate
 export function validateRobustP2(c){
  const f=factors(c),work=c.rpLevels**f.length*c.reps*families(c).length*modes(c).length;
  if(f.length<2||new Set(f).size!==f.length||f.some(v=>!RP2_FACTORS.includes(v))||!Number.isInteger(c.rpLevels)||c.rpLevels<2||c.rpLevels>5||!["selected","all"].includes(c.rpFamilyMode)||!finite(c.rpTV)||c.rpTV<0||c.rpTV>1||!finite(c.rpAlpha)||c.rpAlpha<=0||c.rpAlpha>=1||work>450||spaceSize(c)>12000||work*spaceSize(c)>2000000)throw Error("P2: 2–3 различных фактора, 2–5 уровней, до 450 расчётов политик/режимов и 2 млн состояний в плане (12000 на точку)");
- return c;
+ validateRobustMonitor(c);return c;
 }
 export function robustP2Plan(c){
  validateRobustP2(c);const f=factors(c),L=c.rpLevels,units=[];
  for(let i=0;i<L**f.length;i++){let k=i;const values=f.map(()=>{const v=k%L;k=Math.floor(k/L);return v/(L-1);});for(const family of families(c))for(let rep=0;rep<c.reps;rep++)units.push({kind:"robustP2",case:i,values,compound:Object.fromEntries(f.map((v,j)=>[v,values[j]])),family,rep});}
+ if(c.rpMonitor)for(let rep=0;rep<c.reps;rep++)units.push({kind:"robustP2Monitor",rep});
  return units;
 }
 // Compression by action preserves every linear objective and the fixed-prior
@@ -52,6 +54,7 @@ export function radiusBracket(c,r,e){
  return {lower,upper,gap:upper-lower,p0Lower:old.radiusLower,status:"numerical_bracket_fixed_policy_known_law",bounds:{...scalar(exactLinearBounds(c,e,lower)),violation:tvBounds(c,r,lower).violation},upperLimiting:Object.entries(exactLinearBounds(c,e,Math.min(1,upper+1e-7))).filter(([k,v])=>k==="coverage"?v.value<c[limits[k]]:v.value>c[limits[k]]).map(([k])=>k)};
 }
 export function evaluateRobustP2(c,unit){
+ if(unit.kind==="robustP2Monitor")return robustMonitorStudy(c,unit,factors(c));
  const conf={...c,stress:"none",eta:0,family:unit.family,seed:seedFor(c.seed,unit.rep)},q=lawsExt(conf).nominal,counts=calibration(conf,q),nominal=unit.case===0,summary=[],matched=[],worst=[],fitCounts={};
  for(const policyMode of modes(c)){
   const r=exactExt(conf,policyMode==="fixed"?counts:null,false,true,{robustness:true,p2:true,compound:unit.compound});
@@ -76,7 +79,8 @@ export function simultaneous(c,rows,plannedCells){
  });
 }
 export function summarizeRobustP2(c,records,plan=robustP2Plan(c)){
- const by=new Map(records.map(r=>[JSON.stringify([r.unit.case,r.unit.family,r.unit.rep]),r])),cells=[],interactions=[],matched=[],worst=[],empiricalRadii=[],F=factors(c),L=c.rpLevels,nCells=L**F.length*families(c).length*modes(c).length*fixedIds.length;
+ const monitor=records.filter(r=>r.unit.kind==="robustP2Monitor"),staticRecords=records.filter(r=>r.unit.kind==="robustP2");
+ const by=new Map(staticRecords.map(r=>[JSON.stringify([r.unit.case,r.unit.family,r.unit.rep]),r])),cells=[],interactions=[],matched=[],worst=[],empiricalRadii=[],F=factors(c),L=c.rpLevels,nCells=L**F.length*families(c).length*modes(c).length*fixedIds.length;
  const get=(i,f,rep,method,mode)=>by.get(JSON.stringify([i,f,rep]))?.summary.find(v=>v.method===method&&v.policyMode===mode);
  for(const family of families(c))for(const policyMode of modes(c))for(const method of ids){
   const first=cells.length;
@@ -95,7 +99,7 @@ export function summarizeRobustP2(c,records,plan=robustP2Plan(c)){
    for(const metric of RP2_METRICS){const samples=seq(c.reps).map(rep=>{let v=0;for(let k=0;k<(1<<axes.length);k++){let i=0,n=0;axes.forEach((j,b)=>{if(k&(1<<b)){i+=(L-1)*L**j;n++;}});const z=get(i,family,rep,method,policyMode)?.[metric];if(!finite(z))return null;v+=(-1)**(axes.length-n)*z;}return v;});const s=pairedContrast(samples,c.rpAlpha);if(s.n)interactions.push({family,policyMode,method,metric,factors:axes.map(j=>F[j]),order:axes.length,...s,complete:s.n===c.reps,scope:"paired_corner_contrast_pointwise_not_simultaneous"});}
   }
  }
- for(const r of records){for(const v of r.matched)matched.push({case:r.unit.case,family:r.unit.family,rep:r.unit.rep,...v});for(const v of r.worst)worst.push({family:r.unit.family,rep:r.unit.rep,...v});}
+ for(const r of staticRecords){for(const v of r.matched)matched.push({case:r.unit.case,family:r.unit.family,rep:r.unit.rep,...v});for(const v of r.worst)worst.push({family:r.unit.family,rep:r.unit.rep,...v});}
  const radiusSummary=[];for(const family of families(c))for(const method of fixedIds){const a=worst.filter(v=>v.family===family&&v.method===method),valid=a.length===c.reps&&a.every(v=>finite(v.radius.lower)&&finite(v.radius.upper));radiusSummary.push({family,method,reps:a.length,lower:valid?Math.min(...a.map(v=>v.radius.lower)):null,upper:valid?Math.min(...a.map(v=>v.radius.upper)):null,status:valid?"bracket_min_observed_calibrations":a.some(v=>v.radius.status==="nominal_infeasible")?"nominal_infeasible":"incomplete"});}
- return {rows:cells,aux:interactions,rp2:{schema:RP2_SCHEMA,factors:F,complete:records.length===plan.length,plannedUnits:plan.length,completedUnits:records.length,plannedCells:nCells,simultaneousFamily:nCells*RP2_METRICS.length,alpha:c.rpAlpha,cells,interactions,matched,worst,radiusSummary,empiricalRadii,scope:"mean_over_iid_calibrations_fixed_plan_not_per_policy_certificate",budget:"shared class-group counts within mode; not equal CPU; matched coverage uses known test mass"}};
+ return {rows:cells,aux:interactions,rp2:{schema:RP2_SCHEMA,factors:F,complete:records.length===plan.length,plannedUnits:plan.length,completedUnits:records.length,plannedCells:nCells,simultaneousFamily:nCells*RP2_METRICS.length,alpha:c.rpAlpha,cells,interactions,matched,worst,radiusSummary,empiricalRadii,monitor:{enabled:c.rpMonitor,planned:c.rpMonitor?c.reps:0,completed:monitor.length,epochs:MONITOR_EPOCHS,records:monitor},scope:"mean_over_iid_calibrations_fixed_plan_not_per_policy_certificate",budget:"shared class-group counts within mode; not equal CPU; matched coverage uses known test mass"}};
 }
