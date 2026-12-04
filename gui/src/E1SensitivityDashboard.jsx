@@ -37,8 +37,8 @@ function range(values,zero=true){
 }
 function ticks(lo,hi,n=5){return Array.from({length:n},(_,i)=>lo+(hi-lo)*i/(n-1));}
 function Empty({children}){return <p className="r27-note">{children||"Нет определённых значений для выбранного показателя."}</p>;}
-function Forest({rows,title,bar=false}){
- const W=920,L=310,R=110,top=28,h=33,H=Math.max(150,top+rows.length*h+45);
+function Forest({rows,title,bar=false,compact=false}){
+ const W=compact?560:920,L=compact?105:310,R=compact?88:110,top=28,h=compact?30:33,H=Math.max(compact?345:150,top+rows.length*h+45);
  const [lo,hi]=range(rows.flatMap(r=>[r.value,r.low,r.high]));
  const x=v=>L+(W-L-R)*(v-lo)/(hi-lo);
  return <svg className="e1s-svg" viewBox={`0 0 ${W} ${H}`} {...svgTitle(title)}>
@@ -47,15 +47,15 @@ function Forest({rows,title,bar=false}){
  <line x1={x(0)} x2={x(0)} y1={top} y2={H-38} stroke="#68798b" strokeDasharray="4 3"/>
  {rows.map((r,i)=>{const y=top+i*h+15,ok=finite(r.value),ci=finite(r.low)&&finite(r.high),color=r.inactive?"#8b97a4":r.value<0?"#bf6040":"#087c7b";return <g key={r.id||i} data-effect-row={ok?"defined":"missing"}>
  <title>{r.label+"; "+fmt(r.value,7)+"; ДИ "+interval(r.low,r.high)+"; "+(r.note||"")}</title>
- <text x={8} y={y+4} fill="#253b50" fontSize="12">{r.label.length>44?r.label.slice(0,43)+"…":r.label}</text>
+ <text x={8} y={y+4} fill="#253b50" fontSize="12">{r.label.length>(compact?13:44)?r.label.slice(0,compact?12:43)+"…":r.label}</text>
  {ok&&bar?<rect x={Math.min(x(0),x(r.value))} y={y-7} width={Math.max(1,Math.abs(x(r.value)-x(0)))} height="14" fill={color} opacity=".68"/>:null}
  {ok&&ci?<g stroke="#253b50" strokeWidth="1.6"><line x1={x(r.low)} x2={x(r.high)} y1={y} y2={y}/><line x1={x(r.low)} x2={x(r.low)} y1={y-5} y2={y+5}/><line x1={x(r.high)} x2={x(r.high)} y1={y-5} y2={y+5}/></g>:null}
  {ok?<circle cx={x(r.value)} cy={y} r={r.significant?5:3.5} fill={color} stroke={r.significant?"#253b50":"none"}/>:<text x={x(0)} y={y+4} textAnchor="middle" fill="#758397" fontSize="11">нет</text>}
  <text x={W-R+8} y={y+4} fill="#253b50" fontSize="11">{fmt(r.value)}{r.significant?" *":""}</text></g>})}
  </svg>;
 }
-function Lines({title,points,series,nominal,referenceZero=false,xLabel="",numeric=true}){
- const W=920,H=345,L=82,R=24,T=35,B=90;
+function Lines({title,points,series,nominal,referenceZero=false,xLabel="",numeric=true,compact=false}){
+ const W=compact?560:920,H=345,L=compact?65:82,R=compact?26:24,T=35,B=compact?76:90;
  if(!points.length)return <Empty/>;
  const vals=points.flatMap(p=>series.flatMap(s=>{const r=p.values[s.key];return [r?.mean,r?.low,r?.high]}));
  if(!vals.some(finite))return <Empty/>;
@@ -63,12 +63,16 @@ function Lines({title,points,series,nominal,referenceZero=false,xLabel="",numeri
  const min=numeric?Math.min(...xs):0,max=numeric?Math.max(...xs):Math.max(1,points.length-1);
  const x=(v,i)=>max===min?(W+L-R)/2:L+(W-L-R)*((numeric?v:i)-min)/(max-min);
  const y=v=>T+(H-T-B)*(hi-v)/(hi-lo);
+ // Choose displayed ticks by their actual screen-space separation; retain all data marks.
+ const labelIndices=new Set();let lastLabel=-Infinity;
+ if(compact){points.forEach((p,i)=>{const px=x(p.x,i);if(i===0||i===points.length-1||(px-lastLabel>=60&&x(points.at(-1).x,points.length-1)-px>=60)){labelIndices.add(i);lastLabel=px;}});}
+ const legendStep=compact?Math.min(190,(W-L-R)/Math.max(1,series.length)):205;
  return <svg className="e1s-svg" viewBox={`0 0 ${W} ${H}`} {...svgTitle(title)}>
- {series.map((s,i)=><g key={s.key}><line x1={L+i*205} x2={L+i*205+15} y1="15" y2="15" stroke={s.color} strokeWidth="3"/><text x={L+i*205+20} y="19" fontSize="12" fill="#253b50">{s.label}</text></g>)}
+ {series.map((s,i)=><g key={s.key}><line x1={L+i*legendStep} x2={L+i*legendStep+15} y1="15" y2="15" stroke={s.color} strokeWidth="3"/><text x={L+i*legendStep+20} y="19" fontSize={compact?"13":"12"} fill="#253b50">{s.label}</text></g>)}
  {ticks(lo,hi).map((v,i)=><g key={i}><line x1={L} x2={W-R} y1={y(v)} y2={y(v)} stroke="#dce4ed"/><text x={L-8} y={y(v)+4} textAnchor="end" fontSize="11" fill="#34465a">{fmt(v,3)}</text></g>)}
  {referenceZero?<line x1={L} x2={W-R} y1={y(0)} y2={y(0)} stroke="#68798b" strokeDasharray="4 3"/>:null}
  {numeric&&finite(nominal)&&nominal>=min&&nominal<=max?<g><line x1={x(nominal,0)} x2={x(nominal,0)} y1={T} y2={H-B} stroke="#68798b" strokeDasharray="5 3"/><title>Номинал: {fmt(nominal)}</title></g>:null}
- {points.map((p,i)=>(points.length<=12||i===0||i===points.length-1||i%Math.ceil(points.length/10)===0)?<text key={i} x={x(p.x,i)} y={H-B+17} textAnchor={numeric?"middle":"end"} transform={numeric?undefined:`rotate(-25 ${x(p.x,i)} ${H-B+17})`} fontSize="11" fill="#34465a">{p.label||fmt(p.x,5)}</text>:null)}
+ {points.map((p,i)=>(compact?labelIndices.has(i):points.length<=12||i===0||i===points.length-1||i%Math.ceil(points.length/10)===0)?<text key={i} x={x(p.x,i)} y={H-B+17} textAnchor={numeric?"middle":"end"} transform={numeric?undefined:`rotate(-25 ${x(p.x,i)} ${H-B+17})`} fontSize="11" fill="#34465a">{p.label||fmt(p.x,5)}</text>:null)}
  {series.map(s=><g key={s.key}>{points.map((p,i)=>{const r=p.values[s.key],prev=points[i-1]?.values[s.key];if(!finite(r?.mean))return null;const px=x(p.x,i),py=y(r.mean);return <g key={i}>
  {finite(prev?.mean)?<line x1={x(points[i-1].x,i-1)} x2={px} y1={y(prev.mean)} y2={py} stroke={s.color} strokeWidth="2"/>:null}
  {finite(r.low)&&finite(r.high)?<g stroke={s.color}><line x1={px} x2={px} y1={y(r.low)} y2={y(r.high)}/><line x1={px-4} x2={px+4} y1={y(r.low)} y2={y(r.low)}/><line x1={px-4} x2={px+4} y1={y(r.high)} y2={y(r.high)}/></g>:null}
@@ -76,14 +80,14 @@ function Lines({title,points,series,nominal,referenceZero=false,xLabel="",numeri
  <text x={(L+W-R)/2} y={H-7} textAnchor="middle" fontSize="12" fill="#253b50">{xLabel}</text>
  </svg>;
 }
-function Bars({title,points,series}){
- const W=920,H=315,L=70,R=22,T=40,B=64;
+function Bars({title,points,series,compact=false}){
+ const W=compact?560:920,H=compact?345:315,L=compact?62:70,R=22,T=40,B=compact?76:64;
  if(!points.length||!points.some(p=>series.some(s=>finite(p.values[s.key]))))return <Empty/>;
  const [lo,hi]=range(points.flatMap(p=>series.map(s=>p.values[s.key]))),y=v=>T+(H-T-B)*(hi-v)/(hi-lo),gw=(W-L-R)/points.length,bw=Math.min(38,gw/(series.length+1));
  return <svg className="e1s-svg" viewBox={`0 0 ${W} ${H}`} {...svgTitle(title)}>
- {series.map((s,i)=><g key={s.key}><rect x={L+i*205} y="8" width="12" height="12" fill={s.color}/><text x={L+i*205+17} y="19" fontSize="12" fill="#253b50">{s.label}</text></g>)}
+ {series.map((s,i)=>{const lx=L+i*(compact?Math.min(200,(W-L-R)/Math.max(1,series.length)):205);return <g key={s.key}><rect x={lx} y="8" width="12" height="12" fill={s.color}/><text x={lx+17} y="19" fontSize={compact?"13":"12"} fill="#253b50">{s.label}</text></g>})}
  {ticks(lo,hi).map((v,i)=><g key={i}><line x1={L} x2={W-R} y1={y(v)} y2={y(v)} stroke="#dce4ed"/><text x={L-6} y={y(v)+4} textAnchor="end" fontSize="11" fill="#34465a">{fmt(v,3)}</text></g>)}
- {points.map((p,i)=><g key={i}><text x={L+gw*(i+.5)} y={H-B+20} textAnchor="middle" fill="#253b50" fontSize={points.length>6?"10":"12"}>{p.label}</text>{series.map((s,j)=>{const v=p.values[s.key],px=L+gw*(i+.5)+(j-series.length/2)*bw;return finite(v)?<g key={s.key}><rect x={px} y={Math.min(y(v),y(0))} width={Math.max(1,bw-2)} height={Math.abs(y(v)-y(0))} fill={s.color}><title>{p.label+"; "+s.label+"; "+fmt(v,7)}</title></rect></g>:<text key={s.key} x={px+bw/2} y={y(0)-3} textAnchor="middle" fontSize="10" fill="#758397">—</text>})}</g>)}
+ {points.map((p,i)=><g key={i}>{!compact||points.length<=10||i===0||i===points.length-1||i%Math.ceil(points.length/7)===0?<text x={L+gw*(i+.5)} y={H-B+20} textAnchor={compact&&points.length>6?"end":"middle"} transform={compact&&points.length>6?`rotate(-38 ${L+gw*(i+.5)} ${H-B+20})`:undefined} fill="#253b50" fontSize={compact?"12":points.length>6?"10":"12"}>{p.label}</text>:null}{series.map((s,j)=>{const v=p.values[s.key],px=L+gw*(i+.5)+(j-series.length/2)*bw;return finite(v)?<g key={s.key}><rect x={px} y={Math.min(y(v),y(0))} width={Math.max(1,bw-2)} height={Math.abs(y(v)-y(0))} fill={s.color}><title>{p.label+"; "+s.label+"; "+fmt(v,7)}</title></rect></g>:<text key={s.key} x={px+bw/2} y={y(0)-3} textAnchor="middle" fontSize="10" fill="#758397">—</text>})}</g>)}
  </svg>;
 }
 const heatColor=(v,max)=>!finite(v)?"#e9edf1":!max||v===0?"#f4f6f7":v>0?`rgba(8,124,123,${.16+.75*Math.abs(v)/max})`:`rgba(191,96,64,${.16+.75*Math.abs(v)/max})`;
@@ -151,6 +155,8 @@ function SensitivityP1({data,mode,setMode,onRun,running,config,options,setOption
  const m4At=d?.mode==="ablation"?(d.ablation_rows||[]).find(x=>x.arm_id===selectedPoint&&x.method==="proposed_robust"):d?scopePoints(d,"proposed_robust").find(x=>x[key]===selectedPoint):null;
  const trustAt=d?scopePoints(d,CONTROLLER).find(x=>x[key]===selectedPoint):null;
  const abRows=d?.mode==="ablation"?ablationBars(d):[],abComparisons=(d?.ablation_contrasts||[]).filter(r=>r.metric===abContrast);
+ const gainPanel=d?(<Panel title="Парный выигрыш М4 относительно М3" subtitle="RMSE М3 − М4; интервалы описательные, положительный знак означает меньшую ошибку М4.">
+ <div className={mode==="one_factor"?"e1s-forest-scroll":undefined}><Forest compact={mode==="one_factor"} title="Парный выигрыш" rows={gain.map(r=>({id:r.point,label:label(r.point),value:r.mean,low:r.low,high:r.high,note:"n="+r.n+"; "+(statuses[r.status]||"")}))}/></div></Panel>):null;
  return <div className="tab-stack e1s-dashboard" data-testid="e1-sensitivity-p1">
  <div className="tab-action sensitivity-action"><div><h2>Анализ чувствительности</h2><p>Факторные эффекты, парные оценки и диагностика механизма доверия.</p></div><div className="action-controls"><select aria-label="Режим чувствительности" value={mode} onChange={e=>setMode(e.target.value)}><SensitivityModeOptions/></select><button className="secondary-button" onClick={()=>onRun(mode)} disabled={running}>Выполнить</button></div></div>
  {mode!=="ablation"?<Panel title="Уровни факторов" subtitle="Физические значения; редактирование относится к следующему запуску.">
@@ -175,12 +181,13 @@ function SensitivityP1({data,mode,setMode,onRun,running,config,options,setOption
  <Kpi label="Рациональная конфигурация" value="Не определена" note="Требуется P2 и заданные ограничения"/>
  </div><div className="e1s-export"><button type="button" onClick={()=>save("e1-sensitivity-panel.json",JSON.stringify(panelExport(d,scope,selected,a,b,selectedPoint,{trustUnit,gainUnit,abMetric,abContrast}),null,2),"application/json;charset=utf-8")}>Экспорт аналитики JSON</button><button type="button" onClick={()=>save("e1-sensitivity-full.json",JSON.stringify(d,null,2),"application/json;charset=utf-8")}>Экспорт полного эксперимента JSON</button></div>
  </Panel>
- {mode==="one_factor"?<>
+ {mode==="one_factor"?<div className="e1s-pair-grid" data-testid="e1-sensitivity-response-pair">
  <Panel title="Однофакторная чувствительность" subtitle={factorName(d.sweep_factor||"n_byzantine")+" · "+METRIC_NAMES[selected]+" · 95% ДИ Стьюдента; пунктир — номинал"}>
  {d.sweep_inactive?<p className="r27-note">Фактор не влияет непосредственно на выбранную отключённую ветвь модели. Наблюдаемые различия не являются доказательством эффекта.</p>:null}
- <Lines title="Кривые однофакторной чувствительности" points={sweepPoints} series={primarySeries} nominal={d.sweep_nominal} referenceZero={scope===PAIR} xLabel={factorName(d.sweep_factor||"n_byzantine")}/>
+ <Lines compact title="Кривые однофакторной чувствительности" points={sweepPoints} series={primarySeries} nominal={d.sweep_nominal} referenceZero={scope===PAIR} xLabel={factorName(d.sweep_factor||"n_byzantine")}/>
  <details><summary>Численные результаты и интервалы</summary><StatTable rows={statsRows} metric={selected} keyName={key} pointLabel={label} companion={companion}/></details></Panel>
- </>:mode==="factorial"?<>
+ {gainPanel}
+ </div>:mode==="factorial"?<>
  <Panel title="Главные эффекты факторов" subtitle="Диаграмма Торнадо; ранжирование по |E|, интервалы Уэлча–Саттертуэйта; * — p Холма ≤ 0,05">
  <p data-factorial-ready={main.filter(x=>x.estimable&&finite(x.effect)).length} data-factorial-total={main.length} className="r27-note">{d.designMetadata?.inferenceLimit}</p>
  <Forest title="Диаграмма Торнадо" bar rows={main.map(e=>({id:e.factor,label:factorName(e.factor)+" ("+fmt(e.low_value)+"→"+fmt(e.high_value)+")",value:e.effect,low:e.ci95_low,high:e.ci95_high,significant:e.holmReject05,inactive:e.status==="inactive_factor",note:statuses[e.status]}))}/><p className="r27-note">Цвет показывает знак контраста, не полезность изменения. Сравнение эффектов корректно только для одного отклика и заданных диапазонов.</p>
@@ -207,20 +214,21 @@ function SensitivityP1({data,mode,setMode,onRun,running,config,options,setOption
  <Forest title="Абляционные контрасты" rows={abComparisons.map((r,i)=>({id:i,label:armNames[r.armA]+" "+short(r.methodA)+" − "+armNames[r.armB]+" "+short(r.methodB),value:r.difference_mean,low:r.ci95_low,high:r.ci95_high,significant:r.holmReject05,note:"n="+r.n_pairs+"; p Холма="+fmt(r.pHolm)}))}/>
  <details><summary>Все численные абляционные контрасты</summary><div className="table-wrap large"><table><thead><tr><th>Режим A</th><th>Режим B</th><th>Методы</th><th>Показатель</th><th>Пар</th><th>Разность</th><th>95% ДИ</th><th>p Холма</th></tr></thead><tbody>{(d.ablation_contrasts||[]).map((r,i)=><tr key={i}><td>{armNames[r.armA]}</td><td>{armNames[r.armB]}</td><td>{short(r.methodA)} − {short(r.methodB)}</td><td>{METRIC_NAMES[r.metric]}</td><td>{r.n_pairs}</td><td>{fmt(r.difference_mean)}</td><td>{interval(r.ci95_low,r.ci95_high)}</td><td>{fmt(r.pHolm)}</td></tr>)}</tbody></table></div></details></Panel>
  </>}
- {mode!=="factorial"?<Panel title="Парный выигрыш М4 относительно М3" subtitle="RMSE М3 − М4; интервалы описательные, положительный знак означает меньшую ошибку М4.">
- <Forest title="Парный выигрыш" rows={gain.map(r=>({id:r.point,label:label(r.point),value:r.mean,low:r.low,high:r.high,note:"n="+r.n+"; "+(statuses[r.status]||"")}))}/></Panel>:null}
+ {mode==="ablation"?gainPanel:null}
+ <div className="e1s-pair-grid" data-testid="e1-sensitivity-diagnostics-pair">
  <Panel title="Распределение оценок доверия" subtitle="Post-evidence оценки изоляции на общих активных тактах атаки; только прогоны, где обе группы представлены.">
  <label>Экспериментальная точка<select aria-label="Точка диагностики доверия и изоляции" value={String(selectedPoint??"")} onChange={e=>setPoint(pointIds.find(v=>String(v)===e.target.value))}>{pointIds.map(p=><option key={p} value={String(p)}>{label(p)}{pointSettings(d,p)?" · "+pointSettings(d,p):""}</option>)}</select></label>
  <label>Единица распределения<select aria-label="Единица распределения доверия" value={trustUnit} onChange={e=>setTrustUnit(e.target.value)}><option value="agent">Оценки агент–такт, равный вес прогонов</option><option value="run">Средние оценки по прогонам</option></select></label>
- {hist?.n?<Bars title="Распределение оценок доверия" points={hist.bins.map(r=>({label:r.label,values:{honest:trustUnit==="agent"?r.honest:r.honest/hist.n,bad:trustUnit==="agent"?r.bad:r.bad/hist.n}}))} series={[{key:"honest",label:"Корректные",color:seriesColors.honest},{key:"bad",label:"Нарушители",color:seriesColors.bad}]}/>:<Empty>Нет прогонов с обеими сопоставимыми группами.</Empty>}
+ {hist?.n?<Bars compact title="Распределение оценок доверия" points={hist.bins.map(r=>({label:r.label,values:{honest:trustUnit==="agent"?r.honest:r.honest/hist.n,bad:trustUnit==="agent"?r.bad:r.bad/hist.n}}))} series={[{key:"honest",label:"Корректные",color:seriesColors.honest},{key:"bad",label:"Нарушители",color:seriesColors.bad}]}/>:<Empty>Нет прогонов с обеими сопоставимыми группами.</Empty>}
  <p className="r27-note">Валидных прогонов с обеими группами: {hist?.n??0} / {hist?.completed??0}; сопоставимых тактов: {hist?.comparableTicks??0}. {trustUnit==="agent"?("Агент–тактов: корректных "+(hist?.honestAgentTicks??0)+", нарушителей "+(hist?.badAgentTicks??0)+". Высота — средняя доля оценок в интервале внутри прогона; всем прогонам равный вес. Агент–такты не независимы. "):"Высота — доля прогонных средних. "}Интервалы [l, u), последний включает 1.</p>
  </Panel>
  <Panel title="Диагностика ошибок изоляции" subtitle="Один результат общего контроллера на точку, не четыре агрегатора.">
- <Bars title="Полнота и FPR по экспериментальным точкам" points={(mode==="factorial"?iso.filter(r=>r.point===selectedPoint):iso).map(r=>({label:label(r.point),values:{recall:r.recall,fpr:r.fpr}}))} series={[{key:"recall",label:"Полнота",color:seriesColors.recall},{key:"fpr",label:"FPR",color:seriesColors.fpr}]}/>
- <div className="kpi-grid four"><Kpi label="Полнота" value={fmt(isoAt?.recall)} note={"Валидных прогонов: "+(isoAt?.recall_n??0)}/><Kpi label="FPR" value={fmt(isoAt?.fpr)} note={"Валидных прогонов: "+(isoAt?.fpr_n??0)}/><Kpi label="Задержка выявленных" value={fmt(isoAt?.delay)} note={"Валидных прогонов: "+(isoAt?.delay_n??0)+"; такты"}/><Kpi label="Не выявлены к концу" value={fmt(isoAt?.censored)} note="Среднее число цензурированных нарушителей"/></div>
+ <Bars compact title="Полнота и FPR по экспериментальным точкам" points={(mode==="factorial"?iso.filter(r=>r.point===selectedPoint):iso).map(r=>({label:label(r.point),values:{recall:r.recall,fpr:r.fpr}}))} series={[{key:"recall",label:"Полнота",color:seriesColors.recall},{key:"fpr",label:"FPR",color:seriesColors.fpr}]}/>
+ <div className="kpi-grid four e1s-diagnostic-kpis"><Kpi label="Полнота" value={fmt(isoAt?.recall)} note={"Валидных прогонов: "+(isoAt?.recall_n??0)}/><Kpi label="FPR" value={fmt(isoAt?.fpr)} note={"Валидных прогонов: "+(isoAt?.fpr_n??0)}/><Kpi label="Задержка выявленных" value={fmt(isoAt?.delay)} note={"Валидных прогонов: "+(isoAt?.delay_n??0)+"; такты"}/><Kpi label="Не выявлены к концу" value={fmt(isoAt?.censored)} note="Среднее число цензурированных нарушителей"/></div>
  <p className="r27-note">Доля пропусков (FNR) в выбранной точке: {finite(isoAt?.recall)?fmt(1-isoAt.recall):"—"}. Задержка условна по выявленным; не заменяет анализ выживаемости. Доля тактов с предпосылками усечения: {fmt(isoAt?.trim)}; сохранённые корректные агенты: {fmt(isoAt?.preserved)}.</p>
  <details><summary>Численные результаты контроллера</summary><div className="table-wrap large"><table><thead><tr><th>Точка</th><th>R</th><th>Полнота</th><th>FPR</th><th>Задержка</th><th>Цензурировано</th><th>Сохранено корректных</th></tr></thead><tbody>{iso.map(r=><tr key={r.point}><td>{label(r.point)}</td><td>{r.runs}</td>{["recall","fpr","delay","censored","preserved"].map(k=><td key={k}>{fmt(r[k])}</td>)}</tr>)}</tbody></table></div></details>
  </Panel>
+ </div>
  <Panel title="Интерпретация результатов" subtitle="Автоматические описательные выводы; без утверждений о новизне или доказанной универсальной робастности.">
  <ul>{overview.statements.map((s,i)=><li key={i}>{overview.leaderTies.reduce((v,f)=>v.replace(f,factorName(f)),s)}</li>)}</ul>
  <details><summary>Паспорт и ограничения модели</summary>{Object.entries(d.sensitivityPassport||{}).map(([k,v])=><p key={k}>{String(v)}</p>)}{d.design?.disclaimer?<p>{d.design.disclaimer}</p>:null}</details>
