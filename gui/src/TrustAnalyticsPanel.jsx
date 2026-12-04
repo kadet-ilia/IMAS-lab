@@ -177,7 +177,8 @@ export default function TrustAnalyticsPanel({data,start,end,tick,onStep,trustFie
  <Kpi label="Доступность корректных" value={audit.honest_count?pct(available):"Н/Д"} note="Средняя доля активных после изоляции"/>
  </div></Panel>
 
- <div className="e1-equal-grid">
+ <div className="e1-impact-separation-grid">
+   <div className="e1-impact-stack">
      <Panel title="Профиль деструктивного воздействия" subtitle="Фактическая интенсивность из вычислительного ядра; выбранный такт отмечен вертикальной линией.">
  <Chart rows={series} lines={[{key:"attack_intensity",label:"Интенсивность",color:B}]} tick={tick} onStep={onStep} step/>
  <p>Такт {tick}: интенсивность {fmt(row?.attack_intensity,2)}; доступно предложений {row?.available_agents??"Н/Д"}.</p>
@@ -185,7 +186,8 @@ export default function TrustAnalyticsPanel({data,start,end,tick,onStep,trustFie
     <Panel title="Динамика обнаружения и ложных изоляций" subtitle="Знаменатель TPR изменяется при наступлении возможности атаки новых идентичностей; история накопленная.">
  <Chart rows={detection} lines={[{key:"tpr",label:"TPR",color:H},{key:"fpr",label:"FPR",color:B}]} tick={tick} onStep={onStep} domain={[0,1]} step/>
  </Panel>
-     <Panel title="Разделимость доверия" subtitle={`${fields.find(f=>f[0]===trustField)?.[1]||trustField}; участники, активные до агрегации; истинные классы только для исследователя.`}>
+   </div>
+     <Panel className="e1-separation-panel" title="Разделимость доверия" subtitle={`${fields.find(f=>f[0]===trustField)?.[1]||trustField}; участники, активные до агрегации; истинные классы только для исследователя.`}>
  <Chart rows={separated} lines={[{key:"mean_gap",label:"Разность средних",color:H},{key:"strict_gap",label:"Минимальный межгрупповой разрыв",color:B},{key:"auc",label:"AUC-ROC",color:"#3266ac"}]} tick={tick} onStep={onStep} domain={[-1,1]} reference={0} preserveGaps/>
  <Chart rows={separated} lines={[{key:"honest_n",label:"Корректные с оценкой",color:H},{key:"bad_n",label:"Нарушители с оценкой",color:B}]} tick={tick} onStep={onStep} domain={[0,"auto"]} step/>
  <p>Такт {tick}: AUC {fmt(sep?.auc)}; ошибочное ранжирование с половинным учётом ничьих {pct(sep?.misrank)}; n корректных / нарушителей: {sep?.honest_n??0} / {sep?.bad_n??0}. Первый такт строгого разделения в выбранном интервале: {separated.find(s=>s.strict_gap>0)?.step??"не наблюдался"} (не гарантия сохранения разделения).</p>
@@ -203,10 +205,9 @@ export default function TrustAnalyticsPanel({data,start,end,tick,onStep,trustFie
  </Panel>
  </div>
 
- <div className="e1-equal-grid"></div>
  {c.trust_model==="T2"&&<Panel title="Накопительный критерий и пороговый допуск T2" subtitle="Максимальный накопленный дефицит среди активных до агрегации участников; порог применим только к z. Исключение из допуска не равно изоляции."><Chart rows={cumulative} lines={[{key:"h",label:"max z корректных",color:H},{key:"b",label:"max z нарушителей",color:B}]} tick={tick} onStep={onStep} reference={c.t2_cusum_limit}/><Chart rows={cumulative} lines={[{key:"excluded",label:"Исключено порогом допуска",color:U}]} tick={tick} onStep={onStep} step/></Panel>}
  <Panel title="Состояния агентов: истинный класс и управляющее состояние" exportAction={()=>saveStateMap(data.states,data.agents,series,tick)}><StateMatrix states={data.states} agents={data.agents} steps={series} tick={tick} onStep={onStep}/></Panel>
- <div className="e1-equal-grid"><Panel title="Погрешность коллективных оценок" headerAside={<label><input type="checkbox" checked={relative} onChange={e=>setRelative(e.target.checked)}/> Относительная к |эталону|</label>} subtitle="Отказы остаются пропусками; относительная ошибка не определена при нулевом эталоне.">
+ <div className="e1-equal-grid"><Panel title="Погрешность коллективных оценок" headerAside={<label><input type="checkbox" checked={relative} onChange={e=>setRelative(e.target.checked)}/> Относительная к эталону</label>} subtitle="Отказы остаются пропусками; относительная абсолютная ошибка |x−x*|/|x*| не определена при нулевом эталоне.">
  <Chart rows={errors} lines={lines} tick={tick} onStep={onStep} reference={relative?undefined:c.correctness_tolerance}/>
  </Panel><Panel title="Дополнительный вклад доверия: M4 против M3" subtitle="Парная разность абсолютных ошибок M3 − M4; положительное значение означает выигрыш.">
  <Chart rows={errors} lines={[{key:"delta",label:"|e M3| − |e M4|",color:"#3266ac"}]} tick={tick} onStep={onStep} reference={0}/>
