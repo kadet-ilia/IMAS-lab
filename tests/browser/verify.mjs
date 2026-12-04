@@ -924,7 +924,17 @@ for(const name of ["Чувствительность","Робастность","
   await page.getByRole("heading",{name:"Переключение политики M6",exact:true}).waitFor();
   await page.getByRole("heading",{name:"Сравнение при равной автоматизации",exact:true}).waitFor();
  }
- if(name==="Робастность"&&payload.tables.rows.length!==2)throw Error("E2 stress grid incomplete");
+ if(name==="Робастность"){
+  if(payload.tables.rows.length!==2||payload.robustnessAnalyticsSchema!=="robustness-p1-1")throw Error("E2 stress grid or P1 schema incomplete");
+  await page.getByRole("heading",{name:"Аналитическая панель робастности",exact:true}).waitFor();
+  await page.getByRole("heading",{name:"Карта допустимости по интенсивности",exact:true}).waitFor();
+  await page.getByRole("button",{name:"Профили и сравнение",exact:true}).click();
+  await page.getByRole("heading",{name:"Парные эффекты (forest plot)",exact:true}).waitFor();
+  await page.getByRole("button",{name:"Диагностика",exact:true}).click();
+  await page.getByRole("heading",{name:"Матрица смены решений",exact:true}).waitFor();
+  await page.getByRole("button",{name:"Данные и экспорт",exact:true}).click();
+  await page.getByRole("button",{name:"Скачать выбранный контекст JSON",exact:true}).waitFor();
+ }
  if(name==="Оптимизация"&&payload.tables.rows.length!==2)throw Error("E2 candidate grid incomplete");
  if(name==="Динамика"&&payload.tables.rows.length!==3)throw Error("E2 adaptive comparison incomplete");
  if(name==="СМО"&&payload.tables.rows.length!==1)throw Error("E2 queue replicates incomplete");

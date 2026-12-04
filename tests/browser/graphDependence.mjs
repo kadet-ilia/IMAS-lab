@@ -95,7 +95,14 @@ try{
  await page.getByRole("spinbutton",{name:"Остаточная TV относительно дерева",exact:true}).fill("0");
  const g=await run();assert.equal(g.records.length,2);
  assert.ok(g.records.every(r=>r.summary.length===4&&r.scope.graphResidualTrueUpper<1e-12));
+ await button("Диагностика").click();
  await page.getByRole("heading",{name:"Графовая факторизация: рёбра и калибровка",exact:true}).waitFor();
+ await page.getByRole("img",{name:"Дерево межгрупповых связей",exact:true}).waitFor();
+ assert.equal(g.robustnessAnalyticsSchema,"robustness-p1-1");
+ assert.ok(g.robustnessAnalytics.transitions.every(v=>v.scope==="R1_to_variant_same_current_observation"));
+ await button("Данные и экспорт").click();
+ const [view]=await Promise.all([page.waitForEvent("download"),button("Скачать выбранный контекст JSON").click()]);
+ const context=JSON.parse(fs.readFileSync(await view.path(),"utf8"));assert.equal(context.schema,"robustness-p1-1");assert.ok(context.graph.nodes.length===3);
  await combo("Калибровка зависимости").selectOption("residualGlobal");
  await page.getByRole("spinbutton",{name:"Бюджет узлов глобального поиска",exact:true}).fill("3");
  const l=await run();assert.equal(l.records.length,2);assert.ok(l.records.every(r=>r.summary.length===3&&r.scope.globalCalls>0&&r.scope.globalGap>=0));

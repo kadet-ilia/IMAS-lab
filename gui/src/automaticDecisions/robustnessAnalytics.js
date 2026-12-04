@@ -6,13 +6,13 @@ export const ROBUST_ANALYTICS_SCHEMA="robustness-p1-1";
 export const STRESS_LABELS={drift:"Сдвиг закона",cross:"Межгрупповая зависимость",mnar:"Информативные пропуски (MNAR)",nonexchangeable:"Необменность",biasedMask:"Смещённая маска",contamination:"Загрязнение калибровки",dependenceRobust:"Остаточная зависимость (TV)"};
 export const METRIC_LABELS={loss:"Ожидаемые потери",coverage:"Автоматизация",fn:"Условный FN",fp:"Условный FP",violation:"Масса нарушения риска",violationGivenAuto:"Нарушения среди автоматических",unsafePreference:"Масса нарушения предпочтения",posteriorMass:"Покрытие истинного posterior",width:"Средняя ширина posterior",correctAuto:"Правильная автоматизация",autoError:"Ошибки среди автоматических",actualTV:"Фактическая TV",calibrationTVMax:"TV загрязнения калибровки",fitCalibrationTVMax:"TV использованной калибровки",actualTVMax:"Максимальная TV по классам",minRiskMargin:"Минимальный запас риска",meanRiskMargin:"Средний запас риска",minPrefMargin:"Минимальный запас предпочтения",meanPrefMargin:"Средний запас предпочтения",lossRelative:"Относительное изменение потерь",tight:"Применимая нижняя граница",upperRisk:"Применимая верхняя граница"};
 export const CRITERIA=[["loss","robustRiskMax","max"],["coverage","robustCoverageMin","min"],["fn","robustFNMax","max"],["fp","robustFPMax","max"],["violation","robustViolationMax","max"]];
-export const STATUS_LABELS={admissible:"Допустимо",violated:"Нарушено",unknown:"Не установлено",missing:"Нет расчёта"};
+export const STATUS_LABELS={admissible:"Допустимо",violated:"Нарушено",unknown:"Не установлено",missing:"Нет расчёта",not_planned:"Не предусмотрено"};
 export const SCOPE_LABELS={conditional_pointwise:"Условно, поточечно",synthetic_membership_only:"Синтетическое членство",not_applicable:"Не применимо",not_claimed:"Не заявлено",unknown:"Не установлено"};
 export const MODE_LABELS={fixed:"Фиксированная",recalibrated:"Перекалибровка",oracle_recomputed:"Оракул (пересчитывается)",unknown:"Не установлено"};
 const finite=Number.isFinite,mean=a=>a.length?a.reduce((s,v)=>s+v,0)/a.length:null,unique=a=>[...new Set(a)],xsOf=c=>Array.from({length:c.levels},(_,i)=>i/(c.levels-1)),stressOf=c=>c.stress==="all"?Object.keys(STRESS_LABELS).filter(k=>k!=="dependenceRobust"):[c.stress];
 export const policyKey=r=>JSON.stringify([r.variantId??"M"+r.method,r.policyMode??r.policyScope??"unknown"]);
 export const policyName=r=>{const m=METHOD_CATALOG.find(v=>v.id===r.method);return (r.variantId??("M"+r.method))+" · "+(r.variantId?(r.policy??r.variantId):m?.name??"")+" / "+(MODE_LABELS[r.policyScope==="oracle_recomputed"?"oracle_recomputed":r.policyMode??r.policyScope]??"Не установлено");};
-export const policyShort=r=>(r.variantId??"M"+r.method)+(r.policyMode==="recalibrated"?" / перекал.":r.method===10&&!r.variantId?" / эталон":" / фикс.");
+export const policyShort=r=>(r.variantId??"M"+r.method)+(r.method===10&&!r.variantId?" / эталон":r.policyMode==="recalibrated"?" / перекал.":" / фикс.");
 export const isProbability=k=>!["loss","upperRisk","nominalUpperRisk","minRiskMargin","meanRiskMargin"].includes(k);
 export function rawRows(records){
  return records.flatMap(r=>(r.robustComparison??r.summary??[]).map(v=>({...v,stress:r.unit.stress??"dependenceRobust",x:r.unit.x,rep:r.unit.rep,policyMode:v.policyMode??v.policyScope??"unknown"})));
@@ -33,34 +33,37 @@ export function paretoAt(points){
 }
 export function buildRobustnessAnalytics(c,result,records){
  const raw=rawRows(records),points=(result.comparison??[]).map(r=>({...r,key:policyKey(r),label:policyName(r),short:policyShort(r)})),radii=(result.radii??[]).map(r=>({...r,key:policyKey(r)}));
- const stresses=stressOf(c),xs=xsOf(c),keys=unique(points.map(r=>r.key)),lookup=new Map(points.map(r=>[JSON.stringify([r.stress,r.x,r.key]),r])),rawMap=new Map();
+ const stresses=stressOf(c),xs=xsOf(c);
+ const planned=c.stress==="dependenceRobust"?[]:stresses.flatMap(stress=>METHOD_CATALOG.filter(m=>m.scope!=="extended").flatMap(m=>(stress==="contamination"?["fixed","recalibrated"]:["fixed"]).map(policyMode=>({stress,method:m.id,policyMode,policyScope:m.id===10?"oracle_recomputed":policyMode}))));
+ const catalog=[...new Map([...planned,...points].map(r=>[JSON.stringify([r.stress,policyKey(r)]),{...r,key:policyKey(r)}])).values()];
+ const keys=unique(catalog.map(r=>r.key)),lookup=new Map(points.map(r=>[JSON.stringify([r.stress,r.x,r.key]),r])),rawMap=new Map();
  for(const r of raw){const k=JSON.stringify([r.stress,r.x,policyKey(r)]);if(!rawMap.has(k))rawMap.set(k,[]);rawMap.get(k).push(r);}
  const matrix=[];
  for(const stress of stresses)for(const x of xs)for(const key of keys){
   const [id,mode]=JSON.parse(key);
-  if(stress!=="dependenceRobust"&&mode==="recalibrated"&&stress!=="contamination")continue;
+  if(!catalog.some(v=>v.stress===stress&&v.key===key)){matrix.push({stress,x,key,id,policyMode:mode,status:"not_planned",scope:"not_claimed",complete:false,reps:0,plannedReps:0,criteria:[]});continue;}
   const p=lookup.get(JSON.stringify([stress,x,key])),a=rawMap.get(JSON.stringify([stress,x,key]))??[];
   matrix.push({stress,x,key,id,policyMode:mode,status:p?.status??"missing",scope:p?.certificateScope??"unknown",complete:p?.complete??false,reps:p?.reps??0,plannedReps:c.reps,loss:p?.loss??null,coverage:p?.coverage??null,limiting:p?.limiting??null,criteria:pointCriteria(c,a)});
  }
- const transitions=[],margins=[],hidden=[];
+ const transitions=[],margins=[],hidden=[],variantModes=new Map(points.filter(p=>p.variantId).map(p=>[p.variantId,p.policyMode])),contrastLookup=new Map((result.contrasts??[]).map(v=>{const key=policyKey({...v,policyMode:v.policyMode??variantModes.get(v.variantId)});return [JSON.stringify([v.stress,v.x,key,v.metric,v.kind]),v];}));
  for(const p of points){
   const a=rawMap.get(JSON.stringify([p.stress,p.x,p.key]))??[],mat=a.filter(r=>Array.isArray(r.transitionMatrix)&&r.transitionMatrix.length===3&&r.transitionMatrix.every(v=>Array.isArray(v)&&v.length===3&&v.every(finite))),scopes=unique(mat.map(r=>r.transitionScope));
   if(mat.length&&scopes.length===1){const matrix=Array.from({length:3},(_,i)=>Array.from({length:3},(_,j)=>mean(mat.map(r=>r.transitionMatrix[i][j]))));transitions.push({stress:p.stress,x:p.x,key:p.key,scope:scopes[0],matrix,switchMass:matrix.flat().reduce((s,v,i)=>s+(i%4?v:0),0),reps:mat.length,complete:mat.length===c.reps});}
   const thresholds=marginThresholds(Math.max(c.b,c.f,c.d,c.c));
   for(let i=0;i<thresholds.length;i++){const vals=a.map(r=>r.slackMass?.[i]).filter(finite);if(vals.length)margins.push({stress:p.stress,x:p.x,key:p.key,tau:thresholds[i],mass:mean(vals),reps:vals.length,complete:vals.length===c.reps});}
-  const loss=(result.contrasts??[]).find(v=>v.stress===p.stress&&v.x===p.x&&policyKey({...v,policyMode:v.policyMode??p.policyMode})===p.key&&v.metric==="loss"&&v.kind==="point_minus_baseline"),cov=(result.contrasts??[]).find(v=>v.stress===p.stress&&v.x===p.x&&policyKey({...v,policyMode:v.policyMode??p.policyMode})===p.key&&v.metric==="coverage"&&v.kind==="point_minus_baseline");
+  const loss=contrastLookup.get(JSON.stringify([p.stress,p.x,p.key,"loss","point_minus_baseline"])),cov=contrastLookup.get(JSON.stringify([p.stress,p.x,p.key,"coverage","point_minus_baseline"]));
   if(loss&&cov)hidden.push({stress:p.stress,x:p.x,key:p.key,deltaLoss:loss.effect,deltaCoverage:cov.effect,complete:p.complete&&loss.complete&&cov.complete,scope:"paired_mean_descriptive",status:p.status});
  }
- const contrasts=(result.contrasts??[]).map(v=>({...v,key:policyKey({...v,policyMode:v.policyMode??points.find(p=>p.variantId===v.variantId)?.policyMode})}));
+ const contrasts=(result.contrasts??[]).map(v=>({...v,key:policyKey({...v,policyMode:v.policyMode??variantModes.get(v.variantId)})}));
  // Within-point paired contrasts in the TV series: R1 reference, never a claim of equal budgets.
  if(c.stress==="dependenceRobust")for(const p of points.filter(v=>v.variantId!=="M6-R1")){
   const a=rawMap.get(JSON.stringify([p.stress,p.x,p.key]))??[],ref=raw.filter(v=>v.variantId==="M6-R1"&&v.x===p.x),byRep=new Map(ref.map(v=>[v.rep,v]));
   for(const metric of ["loss","coverage","fn","fp","violation"]){const s=pairedContrast(a.map(v=>finite(v[metric])&&finite(byRep.get(v.rep)?.[metric])?v[metric]-byRep.get(v.rep)[metric]:null),c.alpha);if(s.n)contrasts.push({stress:p.stress,x:p.x,key:p.key,variantId:p.variantId,metric,kind:"variant_minus_R1",...s,complete:s.n===c.reps});}
  }
- return {schema:ROBUST_ANALYTICS_SCHEMA,stresses,xs,points,radii,matrix,transitions,margins,hidden,contrasts,raw,scope:"synthetic_pointwise_descriptive"};
+ return {schema:ROBUST_ANALYTICS_SCHEMA,stresses,xs,catalog,points,radii,matrix,transitions,margins,hidden,contrasts,raw,scope:"synthetic_pointwise_descriptive"};
 }
 export function selectRobustness(a,wanted={}){
- const stress=a.stresses.includes(wanted.stress)?wanted.stress:a.points[0]?.stress??a.stresses[0],available=a.points.filter(p=>p.stress===stress),keys=unique(available.map(p=>p.key)),key=keys.includes(wanted.key)?wanted.key:keys.find(k=>JSON.parse(k)[0]==="M6"&&JSON.parse(k)[1]==="fixed")??keys.find(k=>JSON.parse(k)[0]==="M6-R2")??keys.find(k=>JSON.parse(k)[0]==="M6")??keys[0];
+ const stress=a.stresses.includes(wanted.stress)?wanted.stress:a.points[0]?.stress??a.stresses[0],available=a.points.filter(p=>p.stress===stress),keys=unique(a.catalog.filter(p=>p.stress===stress).map(p=>p.key)),key=keys.includes(wanted.key)?wanted.key:keys.find(k=>JSON.parse(k)[0]==="M6"&&JSON.parse(k)[1]==="fixed")??keys.find(k=>JSON.parse(k)[0]==="M6-R2")??keys.find(k=>JSON.parse(k)[0]==="M6")??keys[0];
  const profile=a.xs.map(x=>available.find(p=>p.key===key&&p.x===x)??{x,key,stress,status:"missing",complete:false});
  const x=a.xs.includes(wanted.x)?wanted.x:profile.filter(p=>p.complete).at(-1)?.x??profile.find(p=>p.status!=="missing")?.x??a.xs[0],point=profile.find(p=>p.x===x),radius=a.radii.find(r=>r.key===key&&r.stress===stress),raw=a.raw.filter(r=>r.stress===stress&&r.x===x&&policyKey(r)===key).sort((a,b)=>a.rep-b.rep);
  return {stress,key,x,keys,profile,point,radius,raw,criteria:a.matrix.find(v=>v.stress===stress&&v.key===key&&v.x===x)?.criteria??[],pareto:paretoAt(available.filter(p=>p.x===x)),transition:a.transitions.find(v=>v.stress===stress&&v.key===key&&v.x===x),margins:a.margins.filter(v=>v.stress===stress&&v.key===key&&v.x===x),hidden:a.hidden.filter(v=>v.stress===stress&&v.key===key)};

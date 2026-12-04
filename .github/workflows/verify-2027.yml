@@ -104,6 +104,8 @@ jobs:
       - name: Independent extended model reference (SciPy LP)
         working-directory: gui
         run: node ../tests/reference/check-e2-extended.mjs
+      - name: Independent robustness TV inequalities
+        run: python research/automatic-decisions/reference/robustness_p0_reference.py
       - name: Exact rational interaction reference
         run: python research/automatic-decisions/reference/interaction_reference.py
       - name: Independent E2 dynamic, Bayesian and partial-data reference
