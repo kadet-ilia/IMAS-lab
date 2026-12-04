@@ -248,8 +248,8 @@ export function simulateExt(raw,N,seed,counts0=null){
 
 // Frozen policy evaluator for large finite spaces. Exactly the same static
 // methods as exactExt; M10 knows the nominal synthetic law only.
-export function optimizationPolicyEvaluator(c,B,counts,methods){
- const T=transform(c,B.G),nom=marginal(T,B.hat),oracle=methods.includes(10)?marginal(T,lawsExt(c).nominal):null,box=methods.includes(9)&&c.family!=="box"?tables({...c,family:"box"},counts):B;
+export function optimizationPolicyEvaluator(c,B,counts,methods,Ms=null){
+ const T=transform(c,B.G),nom=marginal(T,B.hat),oracle=methods.includes(10)?marginal(T,lawsExt(c).nominal):null,box=methods.includes(9)&&c.family!=="box"?tables({...c,family:"box"},counts,Ms):B;
  const fitted=Object.fromEntries(methods.filter(id=>[3,8,11].includes(id)).map(id=>[id,marginal(T,comparisonLaw(c,B.hat,id))]));
  const pp=(law,ix)=>posterior(Math.log(c.prior)+logprod(law[1],ix),Math.log1p(-c.prior)+logprod(law[0],ix),c.prior);
  return (id,ix)=>{

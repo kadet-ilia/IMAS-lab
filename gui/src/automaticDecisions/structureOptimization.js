@@ -368,3 +368,22 @@ export function compareConstrainedSearches(c,unit,primary){
   return {algorithm,rep:unit.rep,status:v.status,objective:v.objective,gap:v.objectiveGap,universe:v.universe,evaluated:v.evaluated,front:front.length,exactFront:b?.exactFront??(algorithm==="exact"?front.length:null),exactFrontFound:b?.exactFrontFound??(algorithm==="exact"?front.length:null),selected:r.summary.find(x=>x.selected)?.partition??null,searchMs:r.searchMs,seed:r.seed,testSeed:r.testSeed,scope:"same_frozen_blocks_common_validation_universe_not_equal_work"};
  });
 }
+
+// Frozen discovery archive for P2; never reads validation or test observations.
+export function optimizationArchive(c,discovery,original,budget,seed){
+ const N=sum(c.groups),graph=graphOf(discovery,N),cfg={...c,structMax:Math.min(N,c.structMax)},L=Math.max(c.b,c.f,c.d,c.c);
+ let ps=candidates(graph,original,cfg),evolution=null;
+ if(cfg.structSearch==="exact")return {partitions:ps,graph,evolution,full:true};
+ if(cfg.structSearch==="nsga2"){
+  const cut=Math.floor(discovery.length/2),train=discovery.slice(0,cut),check=discovery.slice(cut);
+  if([0,1].every(x=>train.filter(r=>r.x===x).length>=2)){
+   const r=evolvePartitions({N,max:cfg.structMax,seeds:ps.slice(0,budget),population:Math.min(cfg.structPopulation,budget),generations:cfg.structGenerations,budget,mutation:cfg.structMutation,rng:random(seed),neighbours:partitionNeighbours,objective:p=>{
+    const v=score(cfg,fit(cfg,p,train),check);
+    return [v.loss/L,1-v.coverage,residual(graph,p),(cfg.agentCost*N+cfg.groupCost*p.length)/Math.max(1,cfg.agentCost*N+cfg.groupCost*N)];
+   }});
+   ps=r.partitions;evolution=r.history;
+  }
+ }
+ return {partitions:ps.slice(0,budget),graph,evolution,full:false};
+}
+export {fit as fitOptimizationPartition};
