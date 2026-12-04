@@ -1,0 +1,76 @@
+// E2.6/P0. Finite, prespecified design library; aggregate safety constraints.
+// All probability bounds are conditional on the explicitly stated model/event.
+import {METHOD_CATALOG} from "./generalResults.js";
+export const OPT_SCHEMA="optimization-p0-1";
+export const OPT_DEFAULTS=Object.freeze({optReps:1,optFNMax:.1,optFPMax:.1,optCostMax:1e9,optTV:0,optRequirePointwise:false,optRequireTechnical:false,optRequireStability:false,optMethods:[6]});
+const finite=Number.isFinite,clip=x=>Math.max(0,Math.min(1,x)),sum=a=>a.reduce((s,v)=>s+v,0);
+export const STATIC_METHODS=METHOD_CATALOG.filter(m=>m.scope==="article"||m.scope==="oracle").map(m=>m.id);
+export function validateOptimization(c){
+ for(const [k,max] of [["optFNMax",1],["optFPMax",1],["optTV",1],["optCostMax",1e9]])if(!finite(c[k])||c[k]<0||c[k]>max)throw Error("Некорректное ограничение: "+k);
+ if(!Number.isInteger(c.optReps)||c.optReps<1||c.optReps>30||!Array.isArray(c.optMethods)||!c.optMethods.length||new Set(c.optMethods).size!==c.optMethods.length||c.optMethods.some(m=>!STATIC_METHODS.includes(m)))throw Error("Некорректный план методов/повторов оптимизации");
+ for(const k of ["optRequirePointwise","optRequireTechnical","optRequireStability"])if(typeof c[k]!=="boolean")throw Error("Некорректный предикат: "+k);
+ if(c.experiment==="structure"&&c.optMethods.some(m=>m!==6))throw Error("Группировка использует M6; сравнение методов — в поиске конфигураций");
+ return c;
+}
+export function designCount(c){return c.experiment==="heterogeneous"?c.designSpec.length:(c.groupsMax-c.groupsMin+1)*(c.agentsMax-c.agentsMin+1);}
+export function candidateKey(u){return u.spec?"H"+u.spec.id:"G"+u.B+":"+u.n;}
+export function constraints(c,r){
+ const checks=[["risk",r.upperRisk,c.riskLimit,"max"],["coverage",r.tight,c.requiredCoverage,"min"],["FN",r.fnUpper,c.optFNMax,"max"],["FP",r.fpUpper,c.optFPMax,"max"],["cost",r.cost,c.optCostMax,"max"]];
+ const margins=Object.fromEntries(checks.map(([k,v,t,d])=>[k,finite(v)?(d==="max"?t-v:v-t):null]));
+ const failed=Object.keys(margins).filter(k=>finite(margins[k])&&margins[k]<-1e-12);
+ const missing=Object.keys(margins).filter(k=>!finite(margins[k]));
+ for(const [req,k] of [["optRequirePointwise","pointwiseSafety"],["optRequireTechnical","technicalSafety"],["optRequireStability","dynamicStability"]])if(c[req]&&r[k]!=="conditional_model"&&r[k]!=="verified")missing.push(k);
+ return {margins,failed,missing,status:r.status==="not_evaluated"?"not_evaluated":r.method===10?"oracle":failed.length||missing.length?"not_certified":"feasible"};
+}
+// Class-conditional TV radii, fixed prior; additional TV models operational
+// shift around the nominal class law, not changes in prior or calibration labels.
+export function boundedPolicy(c,r,nom,tv,mc=0,exactCoverageLower=null){
+ const L=Math.max(c.b,c.f,c.d,c.c),p=c.prior;
+ const weighted=(1-p)*tv[0]+p*tv[1],d=clip(weighted+c.optTV);
+ const cov0=clip(nom.coverage-mc-weighted),risk0=Math.min(L,nom.loss+L*(mc+weighted));
+ const fn0=clip((nom.miss+mc)/p+tv[1]),fp0=clip((nom.false+mc)/(1-p)+tv[0]);
+ const nominalTight=finite(exactCoverageLower)?Math.max(cov0,exactCoverageLower):cov0;
+ const pointwiseSafety=c.optTV===0&&(r.method===6||r.method===9&&c.family==="box")?"conditional_model":"not_established";
+ const row={...r,nomCoverage:nom.coverage,nomLoss:nom.loss,nominalTight,nominalUpperRisk:risk0,nominalFNUpper:fn0,nominalFPUpper:fp0,tight:clip(nominalTight-c.optTV),upperRisk:Math.min(L,nom.loss+L*(mc+d)),fnUpper:clip(fn0+c.optTV),fpUpper:clip(fp0+c.optTV),fn:finite(r.miss)?clip(r.miss/p):null,fp:finite(r.false)?clip(r.false/(1-p)):null,pointwiseSafety,technicalSafety:"not_modelled",dynamicStability:"not_modelled",certificateScope:"fixed_prior_class_TV_conditional",robustTV:c.optTV};
+ const q=constraints(c,row);
+ // Sufficient additional class-TV radius, from the four Lipschitz bounds.
+ // Saturated constraints impose no restriction; required predicates cannot
+ // be extrapolated to positive radius without a separate theorem.
+ const rr=[c.requiredCoverage===0?1:nominalTight-c.requiredCoverage,c.riskLimit>=L?1:(c.riskLimit-risk0)/L,c.optFNMax===1?1:c.optFNMax-fn0,c.optFPMax===1?1:c.optFPMax-fp0];
+ const baseOK=rr.every(v=>v>=-1e-12)&&r.cost<=c.optCostMax&&!c.optRequireTechnical&&!c.optRequireStability;
+ const radius=baseOK?c.optRequirePointwise?(pointwiseSafety==="conditional_model"?0:null):clip(Math.min(...rr)):null;
+ return {...row,...q,robustRadius:radius,calibrationTV:tv.slice(),mcHalfWidth:mc};
+}
+export function paretoAdmissible(rows){
+ const valid=rows.filter(r=>r.status==="feasible");
+ for(const r of rows)r.pareto=r.status==="feasible"&&!valid.some(q=>q!==r&&q.cost<=r.cost&&q.upperRisk<=r.upperRisk&&q.tight>=r.tight&&(q.cost<r.cost||q.upperRisk<r.upperRisk||q.tight>r.tight));
+ return valid.filter(r=>r.pareto);
+}
+const min=a=>a.every(finite)?Math.min(...a):null,max=a=>a.every(finite)?Math.max(...a):null,mean=a=>a.every(finite)?sum(a)/a.length:null;
+export function summarizeOptimization(c,records,planned,interval){
+ const groups=new Map(),unitKeys=new Set(),dupes=new Set();
+ for(const r of records){
+  const k=candidateKey(r.unit)+":"+ (r.unit.rep??0);
+  if(unitKeys.has(k))dupes.add(k);unitKeys.add(k);
+  for(const a of r.policies??[r]){
+   const id=candidateKey(r.unit)+":"+a.method;
+   if(!groups.has(id))groups.set(id,[]);
+   groups.get(id).push({...a,rep:r.unit.rep??0,unit:r.unit});
+  }
+ }
+ const expected=new Set(planned.map(u=>candidateKey(u)+":"+(u.rep??0)));
+ const complete=dupes.size===0&&unitKeys.size===expected.size&&[...expected].every(k=>unitKeys.has(k));
+ const baseline=candidateKey(planned[0])+":6",base=groups.get(baseline)??[];
+ const rows=[...groups].map(([id,a])=>{
+  const first=a[0],u=first.unit,m=METHOD_CATALOG.find(x=>x.id===first.method),full=a.length===c.optReps&&new Set(a.map(v=>v.rep)).size===c.optReps&&!a.some(v=>dupes.has(candidateKey(v.unit)+":"+v.rep));
+  const status=first.method===10?"oracle":!full?"incomplete":a.some(v=>v.status==="not_evaluated")?"not_evaluated":a.every(v=>v.status==="feasible")?"feasible":"not_certified";
+  const delta=a.map(v=>{const b=base.find(b=>b.rep===v.rep);return finite(v.loss)&&finite(b?.loss)?b.loss-v.loss:null;});
+  const effect=full&&delta.every(finite)?interval(delta,c.alpha):null,baseLoss=mean(a.map(v=>base.find(b=>b.rep===v.rep)?.loss));
+  return {id,method:first.method,ordinal:m?.ordinal,methodScope:m?.scope,...(u.spec?{candidate:u.spec.name,composition:u.spec.groups.join(", "),B:u.spec.groups.length}:{B:u.B,n:u.n}),agents:first.agents,size:first.size,cost:first.cost,algorithm:first.algorithm,reps:a.length,plannedReps:c.optReps,status,coverage:mean(a.map(v=>v.coverage)),loss:mean(a.map(v=>v.loss)),miss:mean(a.map(v=>v.miss)),false:mean(a.map(v=>v.false)),fn:mean(a.map(v=>v.fn)),fp:mean(a.map(v=>v.fp)),tight:min(a.map(v=>v.tight)),upperRisk:max(a.map(v=>v.upperRisk)),fnUpper:max(a.map(v=>v.fnUpper)),fpUpper:max(a.map(v=>v.fpUpper)),nomCoverage:mean(a.map(v=>v.nomCoverage)),nomLoss:mean(a.map(v=>v.nomLoss)),robustRadius:min(a.map(v=>v.robustRadius)),failed:[...new Set(a.flatMap(v=>v.failed??[]))].join(", "),missing:[...new Set(a.flatMap(v=>v.missing??[]))].join(", "),pointwiseSafety:a.every(v=>v.pointwiseSafety==="conditional_model")?"conditional_model":"not_established",technicalSafety:"not_modelled",dynamicStability:"not_modelled",certificateScope:"fixed_prior_class_TV_conditional",gain:effect?.mean??null,gainLow:effect?.lo??null,gainHigh:effect?.hi??null,gainPercent:effect&&baseLoss>0?100*effect.mean/baseLoss:null};
+ });
+ for(const r of rows){const q=constraints(c,r);r.margins=q.margins;for(const [k,v] of Object.entries(q.margins))r["margin_"+k]=v;}
+ const aux=paretoAdmissible(rows).sort((a,b)=>a.cost-b.cost||a.upperRisk-b.upperRisk);
+ const best=rows.filter(r=>r.status==="feasible").sort((a,b)=>a.upperRisk-b.upperRisk||a.cost-b.cost||a.id.localeCompare(b.id))[0]??null;
+ const full=complete&&rows.length===designCount(c)*c.optMethods.length&&rows.every(r=>!["not_evaluated","incomplete"].includes(r.status)&& (r.method===10||finite(r.upperRisk)));
+ return {rows,aux,optimization:{schema:OPT_SCHEMA,complete,fullSearch:full,bestId:best?.id??null,objective:best?.upperRisk??null,objectiveGap:best&&full?0:null,trueRiskGap:null,status:!complete?"incomplete":!best?"no_certified_candidate":full?"exact_finite_bound_objective":"best_found",baseline,objectiveDefinition:"minimize_max_repetition_upper_risk_bound",intervalScope:"descriptive_pointwise_paired_calibration_repetitions",operationalApproval:false}};
+}

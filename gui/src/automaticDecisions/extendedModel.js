@@ -74,7 +74,7 @@ export function tables(c,counts,Ms=null){
  const low=hat.map((row,x)=>row.map((p,g)=>G[g].H.map(h=>clamp(-fn(h.map(v=>-v),p,x,g),0,1))));
  const high=hat.map((row,x)=>row.map((p,g)=>G[g].H.map(h=>clamp(fn(h,p,x,g),0,1))));
  const tv=[0,1].map(x=>1-c.groups.reduce((v,n,g)=>v*(1-Math.min(1,c.family==="l1"?r(x,g)/2:c.family==="box"?(n+1)*r(x,g)/2:c.family==="wasserstein"?n*r(x,g):c.family==="kl"?Math.sqrt(r(x,g)/2):1)),1));
- return {G,hat,low,high,D:(1-c.prior)*tv[0]+c.prior*tv[1],radii:[0,1].map(x=>seq(B).map(g=>r(x,g)))};
+ return {G,hat,low,high,tvByClass:tv,D:(1-c.prior)*tv[0]+c.prior*tv[1],radii:[0,1].map(x=>seq(B).map(g=>r(x,g)))};
 }
 function logprod(row,ix){let v=0;for(let g=0;g<ix.length;g++){const p=row[g][ix[g]];if(p<=0)return -Infinity;v+=Math.log(p);}return v;}
 function posterior(a,b,fallback){if(a===-Infinity&&b===-Infinity)return fallback;if(a===-Infinity)return 0;if(b===-Infinity)return 1;const z=b-a;return z>700?0:z< -700?1:1/(1+Math.exp(z));}
@@ -135,6 +135,7 @@ export function exactExt(raw,counts0=null,compareM7=false,compareMethods=false,a
  const {nominal,test,cal}=lawsExt(c,compound),counts=counts0||calibration(c,cal),B=tables(c,counts),T=transform(c,B.G,true,compound),nomT=transform(c,B.G),f=marginal(T,test),fn=marginal(nomT,B.hat),cross=compound?.cross??(c.stress==="cross"?c.eta:0),cp=cross?test.map(coupled):null,shape=B.G.map(g=>g.pairs.length),maxLoss=Math.max(c.b,c.f,c.d,c.c);
  const m7={coverage:0,loss:0,miss:0,false:0};
  const comparison=compareMethods?Object.fromEntries(METHODS.map(id=>[id,comparisonAccumulator()])):null;
+ const optimization=analytics?.optimization?Object.fromEntries(METHODS.map(id=>[id,comparisonAccumulator()])):null;
  const box=compareMethods?(c.family==="box"?B:tables({...c,family:"box"},counts)):null;
  const fitted=compareMethods?Object.fromEntries([3,8,11].map(id=>[id,marginal(nomT,comparisonLaw(c,B.hat,id))])):null;
  const pointPosterior=(law,ix)=>posterior(Math.log(c.prior)+logprod(law[1],ix),Math.log1p(-c.prior)+logprod(law[0],ix),c.prior);
@@ -146,7 +147,7 @@ export function exactExt(raw,counts0=null,compareM7=false,compareMethods=false,a
  const monitorActions=analytics?.p2Monitor?new Uint8Array(size):null,matchedIdsP2=[3,4,8,11],mp=p2&&comparison?{z0:new Float64Array(size),z1:new Float64Array(size),p:Object.fromEntries(matchedIdsP2.map(id=>[id,new Float64Array(size)]))}:null;
  const clean=robust&&comparison&&(compound?.contamination>0||c.stress==="contamination"&&c.eta>0)&&!counts0?tables(c,calibration(c,nominal)):null,cleanBox=clean?(c.family==="box"?clean:tables({...c,family:"box"},calibration(c,nominal))):null,cleanNom=clean?marginal(nomT,clean.hat):null,cleanFit=clean?Object.fromEntries([3,8,11].map(id=>[id,marginal(nomT,comparisonLaw(c,clean.hat,id))])):null;
  if(robustRows)for(const id of METHODS){robustRows[id].transitionMatrix=Array.from({length:3},()=>[0,0,0]);robustRows[id].transitionScope="nominal_rule_to_current_on_current_test_law";}
- const matchedIds=[3,4,8,10,11],analysis=analytics&&!robust&&compareMethods?{z0:new Float64Array(size),z1:new Float64Array(size),p:Object.fromEntries(matchedIds.map(id=>[id,new Float64Array(size)])),transitions:Array.from({length:3},()=>[0,0,0]),referenceMass:0}:null;
+ const matchedIds=[3,4,8,10,11],analysis=analytics&&!analytics.optimization&&!robust&&compareMethods?{z0:new Float64Array(size),z1:new Float64Array(size),p:Object.fromEntries(matchedIds.map(id=>[id,new Float64Array(size)])),transitions:Array.from({length:3},()=>[0,0,0]),referenceMass:0}:null;
  let reference=null;
  if(analysis&&analytics.baseline){
   const q=validateExt(analytics.baseline);
@@ -173,7 +174,7 @@ export function exactExt(raw,counts0=null,compareM7=false,compareMethods=false,a
    if(evidence)for(const id of METHODS){const e=evidence[id],a=acts[id];e.classAction[0][a]+=z0;e.classAction[1][a]+=z1;e.attainable[a]=true;if(e.representative[a]===null)e.representative[a]=i;}
    let refActs=null;
    if(robust){refActs={...acts};const p0=pointPosterior(f0,ix);refActs[10]=select(c,p0,p0);if(clean){const [l,h]=point(c,clean,ix),[bl,bh]=point(c,cleanBox,ix),v=pointPosterior(cleanNom,ix);Object.assign(refActs,{4:select(c,v,v),6:select(c,l,h),7:select(c,l,h,7),9:select(c,bl,bh)});for(const id of [3,8,11]){const p=pointPosterior(cleanFit[id],ix);refActs[id]=select(c,p,p);}}}
-   for(const id of METHODS){addComparison(comparison[id],c,acts[id],z0,z1);if(robust){accumulateRobust(robustRows[id],c,acts[id],...bounds[id],z0,z1,thresholds);robustRows[id].transitionMatrix[refActs[id]][acts[id]]+=z;}}
+   for(const id of METHODS){addComparison(comparison[id],c,acts[id],z0,z1);if(optimization&&id!==10)addComparison(optimization[id],c,acts[id],v0,v1);if(robust){accumulateRobust(robustRows[id],c,acts[id],...bounds[id],z0,z1,thresholds);robustRows[id].transitionMatrix[refActs[id]][acts[id]]+=z;}}
    if(reference){
     const q=reference.q,[l,h]=point(q,reference.tab,ix),a0=select(q,l,h),w=(1-q.prior)*prob(reference.law[0],ix)+q.prior*prob(reference.law[1],ix);
     analysis.transitions[a0][a]+=w;analysis.referenceMass+=w;
@@ -221,7 +222,7 @@ export function exactExt(raw,counts0=null,compareM7=false,compareMethods=false,a
   robustness={actualTV:Math.min(1,actualTV),calibrationTVMax,structural,distances,included,certificateScope:included?(byDesign?"conditional_pointwise":"synthetic_membership_only"):"not_applicable"};
  }
  let p2Evidence=null;if(evidence&&mp){const z=mp.z0.map((v,i)=>v+mp.z1[i]),target=clamp(coverage,0,1),matched=[{method:6,...comparison[6]}],theta=c.f/(c.b+c.f-c.d);for(const id of matchedIdsP2){const ps=mp.p[id],accept=match(c,ps,z,target),r=comparisonAccumulator();for(let i=0;i<size;i++){const w=accept[i],p0=mp.z0[i],p1=mp.z1[i];addComparison(r,c,ps[i]>theta?1:0,p0*w,p1*w);r.loss+=c.c*(p0+p1)*(1-w);}if(Math.abs(r.coverage-target)>1e-8)throw Error("P2: matched coverage");matched.push({method:id,...r});}p2Evidence={actions:evidence,matched,matchedScope:"synthetic_test_mass_diagnostic",target,...(monitorActions?{monitorLaw:{joint:[Array.from(mp.z0),Array.from(mp.z1)],actions:Array.from(monitorActions)}}:{})};}
- return {version:EXT_VERSION,config:c,counts,size,coverage,loss:loss0,miss,false:false0,posteriorMass,width,violation,nomCoverage,nomLoss,lower,tight,upperRisk:Math.min(maxLoss,nomLoss+maxLoss*B.D),assumptionsValid,identityGap,radii:B.radii,...(compareM7?{m7}: {}),...(comparison?{comparison:METHODS.map(method=>({method,...comparison[method],...(robustRows?robustRows[method]:{})}))}:{}),...(analytical?{analytical}:{}),...(robustness?{robustness}:{}),...(p2Evidence?{p2Evidence}:{})};
+ return {version:EXT_VERSION,config:c,counts,size,coverage,loss:loss0,miss,false:false0,posteriorMass,width,violation,nomCoverage,nomLoss,lower,tight,upperRisk:Math.min(maxLoss,nomLoss+maxLoss*B.D),assumptionsValid,identityGap,radii:B.radii,...(optimization?{optimizationNominal:optimization,calibrationTV:B.tvByClass}:{}),...(compareM7?{m7}: {}),...(comparison?{comparison:METHODS.map(method=>({method,...comparison[method],...(robustRows?robustRows[method]:{})}))}:{}),...(analytical?{analytical}:{}),...(robustness?{robustness}:{}),...(p2Evidence?{p2Evidence}:{})};
 }
 // Sampling only grouped observations, without constructing a joint space. Uniform delivery renders
 // identity order immaterial except in the explicitly combined nonexchangeability/biased mask stress.
