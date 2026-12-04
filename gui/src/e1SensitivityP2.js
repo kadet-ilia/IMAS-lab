@@ -122,6 +122,18 @@ export function operatorDecomposition(rows){
  const pairs=[...by.values()].filter(g=>METHODS.every(m=>finite(g[m]))).map(g=>{const [a,b,c,d]=METHODS.map(m=>g[m]);return {weight_without_trim:a-b,weight_with_trim:c-d,trim_without_weight:a-c,trim_with_weight:b-d,interaction:(c-d)-(a-b),total:a-d};});
  return Object.fromEntries(["weight_without_trim","weight_with_trim","trim_without_weight","trim_with_weight","interaction","total"].map(k=>[k,ci(pairs.map(x=>x[k]))]));
 }
+export function gridSlices(grid,factors,levels,metric="response"){
+ if(!levels||factors.length!==2)return [];
+ return factors.flatMap((f,i)=>levels[1-i].map(fixed=>{
+  const other=factors[1-i].id,points=levels[i].map(x=>{
+   const row=grid.find(r=>r.values[f.id]===x&&r.values[other]===fixed),s=row?.stats[metric];
+   return {x,mean:s?.mean??null,low:s?.low??null,high:s?.high??null,n:s?.n??0,point:row?.index??null};
+  });
+  const slopes=points.slice(1).map((b,j)=>{const a=points[j];return {from:a.x,to:b.x,value:finite(a.mean)&&finite(b.mean)?(b.mean-a.mean)/(b.x-a.x):null};});
+  const curvature=slopes.slice(1).map((b,j)=>({x:points[j+1].x,value:finite(b.value)&&finite(slopes[j].value)?2*(b.value-slopes[j].value)/(points[j+2].x-points[j].x):null}));
+  return {factor:f.id,fixedFactor:other,fixed,points,slopes,curvature,interpretation:"descriptive divided differences between observed nodes; not derivatives or significance"};
+ }));
+}
 export function assembleP2(plan,scoped,partial){
  const p=plan.p2,{metric,scope,repeats:r,points,factors,limits}=p,ids=factors.map(f=>f.id);
  const taskMap=new Map(plan.tasks.map(t=>[t.index+"/"+t.run,t]));
@@ -191,5 +203,6 @@ export function assembleP2(plan,scoped,partial){
   global={kind:"sobol",completedBlocks:blocks.length,plannedBlocks:p.blocks,convergence:e?[...new Set([4,8,16,32,64,128,256,p.blocks].filter(n=>n<=p.blocks))].map(n=>({blocks:n,...sobolEstimate(blocks.slice(0,n),ids)})):[],variance:e?.variance??null,noiseOfHalfMean,indices:e?.indices??ids.map(factor=>({factor,first:null,total:null})),intervals:e?.variance>1e-14?bootstrapIntervals(blocks,ids,p.bootstrap,hash(plan.c.seed,22023)):[],raw_blocks:blocks,limitation:"independent uniform physical inputs (discrete uniform for integers); conditional-mean variance via independent replicate halves; finite-sample indices not clipped; bootstrap entire independent blocks"};
  }
  if(global)global.precision=global.indices.map(x=>{const it=global.kind==="morris"?x.mu_star_interval:global.intervals.find(v=>v.factor===x.factor);const width=global.kind==="morris"?finite(it?.low)&&finite(it?.high)?(it.high-it.low)/2:null:finite(it?.first_low)&&finite(it?.total_low)?Math.max(it.first_high-it.first_low,it.total_high-it.total_low)/2:null;return {factor:x.factor,halfwidth:width,target:limits.halfwidth,met:width===null?null:width<=limits.halfwidth};});
- return {schema:P2_SCHEMA,protocol:p,grid,pareto,robustCandidates,paretoContextFactors:contextFactors,paretoDesignFactors:designFactors,global,partial,acceptance:{status:plan.mode==="confirm_p2"&&!partial?"evaluated":"exploratory",confirmed:plan.mode==="confirm_p2"?grid.filter(x=>x.confirmed).map(x=>x.index):[],freshness:"different declared seed; local ledger checks reused base seed; independence from external prior experiments not certified",limits,limitation:"internal simulation acceptance only; exploratory Pareto on observed means within fixed exogenous strata; no universal boundary; simultaneous Hoeffding one-sided bounds for fixed candidates; recall not applicable if no attack opportunity"}};
+ const slices=plan.mode==="grid_p2"?Object.fromEntries(["response","rmse","gain","coverage","fpr","recall","trim"].map(metric=>[metric,gridSlices(grid,factors,p.levels,metric)])):null;
+ return {schema:P2_SCHEMA,protocol:p,grid,slices,pareto,robustCandidates,paretoContextFactors:contextFactors,paretoDesignFactors:designFactors,global,partial,acceptance:{status:plan.mode==="confirm_p2"&&!partial?"evaluated":"exploratory",confirmed:plan.mode==="confirm_p2"?grid.filter(x=>x.confirmed).map(x=>x.index):[],confirmedAttacked:plan.mode==="confirm_p2"?grid.filter(x=>x.confirmed&&x.exposed).map(x=>x.index):[],baselineOnly:plan.mode==="confirm_p2"?grid.filter(x=>x.confirmed&&!x.exposed).map(x=>x.index):[],freshness:"different declared seed; local ledger checks reused base seed; independence from external prior experiments not certified",limits,limitation:"internal simulation acceptance only; exploratory Pareto on observed means within fixed exogenous strata; no universal boundary; simultaneous Hoeffding one-sided bounds for fixed candidates; recall not applicable if no attack opportunity"}};
 }
