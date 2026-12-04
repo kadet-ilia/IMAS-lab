@@ -1704,6 +1704,31 @@ report.factorialRendering={bars:effectBars,intervalRows,computed:planned.length,
 await page.getByRole("group",{name:"Режим эксперимента"}).getByRole("button",{name:"Чувствительность"}).click();
 await page.locator(".sensitivity-action select").selectOption("factorial");
 
+// P2 end-to-end: actual worker plans, plot archive and control protocol.
+const e1p2Factors=[{id:"n_byzantine",lo:0,hi:1},{id:"trim_each_side",lo:0,hi:1}];
+const e1p2Protocol={factors:e1p2Factors,repeats:2,blocks:4,levels:3,bootstrap:99,scope:"proposed_robust",metric:"probability_correct",limits:{rmse:10,coverage:0,fpr:1,recall:0,halfwidth:.03}};
+report.e1SensitivityP2={};
+for(const mode of ["grid_p2","morris_p2","sobol_p2","confirm_p2"]){
+ await page.locator(".sensitivity-action select").selectOption(mode);
+ const protocol=mode==="confirm_p2"?{...e1p2Protocol,discoverySeed:factorData.configuration.seed,candidates:[{n_byzantine:1,trim_each_side:1}]}:e1p2Protocol;
+ if(mode==="confirm_p2")await page.getByRole("button",{name:"Новый сид",exact:true}).click();
+ await page.getByRole("textbox",{name:"Протокол P2 JSON"}).fill(JSON.stringify(protocol));
+ await page.locator(".sensitivity-action").getByRole("button",{name:"Выполнить",exact:true}).click();
+ await page.getByRole("heading",{name:"Научные результаты P2",exact:true}).waitFor({timeout:90000});
+ const [file]=await Promise.all([page.waitForEvent("download",{timeout:15000}),page.getByRole("button",{name:"Экспорт полного P2 JSON",exact:true}).click()]);
+ const out=JSON.parse(fs.readFileSync(await file.path(),"utf8"));
+ if(out.mode!==mode||out.partial||out.p2?.schema!=="e1-sensitivity-p2-1"||out.completed_tasks!==out.requested_tasks)throw Error("E1 P2: incomplete worker output "+mode);
+ if(mode==="grid_p2"){
+  if(out.p2.grid.length!==4||await page.locator("[data-p2-grid-cell]").count()!==4)throw Error("E1 P2: wrong grid");
+  const [csv]=await Promise.all([page.waitForEvent("download",{timeout:15000}),page.getByRole("button",{name:"Экспорт таблицы для публикации CSV",exact:true}).click()]);
+  const csvText=fs.readFileSync(await csv.path(),"utf8");if(!csvText.includes("gain_status_unadjusted")||csvText.trim().split(/\r?\n/).length!==5)throw Error("E1 P2: publication CSV wrong rows");
+ }
+ if(mode==="morris_p2"||mode==="sobol_p2")if(out.p2.global.completedBlocks!==4||out.p2.global.indices.length!==2)throw Error("E1 P2: incomplete global design "+mode);
+ if(mode==="confirm_p2"&&(out.p2.acceptance.status!=="evaluated"||out.configuration.seed===protocol.discoverySeed))throw Error("E1 P2: incorrect independent control");
+ report.e1SensitivityP2[mode]={points:out.p2.grid.length,completed:out.completed_tasks};
+}
+await page.locator(".sensitivity-action select").selectOption("factorial");
+
 // UP-35: real, same-origin, two-tab exclusion using the browser Web Locks
 // implementation. Tab A acquires the exact application lease, and tab B must
 // be rejected by the application UI, not merely by a hand-written lock probe.
