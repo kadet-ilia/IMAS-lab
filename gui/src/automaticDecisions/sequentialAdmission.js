@@ -274,7 +274,7 @@ export function sequentialAdmissionStudy(raw,unit){
   const audited=audit()<c.admissionAudit;if(audited){pending.push({...row,i,time:t,reveal:t+Math.max(1,c.delay)});requested++;}
   const postChange=shift>0&&t>=switchAt;
   [d0,d1,d2].forEach((d,j)=>update(a[j],c,row.x,d,j===1?firstAlarm!==null:j===2?phase!=="active"&&!partialActive:false,postChange));
-  events.push({t,x:row.x,i,...(c.admissionResponse!=="legacy"&&audited&&c.admissionDependence==="full"?{full:row.full}:{}),actions:[d0,d1,d2],phase,epoch,limited,partialActive,certificateStatus:partialActive?"partial":phase==="active"&&!limited?"nominal":"withdrawn",audited,reveal:audited?t+Math.max(1,c.delay):null,score});
+  events.push({t,x:row.x,i,...(c.admissionResponse!=="legacy"&&audited&&c.admissionDependence==="full"?{full:row.full}:{}),actions:[d0,d1,d2],totalLosses:[d0,d1,d2].map(d=>loss(c,d,row.x)),phase,epoch,limited,partialActive,certificateStatus:partialActive?"partial":phase==="active"&&!limited?"nominal":"withdrawn",audited,reveal:audited?t+Math.max(1,c.delay):null,score});
   if((t+1)%c.updateEvery===0||t===c.steps-1)trace.push({t:t+1,phase,epoch,partialActive,score,threshold:1,train0:train[0].length,train1:train[1].length,val0:validation[0].length,val1:validation[1].length,fixedLoss:a[0].loss/(t+1),permanentLoss:a[1].loss/(t+1),recoveryLoss:a[2].loss/(t+1),audits:requested});
  }
  closePartial(c.steps,"horizon");

@@ -134,7 +134,7 @@ export function nominalLower(c,law,K){
 function view(policy){
  return policy.states?{root:policy.root,get:k=>policy.states[k]}:{root:policy,get:v=>v};
 }
-const metrics=["loss","decisionLoss","acquisitionCost","waitingCost","coverage","miss","false","delay","queries","controls","unsafe"];
+const metrics=["loss","decisionLoss","acquisitionCost","waitingCost","coverage","miss","false","terminalThreat","delay","queries","controls","unsafe"];
 function zeros(n){return { ...Object.fromEntries(metrics.map(k=>[k,0])),agentCounts:Array(n).fill(0)};}
 function add(z,v,w){for(const k of metrics)z[k]+=w*v[k];v.agentCounts.forEach((x,i)=>z.agentCounts[i]+=w*x);}
 export function evaluateControlled(c,actions,policy,theta){
@@ -142,7 +142,7 @@ export function evaluateControlled(c,actions,policy,theta){
  function solve(key){
   if(memo.has(key))return memo.get(key);
   const v=V.get(key);let pair;
-  if(v.type==="stop")pair=[0,1].map(x=>{const z=zeros(N);z.loss=z.decisionLoss=loss(c,v.a,x);z.coverage=+(v.a!==2);z.miss=+(v.a===0&&x===1);z.false=+(v.a===1&&x===0);return z;});
+  if(v.type==="stop")pair=[0,1].map(x=>{const z=zeros(N);z.loss=z.decisionLoss=loss(c,v.a,x);z.coverage=+(v.a!==2);z.terminalThreat=x;z.miss=+(v.a===0&&x===1);z.false=+(v.a===1&&x===0);return z;});
   else{
    const a=law[v.i],kids=v.children.map(solve);
    pair=[0,1].map(x=>{

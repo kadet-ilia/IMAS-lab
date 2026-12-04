@@ -1,5 +1,5 @@
 // E2 dynamics P0: additive result contract; native results remain unchanged.
-export const DYNAMICS_SCHEMA="e2-dynamics-p0-1";
+export const DYNAMICS_SCHEMA="e2-dynamics-p0-2";
 const finite=Number.isFinite;
 const avg=a=>a.length&&a.every(finite)?a.reduce((s,x)=>s+x,0)/a.length:null;
 const rate=x=>finite(x)&&x>=-1e-10&&x<=1+1e-10?Math.min(1,Math.max(0,x)):null;
@@ -24,7 +24,7 @@ export function normalizeDynamicRow(r,row,c){
  const n=sampleMode(c)?c.steps:null,classes=cohort(r,c),shift=scenario(r,c);
  // POMDP terminal class can differ from initial class: never use initial prior.
  const exact=c.experiment==="robustVOI",pomdp=c.experiment==="pomdp";
- const p1=classes?classes[1]/n:exact?c.prior:null,p0=classes?classes[0]/n:exact?1-c.prior:null;
+ const p1=classes?classes[1]/n:exact?c.prior:pomdp?rate(row.terminalThreat):null,p0=classes?classes[0]/n:exact?1-c.prior:pomdp&&p1!==null?1-p1:null;
  const miss=rate(row.miss)??(finite(p1)&&finite(row.fn)?rate(p1*row.fn):null);
  const fpMass=rate(row.false)??(finite(p0)&&finite(row.fp)?rate(p0*row.fp):null);
  const fn=p1===0?null:rate(row.fn)??ratio(miss,p1),fp=p0===0?null:rate(row.fp)??ratio(fpMass,p0),coverage=rate(row.coverage);
@@ -67,7 +67,7 @@ function timeline(r,c){
  const shift=scenario(r,c),out=[];
  const push=(type,t,policy=null)=>{if(Number.isInteger(t)&&t>=0)out.push({type,t,policy,rep:r.unit?.rep??0,shift});};
  if(shift>0)push("environment_change",r.switchAt);
- if(shift>0)push("second_environment_change",r.secondAt);
+ if(shift>0&&r.secondAt<c.steps)push("second_environment_change",r.secondAt);
  if(c.experiment==="adaptive")push("signal",r.alarm);
  if(c.experiment==="weighted"&&c.adaptiveWindowMode!=="detectors"){push("signal",r.firstAlarm);push("multiscale_signal",r.multiAlarm);}
  if(c.experiment==="monitor"){push("window_signal",r.scanAlarm);push("e_signal",r.eAlarm);push("fit",r.recovery?.fitAt);push("gate_evaluation",r.recovery?.gateAt);}
@@ -75,7 +75,7 @@ function timeline(r,c){
  return {events:out.sort((a,b)=>a.t-b.t),nativeTransitions:r.transitions??[],nativeAlarms:r.alarms??[],nativeAttempts:r.attempts??[]};
 }
 export function buildDynamics(c,records,plan){
- const kind=traceKind(c),rows=[],groups=new Map(),scenarios=new Map(),events=[],paired=[];
+ const kind=traceKind(c),rows=[],groups=new Map(),scenarios=new Map(),events=[],paired=[],requestSeries=[],recoveries=[],ledgerChecks=[];
  const planned=plan??[],units=new Set(records.map(r=>identity(r.unit)));
  const complete=planned.length>0&&units.size===planned.length&&records.length===planned.length&&planned.every(u=>units.has(identity(u)));
  for(const r of records){
@@ -85,6 +85,7 @@ export function buildDynamics(c,records,plan){
   events.push({rep:r.unit?.rep??0,shift,...timeline(r,c)});
   const normalized=(r.summary??[]).map(row=>normalizeDynamicRow(r,row,c));
   for(const v of normalized){rows.push(v);if(!groups.has(v.key))groups.set(v.key,[]);groups.get(v.key).push(v);}
+  const analysis=analyzeRequests(c,r,normalized);requestSeries.push(...analysis.series);recoveries.push(...analysis.recoveries);ledgerChecks.push(...analysis.checks);
   const control=normalized[0];
   if(control&&finite(control.loss))for(const v of normalized.slice(1))if(finite(v.loss))paired.push({key:v.key,policy:v.policy,control:control.policy,rep:v.rep,shift:v.shift,gain:control.loss-v.loss});
  }
@@ -104,5 +105,61 @@ export function buildDynamics(c,records,plan){
   }):[]};
  });
  const bounds=c.experiment==="pomdp"?records.map(r=>({rep:r.unit?.rep??0,lower:num(r.lowerBound),upper:num(r.upperBound),gap:finite(r.lowerBound)&&finite(r.upperBound)&&r.upperBound>=r.lowerBound-1e-10?Math.max(0,r.upperBound-r.lowerBound):null,scope:c.pomdpAmbiguity})):null;
- return {schema:DYNAMICS_SCHEMA,complete,planned:planned.length,completed:units.size,traceKind:kind,timeUnit:"requests",rows,policies,paired,traces,events,bounds,operationalApproval:false,scope:"synthetic_or_model_conditional"};
+ return {schema:DYNAMICS_SCHEMA,complete,planned:planned.length,completed:units.size,traceKind:kind,timeUnit:c.experiment==="pomdp"?"not_time_series":"requests",rows,policies,paired,traces,events,bounds,requestSeries,recoveries,ledgerChecks,policySeries:aggregateRequestSeries(requestSeries),operationalApproval:false,scope:"synthetic_or_model_conditional"};
+}
+
+export const DYNAMICS_DEFAULTS={dynBlockSize:50,dynRecoveryWindow:100,dynRiskMax:.8,dynCoverageMin:.3,dynFNMax:.1,dynFPMax:.1};
+export function validateDynamicsMetrics(c){
+ for(const k of ["dynBlockSize","dynRecoveryWindow"])if(!Number.isInteger(c[k])||c[k]<1||c[k]>1000000)throw Error("Некорректное окно динамики: "+k);
+ for(const k of ["dynCoverageMin","dynFNMax","dynFPMax"])if(!finite(c[k])||c[k]<0||c[k]>1)throw Error("Некорректный порог динамики: "+k);
+ if(!finite(c.dynRiskMax)||c.dynRiskMax<0)throw Error("Некорректный предел полных потерь");
+}
+const close=(a,b)=>finite(a)&&finite(b)&&Math.abs(a-b)<=1e-8*Math.max(1,Math.abs(a),Math.abs(b));
+export function analyzeRequests(raw,r,rows){
+ const c={...DYNAMICS_DEFAULTS,...raw},series=[],recoveries=[],checks=[];
+ if(!sampleMode(c))return {series,recoveries,checks};
+ const ev=r.events??[],n=c.steps,valid=ev.length===n&&ev.every((e,t)=>e.t===t&&(e.x===0||e.x===1)&&e.actions?.length===rows.length&&e.actions.every(a=>[0,1,2].includes(a)));
+ if(!valid){checks.push({rep:r.unit?.rep??0,shift:scenario(r,c),status:"unavailable",reason:"incomplete_request_log"});return {series,recoveries,checks};}
+ const shift=scenario(r,c),change=shift>0&&Number.isInteger(r.switchAt)&&r.switchAt>=0&&r.switchAt<n?r.switchAt:null;
+ const second=change!==null&&Number.isInteger(r.secondAt)&&r.secondAt>change&&r.secondAt<n?r.secondAt:null;
+ const cuts=[...new Set([0,n,...(change===null?[]:[change]),...(second===null?[]:[second]),...Array.from({length:Math.ceil(n/c.dynBlockSize)},(_,i)=>i*c.dynBlockSize)])].sort((a,b)=>a-b);
+ const timing=ev.filter(e=>Number.isInteger(e.reveal)&&e.audited!==false&&e.auditRequested!==false);
+ const timingErrors=timing.filter(e=>e.reveal<e.t+Math.max(1,c.delay??0)).length;
+ const releasedChecks=["adaptive","weighted"].includes(c.experiment)?ev.filter(e=>Number.isInteger(e.released)):[],releaseErrors=releasedChecks.filter(e=>e.released>Math.max(0,e.t-Math.max(1,c.delay??0)+1)).length;
+ const limits={loss:{direction:"max",value:c.dynRiskMax},coverage:{direction:"min",value:c.dynCoverageMin},fn:{direction:"max",value:c.dynFNMax},fp:{direction:"max",value:c.dynFPMax}};
+ rows.forEach((row,j)=>{
+  let cumulative=0,allCosts=true;
+  const points=cuts.slice(1).map((end,i)=>{
+   const start=cuts[i],a=ev.slice(start,end),N=a.length,n1=a.filter(e=>e.x===1).length,n0=N-n1,miss=a.filter(e=>e.x===1&&e.actions[j]===0).length,fp=a.filter(e=>e.x===0&&e.actions[j]===1).length,auto=a.filter(e=>e.actions[j]!==2).length;
+   const cost=a.map(e=>e.totalLosses?.[j]),L=avg(cost);allCosts&&=L!==null;if(L!==null)cumulative+=L*N;
+   return {start,end,n:N,class0:n0,class1:n1,loss:L,cumulativeLoss:allCosts?cumulative:null,coverage:auto/N,miss:miss/N,false:fp/N,fn:ratio(miss,n1),fp:ratio(fp,n0),violation:null};
+  });
+  const lossOK=allCosts&&close(cumulative,n*row.loss)&&finite(row.loss);
+  const mean=k=>points.reduce((s,p)=>s+p[k]*p.n,0)/n;
+  const classificationOK=close(mean("coverage"),row.coverage)&&close(mean("miss"),row.miss)&&close(mean("false"),row.false);
+  const status=lossOK&&classificationOK?"reconciled":!allCosts?"missing_costs":"mismatch";
+  checks.push({key:row.key,policy:row.policy,rep:row.rep,shift,status,lossOK,classificationOK,timingChecks:timing.length,timingErrors,releasedChecks:releasedChecks.length,releaseErrors,causalityScope:"logged_reveal_schedule_and_released_count_only"});
+  if(!lossOK)for(const p of points){p.loss=null;p.cumulativeLoss=null;}
+  if(!classificationOK)for(const p of points)for(const k of ["coverage","miss","false","fn","fp"])p[k]=null;
+  series.push({key:row.key,policy:row.policy,rep:row.rep,shift,points,status});
+  if(change!==null){
+   for(const [from,to] of second===null?[[change,n]]:[[change,second],[second,n]]){
+    const recovery=recoveryTime(points.filter(p=>p.start>=from&&p.end<=to),from,c.dynRecoveryWindow,limits,to);
+    recoveries.push({key:row.key,policy:row.policy,rep:row.rep,shift,changeAt:from,horizon:to,...recovery,scope:"empirical_four_criteria",fullSafety:"not_established",limits});
+   }
+  }
+ });
+ return {series,recoveries,checks};
+}
+function aggregateRequestSeries(series){
+ const groups=new Map();
+ for(const s of series){if(!groups.has(s.key))groups.set(s.key,[]);groups.get(s.key).push(s);}
+ return [...groups.values()].map(a=>{
+  const first=a[0],compatible=a.every(v=>v.points.length===first.points.length&&v.points.every((p,i)=>p.start===first.points[i].start&&p.end===first.points[i].end));
+  return {key:first.key,policy:first.policy,shift:first.shift,reps:a.length,compatible,points:compatible?first.points.map((p,i)=>{
+   const o={start:p.start,end:p.end,n:p.n};
+   for(const k of ["loss","cumulativeLoss","coverage","miss","false","fn","fp","violation"]){const v=a.map(s=>s.points[i][k]);o[k]=avg(v);o[k+"N"]=v.filter(finite).length;}
+   return o;
+  }):[]};
+ });
 }

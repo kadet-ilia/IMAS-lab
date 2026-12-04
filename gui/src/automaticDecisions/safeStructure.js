@@ -152,6 +152,7 @@ export function safeStructureStudy(raw,unit){
  const auditRows=(a,b,t)=>input.slice(a,b).filter(r=>r.audited&&r.reveal<=t);
  const cmp=(a,b)=>a.objective-b.objective||key(a.p).localeCompare(key(b.p));
  for(let t=0;t<c.steps;t++){
+  const totalsBefore=ledger.map(z=>z.decision+z.operating+z.search+z.switch+z.audit);
   if(jobs.length&&jobs[0].start===t){job=jobs.shift();epochsLog.push(job);}
   if(job&&t===job.freeze){
    const discovery=auditRows(job.start,job.start+c.structBlock,t),train=auditRows(job.start+c.structBlock,job.start+2*c.structBlock,t);
@@ -215,7 +216,7 @@ export function safeStructureStudy(raw,unit){
     if(applicable){z.applicableRequests++;const m=oracle(s.model,k);z.violationRequests+=+(m.fn>c.safeFN+1e-8||m.fp>c.safeFP+1e-8||m.coverage<c.safeCoverage-1e-8||m.risk>c.structSafeRiskLimit+1e-8||m.pointRisk>Math.min(c.c,c.safeRiskCap)+1e-8||!m.strict);}
    }
   }
-  events.push({t,x:r.x,observed:r.observed,full:r.full,audited:r.audited,reveal:r.reveal,actions:acts,partitions:selected.map(s=>key(s.partition))});
+  events.push({t,x:r.x,observed:r.observed,full:r.full,audited:r.audited,reveal:r.reveal,actions:acts,totalLosses:ledger.map((z,j)=>z.decision+z.operating+z.search+z.switch+z.audit-totalsBefore[j]),partitions:selected.map(s=>key(s.partition))});
   if((t+1)%c.structPeriod===0||t===c.steps-1){const loss0=ledger.map(z=>(z.decision+z.operating+z.search+z.switch+z.audit)/(t+1));trace.push({t:t+1,fixedLoss:loss0[0],refitLoss:loss0[1],cmiLoss:loss0[2],paretoLoss:loss0[3],regroupLoss:loss0[4],regroupCoverage:ledger[4].auto/(t+1),groups:selected[4].partition.length,changes:ledger[4].changes,released:input.slice(0,t+1).filter(v=>v.audited&&v.reveal<=t).length});}
  }
  // Counterfactual realized discounted NPV against the same frozen old

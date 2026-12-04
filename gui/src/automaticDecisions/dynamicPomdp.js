@@ -49,9 +49,9 @@ export function posteriorInterval([l,u],A,B){
 function obsProbability(p,u0,u1){return (1-p)*u0+p*u1;}
 function observation(p,[u0,u1],y){if(y===2)return p;return post(p,y?u0:1-u0,y?u1:1-u1)??p;}
 const prob=(p,a)=>[(1-obsProbability(p,a.u0,a.u1))*a.availability,obsProbability(p,a.u0,a.u1)*a.availability,1-a.availability];
-function empty(N){return {loss:0,decisionLoss:0,acquisitionCost:0,waitingCost:0,coverage:0,miss:0,false:0,delay:0,queries:0,unsafe:0,agentCounts:Array(N).fill(0)};}
+function empty(N){return {loss:0,decisionLoss:0,acquisitionCost:0,waitingCost:0,coverage:0,miss:0,false:0,terminalThreat:0,delay:0,queries:0,unsafe:0,agentCounts:Array(N).fill(0)};}
 function terminalMetrics(c,a,p){
- const v=empty(c.pomdpAgents.length);v.loss=v.decisionLoss=(1-p)*loss(c,a,0)+p*loss(c,a,1);v.coverage=+(a!==2);v.miss=a===0?p:0;v.false=a===1?1-p:0;v.unsafe=+(a!==2&&v.loss>c.safetyRisk+1e-10);return v;
+ const v=empty(c.pomdpAgents.length);v.loss=v.decisionLoss=(1-p)*loss(c,a,0)+p*loss(c,a,1);v.coverage=+(a!==2);v.terminalThreat=p;v.miss=a===0?p:0;v.false=a===1?1-p:0;v.unsafe=+(a!==2&&v.loss>c.safetyRisk+1e-10);return v;
 }
 function combine(c,values,weights,agent,delay,cost){
  const v=empty(c.pomdpAgents.length);

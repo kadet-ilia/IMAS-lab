@@ -142,7 +142,7 @@ export function resourceFront(c,A,depth,optimistic=false){
  const F=solve(initialMass(c),initialResources(c,A),depth),best=F.reduce((a,b)=>worst(b.values,W)<worst(a.values,W)?b:a),nominal=F.reduce((a,b)=>weighted(b.values,c.pomdpRegimePrior)<weighted(a.values,c.pomdpRegimePrior)?b:a);
  return {best,nominal,value:worst(best.values,W),nodes,attempts,maxFront};
 }
-const metricKeys=["decisionLoss","acquisitionCost","waitingCost","coverage","miss","false","delay","queries","controls","units","missing","unsafe"];
+const metricKeys=["decisionLoss","acquisitionCost","waitingCost","coverage","miss","false","terminalThreat","delay","queries","controls","units","missing","unsafe"];
 const zero=n=>({...Object.fromEntries(metricKeys.map(k=>[k,0])),agentCounts:Array(n).fill(0),agentUnits:Array(n).fill(0)});
 export function evaluateResourcePolicy(c,A,plan){
  const W=band(c.pomdpRegimePrior,c.pomdpRegimeRadius),N=c.pomdpAgents.length,out=[zero(N),zero(N)],maxCounts=Array(N).fill(0);let paths=0,nodes=0,maxUnits=0,maxQueries=0,maxTime=0;const blocks=new Map();
@@ -154,7 +154,7 @@ export function evaluateResourcePolicy(c,A,plan){
    if(!safe(c,I).includes(v.a))throw Error("Терминальный допуск нарушен");
    paths++;maxUnits=Math.max(maxUnits,c.pomdpResourceBudget-r.budget);maxQueries=Math.max(maxQueries,c.pomdpResourceQueries-r.queries);maxTime=Math.max(maxTime,r.time);r.counts.forEach((x,i)=>maxCounts[i]=Math.max(maxCounts[i],x));
    for(let z=0;z<2;z++){
-    const row=m[z],q=out[z],mass=sum(row);q.decisionLoss+=terminalValues(c,v.a,[row])[0];q.coverage+=mass*(v.a!==2);q.miss+=(row[1]+row[3])*(v.a===0);q.false+=(row[0]+row[2])*(v.a===1);
+    const row=m[z],q=out[z],mass=sum(row);q.decisionLoss+=terminalValues(c,v.a,[row])[0];q.coverage+=mass*(v.a!==2);q.terminalThreat+=row[1]+row[3];q.miss+=(row[1]+row[3])*(v.a===0);q.false+=(row[0]+row[2])*(v.a===1);
    }
    return;
   }

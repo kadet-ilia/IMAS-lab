@@ -45,10 +45,11 @@ export function stoppingPolicy(c,T,active=true){
 }
 export function optimalStopping(raw){
  const c=validateStopping(validateExt({...raw,stress:"none",eta:0})),q=lawsExt(c).nominal,counts=calibration(c,q),T=tables(c,counts),active=stoppingPolicy(c,T,true),passive=stoppingPolicy(c,T,false);
- const seed=seedFor(c.seed,85000),next=sampler(c,q,random(seed)),r=random(seedFor(c.seed,85001)),names=["Немедленное решение","Циклический запрос (DP)","Активный запрос (DP)"],acc=names.map(()=>({L:0,auto:0,queries:0,miss:0,fp:0,unsafe:0})),trace=[],queryCounts=c.groups.map(()=>0),classCounts=[0,0];
+ const seed=seedFor(c.seed,85000),next=sampler(c,q,random(seed)),r=random(seedFor(c.seed,85001)),names=["Немедленное решение","Циклический запрос (DP)","Активный запрос (DP)"],acc=names.map(()=>({L:0,auto:0,queries:0,miss:0,fp:0,unsafe:0})),trace=[],events=[],queryCounts=c.groups.map(()=>0),classCounts=[0,0];
  const empty=Array(c.groups.length).fill(0);
  for(let i=0;i<c.steps;i++){
   const {x,full}=next();classCounts[x]++;const streams=c.groups.map((n,g)=>{const a=Array.from({length:n},(_,j)=>+(j<full[g]));for(let j=n-1;j>0;j--){const k=Math.floor(r()*(j+1));[a[j],a[k]]=[a[k],a[j]];}return a;});
+  const actions=[],totalLosses=[];
   for(let j=0;j<3;j++){
    const m=empty.slice(),k=empty.slice();let a;
    for(;;){
@@ -57,10 +58,11 @@ export function optimalStopping(raw){
     if(step.query===null){a=step.action;break;}
     const g=step.query;k[g]+=streams[g][m[g]++];if(j===2)queryCounts[g]++;
    }
-   const [lo,hi]=point(c,T,m.map((v,g)=>v*(v+1)/2+k[g])),n=sum(m),A=acc[j];A.unsafe+=+(a!==2&&select({...c,c:c.safetyRisk},lo,hi)!==a);A.L+=loss(c,a,x)+c.queryCost*n;A.auto+=+(a!==2);A.queries+=n;A.miss+=+(a===0&&x===1);A.fp+=+(a===1&&x===0);
+   const [lo,hi]=point(c,T,m.map((v,g)=>v*(v+1)/2+k[g])),n=sum(m),A=acc[j];A.unsafe+=+(a!==2&&select({...c,c:c.safetyRisk},lo,hi)!==a);actions.push(a);totalLosses.push(loss(c,a,x)+c.queryCost*n);A.L+=loss(c,a,x)+c.queryCost*n;A.auto+=+(a!==2);A.queries+=n;A.miss+=+(a===0&&x===1);A.fp+=+(a===1&&x===0);
   }
+  events.push({t:i,x,actions,totalLosses});
   if((i+1)%Math.max(1,Math.floor(c.steps/100))===0||i+1===c.steps)trace.push({t:i+1,immediateLoss:acc[0].L/(i+1),passiveLoss:acc[1].L/(i+1),activeLoss:acc[2].L/(i+1),activeQueries:acc[2].queries/(i+1)});
  }
  const summary=acc.map((a,i)=>({policy:names[i],loss:a.L/c.steps,coverage:a.auto/c.steps,delay:a.queries/c.steps,miss:a.miss/c.steps,false:a.fp/c.steps,unsafe:a.unsafe,nominalValue:i===0?Math.min(c.c,(()=>{const p=likelihood(c,T,empty,empty),a=select({...c,c:c.safetyRisk},...point(c,T,empty));return a===2?c.c:p[0]*loss(c,a,0)+p[1]*loss(c,a,1);})()):i===1?passive.root.value:active.root.value}));
- return {summary,trace,classCounts,counts,seed,querySeed:seedFor(c.seed,85001),states:{active:active.cache.size,passive:passive.cache.size},root:active.root,queryCounts,warning:"Оптимальность относится к номинальному конечному POMDP со статическими скрытыми X,J. Запрос выбирает группу и случайного нераскрытого члена, а не индивидуальный источник. Ограничение M6 на риск независимо от цены ожидания. Параметр drop не используется."};
+ return {summary,trace,events,classCounts,counts,seed,querySeed:seedFor(c.seed,85001),states:{active:active.cache.size,passive:passive.cache.size},root:active.root,queryCounts,warning:"Оптимальность относится к номинальному конечному POMDP со статическими скрытыми X,J. Запрос выбирает группу и случайного нераскрытого члена, а не индивидуальный источник. Ограничение M6 на риск независимо от цены ожидания. Параметр drop не используется."};
 }

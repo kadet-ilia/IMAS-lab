@@ -184,7 +184,7 @@ export function detectorStudy(raw,unit){
   });
   const v=next(t),a0=select(c,...point(c,fixed,v.ix)),actions=[a0,...states.map(s=>s.alarm===null?a0:s.status==="admitted"?select(c,...point(c,s.model,v.ix)):2)];
   actions.forEach((a,i)=>{const revoked=i>0&&states[i-1].alarm!==null&&states[i-1].status!=="admitted";add(acc[i],c,a,v.x,revoked);add(block[i],c,a,v.x,revoked);});
-  pending.push(v);events.push({t,x:v.x,ix:v.ix,actions,alarms:states.map(s=>s.alarm),phases:states.map(s=>s.status),released});N++;
+  pending.push(v);events.push({t,x:v.x,ix:v.ix,actions,reveal:t+delay,totalLosses:actions.map(a=>loss(c,a,v.x)),alarms:states.map(s=>s.alarm),phases:states.map(s=>s.status),released});N++;
   if((t+1)%c.updateEvery===0||t===c.steps-1){
    const row={t:t+1,released,fixedLoss:block[0].loss/N};
    states.forEach((s,k)=>{const id=DETECTOR_IDS[k],u=s.updates.at(-1);row[id+"Loss"]=block[k+1].loss/N;row[id+"Score"]=thresholds[k].threshold===null?null:thresholds[k].threshold===0?(maxima[k]>0?2:0):maxima[k]/thresholds[k].threshold;row[id+"N"]=u?Math.min(...u.selected.flat()):null;row[id+"Phase"]=s.status;});
