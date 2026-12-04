@@ -42,7 +42,7 @@ import {studentCritical} from "./statistics.js";
 import {decorateSensitivity,sensitivityStats,sensitivityComparison,globalSensitivity,SENSITIVITY_METRICS} from "./sensitivityResults.js";
 import {buildSensitivityAnalytics} from "./sensitivityAnalytics.js";
 import {P2_MODES,P2_DEFAULTS,validateP2,p2Plan,evaluateP2,summarizeP2} from "./sensitivityP2.js";
-import {ROBUST_DEFAULTS,validateRobustCriteria,decorateRobust,robustnessSummary,decorateDependence} from "./robustnessResults.js";
+import {ROBUST_DEFAULTS,validateRobustCriteria,decorateRobust,robustnessSummary,decorateDependence,dependenceRobustnessSummary} from "./robustnessResults.js";
 const seq=n=>Array.from({length:n},(_,i)=>i),sum=a=>a.reduce((s,v)=>s+v,0),mean=a=>sum(a)/a.length,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const integer=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b,real=(v,a,b)=>Number.isFinite(v)&&v>=a&&v<=b;
 const fail=()=>{throw Error("Некорректные параметры серии");};
@@ -178,7 +178,7 @@ export function evaluateUnit(mode,raw,unit,total=1){
    const contaminated=unit.stress==="contamination",primary=decorateRobust(r,unit,c,contaminated?"recalibrated":"fixed");
    const fixed=contaminated?(unit.x===0?r:exactExt(conf,calibration(conf,lawsExt({...conf,stress:"none",eta:0}).nominal),false,true,{robustness:true})):null;
    const robustComparison=contaminated?[...primary,...decorateRobust(fixed,unit,c,"fixed")]:primary;
-   return {unit,modelConfig:r.config,...compact(r),robustness:r.robustness,robustComparison,...(fixed?{fixedCounts:fixed.counts,fixedRobustness:fixed.robustness}:{}),ms:performance.now()-t0};
+   return {unit,modelConfig:r.config,...compact(r),nominalLower:r.lower,nominalTight:r.tight,nominalUpperRisk:r.upperRisk,lower:r.robustness.included?r.lower:null,tight:r.robustness.included?r.tight:null,upperRisk:r.robustness.included?r.upperRisk:null,assumptionsValid:r.robustness.included,robustness:r.robustness,robustComparison,...(fixed?{fixedCounts:fixed.counts,fixedRobustness:fixed.robustness}:{}),ms:performance.now()-t0};
   }
   const result={unit,modelConfig:r.config,...compact(r),...(r.analytical?{analytical:r.analytical}:{}),ms:performance.now()-t0};
   return sensitivity?decorateSensitivity(result,r):result;
@@ -241,7 +241,7 @@ export function summarizeStudy(mode,c,records){
  if(mode==="optimization"&&c.experiment==="structure")return {rows:records.flatMap(r=>r.summary.map(v=>({...v,rep:r.unit.rep}))),aux:records[0].candidates};
  if(mode==="dynamics"&&c.experiment==="robustVOI")return {rows:records.flatMap(r=>r.summary.map(v=>({...v,rep:r.unit.rep}))),aux:records[0].trace};
  if(mode==="dynamics"&&c.experiment==="regroup")return {rows:records.flatMap(r=>r.summary),aux:(records.find(r=>r.unit.shift>0)||records[0]).trace};
- if(mode==="robustness"&&c.stress==="dependenceRobust")return {rows:records.flatMap(r=>r.summary),aux:records.map(r=>({...r.scope,x:r.unit.x,rep:r.unit.rep}))};
+ if(mode==="robustness"&&c.stress==="dependenceRobust")return dependenceRobustnessSummary(c,records,studyPlan(mode,c));
  if(mode==="robustness")return robustnessSummary(c,records,studyPlan(mode,c));
  if(mode==="sensitivity"&&c.experiment==="interactionRegions")return regionSummary(records);
  if(mode==="sensitivity"&&c.experiment==="interaction")return interactionSummary(records);

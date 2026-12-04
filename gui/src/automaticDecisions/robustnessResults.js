@@ -67,12 +67,12 @@ export function fixedRadius(c,r){
 export function decorateRobust(model,unit,c,policyMode){
  const diag=model.robustness;
  const comparison=model.comparison.map(v=>{
-  const r=metricsFor(v,c),scope=v.method===6?diag.certificateScope:"not_claimed";
-  return {...r,policyMode,certificateScope:scope,nominalTight:v.method===6?model.tight:null,nominalUpperRisk:v.method===6?model.upperRisk:null,tight:v.method===6&&diag.included?model.tight:null,upperRisk:v.method===6&&diag.included?model.upperRisk:null,actualTV:diag.actualTV,calibrationTVMax:diag.calibrationTVMax,status:criteria(c,r).status};
+  const r=metricsFor(v,c),cleanFixed=unit.stress==="contamination"&&policyMode==="fixed",scope=v.method===6?(cleanFixed&&diag.included?"conditional_pointwise":diag.certificateScope):"not_claimed";
+  return {...r,policyMode,policyScope:v.method===10?"oracle_recomputed":policyMode,fitCalibrationTVMax:cleanFixed?0:diag.calibrationTVMax,certificateScope:scope,nominalTight:v.method===6?model.tight:null,nominalUpperRisk:v.method===6?model.upperRisk:null,tight:v.method===6&&diag.included?model.tight:null,upperRisk:v.method===6&&diag.included?model.upperRisk:null,actualTV:diag.actualTV,calibrationTVMax:diag.calibrationTVMax,status:criteria(c,r).status};
  });
  return comparison;
 }
-export const ROBUST_METRICS=["coverage","loss","miss","false","fn","fp","correctAuto","autoError","violation","violationGivenAuto","unsafePreference","posteriorMass","width","minPrefMargin","minRiskMargin","meanPrefMargin","meanRiskMargin","actualTV","calibrationTVMax","tight","upperRisk","nominalTight","nominalUpperRisk"];
+export const ROBUST_METRICS=["coverage","loss","miss","false","fn","fp","correctAuto","autoError","violation","violationGivenAuto","unsafePreference","posteriorMass","width","minPrefMargin","minRiskMargin","meanPrefMargin","meanRiskMargin","actualTV","calibrationTVMax","fitCalibrationTVMax","tight","upperRisk","nominalTight","nominalUpperRisk"];
 const key=(s,x)=>JSON.stringify([s,x]);
 const group=(arr,fn)=>{const m=new Map();for(const r of arr){const k=fn(r);if(!m.has(k))m.set(k,[]);m.get(k).push(r);}return m;};
 function aggregates(a,c,expected){
@@ -93,9 +93,12 @@ export function robustnessSummary(c,records,planned){
     const a=by.get(key(stress,x))??[],vals=a.map(r=>get(r,id,mode)).filter(Boolean);if(!vals.length)continue;
     const checks=vals.map(v=>criteria(c,v)),failed=[...new Set(checks.flatMap(v=>v.failed))];
     const status=failed.length?"violated":vals.length!==c.reps||checks.some(v=>v.status!=="admissible")?"unknown":"admissible";
-    const row={stress,x,method:id,ordinal:vals[0].ordinal,methodScope:vals[0].methodScope,policyMode:mode,...aggregates(vals,c,c.reps),status,limiting:failed.join(", "),assumptionsValid:a.every(r=>r.robustness?.included),certificateScope:id!==6?"not_claimed":vals.every(v=>v.certificateScope==="conditional_pointwise")?"conditional_pointwise":vals.every(v=>v.certificateScope!=="not_applicable")?"synthetic_membership_only":"not_applicable"};
+    const row={stress,x,method:id,ordinal:vals[0].ordinal,methodScope:vals[0].methodScope,policyMode:mode,policyScope:vals[0].policyScope,...aggregates(vals,c,c.reps),status,limiting:failed.join(", "),assumptionsValid:id===6?vals.every(v=>v.certificateScope!=="not_applicable"):null,certificateScope:id!==6?"not_claimed":vals.every(v=>v.certificateScope==="conditional_pointwise")?"conditional_pointwise":vals.every(v=>v.certificateScope!=="not_applicable")?"synthetic_membership_only":"not_applicable"};
     comparison.push(row);series.push(row);
     if(id===6&&mode===modes[0])rows.push(row);
+    const relative=pairedContrast(a.map(r=>{const v=get(r,id,mode)?.loss,b=get(base.get(r.unit.rep),id,mode)?.loss;return finite(v)&&finite(b)&&b>0?(v-b)/b:null;}),c.alpha);
+    if(relative.n)contrasts.push({stress,x,method:id,policyMode:mode,metric:"lossRelative",kind:"point_minus_baseline_relative",...relative,complete:relative.n===c.reps});
+    if(stress==="contamination"&&mode==="recalibrated")for(const metric of ["loss","coverage","violation"]){const t=pairedContrast(a.map(r=>{const v=get(r,id,mode)?.[metric],b=get(r,id,"fixed")?.[metric];return finite(v)&&finite(b)?v-b:null;}),c.alpha);if(t.n)contrasts.push({stress,x,method:id,policyMode:mode,metric,kind:"contaminated_minus_clean",...t,complete:t.n===c.reps});}
     for(const metric of ROBUST_METRICS){
      const ds=a.map(r=>{const v=get(r,id,mode)?.[metric],b=get(base.get(r.unit.rep),id,mode)?.[metric];return finite(v)&&finite(b)?v-b:null;});
      const s=pairedContrast(ds,c.alpha);if(s.n)contrasts.push({stress,x,method:id,policyMode:mode,metric,kind:"point_minus_baseline",...s,complete:s.n===c.reps});
@@ -106,7 +109,7 @@ export function robustnessSummary(c,records,planned){
    for(const x of xs){const v=series.find(r=>r.x===x);if(!v||v.status==="unknown"){unknown=x;break;}if(v.status==="violated"){first=v;break;}last=x;}
    const b=baseline.map(r=>get(r,id,mode)).filter(Boolean),certs=mode==="fixed"?b.map(v=>fixedRadius(c,v)):[];
    const certComplete=certs.length===c.reps&&certs.every(v=>finite(v.radiusLower));
-   radii.push({stress,method:id,policyMode:mode,empiricalPrefix:last,firstViolation:first?.x??null,firstUnknown:unknown,limiting:first?.limiting??null,empiricalStatus:first?.x===0?"nominal_infeasible":unknown!==null?"incomplete":first?"grid_violation":"grid_complete",certifiedTVLower:certComplete?Math.min(...certs.map(v=>v.radiusLower)):null,certificateStatus:certComplete?"all_observed_calibrations_synthetic_fixed_policy":mode!=="fixed"?"policy_changes":id===10?"oracle_excluded":certs.some(v=>v.status==="nominal_infeasible")?"nominal_infeasible":"unknown",certifiedN:certs.filter(v=>finite(v.radiusLower)).length,plannedN:c.reps});
+   radii.push({stress,method:id,policyMode:mode,policyScope:id===10?"oracle_recomputed":mode,certificateDetails:certs.map((v,i)=>({rep:baseline[i]?.unit.rep,...v})),empiricalPrefix:last,firstViolation:first?.x??null,firstUnknown:unknown,limiting:first?.limiting??null,empiricalStatus:first?.x===0?"nominal_infeasible":unknown!==null?"incomplete":first?"grid_violation":"grid_complete",certifiedTVLower:certComplete?Math.min(...certs.map(v=>v.radiusLower)):null,certificateStatus:certComplete?"all_observed_calibrations_synthetic_fixed_policy":mode!=="fixed"?"policy_changes":id===10?"oracle_excluded":certs.some(v=>v.status==="nominal_infeasible")?"nominal_infeasible":"unknown",certifiedN:certs.filter(v=>finite(v.radiusLower)).length,plannedN:c.reps});
   }
  }
  return {rows,aux:[],comparison,contrasts,radii,robustnessSchema:ROBUSTNESS_SCHEMA,intervalScope:"pointwise_student_approx_not_simultaneous"};
@@ -122,5 +125,33 @@ export function dependenceVariant(algorithm,policy){
  return "M6-"+algorithm;
 }
 export function decorateDependence(c,r){
- return {...r,summary:r.summary.map(v=>{const m=metricsFor(v,c),check=criteria(c,m);return {...m,variantId:dependenceVariant(v.algorithm,v.policy),policyMode:r.joint||r.graph?"see_variant_calibration":"fixed",certificateScope:v.assumptionsValid?"conditional_pointwise":"not_applicable",status:v.evaluation==="exact"?check.status:"unknown",empiricalPointStatus:check.status,actualTVUpper:r.scope?.actualTVUpper??null,actualTV:r.scope?.actualTV??null};})};
+ const policies=r.summary.length;
+ return {...r,summary:r.summary.map(v=>{
+  const m=metricsFor({...v,method:6},c),check=criteria(c,m),L=Math.max(c.b,c.f,c.d,c.c);
+  const h=v.evaluation==="mc"&&v.N>0?Math.sqrt(Math.log(2*policies*5/c.alpha)/(2*v.N)):0;
+  const upper={loss:Math.min(L,m.loss+L*h),coverage:Math.max(0,m.coverage-h),fn:Math.min(1,m.fn+h/c.prior),fp:Math.min(1,m.fp+h/(1-c.prior)),violation:Math.min(1,m.violation+h)};
+  const optimistic={loss:Math.max(0,m.loss-L*h),coverage:Math.min(1,m.coverage+h),fn:Math.max(0,m.fn-h/c.prior),fp:Math.max(0,m.fp-h/(1-c.prior)),violation:Math.max(0,m.violation-h)};
+  const status=v.evaluation==="exact"?check.status:criteria(c,upper).status==="admissible"?"admissible":criteria(c,optimistic).status==="violated"?"violated":"unknown";
+  const variantId=dependenceVariant(v.algorithm,v.policy),scope=v.syntheticMembership===false?"not_applicable":v.assumptionsValid?"conditional_pointwise":v.syntheticMembership===true?"synthetic_membership_only":"not_applicable";
+  return {...m,variantId,policyScope:v.policyMode??"unknown",certificateScope:scope,status,empiricalPointStatus:check.status,criteriaInterval:v.evaluation==="exact"?"exact":"pointwise_hoeffding_5_metrics_all_policies",criteriaBounds:upper,criteriaOptimistic:optimistic,actualTVUpper:r.scope?.actualTVUpper??null,actualTV:r.scope?.actualTV??null,actualTVMax:r.scope?.actualTVMax??null,actualTVSpace:r.scope?.actualTVSpace??null};
+ })};
+}
+export function dependenceRobustnessSummary(c,records,planned){
+ const rows=records.flatMap(r=>r.summary),aux=records.map(r=>({...r.scope,x:r.unit.x,rep:r.unit.rep})),comparison=[],contrasts=[],radii=[];
+ const xs=[...new Set(planned.map(u=>u.x))].sort((a,b)=>a-b),ids=[...new Set(rows.map(r=>r.variantId))];
+ for(const id of ids){
+  const points=[],base=new Map(rows.filter(r=>r.variantId===id&&r.x===0).map(r=>[r.rep,r]));
+  for(const x of xs){
+   const a=rows.filter(r=>r.variantId===id&&r.x===x);if(!a.length)continue;
+   const status=a.some(v=>v.status==="violated")?"violated":a.length===c.reps&&a.every(v=>v.status==="admissible")?"admissible":"unknown";
+   const row={stress:"dependenceRobust",variantId:id,method:6,policy:a[0].policy,policyMode:a[0].policyScope,x,status,...aggregates(a,c,c.reps),certificateScope:a.every(v=>v.certificateScope==="conditional_pointwise")?"conditional_pointwise":a.every(v=>v.certificateScope!=="not_applicable")?"synthetic_membership_only":"not_applicable",evaluation:a.every(v=>v.evaluation==="exact")?"exact":"mc",limiting:[...new Set(a.flatMap(v=>criteria(c,v.criteriaOptimistic??v).failed))].join(", ")};
+   points.push(row);comparison.push(row);
+   for(const metric of ROBUST_METRICS){const s=pairedContrast(a.map(v=>finite(v[metric])&&finite(base.get(v.rep)?.[metric])?v[metric]-base.get(v.rep)[metric]:null),c.alpha);if(s.n)contrasts.push({stress:"dependenceRobust",x,variantId:id,metric,kind:"point_minus_baseline",...s,complete:s.n===c.reps});}
+  }
+  let last=null,first=null,unknown=null;for(const x of xs){const v=points.find(p=>p.x===x);if(!v||v.status==="unknown"){unknown=x;break;}if(v.status==="violated"){first=v;break;}last=x;}
+  const certs=[...base.values()].map(v=>({rep:v.rep,...(v.policyScope==="fixed"&&v.evaluation==="exact"?fixedRadius(c,v):{radiusLower:null,status:"not_fixed_or_not_exact"})}));
+  const full=certs.length===c.reps&&certs.every(v=>finite(v.radiusLower));
+  radii.push({stress:"dependenceRobust",variantId:id,method:6,policyMode:points[0]?.policyMode,empiricalPrefix:last,firstViolation:first?.x??null,firstUnknown:unknown,limiting:first?.limiting??null,empiricalStatus:first?.x===0?"nominal_infeasible":unknown!==null?"incomplete_or_uncertain":first?"grid_violation":"grid_complete",certifiedTVLower:full?Math.min(...certs.map(v=>v.radiusLower)):null,certificateStatus:full?"all_observed_calibrations_synthetic_fixed_policy":certs.some(v=>v.status==="nominal_infeasible")?"nominal_infeasible":"not_fixed_or_not_exact_or_incomplete",certificateDetails:certs,certifiedN:certs.filter(v=>finite(v.radiusLower)).length,plannedN:c.reps});
+ }
+ return {rows,aux,comparison,contrasts,radii,robustnessSchema:ROBUSTNESS_SCHEMA,intervalScope:"pointwise_not_simultaneous"};
 }

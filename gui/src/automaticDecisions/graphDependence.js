@@ -3,6 +3,7 @@
 // The tree approximation is NOT presumed to be the true joint law.
 import {validateExt,spaceSize,groupGeometry,lawsExt,seedFor,draw} from "./extendedModel.js";
 import {random,extrem} from "./kernel.js";
+import {marginThresholds,initRobust,accumulateRobust} from "./robustnessResults.js";
 import {jointIndex,jointState} from "./jointCalibration.js";
 const sum=a=>a.reduce((s,v)=>s+v,0),prod=a=>a.reduce((s,v)=>s*v,1),seq=n=>Array.from({length:n},(_,i)=>i),clip=v=>Math.max(0,Math.min(1,v));
 const dot=(a,b)=>sum(a.map((v,i)=>v*b[i])),tv=(a,b)=>sum(a.map((v,i)=>Math.abs(v-b[i])))/2;
@@ -154,7 +155,7 @@ export function graphDependenceStudy(raw,unit,{dependenceTables,dependencePoint,
  const independentUpper=A?Math.max(...A.map(v=>v.independentExact)):truth.independentTVUpper;
  const policies=[{name:"M6 независимость",valid:independentUpper<=1e-12,algo:base.algorithm},{name:"M6 + TV зависимости",valid:independentUpper<=c.depBound+1e-12,algo:rob.algorithm},{name:"M6: дерево + внешняя TV",valid:residualUpper<=c.depGraphResidual+1e-12,algo:"tree_interval"}];
  if(A)policies.push({name:"M6: дерево + независимый аудит",valid:true,algo:"audited_tree"});
- const metrics=policies.map(()=>({coverage:0,loss:0,miss:0,false:0,posteriorMass:0,width:0,violation:0,unsafePreference:0}));
+ const metrics=policies.map(()=>({coverage:0,loss:0,miss:0,false:0,posteriorMass:0,width:0,violation:0,unsafePreference:0})),Lmax=Math.max(c.b,c.f,c.d,c.c),thresholds=marginThresholds(Lmax),robustDiagnostics=policies.map(()=>initRobust(Lmax));
  const obsShape=G.map(g=>g.pairs.length),delivery=G.map(g=>g.pairs.map(([m])=>bin(g.n,m,1-c.drop))),exact=size<=300000&&size*sum(shape)*B<=150000000;
  let mass=0;
  function add(ix,weight=null,x=null){
@@ -166,6 +167,7 @@ export function graphDependenceStudy(raw,unit,{dependenceTables,dependencePoint,
   if(A)bounds.push(posterior(c,L.map((v,j)=>graphBounds(tree,v,H,A[j].residualUpper,A[j]))));
   bounds.forEach(([lo,hi],i)=>{
    const a=select(c,lo,hi),m=metrics[i],l0=x===null?1-p:+(x===0),l1=x===null?p:+(x===1);
+   accumulateRobust(robustDiagnostics[i],c,a,lo,hi,w*(1-p),w*p,thresholds);
    m.loss+=w*(l0*loss(c,a,0)+l1*loss(c,a,1));m.width+=w*(hi-lo);
    if(p>=lo-1e-10&&p<=hi+1e-10)m.posteriorMass+=w;
    if(a!==2){m.coverage+=w;if(a===0)m.miss+=w*l1;else m.false+=w*l0;
@@ -183,6 +185,6 @@ export function graphDependenceStudy(raw,unit,{dependenceTables,dependencePoint,
  }
  if(Math.abs(mass-1)>1e-7)throw Error("Нарушена нормировка графового тестового закона");
  const h=exact?0:Math.sqrt(Math.log(4*policies.length/c.alpha)/(2*c.depN)),maxLoss=Math.max(c.b,c.f,c.d,c.c);
- const summary=metrics.map((v,i)=>({...v,policy:policies[i].name,x:eta,rep:unit.rep,algorithm:policies[i].algo,assumptionsValid:policies[i].valid,evaluation:exact?"exact":"mc",N:exact?null:c.depN,depBound:i===0?0:i===1?c.depBound:i===2?c.depGraphResidual:Math.max(...A.map(a=>a.residualUpper)),coverageLow:clip(v.coverage-h),coverageHigh:clip(v.coverage+h),lossLow:Math.max(0,v.loss-maxLoss*h),lossHigh:Math.min(maxLoss,v.loss+maxLoss*h)}));
- return {unit,summary,counts,graph:{tree,laws:L,audit:A,seeds,discoveryN:nD,fitN:nF,auditN:nA,stress:c.depGraphStress,assumedResidual:c.depGraphResidual},scope:{latentSize:K,observationSize:size,discoveryN:nD,fitN:nF,auditN:nA,graphParent:tree.parent.join(","),graphStress:c.depGraphStress,graphResidualAssumed:c.depGraphResidual,graphResidualTrueUpper:residualUpper,graphResidualExact:!!A,independentTVUpper:independentUpper,graphAuditAvailable:!!A,graphAuditUpper0:A?.[0].directUpper??null,graphAuditUpper1:A?.[1].directUpper??null,graphProjectionRadius0:L[0].projectionRadius,graphProjectionRadius1:L[1].projectionRadius},warning:"Дерево Чоу–Лю или фиксированная цепь; построение, оценивание и независимый аудит разделены. Интервальный вывод — внешняя оболочка, остаточная TV относится к проекции истинного закона на выбранное дерево. При K>4096 независимая совместная TV-калибровка недоступна: остаётся условная внешняя граница. Истинная остаточная TV используется только для оценки области применимости синтетического эксперимента. Гарантия условна по iid, стационарности, обменности внутри групп, MCAR и известному приору; не одновременная гарантия по серии."};
+ const summary=metrics.map((v,i)=>({...robustDiagnostics[i],...v,policyMode:"recalibrated",syntheticMembership:null,policy:policies[i].name,x:eta,rep:unit.rep,algorithm:policies[i].algo,assumptionsValid:policies[i].valid,evaluation:exact?"exact":"mc",N:exact?null:c.depN,depBound:i===0?0:i===1?c.depBound:i===2?c.depGraphResidual:Math.max(...A.map(a=>a.residualUpper)),coverageLow:clip(v.coverage-h),coverageHigh:clip(v.coverage+h),lossLow:Math.max(0,v.loss-maxLoss*h),lossHigh:Math.min(maxLoss,v.loss+maxLoss*h)}));
+ return {unit,summary,counts,graph:{tree,laws:L,audit:A,seeds,discoveryN:nD,fitN:nF,auditN:nA,stress:c.depGraphStress,assumedResidual:c.depGraphResidual},scope:{latentSize:K,observationSize:size,discoveryN:nD,fitN:nF,auditN:nA,graphParent:tree.parent.join(","),graphStress:c.depGraphStress,graphResidualAssumed:c.depGraphResidual,graphResidualTrueUpper:residualUpper,graphResidualExact:!!A,independentTVUpper:independentUpper,actualTV:A?(1-c.prior)*A[0].independentExact+c.prior*A[1].independentExact:null,actualTV0:A?.[0].independentExact??null,actualTV1:A?.[1].independentExact??null,actualTVSpace:"joint_class_latent_counts",actualTVUpper:independentUpper,graphAuditAvailable:!!A,graphAuditUpper0:A?.[0].directUpper??null,graphAuditUpper1:A?.[1].directUpper??null,graphProjectionRadius0:L[0].projectionRadius,graphProjectionRadius1:L[1].projectionRadius},warning:"Дерево Чоу–Лю или фиксированная цепь; построение, оценивание и независимый аудит разделены. Интервальный вывод — внешняя оболочка, остаточная TV относится к проекции истинного закона на выбранное дерево. При K>4096 независимая совместная TV-калибровка недоступна: остаётся условная внешняя граница. Истинная остаточная TV используется только для оценки области применимости синтетического эксперимента. Гарантия условна по iid, стационарности, обменности внутри групп, MCAR и известному приору; не одновременная гарантия по серии."};
 }
