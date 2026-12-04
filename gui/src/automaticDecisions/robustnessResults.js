@@ -68,16 +68,16 @@ export function decorateRobust(model,unit,c,policyMode){
  const diag=model.robustness;
  const comparison=model.comparison.map(v=>{
   const r=metricsFor(v,c),cleanFixed=unit.stress==="contamination"&&policyMode==="fixed",scope=v.method===6?(cleanFixed&&diag.included?"conditional_pointwise":diag.certificateScope):"not_claimed";
-  return {...r,policyMode,policyScope:v.method===10?"oracle_recomputed":policyMode,fitCalibrationTVMax:cleanFixed?0:diag.calibrationTVMax,certificateScope:scope,nominalTight:v.method===6?model.tight:null,nominalUpperRisk:v.method===6?model.upperRisk:null,tight:v.method===6&&diag.included?model.tight:null,upperRisk:v.method===6&&diag.included?model.upperRisk:null,actualTV:diag.actualTV,calibrationTVMax:diag.calibrationTVMax,status:criteria(c,r).status};
+  return {...r,policyMode,policyScope:v.method===10?"oracle_recomputed":policyMode,fitCalibrationTVMax:cleanFixed?0:diag.calibrationTVMax,certificateScope:scope,actualTVSpace:"joint_class_observed_counts",nominalLower:v.method===6?model.lower:null,lower:v.method===6&&diag.included?model.lower:null,nominalTight:v.method===6?model.tight:null,nominalUpperRisk:v.method===6?model.upperRisk:null,tight:v.method===6&&diag.included?model.tight:null,upperRisk:v.method===6&&diag.included?model.upperRisk:null,actualTV:diag.actualTV,calibrationTVMax:diag.calibrationTVMax,status:criteria(c,r).status};
  });
  return comparison;
 }
-export const ROBUST_METRICS=["coverage","loss","miss","false","fn","fp","correctAuto","autoError","violation","violationGivenAuto","unsafePreference","posteriorMass","width","minPrefMargin","minRiskMargin","meanPrefMargin","meanRiskMargin","actualTV","calibrationTVMax","fitCalibrationTVMax","tight","upperRisk","nominalTight","nominalUpperRisk"];
+export const ROBUST_METRICS=["coverage","loss","miss","false","fn","fp","correctAuto","autoError","violation","violationGivenAuto","unsafePreference","posteriorMass","width","minPrefMargin","minRiskMargin","meanPrefMargin","meanRiskMargin","actualTV","calibrationTVMax","fitCalibrationTVMax","actualTVMax","lower","tight","upperRisk","nominalLower","nominalTight","nominalUpperRisk"];
 const key=(s,x)=>JSON.stringify([s,x]);
 const group=(arr,fn)=>{const m=new Map();for(const r of arr){const k=fn(r);if(!m.has(k))m.set(k,[]);m.get(k).push(r);}return m;};
 function aggregates(a,c,expected){
  const r={reps:a.length,plannedReps:expected,complete:a.length===expected};
- for(const k of ROBUST_METRICS){const s=sensitivityStats(a.map(v=>v[k]),c.alpha);Object.assign(r,{[k]:s.mean,[k+"SD"]:s.sd,[k+"Low"]:s.lo,[k+"High"]:s.hi,[k+"N"]:s.n});}
+ for(const k of ROBUST_METRICS){const s=sensitivityStats(a.map(v=>v[k]),c.alpha);const completeBound=!["lower","tight","upperRisk"].includes(k)||(s.n===expected&&a.length===expected);Object.assign(r,{[k]:completeBound?s.mean:null,[k+"SD"]:completeBound?s.sd:null,[k+"Low"]:completeBound?s.lo:null,[k+"High"]:completeBound?s.hi:null,[k+"N"]:s.n});}
  return r;
 }
 export function robustnessSummary(c,records,planned){
@@ -93,7 +93,7 @@ export function robustnessSummary(c,records,planned){
     const a=by.get(key(stress,x))??[],vals=a.map(r=>get(r,id,mode)).filter(Boolean);if(!vals.length)continue;
     const checks=vals.map(v=>criteria(c,v)),failed=[...new Set(checks.flatMap(v=>v.failed))];
     const status=failed.length?"violated":vals.length!==c.reps||checks.some(v=>v.status!=="admissible")?"unknown":"admissible";
-    const row={stress,x,method:id,ordinal:vals[0].ordinal,methodScope:vals[0].methodScope,policyMode:mode,policyScope:vals[0].policyScope,...aggregates(vals,c,c.reps),status,limiting:failed.join(", "),assumptionsValid:id===6?vals.every(v=>v.certificateScope!=="not_applicable"):null,certificateScope:id!==6?"not_claimed":vals.every(v=>v.certificateScope==="conditional_pointwise")?"conditional_pointwise":vals.every(v=>v.certificateScope!=="not_applicable")?"synthetic_membership_only":"not_applicable"};
+    const row={stress,x,method:id,ordinal:vals[0].ordinal,methodScope:vals[0].methodScope,policyMode:mode,policyScope:vals[0].policyScope,actualTVSpace:vals[0].actualTVSpace,aggregateBoundScope:"descriptive_mean_not_joint_certificate",...aggregates(vals,c,c.reps),status,limiting:failed.join(", "),assumptionsValid:id===6?vals.length===c.reps&&vals.every(v=>v.certificateScope!=="not_applicable"):null,certificateScope:id!==6?"not_claimed":vals.every(v=>v.certificateScope==="conditional_pointwise")?"conditional_pointwise":vals.every(v=>v.certificateScope!=="not_applicable")?"synthetic_membership_only":"not_applicable"};
     comparison.push(row);series.push(row);
     if(id===6&&mode===modes[0])rows.push(row);
     const relative=pairedContrast(a.map(r=>{const v=get(r,id,mode)?.loss,b=get(base.get(r.unit.rep),id,mode)?.loss;return finite(v)&&finite(b)&&b>0?(v-b)/b:null;}),c.alpha);
@@ -109,7 +109,7 @@ export function robustnessSummary(c,records,planned){
    for(const x of xs){const v=series.find(r=>r.x===x);if(!v||v.status==="unknown"){unknown=x;break;}if(v.status==="violated"){first=v;break;}last=x;}
    const b=baseline.map(r=>get(r,id,mode)).filter(Boolean),certs=mode==="fixed"?b.map(v=>fixedRadius(c,v)):[];
    const certComplete=certs.length===c.reps&&certs.every(v=>finite(v.radiusLower));
-   radii.push({stress,method:id,policyMode:mode,policyScope:id===10?"oracle_recomputed":mode,certificateDetails:certs.map((v,i)=>({rep:baseline[i]?.unit.rep,...v})),empiricalPrefix:last,firstViolation:first?.x??null,firstUnknown:unknown,limiting:first?.limiting??null,empiricalStatus:first?.x===0?"nominal_infeasible":unknown!==null?"incomplete":first?"grid_violation":"grid_complete",certifiedTVLower:certComplete?Math.min(...certs.map(v=>v.radiusLower)):null,certificateStatus:certComplete?"all_observed_calibrations_synthetic_fixed_policy":mode!=="fixed"?"policy_changes":id===10?"oracle_excluded":certs.some(v=>v.status==="nominal_infeasible")?"nominal_infeasible":"unknown",certifiedN:certs.filter(v=>finite(v.radiusLower)).length,plannedN:c.reps});
+   radii.push({stress,method:id,policyMode:mode,policyScope:id===10?"oracle_recomputed":mode,certificateDetails:certs.map((v,i)=>({rep:baseline[i]?.unit.rep,...v})),empiricalPrefix:last,firstViolation:first?.x??null,firstObservedViolation:series.find(v=>v.status==="violated")?.x??null,firstUnknown:unknown,limiting:first?.limiting??null,empiricalStatus:first?.x===0?"nominal_infeasible":unknown!==null?"incomplete":first?"grid_violation":"grid_complete",certifiedTVLower:certComplete?Math.min(...certs.map(v=>v.radiusLower)):null,certificateStatus:certComplete?"all_observed_calibrations_synthetic_fixed_policy":mode!=="fixed"?"policy_changes":id===10?"oracle_excluded":certs.some(v=>v.status==="nominal_infeasible")?"nominal_infeasible":"unknown",certifiedN:certs.filter(v=>finite(v.radiusLower)).length,plannedN:c.reps});
   }
  }
  return {rows,aux:[],comparison,contrasts,radii,robustnessSchema:ROBUSTNESS_SCHEMA,intervalScope:"pointwise_student_approx_not_simultaneous"};
@@ -144,14 +144,14 @@ export function dependenceRobustnessSummary(c,records,planned){
   for(const x of xs){
    const a=rows.filter(r=>r.variantId===id&&r.x===x);if(!a.length)continue;
    const status=a.some(v=>v.status==="violated")?"violated":a.length===c.reps&&a.every(v=>v.status==="admissible")?"admissible":"unknown";
-   const row={stress:"dependenceRobust",variantId:id,method:6,policy:a[0].policy,policyMode:a[0].policyScope,x,status,...aggregates(a,c,c.reps),certificateScope:a.every(v=>v.certificateScope==="conditional_pointwise")?"conditional_pointwise":a.every(v=>v.certificateScope!=="not_applicable")?"synthetic_membership_only":"not_applicable",evaluation:a.every(v=>v.evaluation==="exact")?"exact":"mc",limiting:[...new Set(a.flatMap(v=>criteria(c,v.criteriaOptimistic??v).failed))].join(", ")};
+   const row={stress:"dependenceRobust",variantId:id,method:6,policy:a[0].policy,policyMode:a[0].policyScope,actualTVSpace:a[0].actualTVSpace,x,status,...aggregates(a,c,c.reps),certificateScope:a.every(v=>v.certificateScope==="conditional_pointwise")?"conditional_pointwise":a.every(v=>v.certificateScope!=="not_applicable")?"synthetic_membership_only":"not_applicable",evaluation:a.every(v=>v.evaluation==="exact")?"exact":"mc",limiting:[...new Set(a.flatMap(v=>criteria(c,v.criteriaOptimistic??v).failed))].join(", ")};
    points.push(row);comparison.push(row);
    for(const metric of ROBUST_METRICS){const s=pairedContrast(a.map(v=>finite(v[metric])&&finite(base.get(v.rep)?.[metric])?v[metric]-base.get(v.rep)[metric]:null),c.alpha);if(s.n)contrasts.push({stress:"dependenceRobust",x,variantId:id,metric,kind:"point_minus_baseline",...s,complete:s.n===c.reps});}
   }
   let last=null,first=null,unknown=null;for(const x of xs){const v=points.find(p=>p.x===x);if(!v||v.status==="unknown"){unknown=x;break;}if(v.status==="violated"){first=v;break;}last=x;}
   const certs=[...base.values()].map(v=>({rep:v.rep,...(v.policyScope==="fixed"&&v.evaluation==="exact"?fixedRadius(c,v):{radiusLower:null,status:"not_fixed_or_not_exact"})}));
   const full=certs.length===c.reps&&certs.every(v=>finite(v.radiusLower));
-  radii.push({stress:"dependenceRobust",variantId:id,method:6,policyMode:points[0]?.policyMode,empiricalPrefix:last,firstViolation:first?.x??null,firstUnknown:unknown,limiting:first?.limiting??null,empiricalStatus:first?.x===0?"nominal_infeasible":unknown!==null?"incomplete_or_uncertain":first?"grid_violation":"grid_complete",certifiedTVLower:full?Math.min(...certs.map(v=>v.radiusLower)):null,certificateStatus:full?"all_observed_calibrations_synthetic_fixed_policy":certs.some(v=>v.status==="nominal_infeasible")?"nominal_infeasible":"not_fixed_or_not_exact_or_incomplete",certificateDetails:certs,certifiedN:certs.filter(v=>finite(v.radiusLower)).length,plannedN:c.reps});
+  radii.push({stress:"dependenceRobust",variantId:id,method:6,policyMode:points[0]?.policyMode,empiricalPrefix:last,firstViolation:first?.x??null,firstObservedViolation:points.find(v=>v.status==="violated")?.x??null,firstUnknown:unknown,limiting:first?.limiting??null,empiricalStatus:first?.x===0?"nominal_infeasible":unknown!==null?"incomplete_or_uncertain":first?"grid_violation":"grid_complete",certifiedTVLower:full?Math.min(...certs.map(v=>v.radiusLower)):null,certificateStatus:full?"all_observed_calibrations_synthetic_fixed_policy":certs.some(v=>v.status==="nominal_infeasible")?"nominal_infeasible":"not_fixed_or_not_exact_or_incomplete",certificateDetails:certs,certifiedN:certs.filter(v=>finite(v.radiusLower)).length,plannedN:c.reps});
  }
  return {rows,aux,comparison,contrasts,radii,robustnessSchema:ROBUSTNESS_SCHEMA,intervalScope:"pointwise_not_simultaneous"};
 }
