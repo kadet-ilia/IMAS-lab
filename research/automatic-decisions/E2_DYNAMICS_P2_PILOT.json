@@ -1,0 +1,375 @@
+{
+  "schema": "e2-dynamics-p2-1",
+  "config": {
+    "dynScenario": "step",
+    "dynCompound": false,
+    "dynPeriod": 100,
+    "dynSwitchProbability": 0.03,
+    "dynGateN": 30,
+    "dynGateAttempts": 2,
+    "dynViolationMax": 0.01,
+    "dynWindow": 30,
+    "dynP2Reps": 2,
+    "experiment": "scenarioP2",
+    "steps": 200,
+    "delay": 5,
+    "updateEvery": 10,
+    "changeAt": 0.3,
+    "shift": 0.8,
+    "prior": 0.3,
+    "drop": 0.2,
+    "alpha": 0.05,
+    "alarmAlpha": 0.05,
+    "seed": 1234,
+    "family": "l1",
+    "groups": [
+      3,
+      3
+    ],
+    "u": [
+      [
+        0.1,
+        0.2
+      ],
+      [
+        0.9,
+        0.8
+      ]
+    ],
+    "rho": [
+      0.2,
+      0.1
+    ],
+    "rhoScale": 1,
+    "b": 4,
+    "f": 2,
+    "d": 0.1,
+    "c": 0.8,
+    "dynRiskMax": 0.8,
+    "dynCoverageMin": 0.3,
+    "dynFNMax": 0.1,
+    "dynFPMax": 0.1
+  },
+  "checks": [
+    "equal ESS",
+    "L1 extreme",
+    "exact sign test",
+    "Holm",
+    "causal ledger stationary",
+    "determinism stationary",
+    "plan stationary",
+    "causal ledger step",
+    "determinism step",
+    "plan step",
+    "causal ledger gradual",
+    "determinism gradual",
+    "plan gradual",
+    "causal ledger recurrent",
+    "determinism recurrent",
+    "plan recurrent",
+    "causal ledger periodic",
+    "determinism periodic",
+    "plan periodic",
+    "causal ledger multiphase",
+    "determinism multiphase",
+    "plan multiphase",
+    "causal ledger variance",
+    "determinism variance",
+    "plan variance",
+    "causal ledger markov",
+    "determinism markov",
+    "plan markov",
+    "stationary",
+    "variance unchanged mean"
+  ],
+  "pilot": [
+    {
+      "scenario": "stationary",
+      "units": 2,
+      "shifted": []
+    },
+    {
+      "scenario": "step",
+      "units": 4,
+      "shifted": [
+        {
+          "rep": 0,
+          "changes": 1,
+          "gains": [
+            0,
+            0,
+            0
+          ],
+          "violations": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "alarms": 0,
+          "gates": 0
+        },
+        {
+          "rep": 1,
+          "changes": 1,
+          "gains": [
+            0,
+            0,
+            0
+          ],
+          "violations": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "alarms": 0,
+          "gates": 0
+        }
+      ]
+    },
+    {
+      "scenario": "gradual",
+      "units": 4,
+      "shifted": [
+        {
+          "rep": 0,
+          "changes": 1,
+          "gains": [
+            0,
+            0,
+            0
+          ],
+          "violations": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "alarms": 0,
+          "gates": 0
+        },
+        {
+          "rep": 1,
+          "changes": 1,
+          "gains": [
+            0,
+            0,
+            0
+          ],
+          "violations": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "alarms": 0,
+          "gates": 0
+        }
+      ]
+    },
+    {
+      "scenario": "recurrent",
+      "units": 4,
+      "shifted": [
+        {
+          "rep": 0,
+          "changes": 2,
+          "gains": [
+            0,
+            0,
+            0
+          ],
+          "violations": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "alarms": 0,
+          "gates": 0
+        },
+        {
+          "rep": 1,
+          "changes": 2,
+          "gains": [
+            0,
+            0,
+            0
+          ],
+          "violations": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "alarms": 0,
+          "gates": 0
+        }
+      ]
+    },
+    {
+      "scenario": "periodic",
+      "units": 4,
+      "shifted": [
+        {
+          "rep": 0,
+          "changes": 2,
+          "gains": [
+            0,
+            0,
+            0
+          ],
+          "violations": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "alarms": 0,
+          "gates": 0
+        },
+        {
+          "rep": 1,
+          "changes": 2,
+          "gains": [
+            0,
+            0,
+            0
+          ],
+          "violations": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "alarms": 0,
+          "gates": 0
+        }
+      ]
+    },
+    {
+      "scenario": "multiphase",
+      "units": 4,
+      "shifted": [
+        {
+          "rep": 0,
+          "changes": 3,
+          "gains": [
+            0,
+            0,
+            0
+          ],
+          "violations": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "alarms": 0,
+          "gates": 0
+        },
+        {
+          "rep": 1,
+          "changes": 3,
+          "gains": [
+            0,
+            0,
+            0
+          ],
+          "violations": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "alarms": 0,
+          "gates": 0
+        }
+      ]
+    },
+    {
+      "scenario": "variance",
+      "units": 4,
+      "shifted": [
+        {
+          "rep": 0,
+          "changes": 1,
+          "gains": [
+            0,
+            0,
+            0
+          ],
+          "violations": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "alarms": 0,
+          "gates": 0
+        },
+        {
+          "rep": 1,
+          "changes": 1,
+          "gains": [
+            0,
+            0,
+            0
+          ],
+          "violations": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "alarms": 0,
+          "gates": 0
+        }
+      ]
+    },
+    {
+      "scenario": "markov",
+      "units": 4,
+      "shifted": [
+        {
+          "rep": 0,
+          "changes": 7,
+          "gains": [
+            0,
+            0,
+            0
+          ],
+          "violations": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "alarms": 0,
+          "gates": 0
+        },
+        {
+          "rep": 1,
+          "changes": 3,
+          "gains": [
+            0,
+            0,
+            0
+          ],
+          "violations": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "alarms": 0,
+          "gates": 0
+        }
+      ]
+    }
+  ],
+  "scope": "direct JS pilot; not confirmation campaign",
+  "scientificAcceptance": false,
+  "operationalApproval": false
+}
