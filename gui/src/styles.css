@@ -702,3 +702,26 @@ th, td { padding: 7px 7px; border-bottom: 1px solid #edf0f3; white-space: nowrap
 /* Topology controls may wrap inside the narrower four-part column. */
 .trust-overview-grid.e1-overview-ratio .r27-playback-controls{display:flex;flex-wrap:wrap}
 .trust-overview-grid.e1-overview-ratio .r27-playback-controls input[type=range]{flex:1 1 85px;min-width:70px;width:auto}
+
+
+/* E1 / one run: consistent 10px scientific-body spacing. */
+main[data-study="trust"]:has(> .e1-overview-ratio) > :is(.kpi-grid,.e1-overview-ratio,.panel,.trust-zoom-toolbar,.trust-synced-grid,.e1-analytics-stack,.e1-trace-tail,.partial-banner){
+ margin-top:0;margin-bottom:10px;
+}
+main[data-study="trust"]:has(> .e1-overview-ratio) > :is(.kpi-grid,.e1-overview-ratio,.trust-synced-grid,.lower-grid){
+ gap:10px;
+}
+.e1-analytics-stack{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.e1-analytics-stack > :is(.panel,.main-grid,.e1-equal-grid){margin:0;min-width:0}
+.e1-analytics-stack :is(.main-grid,.e1-equal-grid,.kpi-grid){gap:10px}
+.e1-analytics-stack .kpi-grid{margin-bottom:0}
+.e1-analytics-stack .panel+.panel{margin-top:0}
+.e1-direct-matrix{display:block;width:min(100%,440px);height:auto;aspect-ratio:1;image-rendering:pixelated;border:1px solid #94a3b8;margin:10px auto}
+.e1-matrix-controls .panel-export-trigger{min-width:106px}
+.e1-confusion-wrap{width:min(100%,420px)}
+.e1-confusion-table th:first-child{width:30%;white-space:nowrap;overflow-wrap:normal;font-size:11px}
+.e1-confusion-table thead tr{height:30%}
+.e1-confusion-table tbody tr{height:35%}
+.e1-confusion-table td{height:35%}
+.e1-confusion-cell{padding:4px 2px}
+.e1-stage-label{font-size:10px}
