@@ -66,10 +66,11 @@ export function recordDiagnostics(c,r){
  const trace=r.trace??[],keys=uniq(trace.flatMap(v=>Object.keys(v))).filter(k=>trace.some(v=>finite(v[k])));
  const fields=names=>names.filter(k=>keys.includes(k));
  const detector=fields(["scanScore","eScore","score","cusumScore","phScore","adwinScore","bocpdScore","mmdScore","triggerAlarm"]);
- const effective=fields(["effectiveN","multiMinN","cusumN","phN","adwinN","bocpdN","mmdN"]);
+ const effective=fields(["effectiveN","uniformN","multiMinN","cusumN","phN","adwinN","bocpdN","mmdN"]);
  const windows=fields(["activeWindow","multiWindow","cal0","cal1","train0","train1","val0","val1"]);
  const audits=fields(["released","auditRequested","auditReleased","auditRandomReleased","audits","auditTraining"]);
  const states=[];
+ if(c.experiment==="scenarioP2")states.push({name:"P2: отзыв и контрольный допуск",runs:stateRuns(r.events,e=>e.phase)});
  if(c.experiment==="admission"){states.push({name:"Фаза повторного допуска",runs:stateRuns(r.events,e=>e.phase)},{name:"Статус исходного допуска (журнал)",runs:stateRuns(r.events,e=>e.certificateStatus)});}
  if(c.experiment==="weighted"&&r.detectors)r.detectors.forEach((v,i)=>states.push({name:v.name,runs:stateRuns(r.events,e=>e.phases?.[i])}));
  if(c.experiment==="monitor"){

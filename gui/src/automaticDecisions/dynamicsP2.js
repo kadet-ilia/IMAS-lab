@@ -140,7 +140,7 @@ export function evaluateDynamicsP2(raw,unit){
 // predeclared test of P(gain>delta)>1/2. Holm controls FWER across fixed hypotheses.
 export function signTail(k,n){if(!integer(k,0,n)||!integer(n,1,1000))throw Error("invalid sign test");let p=0;for(let j=k;j<=n;j++){let log=-n*Math.log(2);for(let i=1;i<=Math.min(j,n-j);i++)log+=Math.log(n-i+1)-Math.log(i);p+=Math.exp(log);}return Math.min(1,p);}
 export function holm(rows,alpha=.05){if(!real(alpha,0,1)||rows.some(r=>!real(r.p,0,1)))throw Error("invalid Holm input");let adjusted=0;const out=rows.map((r,i)=>({...r,i})).sort((a,b)=>a.p-b.p||a.i-b.i).map((r,i)=>{adjusted=Math.max(adjusted,Math.min(1,(rows.length-i)*r.p));return {...r,adjusted,reject:adjusted<=alpha};});return out.sort((a,b)=>a.i-b.i).map(({i,...r})=>r);}
-export function scientificProtocol(records,expected,alpha=.05){
+export function scientificProtocol(records,expected,alpha=.05,evidence=null){
  const key=u=>JSON.stringify([u.kind,u.rep,u.shift]),actual=records.map(r=>key(r.unit)),complete=expected.length>0&&actual.length===expected.length&&new Set(actual).size===actual.length&&expected.every(u=>actual.includes(key(u)));
  const shifts=[...new Set(expected.map(u=>u.shift))],rows=[];
  for(const shift of shifts)for(const policy of P2_POLICIES.slice(1)){
@@ -148,6 +148,7 @@ export function scientificProtocol(records,expected,alpha=.05){
   const valid=complete&&gains.length===n&&gains.every(finite);
   rows.push({shift,policy,n,observed:gains.filter(finite).length,gain:valid?avg(gains):null,positive:valid?gains.filter(v=>v>0).length:null,p:valid?signTail(gains.filter(v=>v>0).length,n):null});
  }
- const tested=complete&&rows.every(r=>finite(r.p))?holm(rows,alpha):rows.map(r=>({...r,adjusted:null,reject:null}));
- return {schema:DYN_P2_SCHEMA,complete,hypotheses:tested,alpha,scope:"prespecified_fixed_synthetic_configuration_only",scientificAcceptance:false,operationalApproval:false};
+ const integrity=evidence!==null&&evidence.complete&&evidence.ledgerChecks.length===expected.length*P2_POLICIES.length&&evidence.ledgerChecks.every(v=>v.status==="reconciled"&&v.timingErrors===0&&v.releaseErrors===0&&v.labelUseErrors===0);
+ const tested=complete&&integrity&&rows.every(r=>finite(r.p))?holm(rows,alpha):rows.map(r=>({...r,adjusted:null,reject:null}));
+ return {schema:DYN_P2_SCHEMA,complete,integrity,hypotheses:tested,alpha,scope:"prespecified_fixed_synthetic_configuration_only",scientificAcceptance:false,operationalApproval:false};
 }

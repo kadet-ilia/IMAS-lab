@@ -1,3 +1,4 @@
+import {DYN_P2_DEFAULTS,validateDynamicsP2,dynamicsP2Plan,evaluateDynamicsP2,scientificProtocol} from "./dynamicsP2.js";
 import {buildDynamics,DYNAMICS_DEFAULTS,validateDynamicsMetrics} from "./dynamicsResults.js";
 import {OPT_P2_DEFAULTS,validateOptP2,evaluateJoint,summarizeJoint} from "./optimizationP2.js";
 import {ADMISSION_DEFAULTS,validateAdmission,sequentialAdmissionStudy} from "./sequentialAdmission.js";
@@ -59,7 +60,7 @@ function range(a,b,n,f){if(!FACTORS[f]||!integer(n,2,15)||!real(a,FACTORS[f].min
 function baseFor(raw){return validateExt({...raw,stress:"none",eta:0});}
 function compact(r){return Object.fromEntries(["size","coverage","loss","miss","false","posteriorMass","width","violation","nomCoverage","nomLoss","lower","tight","upperRisk","assumptionsValid","identityGap","radii","counts"].filter(k=>r[k]!==undefined).map(k=>[k,r[k]]));}
 export function validateStudy(mode,raw){
- const c={...EXTRA_DEFAULTS,...(mode==="dynamics"?DYNAMICS_DEFAULTS:{}),...(mode==="robustness"&&raw.stress==="compoundP2"?RP2_DEFAULTS:{}),...(mode==="sensitivity"&&P2_MODES.includes(raw.experiment)?P2_DEFAULTS:{}),...(mode==="sensitivity"&&raw.experiment==="interactionRegions"?{interactionRegionMode:"fixed",interactionDepth:7,interactionCross:0,interactionCases:32}:{}),...(raw.depCalibration==="graph"?{depGraphTopology:"learned",depGraphStress:"quantile",depGraphResidual:.2}:{}),...(raw.depCalibration==="residualGlobal"?{depGlobalNodes:7}:{}),...raw},base=baseFor(c);
+ const c={...EXTRA_DEFAULTS,...(mode==="dynamics"?{...DYNAMICS_DEFAULTS,...DYN_P2_DEFAULTS}:{}),...(mode==="robustness"&&raw.stress==="compoundP2"?RP2_DEFAULTS:{}),...(mode==="sensitivity"&&P2_MODES.includes(raw.experiment)?P2_DEFAULTS:{}),...(mode==="sensitivity"&&raw.experiment==="interactionRegions"?{interactionRegionMode:"fixed",interactionDepth:7,interactionCross:0,interactionCases:32}:{}),...(raw.depCalibration==="graph"?{depGraphTopology:"learned",depGraphStress:"quantile",depGraphResidual:.2}:{}),...(raw.depCalibration==="residualGlobal"?{depGlobalNodes:7}:{}),...raw},base=baseFor(c);
  if(!["sensitivity","robustness","optimization","dynamics","queue","data","mcExtended","batch"].includes(mode))fail();
  if(mode==="dynamics")validateDynamicsMetrics(c);
  if(mode==="batch"){batchPlan(c);return {...c,...base};}
@@ -101,7 +102,8 @@ export function validateStudy(mode,raw){
  if(mode==="optimization"&&c.experiment==="jointP2")validateOptP2(c);
  if(mode==="optimization"&&c.experiment==="structure"){validateStructure(c);if(c.optCompareSearch){if(c.groups.reduce((a,n)=>a+n,0)>6||c.structReps>10||c.structBlock>1000||c.structTest>2000)throw Error("Сравнение четырёх поисков: до 6 агентов, 10 повторов, блок 1000, тест 2000");for(const structSearch of ["exact","graph","local","nsga2"])validateStructure({...c,structSearch});}}
  if(mode==="optimization"&&c.experiment==="heterogeneous"){if(typeof c.approxLarge!=="boolean")fail();candidateConfigs(c,c.designSpec);}
- if(mode==="dynamics"&&(!["adaptive","sequential","weighted","optimal","monitor","regroup","pomdp","admission","robustVOI"].includes(c.experiment)||!integer(c.steps,100,20000)||!integer(c.window,20,2000)||!integer(c.delay,0,2000)||!integer(c.updateEvery,1,1000)||!real(c.changeAt,.1,.9)||!real(c.shift,0,1)||!integer(c.rounds,2,20)||!real(c.waitCost,0,1000)))fail();
+ if(mode==="dynamics"&&(!["adaptive","sequential","weighted","optimal","monitor","regroup","pomdp","admission","robustVOI","scenarioP2"].includes(c.experiment)||!integer(c.steps,100,20000)||!integer(c.window,20,2000)||!integer(c.delay,0,2000)||!integer(c.updateEvery,1,1000)||!real(c.changeAt,.1,.9)||!real(c.shift,0,1)||!integer(c.rounds,2,20)||!real(c.waitCost,0,1000)))fail();
+ if(mode==="dynamics"&&c.experiment==="scenarioP2")validateDynamicsP2(c);
  if(mode==="dynamics"&&c.experiment==="weighted")validateAdaptiveNext(c);
  if(mode==="dynamics"&&c.experiment==="monitor")validateMonitor(c);
  if(mode==="dynamics"&&c.experiment==="admission")validateAdmission(c);
@@ -164,6 +166,7 @@ export function studyPlan(mode,raw){
  }else if(mode==="optimization"&&c.experiment==="grid"){
   for(let B=c.groupsMin;B<=c.groupsMax;B++)for(let n=c.agentsMin;n<=c.agentsMax;n++)for(let rep=0;rep<c.optReps;rep++)units.push({kind:"candidate",B,n,rep});
  }else if(mode==="queue"){if(c.queueExperiment==="robustJoint")units.push({kind:"robustJoint",rep:0});else if(c.queueExperiment==="joint")units.push(...jointPlan(c));else if(c.queueExperiment==="heterogeneousDesign")units.push(...heterogeneousPlan(c));else for(let rep=0;rep<c.queueReps;rep++)units.push({kind:["heterogeneous","acquisitionQueue"].includes(c.queueExperiment)?"heterogeneousQueue":c.queueExperiment==="closed"?"closedQueue":"queue",rep});}
+ else if(mode==="dynamics"&&c.experiment==="scenarioP2")return dynamicsP2Plan(c);
  else if(mode==="dynamics"&&c.experiment==="robustVOI"){for(let rep=0;rep<c.voiReps;rep++)units.push({kind:"robustVOI",rep});}
  else if(mode==="dynamics"&&c.experiment==="regroup"){for(let rep=0;rep<c.structReps;rep++)for(const shift of [0,1])units.push({kind:"regroup",rep,shift});}
  else if(mode==="dynamics"&&c.experiment==="admission"){for(let rep=0;rep<c.adaptiveReps;rep++)for(const shift of [...new Set([0,c.shift])])units.push({kind:"admission",rep,shift});}
@@ -176,6 +179,7 @@ export function studyPlan(mode,raw){
 }
 export function evaluateUnit(mode,raw,unit,total=1){
  const c=validateStudy(mode,raw),base=baseFor(c),t0=performance.now();
+ if(unit.kind==="scenarioP2")return {...evaluateDynamicsP2(c,unit),ms:performance.now()-t0};
  if(unit.kind==="robustP2"||unit.kind==="robustP2Monitor")return {...evaluateRobustP2(c,unit),ms:performance.now()-t0};
  if(unit.kind==="sensitivityP2")return {...evaluateP2(c,unit),ms:performance.now()-t0};
  if(unit.kind==="dependenceRobust")return {...decorateDependence(c,dependenceStudy(base,unit)),ms:performance.now()-t0};
@@ -246,7 +250,9 @@ export function evaluateUnit(mode,raw,unit,total=1){
 function stats(a,alpha){const m=mean(a),s=a.length>1?Math.sqrt(sum(a.map(v=>(v-m)**2))/(a.length-1)):null,h=s===null?null:studentCritical(alpha,a.length-1)*s/Math.sqrt(a.length);return {mean:m,sd:s,lo:h===null?null:m-h,hi:h===null?null:m+h};}
 export function summarizeStudy(mode,c,records){
  const result=summarizeLegacyStudy(mode,c,records);
- return mode==="dynamics"?{...result,dynamics:buildDynamics(c,records,studyPlan(mode,c))}:result;
+ if(mode!=="dynamics")return result;
+ const plan=studyPlan(mode,c),dynamics=buildDynamics(c,records,plan);
+ return {...result,dynamics,...(c.experiment==="scenarioP2"?{dynamicsP2:scientificProtocol(records,plan,.05,dynamics)}:{})};
 }
 function summarizeLegacyStudy(mode,c,records){
  if(!records.length)return {rows:[],aux:[]};

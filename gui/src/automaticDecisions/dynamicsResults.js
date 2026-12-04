@@ -66,8 +66,7 @@ export function intervalLossTrace(trace,kind){
 function timeline(r,c){
  const shift=scenario(r,c),out=[];
  const push=(type,t,policy=null)=>{if(Number.isInteger(t)&&t>=0)out.push({type,t,policy,rep:r.unit?.rep??0,shift});};
- if(shift>0)push("environment_change",r.switchAt);
- if(shift>0&&r.secondAt<c.steps)push("second_environment_change",r.secondAt);
+ if(shift>0){const changes=Array.isArray(r.changePoints)?r.changePoints:[r.switchAt,r.secondAt];for(const t of new Set(changes.filter(t=>Number.isInteger(t)&&t<c.steps)))push("environment_change",t);}
  if(c.experiment==="adaptive")push("signal",r.alarm);
  if(c.experiment==="weighted"&&c.adaptiveWindowMode!=="detectors"){push("signal",r.firstAlarm);push("multiscale_signal",r.multiAlarm);}
  if(c.experiment==="monitor"){push("window_signal",r.scanAlarm);push("e_signal",r.eAlarm);push("fit",r.recovery?.fitAt);push("gate_evaluation",r.recovery?.gateAt);}
@@ -122,33 +121,36 @@ export function analyzeRequests(raw,r,rows){
  if(!valid){checks.push({rep:r.unit?.rep??0,shift:scenario(r,c),status:"unavailable",reason:"incomplete_request_log"});return {series,recoveries,checks};}
  const shift=scenario(r,c),change=shift>0&&Number.isInteger(r.switchAt)&&r.switchAt>=0&&r.switchAt<n?r.switchAt:null;
  const second=change!==null&&Number.isInteger(r.secondAt)&&r.secondAt>change&&r.secondAt<n?r.secondAt:null;
- const cuts=[...new Set([0,n,...(change===null?[]:[change]),...(second===null?[]:[second]),...Array.from({length:Math.ceil(n/c.dynBlockSize)},(_,i)=>i*c.dynBlockSize)])].sort((a,b)=>a-b);
+ const changes=Array.isArray(r.changePoints)?[...new Set(r.changePoints.filter(t=>Number.isInteger(t)&&t>=0&&t<n))].sort((a,b)=>a-b):change===null?[]:second===null?[change]:[change,second];
+ const cuts=[...new Set([0,n,...changes,...Array.from({length:Math.ceil(n/c.dynBlockSize)},(_,i)=>i*c.dynBlockSize)])].sort((a,b)=>a-b);
  const timing=ev.filter(e=>Number.isInteger(e.reveal)&&e.audited!==false&&e.auditRequested!==false);
  const timingErrors=timing.filter(e=>e.reveal<e.t+Math.max(1,c.delay??0)).length;
- const releasedChecks=["adaptive","weighted"].includes(c.experiment)?ev.filter(e=>Number.isInteger(e.released)):[],releaseErrors=releasedChecks.filter(e=>e.released>Math.max(0,e.t-Math.max(1,c.delay??0)+1)).length;
+ const releasedChecks=["adaptive","weighted","scenarioP2"].includes(c.experiment)?ev.filter(e=>Number.isInteger(e.released)):[],releaseErrors=releasedChecks.filter(e=>e.released>Math.max(0,e.t-Math.max(1,c.delay??0)+1)).length;
  const labelUse=[];
  for(const a of [...(r.attempts??[]).filter(v=>!v.initial),...(r.partialGates??[])])for(const t of [...(a.trainTimes??[]).flat(),...(a.valTimes??[]).flat()])labelUse.push({time:t,at:a.at});
- const labelUseErrors=labelUse.filter(({time,at})=>!Number.isInteger(time)||!Number.isInteger(at)||!ev[time]?.audited||!Number.isInteger(ev[time]?.reveal)||ev[time].reveal>at).length;
- const limits={loss:{direction:"max",value:c.dynRiskMax},coverage:{direction:"min",value:c.dynCoverageMin},fn:{direction:"max",value:c.dynFNMax},fp:{direction:"max",value:c.dynFPMax}};
+ for(const a of r.gates??[])for(const t of a.times??[])labelUse.push({time:t,at:a.at,fitAt:a.fitAt});
+ const labelUseErrors=labelUse.filter(({time,at,fitAt})=>finite(fitAt)&&time<=fitAt||!Number.isInteger(time)||!Number.isInteger(at)||(c.experiment!=="scenarioP2"&&!ev[time]?.audited)||!Number.isInteger(ev[time]?.reveal)||ev[time].reveal>at).length;
+ const limits={loss:{direction:"max",value:c.dynRiskMax},coverage:{direction:"min",value:c.dynCoverageMin},fn:{direction:"max",value:c.dynFNMax},fp:{direction:"max",value:c.dynFPMax},...(c.experiment==="scenarioP2"?{violation:{direction:"max",value:c.dynViolationMax??.01}}:{})};
  rows.forEach((row,j)=>{
   let cumulative=0,allCosts=true;
   const points=cuts.slice(1).map((end,i)=>{
    const start=cuts[i],a=ev.slice(start,end),N=a.length,n1=a.filter(e=>e.x===1).length,n0=N-n1,miss=a.filter(e=>e.x===1&&e.actions[j]===0).length,fp=a.filter(e=>e.x===0&&e.actions[j]===1).length,auto=a.filter(e=>e.actions[j]!==2).length;
    const cost=a.map(e=>e.totalLosses?.[j]),L=avg(cost);allCosts&&=L!==null;if(L!==null)cumulative+=L*N;
-   return {start,end,n:N,class0:n0,class1:n1,loss:L,cumulativeLoss:allCosts?cumulative:null,coverage:auto/N,miss:miss/N,false:fp/N,fn:ratio(miss,n1),fp:ratio(fp,n0),violation:null};
+   return {start,end,n:N,class0:n0,class1:n1,loss:L,cumulativeLoss:allCosts?cumulative:null,coverage:auto/N,miss:miss/N,false:fp/N,fn:ratio(miss,n1),fp:ratio(fp,n0),violation:c.experiment==="scenarioP2"?avg(a.map(e=>e.riskViolation?.[j])):null};
   });
   const lossOK=allCosts&&close(cumulative,n*row.loss)&&finite(row.loss);
   const mean=k=>points.reduce((s,p)=>s+p[k]*p.n,0)/n;
-  const classificationOK=close(mean("coverage"),row.coverage)&&close(mean("miss"),row.miss)&&close(mean("false"),row.false);
+  const violationOK=c.experiment!=="scenarioP2"||points.every(p=>finite(p.violation))&&close(mean("violation"),row.violation);
+  const classificationOK=close(mean("coverage"),row.coverage)&&close(mean("miss"),row.miss)&&close(mean("false"),row.false)&&violationOK;
   const status=lossOK&&classificationOK?"reconciled":!allCosts?"missing_costs":"mismatch";
   checks.push({key:row.key,policy:row.policy,rep:row.rep,shift,status,lossOK,classificationOK,timingChecks:timing.length,timingErrors,releasedChecks:releasedChecks.length,releaseErrors,labelUseChecks:labelUse.length,labelUseErrors,causalityScope:"logged_reveal_schedule_released_count_and_admission_gate_labels_only"});
   if(!lossOK)for(const p of points){p.loss=null;p.cumulativeLoss=null;}
-  if(!classificationOK)for(const p of points)for(const k of ["coverage","miss","false","fn","fp"])p[k]=null;
+  if(!classificationOK)for(const p of points)for(const k of ["coverage","miss","false","fn","fp","violation"])p[k]=null;
   series.push({key:row.key,policy:row.policy,rep:row.rep,shift,points,status});
-  if(change!==null){
-   for(const [from,to] of second===null?[[change,n]]:[[change,second],[second,n]]){
+  if(changes.length){
+   for(const [i,from] of changes.entries()){const to=changes[i+1]??n;
     const recovery=recoveryTime(points.filter(p=>p.start>=from&&p.end<=to),from,c.dynRecoveryWindow,limits,to);
-    recoveries.push({key:row.key,policy:row.policy,rep:row.rep,shift,changeAt:from,horizon:to,...recovery,scope:"empirical_four_criteria",fullSafety:"not_established",limits});
+    recoveries.push({key:row.key,policy:row.policy,rep:row.rep,shift,changeAt:from,horizon:to,...recovery,scope:c.experiment==="scenarioP2"?"empirical_five_criteria_regime_oracle":"empirical_four_criteria",fullSafety:"not_established",limits});
    }
   }
  });
