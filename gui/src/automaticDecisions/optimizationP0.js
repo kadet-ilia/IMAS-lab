@@ -2,14 +2,14 @@
 // All probability bounds are conditional on the explicitly stated model/event.
 import {METHOD_CATALOG} from "./generalResults.js";
 export const OPT_SCHEMA="optimization-p0-1";
-export const OPT_DEFAULTS=Object.freeze({optReps:1,optConfirmN:1000,optFNMax:.1,optFPMax:.1,optCostMax:1e9,optTV:0,optRequirePointwise:false,optRequireTechnical:false,optRequireStability:false,optRequireDeadline:false,optMethods:[6]});
+export const OPT_DEFAULTS=Object.freeze({optReps:1,optConfirmN:1000,optCompareSearch:false,optFNMax:.1,optFPMax:.1,optCostMax:1e9,optTV:0,optRequirePointwise:false,optRequireTechnical:false,optRequireStability:false,optRequireDeadline:false,optMethods:[6]});
 const finite=Number.isFinite,clip=x=>Math.max(0,Math.min(1,x)),sum=a=>a.reduce((s,v)=>s+v,0);
 export const STATIC_METHODS=METHOD_CATALOG.filter(m=>m.scope==="article"||m.scope==="oracle").map(m=>m.id);
 export function validateOptimization(c){
  for(const [k,max] of [["optFNMax",1],["optFPMax",1],["optTV",1],["optCostMax",1e9]])if(!finite(c[k])||c[k]<0||c[k]>max)throw Error("Некорректное ограничение: "+k);
  if(!Number.isInteger(c.optConfirmN)||c.optConfirmN<100||c.optConfirmN>10000)throw Error("Некорректный объём независимого теста");
  if(!Number.isInteger(c.optReps)||c.optReps<1||c.optReps>30||!Array.isArray(c.optMethods)||!c.optMethods.length||new Set(c.optMethods).size!==c.optMethods.length||c.optMethods.some(m=>!STATIC_METHODS.includes(m)))throw Error("Некорректный план методов/повторов оптимизации");
- for(const k of ["optRequirePointwise","optRequireTechnical","optRequireStability","optRequireDeadline"])if(typeof c[k]!=="boolean")throw Error("Некорректный предикат: "+k);
+ for(const k of ["optRequirePointwise","optRequireTechnical","optRequireStability","optRequireDeadline","optCompareSearch"])if(typeof c[k]!=="boolean")throw Error("Некорректный предикат: "+k);
  if(c.experiment==="structure"&&c.optMethods.some(m=>m!==6))throw Error("Группировка использует M6; сравнение методов — в поиске конфигураций");
  if(["grid","heterogeneous"].includes(c.experiment)&&c.alpha/(4*designCount(c)*c.optReps)<1e-8)throw Error("Бюджет alpha на расчёт ниже поддерживаемого диапазона");
  return c;

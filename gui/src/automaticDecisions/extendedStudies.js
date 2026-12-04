@@ -16,7 +16,7 @@ import {validateQueueAcquisition} from "./queueAcquisition.js";
 import {JQ_DEFAULTS,validateJointRobust,robustJointQueue} from "./robustJointQueue.js";
 import {DEFAULT_AGENTS,validateDynamicPomdp,dynamicPomdp} from "./dynamicPomdp.js";
 import {LONG_DEFAULTS} from "./longPomdp.js";
-import {validateStructure,constrainedStructureStudy,dynamicStructure} from "./structureOptimization.js";
+import {validateStructure,constrainedStructureStudy,compareConstrainedSearches,dynamicStructure} from "./structureOptimization.js";
 import {STRUCT_SAFE_DEFAULTS,validateSafeStructure,safeStructureStudy} from "./safeStructure.js";
 import {rareStudy,validateRare} from "./rareEvents.js";
 import {splittingStudy,validateSplitting} from "./splittingMC.js";
@@ -95,7 +95,7 @@ export function validateStudy(mode,raw){
  if(mode==="robustness"){validateRobustCriteria(c);if(c.stress==="dependenceRobust")validateDependence(c);if(c.stress==="compoundP2")validateRobustP2(c);}
  if(mode==="optimization"&&(!["grid","heterogeneous","multiclass","structure"].includes(c.experiment)||!real(c.requiredCoverage,0,1)||!real(c.riskLimit,0,1000)||!real(c.agentCost,0,1000)||!real(c.groupCost,0,1000)||!integer(c.groupsMin,1,8)||!integer(c.groupsMax,c.groupsMin,8)||!integer(c.agentsMin,2,20)||!integer(c.agentsMax,c.agentsMin,20)||!integer(c.mcN,1000,50000)))fail();
  if(mode==="optimization"){validateOptimization(c);if(["grid","heterogeneous"].includes(c.experiment)&&designCount(c)*c.optReps>450)throw Error("Не более 450 калибровок в плане оптимизации");}
- if(mode==="optimization"&&c.experiment==="structure")validateStructure(c);
+ if(mode==="optimization"&&c.experiment==="structure"){validateStructure(c);if(c.optCompareSearch){if(c.groups.reduce((a,n)=>a+n,0)>6||c.structReps>10||c.structBlock>1000||c.structTest>2000)throw Error("Сравнение четырёх поисков: до 6 агентов, 10 повторов, блок 1000, тест 2000");for(const structSearch of ["exact","graph","local","nsga2"])validateStructure({...c,structSearch});}}
  if(mode==="optimization"&&c.experiment==="heterogeneous"){if(typeof c.approxLarge!=="boolean")fail();candidateConfigs(c,c.designSpec);}
  if(mode==="dynamics"&&(!["adaptive","sequential","weighted","optimal","monitor","regroup","pomdp","admission","robustVOI"].includes(c.experiment)||!integer(c.steps,100,20000)||!integer(c.window,20,2000)||!integer(c.delay,0,2000)||!integer(c.updateEvery,1,1000)||!real(c.changeAt,.1,.9)||!real(c.shift,0,1)||!integer(c.rounds,2,20)||!real(c.waitCost,0,1000)))fail();
  if(mode==="dynamics"&&c.experiment==="weighted")validateAdaptiveNext(c);
@@ -220,7 +220,7 @@ export function evaluateUnit(mode,raw,unit,total=1){
  if(unit.kind==="equalWorkMC")return {unit,...equalWorkStudy(base,unit.rep),ms:performance.now()-t0};
  if(unit.kind==="splittingMC")return {unit,...splittingStudy(base,unit.rep),ms:performance.now()-t0};
  if(unit.kind==="rareMC")return {unit,...rareStudy(base,unit.rep),ms:performance.now()-t0};
- if(unit.kind==="structure")return {...constrainedStructureStudy(base,unit),ms:performance.now()-t0};
+ if(unit.kind==="structure"){const r=constrainedStructureStudy(base,unit);return {...r,...(c.optCompareSearch?{searchComparison:compareConstrainedSearches(base,unit,r)}:{}),ms:performance.now()-t0};}
  if(unit.kind==="regroup")return {...(base.structGate==="pareto_safe"?safeStructureStudy(base,unit):dynamicStructure(base,unit)),ms:performance.now()-t0};
  if(unit.kind==="admission")return {...sequentialAdmissionStudy(base,unit),ms:performance.now()-t0};
  if(unit.kind==="monitor")return {...monitorStudy(base,unit),ms:performance.now()-t0};

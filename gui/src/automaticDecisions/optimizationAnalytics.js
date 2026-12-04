@@ -50,6 +50,13 @@ export function matchedAchieved(rows,tolerance=1e-8){
  }
  return out;
 }
+export function preferenceCells(c,rows){
+ const out=[];for(let B=c.groupsMin;B<=c.groupsMax;B++)for(let n=c.agentsMin;n<=c.agentsMax;n++){
+  const local=rows.filter(r=>r.B===B&&r.n===n&&r.method!==10),best=local.filter(eligible).sort(byRisk)[0];
+  const full=c.optMethods.filter(m=>m!==10).every(m=>local.some(r=>r.method===m&&!["incomplete","not_evaluated","missing"].includes(r.status)));
+  out.push({B,n,id:best?.id??null,method:best?.method??null,upperRisk:best?.upperRisk??null,tight:best?.tight??null,status:!local.length?"missing":!full?"incomplete":best?"feasible":"not_certified",complete:full});
+ }return out;
+}
 export function gridCells(c,rows,method){
  const lookup=new Map(rows.filter(r=>r.method===method).map(r=>[r.B+":"+r.n,r]));
  const out=[];
@@ -73,7 +80,7 @@ export function cmiMatrix(graph,partition){
 export function buildOptimizationAnalytics(c,result,records,complete=false){
  const structural=c.experiment==="structure",staticMode=["grid","heterogeneous"].includes(c.experiment),raw=result.rows??[],o=result.optimization??{};
  const rows=staticMode?raw.map(r=>({...r,label:candidateLabel(r)+" · M"+r.method})):structural?(result.aux??[]).map(r=>({...r,id:"R"+r.rep+":"+r.id,label:"Повтор "+(r.rep+1)+" · "+r.partition})):raw;
- const repeats=structural?records.map(r=>({rep:r.unit.rep,...r.optimization,searchMs:r.searchMs,gain:r.gain,benchmark:r.benchmark??null,evolution:r.evolution??null,graph:r.cmiGraph??null,summary:r.summary??[],diagnostics:r.diagnostics??[]})).sort((a,b)=>a.rep-b.rep):[];
+ const repeats=structural?records.map(r=>({rep:r.unit.rep,...r.optimization,searchMs:r.searchMs,gain:r.gain,benchmark:r.benchmark??null,evolution:r.evolution??null,searchComparison:r.searchComparison??[],graph:r.cmiGraph??null,summary:r.summary??[],diagnostics:r.diagnostics??[]})).sort((a,b)=>a.rep-b.rep):[];
  const methods=staticMode?METHOD_CATALOG.filter(m=>c.optMethods.includes(m.id)).map(m=>m.id):[6];
  const valid=rows.filter(eligible),costMax=rows.some(r=>finite(r.cost))?Math.max(...rows.map(r=>r.cost).filter(finite)):0;
  const best=staticMode&&o.bestId!=null?rows.find(r=>r.id===o.bestId)??null:null;
@@ -85,7 +92,7 @@ export function buildOptimizationAnalytics(c,result,records,complete=false){
   "Границы условны по заявленной модели. Нулевой разрыв конечной задачи не равен нулевому разрыву истинного риска.",
   "M10 — недоступный эталон. Синтетический тест и стресс не участвуют в выборе. Предметная и эксплуатационная безопасность не установлены."
  ];
- return {schema:OPT_ANALYTICS_SCHEMA,mode:c.experiment,structural,staticMode,rows,repeats,methods,counts,costMax,best,bestId:o.bestId??null,objective:o.objective??null,objectiveGap:o.objectiveGap??null,trueRiskGap:o.trueRiskGap??null,status:o.status??null,complete:resultComplete,fullSearch:o.fullSearch===true,baseline:o.baseline??null,validCount:valid.length,effects,conclusions,plannedRepeats:structural?c.structReps:c.optReps,selectedRepeats:repeats.filter(r=>r.bestId!=null).length,matched:staticMode?matchedAchieved(rows):[],operationalApproval:false};
+ return {schema:OPT_ANALYTICS_SCHEMA,mode:c.experiment,structural,staticMode,rows,repeats,methods,counts,costMax,best,bestId:o.bestId??null,objective:o.objective??null,objectiveGap:o.objectiveGap??null,trueRiskGap:o.trueRiskGap??null,status:o.status??null,complete:resultComplete,fullSearch:o.fullSearch===true,baseline:o.baseline??null,validCount:valid.length,effects,conclusions,plannedRepeats:structural?c.structReps:c.optReps,selectedRepeats:repeats.filter(r=>r.bestId!=null).length,matched:staticMode?matchedAchieved(rows):[],preference:c.experiment==="grid"?preferenceCells(c,rows):[],passport:{seed:c.seed??null,alpha:c.alpha??null,units:records.map(r=>({unit:r.unit,seed:r.seed??null,testSeed:r.testSeed??null,nomSeed:r.nomSeed??null,alphaSelection:r.alphaSelection??null,alphaCal:r.alphaCal??null,alphaMC:r.alphaMC??null,alphaTest:r.alphaTest??null,split:r.split??null,ms:r.ms??null}))},operationalApproval:false};
 }
 export function viewRows(a,rep,method){
  return a.rows.filter(r=>(!a.structural||r.rep===rep)&&(method==="all"||String(r.method)===String(method)));

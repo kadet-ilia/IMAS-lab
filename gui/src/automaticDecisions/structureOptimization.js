@@ -357,3 +357,14 @@ export function constrainedStructureStudy(raw,unit){
  const optimization={bestId:best?.id??null,objective:best?.upperRisk??null,objectiveGap:best?(c.structSearch==="exact"?0:benchmark?.regret??null):null,trueRiskGap:null,status:!best?"no_certified_candidate":c.structSearch==="exact"?"exact_finite_bound_objective":benchmark?"bounded_by_exact_reference":"best_found",universe:exact?.length??null,evaluated:candidates.length,operationalApproval:false};
  return {unit,summary,trace:candidates,candidates,cmiGraph:S.holdout,evolution:S.evolution,benchmark,diagnostics,searchMs,chosen:ids,seed,testSeed,split:{discovery:n,calibration:n,validation:n,test:c.structTest},counts:ids.map(i=>i===null?null:S.models[i].counts),gain,optimization,warning:"P0: фиксированные правила, независимая iid валидация, одновременные границы риска/автоматизации/FN/FP; затем независимый тест. CMI не доказывает независимость. Веса используются только при равных границе потерь и стоимости; обязательные ограничения не компенсируются. Предметная безопасность и устойчивость не подтверждены. Исторический неограниченный эксперимент сохранён отдельно."};
 }
+
+// P1 optional comparison of the four search archives, only where the exact
+// partition universe is known. Every algorithm uses the same fixed data and
+// common validation radius over that universe; no test outcomes in comparison.
+export function compareConstrainedSearches(c,unit,primary){
+ return ["exact","graph","local","nsga2"].map(algorithm=>{
+  const r=algorithm===c.structSearch?primary:constrainedStructureStudy({...c,structSearch:algorithm},unit);
+  const v=r.optimization,b=r.benchmark,front=r.candidates.filter(x=>x.pareto&&x.status==="feasible");
+  return {algorithm,rep:unit.rep,status:v.status,objective:v.objective,gap:v.objectiveGap,universe:v.universe,evaluated:v.evaluated,front:front.length,exactFront:b?.exactFront??(algorithm==="exact"?front.length:null),exactFrontFound:b?.exactFrontFound??(algorithm==="exact"?front.length:null),selected:r.summary.find(x=>x.selected)?.partition??null,searchMs:r.searchMs,seed:r.seed,testSeed:r.testSeed,scope:"same_frozen_blocks_common_validation_universe_not_equal_work"};
+ });
+}

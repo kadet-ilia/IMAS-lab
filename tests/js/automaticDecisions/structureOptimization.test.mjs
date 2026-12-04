@@ -63,3 +63,5 @@ test("Empirical independence and exchangeability TV distinguish perfect and asym
  const asymmetric=[{x:0,full:[1,0]},{x:1,full:[1,0]}];
  assert.ok(structureDiagnostics([[0,1]],asymmetric).every(r=>Math.abs(r.exchangeability[0].tv-.5)<1e-12));
 });
+
+test("P1 search comparison: shared blocks, finite reference and unchanged P0 choice",()=>{const z={...c,optCompareSearch:true,requiredCoverage:0,riskLimit:1000,optFNMax:1,optFPMax:1,structPopulation:12,structGenerations:2,structEvolutionBudget:24},p=studyPlan("optimization",z),r=evaluateUnit("optimization",z,p[0]),q=evaluateUnit("optimization",{...z,optCompareSearch:false},p[0]);assert.deepEqual(r.chosen,q.chosen);assert.equal(r.searchComparison.length,4);assert.ok(r.searchComparison.every(v=>v.seed===r.seed&&v.testSeed===r.testSeed&&v.universe===15&&v.gap>=0));assert.equal(r.searchComparison[0].gap,0);assert.ok(r.searchComparison.every(v=>v.objective>=r.searchComparison[0].objective-1e-10));});
