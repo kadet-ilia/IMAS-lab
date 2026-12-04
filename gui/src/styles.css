@@ -725,3 +725,17 @@ main[data-study="trust"]:has(> .e1-overview-ratio) > :is(.kpi-grid,.e1-overview-
 .e1-confusion-table td{height:35%}
 .e1-confusion-cell{padding:4px 2px}
 .e1-stage-label{font-size:10px}
+ 
+/* Equal tracks in both axes ensure TP/FN/FP/TN are geometrically square. */
+.e1-confusion-wrap{min-width:0;overflow:auto}
+.e1-confusion-table{
+ display:grid;grid-template-columns:minmax(0,.85fr) repeat(2,minmax(0,1fr));
+ grid-template-rows:minmax(0,.85fr) repeat(2,minmax(0,1fr));
+ gap:5px;border-spacing:0;padding:5px;box-sizing:border-box;
+}
+.e1-confusion-table thead,.e1-confusion-table tbody,.e1-confusion-table tr{display:contents}
+.e1-confusion-table th,.e1-confusion-table td{
+ display:flex;align-items:center;justify-content:center;box-sizing:border-box;
+ width:auto;height:auto;min-width:0;min-height:0;
+}
+.e1-confusion-table th:first-child{width:auto;white-space:nowrap;font-size:clamp(8px,.85vw,11px)}
