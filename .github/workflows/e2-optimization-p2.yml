@@ -1,0 +1,53 @@
+name: E2 optimization P2 scientific acceptance
+on:
+  push:
+    branches: [IMAS_Lab_test]
+    paths:
+      - 'gui/src/automaticDecisions/optimizationP2.js'
+      - 'gui/src/automaticDecisions/OptimizationP2Panel.jsx'
+      - 'gui/src/automaticDecisions/extendedStudies.js'
+      - 'gui/src/automaticDecisions/structureOptimization.js'
+      - 'gui/src/automaticDecisions/extendedModel.js'
+      - 'tests/js/automaticDecisions/optimizationP2.test.mjs'
+      - 'tests/reference/*optimization-p2*'
+      - '.github/workflows/e2-optimization-p2.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  controls:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/js/automaticDecisions/optimizationP0.test.mjs tests/js/automaticDecisions/optimizationAnalytics.test.mjs tests/js/automaticDecisions/optimizationP2.test.mjs tests/js/automaticDecisions/structureOptimization.test.mjs tests/js/automaticDecisions/designOptimization.test.mjs tests/js/automaticDecisions/extendedStudies.test.mjs
+  campaign:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        start: [0,8,16,24,32,40,48,56]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -r research/automatic-decisions/reference/requirements.txt
+      - run: node tests/reference/run-optimization-p2.mjs full ${{ matrix.start }} $((${{ matrix.start }}+8)) p2-${{ matrix.start }}
+      - run: python tests/reference/check-optimization-p2.py p2-${{ matrix.start }}.ndjson
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2-opt-p2-${{ matrix.start }}
+          path: |
+            p2-*.ndjson
+            p2-*-summary.json
+          if-no-files-found: warn
+          retention-days: 30
