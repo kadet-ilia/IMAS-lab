@@ -5,6 +5,8 @@ import {CONTROLLER,PAIR,AGGREGATOR_METRICS,CONTROLLER_METRICS,PAIR_METRICS} from
 import {validateConfig,factorialRanges,sweepDefinitions,defaultSweepValues} from "./trustEngine.js";
 import {pointKey,scopePoints,rankedEffects,interactionMatrix,marginalPair,gainMarginals,advantagePoints,trustHistogram,agentTrustHistogram,isolationRows,ablationBars,panelOverview,panelExport} from "./e1SensitivityP1.js";
 import "./e1Sensitivity.css";
+import {P2_MODES} from "./e1SensitivityP2.js";
+import E1SensitivityP2Dashboard,{SensitivityModeOptions} from "./E1SensitivityP2Dashboard.jsx";
 
 export const METRIC_NAMES={
  rmse_to_truth:"RMSE (при наличии оценки)",mae_to_truth:"MAE (при наличии оценки)",bias:"Систематическое смещение",
@@ -112,7 +114,8 @@ function StatTable({rows,metric,keyName,pointLabel,companion}){
 function EffectTable({rows}){
  return <div className="table-wrap large e1s-table"><table><thead><tr><th>Фактор</th><th>Уровни</th><th>Эффект</th><th>95% ДИ</th><th>Минимум R</th><th>Нет ячеек</th><th>p исходное</th><th>p Холма</th><th>Статус</th></tr></thead><tbody>{rows.map((e,i)=><tr key={i}><td>{e.factor?factorName(e.factor):e.factors.map(factorName).join(" × ")}</td><td>{finite(e.low_value)?fmt(e.low_value)+" → "+fmt(e.high_value):"—"}</td><td>{fmt(e.effect,7)}</td><td>{interval(e.ci95_low,e.ci95_high)}</td><td>{e.min_replicates_per_cell}</td><td>{e.missing_cells}</td><td>{fmt(e.pRaw,6)}</td><td>{fmt(e.pHolm,6)}{e.holmReject05?" *":""}</td><td>{statuses[e.status]||"—"}</td></tr>)}</tbody></table></div>;
 }
-export default function E1SensitivityDashboard({data,mode,setMode,onRun,running,config,options,setOptions}){
+export default function E1SensitivityDashboard(props){return P2_MODES.includes(props.mode)?<E1SensitivityP2Dashboard {...props}/>:<SensitivityP1 {...props}/>;}
+function SensitivityP1({data,mode,setMode,onRun,running,config,options,setOptions}){
  const [metric,setMetric]=useState("rmse_to_truth"),[scope,setScope]=useState("proposed_robust"),[pair,setPair]=useState([]),[point,setPoint]=useState(null),[abMetric,setAbMetric]=useState("conditional_rmse"),[abContrast,setAbContrast]=useState("probability_correct"),[trustUnit,setTrustUnit]=useState("agent"),[gainUnit,setGainUnit]=useState("absolute");
  const definition=useMemo(()=>{try{const c=validateConfig(config);let ranges={};try{ranges=factorialRanges(c);}catch{}return {c,sweep:sweepDefinitions(c),ranges};}catch{return null;}},[config]);
  const sweepFactor=definition?.sweep[options.sweepFactor]?options.sweepFactor:"n_byzantine";
@@ -149,7 +152,7 @@ export default function E1SensitivityDashboard({data,mode,setMode,onRun,running,
  const trustAt=d?scopePoints(d,CONTROLLER).find(x=>x[key]===selectedPoint):null;
  const abRows=d?.mode==="ablation"?ablationBars(d):[],abComparisons=(d?.ablation_contrasts||[]).filter(r=>r.metric===abContrast);
  return <div className="tab-stack e1s-dashboard" data-testid="e1-sensitivity-p1">
- <div className="tab-action sensitivity-action"><div><h2>Анализ чувствительности</h2><p>Факторные эффекты, парные оценки и диагностика механизма доверия.</p></div><div className="action-controls"><select aria-label="Режим чувствительности" value={mode} onChange={e=>setMode(e.target.value)}><option value="one_factor">Однофакторный анализ</option><option value="factorial">Многофакторный план</option><option value="ablation">Абляция on–off / изоляция</option></select><button className="secondary-button" onClick={()=>onRun(mode)} disabled={running}>Выполнить</button></div></div>
+ <div className="tab-action sensitivity-action"><div><h2>Анализ чувствительности</h2><p>Факторные эффекты, парные оценки и диагностика механизма доверия.</p></div><div className="action-controls"><select aria-label="Режим чувствительности" value={mode} onChange={e=>setMode(e.target.value)}><SensitivityModeOptions/></select><button className="secondary-button" onClick={()=>onRun(mode)} disabled={running}>Выполнить</button></div></div>
  {mode!=="ablation"?<Panel title="Уровни факторов" subtitle="Физические значения; редактирование относится к следующему запуску.">
  {mode==="one_factor"?<div className="e1s-inputs"><label>Изменяемый фактор<select aria-label="Изменяемый фактор" value={sweepFactor} disabled={running} onChange={e=>setOptions(prev=>({...prev,sweepFactor:e.target.value}))}>{Object.keys(definition?.sweep||{n_byzantine:1}).map(f=><option key={f} value={f}>{factorName(f)}</option>)}</select></label><label>Значения через ; ({fmt(sweepDef?.lo,7)} … {fmt(sweepDef?.hi,7)})<input aria-label={sweepFactor==="n_byzantine"?"Значения числа нарушителей":"Значения фактора"} value={valueText} disabled={running} onChange={e=>setOptions(prev=>({...prev,sweepTexts:{...prev.sweepTexts,[sweepFactor]:e.target.value}}))}/></label></div>:<div className="table-wrap e1s-table"><table><thead><tr><th>Фактор</th><th>Нижний</th><th>Верхний</th></tr></thead><tbody>{Object.entries(ranges).map(([k,v])=><tr key={k}><td>{factorName(k)}</td>{v.map((x,i)=><td key={i}><input type="number" step="any" aria-label={factorName(k)+(i?" верхний":" нижний")} value={x} onChange={e=>setOptions(prev=>({...prev,ranges:{...prev.ranges,[k]:v.map((y,j)=>j===i?e.target.value:y)}}))} disabled={running}/></td>)}</tr>)}</tbody></table></div>}
  <button type="button" disabled={running} onClick={()=>setOptions({})}>Восстановить уровни по умолчанию</button></Panel>:null}
