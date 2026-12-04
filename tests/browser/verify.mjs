@@ -1701,6 +1701,39 @@ if(!report.workerPoolsEquivalent)throw Error("UP-35: 1-worker and 4-worker scien
 
 
 
+// E1 sensitivity: two paired rows, equal widths on desktop and a narrow
+// content-width fallback. Check actual element geometry, not only CSS classes.
+await page.locator(".sensitivity-action select").selectOption("one_factor");
+await page.getByLabel("Значения числа нарушителей",{exact:true}).fill("0; 1; 2");
+await page.locator(".sensitivity-action").getByRole("button",{name:"Выполнить",exact:true}).click();
+await page.getByTestId("e1-sensitivity-response-pair").waitFor({timeout:90000});
+await page.getByLabel("Точка диагностики доверия и изоляции",{exact:true}).selectOption("1");
+const sensitivityPairGeometry=async()=>page.evaluate(()=>{
+ const ids=["e1-sensitivity-response-pair","e1-sensitivity-diagnostics-pair"];
+ return ids.map(id=>{
+  const grid=document.querySelector('[data-testid="'+id+'"]'),panels=[...grid.querySelectorAll(":scope > section.panel")];
+  const boxes=panels.map(panel=>{const r=panel.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,title:panel.querySelector("h2")?.textContent};});
+  const rect=grid.getBoundingClientRect();
+  return {id,boxes,overflow:Math.max(0,grid.scrollWidth-grid.clientWidth),gridWidth:rect.width};
+ });
+});
+const pairDesktop=await sensitivityPairGeometry();
+const expectedSensitivityTitles=[["Однофакторная чувствительность","Парный выигрыш М4 относительно М3"],["Распределение оценок доверия","Диагностика ошибок изоляции"]];
+for(const [i,row] of pairDesktop.entries()){
+ const [a,b]=row.boxes;
+ if(row.boxes.length!==2||a.title!==expectedSensitivityTitles[i][0]||b.title!==expectedSensitivityTitles[i][1]||Math.abs(a.w-b.w)>1||Math.abs(a.y-b.y)>1||b.x<=a.x||row.overflow>1)throw Error("E1 sensitivity: desktop pair layout "+JSON.stringify(row));
+}
+const sensitivityViewport=page.viewportSize();
+try{
+ await page.setViewportSize({width:1024,height:900});
+ const pairNarrow=await sensitivityPairGeometry();
+ for(const row of pairNarrow){
+  const [a,b]=row.boxes;
+  if(row.boxes.length!==2||Math.abs(a.x-b.x)>1||Math.abs(a.w-b.w)>1||b.y<a.y+a.h-1||row.overflow>1)throw Error("E1 sensitivity: narrow layout "+JSON.stringify(row));
+ }
+ report.e1SensitivityPairLayout={desktop:pairDesktop,narrow:pairNarrow};
+}finally{await page.setViewportSize(sensitivityViewport);}
+
 // E1 regression: run the actual factorial model through the React UI and
 // Workers, not just the mathematical unit oracle. Six main factors and all
 // six confidence intervals must be visible, with nonempty plotted bars.
