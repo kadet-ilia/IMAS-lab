@@ -919,7 +919,7 @@ export function runTask(plan,task){
   }
   return row;
  });
- return{rows,trajectory:value.trajectory};
+ return task.p2Point?{rows}:{rows,trajectory:value.trajectory};
 }
 export function runActionSync(payload,progress=()=>{}){
  const plan=makePlan(payload),done=[];
