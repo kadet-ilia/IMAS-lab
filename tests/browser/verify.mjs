@@ -489,11 +489,18 @@ await e1Tick.fill(String(snapshotSteps.at(-1)));
 if(Number(await snapshotSelect.inputValue())!==snapshotSteps.at(-1))throw Error("E1 common tick must synchronize the snapshot selector");
 if((await analyticsPanel.locator("canvas").count())!==2)throw Error("E1 matrix and state visualization missing");
 const e1Pairs=analyticsPanel.locator(".e1-equal-grid");
-if(await e1Pairs.count()!==5)throw Error("E1 requires five equal-width panel pairs");
-for(let i=0;i<5;i++){
+if(await e1Pairs.count()!==4)throw Error("E1 requires four equal-width panel pairs");
+for(let i=0;i<4;i++){
  const pair=e1Pairs.nth(i),left=await pair.locator(":scope > .panel").nth(0).boundingBox(),right=await pair.locator(":scope > .panel").nth(1).boundingBox();
  if(!left||!right||Math.abs(left.width-right.width)>2||Math.abs(left.y-right.y)>2)throw Error("E1 equal-width pair "+i+": "+JSON.stringify({left,right}));
 }
+const impactGrid=analyticsPanel.locator(".e1-impact-separation-grid");
+const impactStack=impactGrid.locator(":scope > .e1-impact-stack");
+const separation=impactGrid.locator(":scope > .e1-separation-panel");
+const attackPanel=impactStack.locator(":scope > .panel").nth(0),detectionPanel=impactStack.locator(":scope > .panel").nth(1);
+if(await attackPanel.getByRole("heading",{name:"Профиль деструктивного воздействия",exact:true}).count()!==1||await detectionPanel.getByRole("heading",{name:"Динамика обнаружения и ложных изоляций",exact:true}).count()!==1||await separation.getByRole("heading",{name:"Разделимость доверия",exact:true}).count()!==1)throw Error("E1 attack/detection/separation order incorrect");
+const [attackBox,detectionBox,separationBox]=await Promise.all([attackPanel.boundingBox(),detectionPanel.boundingBox(),separation.boundingBox()]);
+if(!attackBox||!detectionBox||!separationBox||Math.abs(attackBox.width-separationBox.width)>2||Math.abs(attackBox.x-detectionBox.x)>2||Math.abs(attackBox.y-separationBox.y)>2||Math.abs(detectionBox.y+detectionBox.height-separationBox.y-separationBox.height)>2||Math.abs(detectionBox.y-attackBox.y-attackBox.height-10)>2||Math.abs(separationBox.x-attackBox.x-attackBox.width-10)>2)throw Error("E1 stacked columns geometry incorrect: "+JSON.stringify({attackBox,detectionBox,separationBox}));
 const residualNetwork=analyticsPanel.locator('[data-e1-pair="residual-network"]');
 const weightsAvailability=analyticsPanel.locator('[data-e1-pair="weights-availability"]');
 const expectedRows=[[residualNetwork,["Остаточное влияние нарушителей","Сетевая и функциональная диагностика"]],[weightsAvailability,["Концентрация доверительных весов","Доступность свидетельств и корректных агентов"]]];
@@ -514,7 +521,13 @@ if(confusionCells.some(([w,h])=>Math.abs(w-h)>2))throw Error("E1 individual conf
 if(await e1Confusion.getByRole("columnheader",{name:"Истинный класс"}).evaluate(n=>getComputedStyle(n).whiteSpace)!=="nowrap")throw Error("E1 true-class heading must not wrap");
 const e1Spacing=await analyticsPanel.evaluate(n=>({rows:getComputedStyle(n).rowGap,pairs:[...n.querySelectorAll(".e1-equal-grid")].map(x=>getComputedStyle(x).columnGap)}));
 if(e1Spacing.rows!=="10px"||e1Spacing.pairs.some(g=>g!=="10px"))throw Error("E1 panel spacing must be 10px");
-if(await zoomGrid.getByText("Коллективная оценка x, усл. ед.",{exact:true}).count()!==1)throw Error("E1 collective decision units missing");
+const relativeDecisionToggle=zoomGrid.getByRole("checkbox",{name:"Относительная к эталону",exact:true});
+if(await relativeDecisionToggle.isEnabled()){
+ if(!await relativeDecisionToggle.isChecked()||await zoomGrid.getAttribute("data-decision-relative")!=="true"||await zoomGrid.getByText("Относительная оценка x/x*, безразм.",{exact:true}).count()!==1)throw Error("E1 default normalized axis missing");
+ await relativeDecisionToggle.uncheck();
+ if(await zoomGrid.getAttribute("data-decision-relative")!=="false"||await zoomGrid.getByText("Коллективная оценка x, усл. ед.",{exact:true}).count()!==1)throw Error("E1 original action scale missing");
+ await relativeDecisionToggle.check();
+}else if(await zoomGrid.getByText("Коллективная оценка x, усл. ед.",{exact:true}).count()!==1)throw Error("E1 zero-reference fallback axis missing");
 if(await e1Confusion.locator("td.e1-confusion-good").count()!==2||await e1Confusion.locator("td.e1-confusion-error").count()!==2)throw Error("E1 confusion matrix requires four classified cells");
 const colors=await e1Confusion.locator("td").evaluateAll(cells=>cells.map(c=>getComputedStyle(c).backgroundColor));
 if(colors[0]!==colors[3]||colors[1]!==colors[2]||colors[0]===colors[1])throw Error("E1 confusion colors inconsistent");
@@ -549,7 +562,7 @@ const e1AxisValues=await e1StateAxis.evaluateAll(nodes=>nodes.map(n=>Number(n.da
 if(e1AxisValues[0]!==initialZoom.start||e1AxisValues.at(-1)!==initialZoom.end)throw Error("E1 state axis endpoints incorrect");
 const e1Y=await zoomGrid.evaluate(node=>[+node.dataset.decisionYMin,+node.dataset.decisionYMax]);
 if(!e1Y.every(Number.isFinite)||e1Y[0]>=e1Y[1])throw Error("E1 invalid dynamic decision domain");
-report.e1Presentation={overviewRatio:topologyBox.width/summaryBox.width,equalPairs:5,spacing:"10px",matrixPng:true,statePng:true,diagnosticOrder:true,matrixPlayback:true,confusionSquare:true,stateAxisLabels:e1AxisValues.length,decisionDomain:e1Y};
+report.e1Presentation={overviewRatio:topologyBox.width/summaryBox.width,equalPairs:4,impactSeparationStack:true,spacing:"10px",matrixPng:true,statePng:true,diagnosticOrder:true,matrixPlayback:true,confusionSquare:true,stateAxisLabels:e1AxisValues.length,decisionDomain:e1Y};
 
 await page.getByRole("spinbutton",{name:"Начальный шаг увеличения"}).fill(String(initialZoom.start+2));
 if(Number(await analyticsPanel.getAttribute("data-analytics-start"))!==initialZoom.start+2)throw Error("E1 analytical range is not synchronized");
