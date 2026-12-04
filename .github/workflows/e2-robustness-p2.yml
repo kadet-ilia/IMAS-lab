@@ -6,6 +6,8 @@ on:
       - 'gui/src/automaticDecisions/robustnessP2.js'
       - 'gui/src/automaticDecisions/RobustnessP2Panel.jsx'
       - 'gui/src/automaticDecisions/robustnessMonitorP2.js'
+      - 'gui/src/automaticDecisions/robustnessPower.js'
+      - 'tests/reference/run-robustness-power.mjs'
       - 'gui/src/automaticDecisions/extendedModel.js'
       - 'tests/js/automaticDecisions/robustnessP*.test.mjs'
       - 'tests/reference/*robustness-p2*'
@@ -28,10 +30,13 @@ jobs:
       - run: node tests/reference/run-robustness-p2.mjs e2-robustness-p2.json
       - run: python tests/reference/check-robustness-p2.py e2-robustness-p2.json
       - run: python research/automatic-decisions/reference/robustness_p0_reference.py
+      - run: node tests/reference/run-robustness-power.mjs e2-robustness-power.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: e2-robustness-p2-evidence
-          path: e2-robustness-p2.json
+          path: |
+            e2-robustness-p2.json
+            e2-robustness-power.json
           if-no-files-found: warn
           retention-days: 30
