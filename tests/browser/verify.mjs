@@ -893,6 +893,8 @@ for(const name of ["Чувствительность","Робастность","
     await page.getByRole("spinbutton",{name:"R — калибровок на точку"}).fill("1");
    }
    if(name==="Оптимизация"){
+    await page.getByRole("spinbutton",{name:"Независимых калибровок",exact:true}).fill("1");
+    await page.getByRole("spinbutton",{name:"Независимый синтетический тест",exact:true}).fill("100");
     await page.getByRole("spinbutton",{name:"Максимум групп"}).fill("2");
     await page.getByRole("spinbutton",{name:"Максимум агентов в группе"}).fill("3");
    }
@@ -935,7 +937,7 @@ for(const name of ["Чувствительность","Робастность","
   await page.getByRole("button",{name:"Данные и экспорт",exact:true}).click();
   await page.getByRole("button",{name:"Скачать выбранный контекст JSON",exact:true}).waitFor();
  }
- if(name==="Оптимизация"&&payload.tables.rows.length!==2)throw Error("E2 candidate grid incomplete");
+ if(name==="Оптимизация"){if(payload.tables.rows.length!==2*payload.config.optMethods.length||payload.optimizationAnalyticsSchema!=="optimization-p1-1")throw Error("E2 candidate grid or P1 schema incomplete");await page.getByRole("heading",{name:"Аналитическая панель оптимизации",exact:true}).waitFor();await page.getByRole("button",{name:"Параметры",exact:true}).click();await page.getByRole("heading",{name:"Карта параметров и допустимости",exact:true}).waitFor();await page.getByRole("combobox",{name:"Показатель карты",exact:true}).selectOption("status");await page.getByRole("button",{name:"Парето и методы",exact:true}).click();await page.getByRole("heading",{name:"Сравнение методов при общих требованиях",exact:true}).waitFor();const [view]=await Promise.all([page.waitForEvent("download"),page.getByRole("button",{name:"Экспорт аналитики JSON",exact:true}).click()]);const exported=JSON.parse(fs.readFileSync(await view.path(),"utf8"));if(exported.schema!=="optimization-p1-1"||exported.selection.tab!=="pareto"||exported.analytics.operationalApproval!==false)throw Error("E2 P1 export");}
  if(name==="Динамика"&&payload.tables.rows.length!==3)throw Error("E2 adaptive comparison incomplete");
  if(name==="СМО"&&payload.tables.rows.length!==1)throw Error("E2 queue replicates incomplete");
  if(name==="Данные"&&(!payload.dataResult.synthetic||payload.dataResult.split.testN!==400||payload.dataResult.certified))throw Error("E2 data split or provenance missing");
@@ -965,6 +967,8 @@ extensionEvidence["Группировка"]={groups:groupingE2.dataResult.groupi
 
 await modesE2.getByRole("button",{name:"Оптимизация",exact:true}).click();
 await page.getByRole("combobox",{name:"Вид оптимизации / расширения"}).selectOption("heterogeneous");
+await page.getByRole("spinbutton",{name:"Независимых калибровок",exact:true}).fill("1");
+await page.getByRole("spinbutton",{name:"Независимый синтетический тест",exact:true}).fill("100");
 await page.getByRole("textbox",{name:"Неоднородные конфигурации JSON"}).fill(JSON.stringify([{name:"Малая",groups:[2,3]},{name:"Большая",groups:[20,20,20,20]}]));
 await page.getByRole("spinbutton",{name:"M — объём калибровки на закон"}).fill("100");
 await page.getByRole("spinbutton",{name:"Объём номинальной имитации"}).fill("1000");
@@ -1373,10 +1377,15 @@ await page.getByRole("textbox",{name:"u при X=1 (через запятую)"}
 await page.getByRole("textbox",{name:"Корреляции ρ (через запятую)"}).fill(".65,.65");
 await page.getByRole("spinbutton",{name:"Размер каждого блока данных"}).fill("100");
 await page.getByRole("spinbutton",{name:"Объём независимого теста структуры"}).fill("200");
+for(const [name,value] of [["Требуемая автоматизация","0"],["Допустимые потери","1000"],["Максимальная условная FN","1"],["Максимальная условная FP","1"]])await page.getByRole("spinbutton",{name,exact:true}).fill(value);
 await runE2();
 const structE2=await downloadE2();
 if(structE2.tables.rows.length!==3||structE2.records[0].candidates.length!==15||structE2.tables.rows.some(v=>v.certified||v.N!==200))throw Error("E2.24 structure experiment incomplete");
-await page.getByRole("heading",{name:"Фронт Парето по валидационным показателям (первый повтор)",exact:true}).waitFor();
+await page.getByRole("button",{name:"Структура",exact:true}).click();
+await page.getByRole("heading",{name:"Исходная и выбранная структуры",exact:true}).waitFor();
+if(!structE2.records[0].cmiGraph||structE2.optimizationAnalyticsSchema!=="optimization-p1-1")throw Error("E2 P1 CMI evidence missing");
+await page.getByRole("button",{name:"Верификация и данные",exact:true}).click();
+await page.getByRole("heading",{name:"Связанные исследования E2.26 и E2.45–E2.48",exact:true}).waitFor();
 extensionEvidence["Многокритериальная группировка"]={partitions:15,policies:3,test:200};
 
 await modesE2.getByRole("button",{name:"Динамика",exact:true}).click();

@@ -3,7 +3,7 @@ import {METHOD_CATALOG} from "./generalResults.js";
 export const OPT_ANALYTICS_SCHEMA="optimization-p1-1";
 const finite=Number.isFinite,mean=a=>a.length&&a.every(finite)?a.reduce((s,v)=>s+v,0)/a.length:null;
 const unique=a=>[...new Set(a)];
-export const METRICS={upperRisk:"Верхняя граница потерь",tight:"Нижняя граница автоматизации",fnUpper:"Верхняя FN",fpUpper:"Верхняя FP",cost:"Проектные затраты",robustRadius:"Достаточный TV-радиус",loss:"Точные синтетические потери",testLoss:"Независимый тест: потери",stressLoss:"Стресс: потери",dependence:"Остаточная CMI",dist:"Расстояние разбиений",agents:"Агенты"};
+export const METRICS={upperRisk:"Верхняя граница потерь",tight:"Нижняя граница автоматизации",fnUpper:"Верхняя FN",fpUpper:"Верхняя FP",cost:"Проектные затраты",coverage:"Достигнутая автоматизация",robustRadius:"Достаточный TV-радиус",loss:"Точные синтетические потери",testLoss:"Независимый тест: потери",stressLoss:"Стресс: потери",dependence:"Остаточная CMI",dist:"Расстояние разбиений",agents:"Агенты"};
 export const STATUS={feasible:"Допустим по модельным границам",not_certified:"Допустимость не подтверждена",not_evaluated:"Не рассчитано",incomplete:"Неполная серия",oracle:"Недоступный эталон",no_certified_candidate:"Нет подтверждённого кандидата",invalid_records:"Некорректные записи",exact_finite_bound_objective:"Точный минимум конечного критерия",bounded_by_exact_reference:"Сравнено с точным эталоном",best_found:"Лучшее найденное",missing:"Нет данных"};
 export const RATE=new Set(["tight","fnUpper","fpUpper","coverage","fn","fp","testCoverage","testTight","testFN","testFP","testFNUpper","testFPUpper","robustRadius","stressCoverage","stressFN","stressFP","dist"]);
 export const methodName=id=>{const m=METHOD_CATALOG.find(x=>x.id===id);return m?m.ordinal+". M"+id+" — "+m.name:"M"+id;};
@@ -34,12 +34,28 @@ export function budgetCurve(rows,methods,coverage,maximum){
  const xs=unique([0,maximum,...rows.filter(eligible).filter(r=>r.tight>=coverage&&r.cost<=maximum).map(r=>r.cost)]).sort((a,b)=>a-b);
  return xs.map(x=>({x,...Object.fromEntries(compareMethods(rows,coverage,x,methods).map(r=>["m"+r.method,r.upperRisk]))}));
 }
+// Strictly matched achieved synthetic coverage at an identical physical design,
+// exact calculations only. No interpolation or policy tuning on the test law.
+export function matchedAchieved(rows,tolerance=1e-8){
+ const groups=new Map();
+ for(const r of rows.filter(eligible)){
+  if(r.algorithm!=="exact"||!finite(r.coverage)||!finite(r.loss))continue;
+  const k=String(r.id).split(":").slice(0,-1).join(":");
+  if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r);
+ }
+ const out=[];
+ for(const [design,group] of groups)for(let i=0;i<group.length;i++)for(let j=i+1;j<group.length;j++){
+  const a=group[i],b=group[j];if(a.method===b.method||a.cost!==b.cost||Math.abs(a.coverage-b.coverage)>tolerance)continue;
+  out.push({id:a.id+"|"+b.id,design,methodA:a.method,methodB:b.method,coverageA:a.coverage,coverageB:b.coverage,cost:a.cost,lossA:a.loss,lossB:b.loss,delta:b.loss-a.loss,scope:"exact_synthetic_equal_mean_coverage_same_design"});
+ }
+ return out;
+}
 export function gridCells(c,rows,method){
  const lookup=new Map(rows.filter(r=>r.method===method).map(r=>[r.B+":"+r.n,r]));
  const out=[];
  for(let B=c.groupsMin;B<=c.groupsMax;B++)for(let n=c.agentsMin;n<=c.agentsMax;n++){
   const r=lookup.get(B+":"+n);
-  out.push({B,n,id:r?.id??null,status:r?.status??"missing",upperRisk:r?.upperRisk??null,tight:r?.tight??null,fnUpper:r?.fnUpper??null,fpUpper:r?.fpUpper??null,cost:r?.cost??null,robustRadius:r?.robustRadius??null});
+  out.push({B,n,id:r?.id??null,status:r?.status??"missing",upperRisk:r?.upperRisk??null,tight:r?.tight??null,fnUpper:r?.fnUpper??null,fpUpper:r?.fpUpper??null,cost:r?.cost??null,robustRadius:r?.robustRadius??null,coverage:r?.coverage??null,loss:r?.loss??null,testLoss:r?.testLoss??null,stressLoss:r?.stressLoss??null,agents:r?.agents??null});
  }
  return out;
 }
@@ -61,7 +77,7 @@ export function buildOptimizationAnalytics(c,result,records,complete=false){
  const methods=staticMode?METHOD_CATALOG.filter(m=>c.optMethods.includes(m.id)).map(m=>m.id):[6];
  const valid=rows.filter(eligible),costMax=rows.some(r=>finite(r.cost))?Math.max(...rows.map(r=>r.cost).filter(finite)):0;
  const best=staticMode&&o.bestId!=null?rows.find(r=>r.id===o.bestId)??null:null;
- const resultComplete=!!complete&&o.complete===true;
+ const resultComplete=!!complete&&o.complete===true&&(structural?repeats.length===c.structReps:raw.length===records.length/c.optReps*c.optMethods.length&&raw.every(r=>r.reps===c.optReps));
  const counts=Object.fromEntries(unique(rows.map(r=>r.status)).map(k=>[k,rows.filter(r=>r.status===k).length]));
  const effects=staticMode?rows.map(r=>({id:r.id,label:r.label,method:r.method,status:r.status,mean:r.testGain??null,lo:r.testGainLow??null,hi:r.testGainHigh??null,reps:r.reps,scope:"independent_test_paired_replicate_means"})):repeats.map(r=>({id:"R"+r.rep,label:"Повтор "+(r.rep+1),mean:r.gain?.mean??null,lo:r.gain?.lo??null,hi:r.gain?.hi??null,scope:"independent_test_paired_hoeffding"}));
  const conclusions=[
@@ -69,7 +85,7 @@ export function buildOptimizationAnalytics(c,result,records,complete=false){
   "Границы условны по заявленной модели. Нулевой разрыв конечной задачи не равен нулевому разрыву истинного риска.",
   "M10 — недоступный эталон. Синтетический тест и стресс не участвуют в выборе. Предметная и эксплуатационная безопасность не установлены."
  ];
- return {schema:OPT_ANALYTICS_SCHEMA,mode:c.experiment,structural,staticMode,rows,repeats,methods,counts,costMax,best,bestId:o.bestId??null,objective:o.objective??null,objectiveGap:o.objectiveGap??null,trueRiskGap:o.trueRiskGap??null,status:o.status??null,complete:resultComplete,fullSearch:o.fullSearch===true,baseline:o.baseline??null,validCount:valid.length,effects,conclusions,plannedRepeats:structural?c.structReps:c.optReps,selectedRepeats:repeats.filter(r=>r.bestId!=null).length,operationalApproval:false};
+ return {schema:OPT_ANALYTICS_SCHEMA,mode:c.experiment,structural,staticMode,rows,repeats,methods,counts,costMax,best,bestId:o.bestId??null,objective:o.objective??null,objectiveGap:o.objectiveGap??null,trueRiskGap:o.trueRiskGap??null,status:o.status??null,complete:resultComplete,fullSearch:o.fullSearch===true,baseline:o.baseline??null,validCount:valid.length,effects,conclusions,plannedRepeats:structural?c.structReps:c.optReps,selectedRepeats:repeats.filter(r=>r.bestId!=null).length,matched:staticMode?matchedAchieved(rows):[],operationalApproval:false};
 }
 export function viewRows(a,rep,method){
  return a.rows.filter(r=>(!a.structural||r.rep===rep)&&(method==="all"||String(r.method)===String(method)));
