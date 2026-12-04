@@ -52,10 +52,10 @@ export function selectDynamics(a,c,records,d,shift,policy,rep="all"){
  const eligibleRep=x=>x.key===p?.key&&(selectedRep==="all"||x.rep===selectedRep);
  return {shift:s,ctx,policies,p,rep:selectedRep,record,row,raw,stats,points,valid,recovery:a.recovery.filter(eligibleRep).map(v=>valid?v:{...v,sourceStatus:v.status,status:"unavailable",time:null,confirmedAt:null,censorAt:null}),checks:a.checks.filter(eligibleRep),records:records.filter(r=>same(scenario(r,c),s))};
 }
-export function empiricalFront(policies){
- const a=policies.filter(p=>p.valid&&MAIN.every(k=>finite(p.stats[k]?.mean)));
+export function empiricalFront(policies,criteria=MAIN){
+ const a=policies.filter(p=>p.valid&&criteria.every(k=>finite(p.stats[k]?.mean)));
  const v=(p,k)=>p.stats[k].mean;
- return a.filter(p=>!a.some(q=>q!==p&&v(q,"loss")<=v(p,"loss")&&v(q,"coverage")>=v(p,"coverage")&&v(q,"fn")<=v(p,"fn")&&v(q,"fp")<=v(p,"fp")&&MAIN.some(k=>v(q,k)!==v(p,k)))).map(p=>p.key);
+ return a.filter(p=>!a.some(q=>q!==p&&criteria.every(k=>k==="coverage"?v(q,k)>=v(p,k):v(q,k)<=v(p,k))&&criteria.some(k=>v(q,k)!==v(p,k)))).map(p=>p.key);
 }
 // Run-length encoding, preserves every transition; no interpolation of states.
 export function stateRuns(events,read){
