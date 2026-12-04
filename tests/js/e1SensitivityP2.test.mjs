@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {makePlan,runTask,assembleResult,runActionSync} from "../../gui/src/trustEngine.js";
-import {defaultP2Protocol,rocPr,kaplanMeier,survivalByRun,sobolEstimate,operatorDecomposition} from "../../gui/src/e1SensitivityP2.js";
+import {defaultP2Protocol,rocPr,rocPrByRun,kaplanMeier,survivalByRun,sobolEstimate,operatorDecomposition,gridSlices} from "../../gui/src/e1SensitivityP2.js";
 const cfg={seed:20261204,n_agents:7,n_byzantine:2,n_steps:8,attack_start_step:3,n_sensitivity_runs:2,factorial_runs_per_point:2,factorial_max_points:32,bootstrap_samples:100,minimum_evidence_steps:2,isolation_patience:2,trim_each_side:2,trust_window_steps:6};
 const factors=[{id:"n_byzantine",lo:0,hi:2},{id:"trim_each_side",lo:0,hi:2}];
 const p2={factors,repeats:2,blocks:4,levels:3,bootstrap:99,scope:"proposed_robust",metric:"probability_correct",limits:{rmse:10,coverage:0,fpr:1,recall:0,halfwidth:.03}};
@@ -14,7 +14,7 @@ test("P2 grid: physical factors, seeds, provenance, scope and stratified Pareto"
  const d=assembleResult(plan,plan.tasks.map(t=>runTask(plan,t)));
  assert.equal(d.p2.grid.length,9);assert.equal(d.raw_runs.length,72);assert.equal(d.shared_runs.length,18);
  assert.ok(d.p2.grid.every(x=>x.stats.rmse.n===2&&x.stats.coverage.n===2&&x.completed===2));
- assert.deepEqual(d.p2.paretoContextFactors,["n_byzantine"]);assert.deepEqual(d.p2.paretoDesignFactors,["trim_each_side"]);
+ assert.deepEqual(d.p2.paretoContextFactors,["n_byzantine"]);assert.deepEqual(d.p2.paretoDesignFactors,["trim_each_side"]);assert.equal(d.p2.robustCandidates.length,3);assert.ok(d.p2.robustCandidates.every(x=>x.contexts===3&&x.expectedContexts===3));assert.equal(d.p2.slices.response.length,6);
  for(const x of d.p2.grid.filter(x=>x.values.n_byzantine===0)){assert.equal(x.roc.auc,null);assert.equal(x.survival.n,0);assert.equal(x.stats.recall.mean,null);}
  for(const x of d.p2.grid.filter(x=>x.values.n_byzantine>0)){assert.equal(x.survival.n,2*x.values.n_byzantine);assert.equal(x.survival.events+x.survival.censored,x.survival.n);}
  const part=assembleResult(plan,plan.tasks.slice(0,3).map(t=>runTask(plan,t)));assert.ok(part.partial);assert.equal(part.p2.pareto.length,0);
@@ -65,6 +65,7 @@ test("P2 ROC/PR and survival exact counterexamples",()=>{
  assert.equal(km.curve[0].atRisk,4);near(km.curve[0].survival,.75);near(km.curve[1].survival,.375);assert.equal(km.median,3);
  const sr=survivalByRun(Array.from({length:10},()=>({detection_records:a})),99,123);
  assert.equal(sr.tau,1);near(sr.rmst,1);assert.equal(sr.bootstrapValid,99);
+ const roc=rocPrByRun(Array.from({length:10},()=>({trust_agent_histogram:{honest:h,bad:b}})),99,123);near(roc.auc_low,1);near(roc.auc_high,1);assert.equal(roc.bootstrapValid,99);
 });
 test("P2 operator decomposition analytical identity",()=>{
  const a=["arithmetic_mean","trust_weighted_mean","trimmed_unweighted","proposed_robust"].map((method,i)=>({design_index:0,run:0,method,rmse_to_truth:[1,.8,.6,.3][i]}));
@@ -74,9 +75,16 @@ test("P2 independent control rejects same seed, partial results and invalid prot
  const opts={...p2,discoverySeed:cfg.seed-1,candidates:[{n_byzantine:2,trim_each_side:2}]};
  const plan=makePlan({...base,sensitivity_mode:"confirm_p2",p2:opts});assert.equal(plan.total,2);
  const partial=assembleResult(plan,[runTask(plan,plan.tasks[0])]);assert.equal(partial.p2.acceptance.confirmed.length,0);
- const full=runActionSync({...base,sensitivity_mode:"confirm_p2",p2:opts});assert.equal(full.p2.acceptance.status,"evaluated");assert.equal(full.p2.acceptance.confirmed.length,0);
+ const full=runActionSync({...base,sensitivity_mode:"confirm_p2",p2:opts});assert.equal(full.p2.acceptance.status,"evaluated");assert.equal(full.p2.acceptance.confirmedAttacked.length,1);
+ const stringent=runActionSync({...base,sensitivity_mode:"confirm_p2",p2:{...opts,limits:{...p2.limits,fpr:0,recall:1}}});assert.equal(stringent.p2.acceptance.confirmed.length,0);
  assert.throws(()=>makePlan({...base,sensitivity_mode:"confirm_p2",p2:{...opts,discoverySeed:cfg.seed}}),/seed/);
  assert.throws(()=>makePlan({...base,sensitivity_mode:"grid_p2",p2:{...p2,factors:[factors[0],{id:"trim_each_side",lo:0,hi:5}]}}),/границы/);
  assert.throws(()=>makePlan({...base,sensitivity_mode:"grid_p2",p2:{...p2,typo:1}}),/поле/);
  assert.equal(defaultP2Protocol(cfg,"confirm_p2").discoverySeed,null);
+});
+
+test("P2 multi-level slices: nonuniform grid second divided difference; no interpolation",()=>{
+ const factors=[{id:"x"},{id:"y"}],levels=[[0,1,3],[0,2]],grid=levels[0].flatMap(x=>levels[1].map(y=>({index:x*10+y,values:{x,y},stats:{response:{mean:x*x+y,n:4}}})));
+ const slices=gridSlices(grid,factors,levels,"response");const a=slices.find(x=>x.factor==="x"&&x.fixed===0);near(a.curvature[0].value,2);near(a.slopes[0].value,1);near(a.slopes[1].value,4);
+ grid.find(x=>x.values.x===1&&x.values.y===0).stats.response.mean=null;assert.equal(gridSlices(grid,factors,levels,"response").find(x=>x.factor==="x"&&x.fixed===0).curvature[0].value,null);
 });
