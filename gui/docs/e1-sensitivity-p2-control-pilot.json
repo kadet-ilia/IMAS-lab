@@ -1,0 +1,626 @@
+{
+  "schema": "e1-sensitivity-p2-control-pilot-1",
+  "modelVersion": "trust-js-2.22.0-e1-sensitivity-p2",
+  "disclaimer": "Fixed T1 b=5 after exploratory grid, all four f strata, distinct declared base seed, fixed R=128 before execution. Demonstration control; knowingly below conservative sample needs. No external freshness certification. Exact payload and summarized numerical results only.",
+  "payload": {
+    "action": "sensitivity",
+    "scenario": "collusion",
+    "sensitivity_mode": "confirm_p2",
+    "config": {
+      "seed": 20261205,
+      "n_agents": 11,
+      "n_byzantine": 3,
+      "n_steps": 24,
+      "attack_start_step": 4,
+      "n_sensitivity_runs": 4,
+      "factorial_runs_per_point": 2,
+      "bootstrap_samples": 100,
+      "minimum_evidence_steps": 3,
+      "isolation_patience": 2,
+      "trim_each_side": 2,
+      "trust_window_steps": 8,
+      "parallel_workers": 1,
+      "trust_model": "T1"
+    },
+    "p2": {
+      "factors": [
+        {
+          "id": "n_byzantine",
+          "lo": 0,
+          "hi": 5
+        },
+        {
+          "id": "trim_each_side",
+          "lo": 0,
+          "hi": 5
+        }
+      ],
+      "repeats": 128,
+      "blocks": 4,
+      "levels": 4,
+      "bootstrap": 99,
+      "scope": "proposed_robust",
+      "metric": "rmse_to_truth",
+      "limits": {
+        "rmse": 0.25,
+        "coverage": 0.95,
+        "fpr": 0.05,
+        "recall": 0.8,
+        "halfwidth": 0.03,
+        "gainMin": null
+      },
+      "discoverySeed": 20261204,
+      "candidates": [
+        {
+          "n_byzantine": 0,
+          "trim_each_side": 5
+        },
+        {
+          "n_byzantine": 1,
+          "trim_each_side": 5
+        },
+        {
+          "n_byzantine": 3,
+          "trim_each_side": 5
+        },
+        {
+          "n_byzantine": 5,
+          "trim_each_side": 5
+        }
+      ]
+    }
+  },
+  "configuration": {
+    "trust_model": "T1",
+    "t2_lambda": 0.95,
+    "t2_alpha": 0.7,
+    "t2_epsilon": 0.001,
+    "t2_admission_enabled": true,
+    "t2_admission_threshold": 0.4,
+    "t2_cusum_enabled": true,
+    "t2_quality_floor": 0.75,
+    "t2_cusum_limit": 2,
+    "seed": 20261205,
+    "n_agents": 11,
+    "n_byzantine": 3,
+    "n_sybil_agents": 0,
+    "sybil_activation_step": 20,
+    "n_steps": 24,
+    "n_runs": 100,
+    "n_sensitivity_runs": 4,
+    "factorial_runs_per_point": 2,
+    "factorial_max_points": 64,
+    "bootstrap_samples": 100,
+    "parallel_workers": 1,
+    "desired_action": 0.6,
+    "attack_start_step": 4,
+    "attack_direction": -1,
+    "honest_quality": 0.92,
+    "byzantine_quality": 0.1,
+    "honest_noise_sigma": 0.2,
+    "observer_noise_sigma": 0.02,
+    "static_bias": 4,
+    "subtle_bias": 0.65,
+    "collusion_bias": 1.5,
+    "on_off_period": 10,
+    "on_off_attack_steps": 4,
+    "trust_window_steps": 8,
+    "forgetting_factor": 0.95,
+    "initial_trust": 0.5,
+    "trust_prior_strength": 2,
+    "minimum_weight": 0.05,
+    "reputation_damping": 0.85,
+    "isolation_enabled": true,
+    "isolation_threshold": 0.25,
+    "isolation_patience": 2,
+    "minimum_evidence_steps": 3,
+    "isolation_cooldown_steps": 30,
+    "trim_each_side": 2,
+    "clip_radius": 1.25,
+    "safe_action_min": -2,
+    "safe_action_max": 2,
+    "correctness_tolerance": 0.5,
+    "paired_exogenous_events": false,
+    "network_enabled": false,
+    "network_topology": "complete",
+    "network_edge_probability": 0.25,
+    "small_world_neighbors": 4,
+    "small_world_rewire_probability": 0.1,
+    "message_loss_probability": 0,
+    "message_delay_min_steps": 0,
+    "message_delay_max_steps": 0,
+    "max_message_staleness_steps": 5,
+    "bandwidth_messages_per_step": 100000,
+    "partition_enabled": false,
+    "partition_start_step": 70,
+    "partition_end_step": 110,
+    "partition_fraction": 0.5,
+    "record_source_events": false,
+    "source_event_limit": 50000,
+    "modelVersion": "trust-js-2.22.0-e1-sensitivity-p2",
+    "effective_agent_count": 11,
+    "effective_byzantine_count": 3,
+    "methods": [
+      {
+        "id": "arithmetic_mean",
+        "number": "M1",
+        "label": "M1 — Арифметическое среднее",
+        "short": "M1 — Арифметическое",
+        "color": "#2672ff",
+        "usesTrust": false,
+        "usesTrimming": false
+      },
+      {
+        "id": "trust_weighted_mean",
+        "number": "M2",
+        "label": "M2 — Среднее с учётом доверия",
+        "short": "M2 — С учётом доверия",
+        "color": "#079b91",
+        "usesTrust": true,
+        "usesTrimming": false
+      },
+      {
+        "id": "trimmed_unweighted",
+        "number": "M3",
+        "label": "M3 — Покоординатное усечённое среднее без доверительных весов (робастный метод)",
+        "short": "M3 — Без доверительных весов",
+        "color": "#d18a31",
+        "usesTrust": false,
+        "usesTrimming": true
+      },
+      {
+        "id": "proposed_robust",
+        "number": "M4",
+        "label": "M4 — Доверительно-усечённое среднее (комбинированный метод)",
+        "short": "M4 — Комбинированный",
+        "color": "#123a63",
+        "usesTrust": true,
+        "usesTrimming": true
+      }
+    ],
+    "trust_model_id": "T1-beta-eigentrust",
+    "article_model_implemented": false,
+    "article_trust_core_implemented": false,
+    "topology_semantics": "complete_without_transport_constraints"
+  },
+  "completed": 512,
+  "acceptance": {
+    "status": "evaluated",
+    "confirmed": [],
+    "confirmedAttacked": [],
+    "baselineOnly": [],
+    "freshness": "different declared seed; local ledger checks reused base seed; independence from external prior experiments not certified",
+    "limits": {
+      "rmse": 0.25,
+      "coverage": 0.95,
+      "fpr": 0.05,
+      "recall": 0.8,
+      "halfwidth": 0.03,
+      "gainMin": null
+    },
+    "limitation": "internal simulation acceptance only; exploratory Pareto on observed means within fixed exogenous strata; no universal boundary; simultaneous Hoeffding one-sided bounds for fixed candidates; recall not applicable if no attack opportunity"
+  },
+  "grid": [
+    {
+      "point": 0,
+      "values": {
+        "n_byzantine": 0,
+        "trim_each_side": 5
+      },
+      "stats": {
+        "rmse": {
+          "mean": 0.07279280076348699,
+          "n": 128,
+          "sd": 0.01081918383933706,
+          "low": 0.07090047586111367,
+          "high": 0.0746851256658603
+        },
+        "coverage": {
+          "mean": 1,
+          "n": 128,
+          "sd": 0,
+          "low": null,
+          "high": null
+        },
+        "fpr": {
+          "mean": 0,
+          "n": 128,
+          "sd": 0,
+          "low": null,
+          "high": null
+        },
+        "recall": {
+          "mean": null,
+          "n": 0,
+          "sd": null,
+          "low": null,
+          "high": null
+        },
+        "gain": {
+          "mean": -5.963111948670274e-19,
+          "n": 128,
+          "sd": 8.48843601668366e-18,
+          "low": -2.0809776073343524e-18,
+          "high": 8.883552176002973e-19
+        },
+        "trim": {
+          "mean": 1,
+          "n": 128,
+          "sd": 0,
+          "low": null,
+          "high": null
+        },
+        "response": {
+          "mean": 0.07279280076348699,
+          "n": 128,
+          "sd": 0.01081918383933706,
+          "low": 0.07090047586111367,
+          "high": 0.0746851256658603
+        }
+      },
+      "requirements": [
+        {
+          "metric": "rmse",
+          "direction": "max",
+          "limit": 0.25,
+          "bound": 0.46307439947802964,
+          "plannedRAtObservedMargin": 621
+        },
+        {
+          "metric": "coverage",
+          "direction": "min",
+          "limit": 0.95,
+          "bound": 0.849891692802099,
+          "plannedRAtObservedMargin": 1154
+        },
+        {
+          "metric": "fpr",
+          "direction": "max",
+          "limit": 0.05,
+          "bound": 0.15010830719790103,
+          "plannedRAtObservedMargin": 1154
+        }
+      ],
+      "feasible": true,
+      "confirmed": false,
+      "gainStatus": "interval_crosses_zero",
+      "roc": {
+        "auc": null,
+        "ap": null,
+        "auc_low": null,
+        "auc_high": null,
+        "ap_low": null,
+        "ap_high": null
+      },
+      "survival": {
+        "n": 0,
+        "events": 0,
+        "censored": 0,
+        "median": null,
+        "rmst": null,
+        "tau": null
+      }
+    },
+    {
+      "point": 1,
+      "values": {
+        "n_byzantine": 1,
+        "trim_each_side": 5
+      },
+      "stats": {
+        "rmse": {
+          "mean": 0.07580144364513092,
+          "n": 128,
+          "sd": 0.010529978847831406,
+          "low": 0.07395970202292398,
+          "high": 0.07764318526733785
+        },
+        "coverage": {
+          "mean": 1,
+          "n": 128,
+          "sd": 0,
+          "low": null,
+          "high": null
+        },
+        "fpr": {
+          "mean": 0,
+          "n": 128,
+          "sd": 0,
+          "low": null,
+          "high": null
+        },
+        "recall": {
+          "mean": 1,
+          "n": 128,
+          "sd": 0,
+          "low": null,
+          "high": null
+        },
+        "gain": {
+          "mean": -0.00001350663283924882,
+          "n": 128,
+          "sd": 0.0001411829442449265,
+          "low": -0.00003820017767150186,
+          "high": 0.000011186911993004218
+        },
+        "trim": {
+          "mean": 1,
+          "n": 128,
+          "sd": 0,
+          "low": null,
+          "high": null
+        },
+        "response": {
+          "mean": 0.07580144364513092,
+          "n": 128,
+          "sd": 0.010529978847831406,
+          "low": 0.07395970202292398,
+          "high": 0.07764318526733785
+        }
+      },
+      "requirements": [
+        {
+          "metric": "rmse",
+          "direction": "max",
+          "limit": 0.25,
+          "bound": 0.46608304235967357,
+          "plannedRAtObservedMargin": 643
+        },
+        {
+          "metric": "coverage",
+          "direction": "min",
+          "limit": 0.95,
+          "bound": 0.849891692802099,
+          "plannedRAtObservedMargin": 1154
+        },
+        {
+          "metric": "fpr",
+          "direction": "max",
+          "limit": 0.05,
+          "bound": 0.15010830719790103,
+          "plannedRAtObservedMargin": 1154
+        },
+        {
+          "metric": "recall",
+          "direction": "min",
+          "limit": 0.8,
+          "bound": 0.849891692802099,
+          "plannedRAtObservedMargin": 73
+        }
+      ],
+      "feasible": true,
+      "confirmed": false,
+      "gainStatus": "interval_crosses_zero",
+      "roc": {
+        "auc": 0.9993812519979755,
+        "ap": 0.9888602710445977,
+        "auc_low": 0.9992612680082903,
+        "auc_high": 0.9994929999958535,
+        "ap_low": 0.986968667124483,
+        "ap_high": 0.9906733568139416
+      },
+      "survival": {
+        "n": 128,
+        "events": 128,
+        "censored": 0,
+        "median": 8,
+        "rmst": 7.5625,
+        "tau": 20
+      }
+    },
+    {
+      "point": 2,
+      "values": {
+        "n_byzantine": 3,
+        "trim_each_side": 5
+      },
+      "stats": {
+        "rmse": {
+          "mean": 0.09971084581494895,
+          "n": 128,
+          "sd": 0.013415388331516733,
+          "low": 0.09736443283299771,
+          "high": 0.10205725879690018
+        },
+        "coverage": {
+          "mean": 1,
+          "n": 128,
+          "sd": 0,
+          "low": null,
+          "high": null
+        },
+        "fpr": {
+          "mean": 0,
+          "n": 128,
+          "sd": 0,
+          "low": null,
+          "high": null
+        },
+        "recall": {
+          "mean": 1,
+          "n": 128,
+          "sd": 0,
+          "low": null,
+          "high": null
+        },
+        "gain": {
+          "mean": -0.000001133168298923684,
+          "n": 128,
+          "sd": 0.00015868741737612945,
+          "low": -0.00002888832580926664,
+          "high": 0.00002662198921141927
+        },
+        "trim": {
+          "mean": 1,
+          "n": 128,
+          "sd": 0,
+          "low": null,
+          "high": null
+        },
+        "response": {
+          "mean": 0.09971084581494895,
+          "n": 128,
+          "sd": 0.013415388331516733,
+          "low": 0.09736443283299771,
+          "high": 0.10205725879690018
+        }
+      },
+      "requirements": [
+        {
+          "metric": "rmse",
+          "direction": "max",
+          "limit": 0.25,
+          "bound": 0.4899924445294916,
+          "plannedRAtObservedMargin": 864
+        },
+        {
+          "metric": "coverage",
+          "direction": "min",
+          "limit": 0.95,
+          "bound": 0.849891692802099,
+          "plannedRAtObservedMargin": 1154
+        },
+        {
+          "metric": "fpr",
+          "direction": "max",
+          "limit": 0.05,
+          "bound": 0.15010830719790103,
+          "plannedRAtObservedMargin": 1154
+        },
+        {
+          "metric": "recall",
+          "direction": "min",
+          "limit": 0.8,
+          "bound": 0.849891692802099,
+          "plannedRAtObservedMargin": 73
+        }
+      ],
+      "feasible": true,
+      "confirmed": false,
+      "gainStatus": "interval_crosses_zero",
+      "roc": {
+        "auc": 0.9958005569893469,
+        "ap": 0.9802579843777394,
+        "auc_low": 0.9954477286710867,
+        "auc_high": 0.9962711606968484,
+        "ap_low": 0.9789523266895276,
+        "ap_high": 0.9817399474454982
+      },
+      "survival": {
+        "n": 384,
+        "events": 384,
+        "censored": 0,
+        "median": 8,
+        "rmst": 8.419270833333334,
+        "tau": 20
+      }
+    },
+    {
+      "point": 3,
+      "values": {
+        "n_byzantine": 5,
+        "trim_each_side": 5
+      },
+      "stats": {
+        "rmse": {
+          "mean": 0.2095803402886552,
+          "n": 128,
+          "sd": 0.03181160958370243,
+          "low": 0.20401634379005182,
+          "high": 0.21514433678725856
+        },
+        "coverage": {
+          "mean": 1,
+          "n": 128,
+          "sd": 0,
+          "low": null,
+          "high": null
+        },
+        "fpr": {
+          "mean": 0,
+          "n": 128,
+          "sd": 0,
+          "low": null,
+          "high": null
+        },
+        "recall": {
+          "mean": 0.9281249999999998,
+          "n": 128,
+          "sd": 0.17340385704417086,
+          "low": 0.8977958696584663,
+          "high": 0.9584541303415333
+        },
+        "gain": {
+          "mean": 0.0000012090090520730642,
+          "n": 128,
+          "sd": 0.00036084230006976233,
+          "low": -0.00006190396512339065,
+          "high": 0.00006432198322753678
+        },
+        "trim": {
+          "mean": 1,
+          "n": 128,
+          "sd": 0,
+          "low": null,
+          "high": null
+        },
+        "response": {
+          "mean": 0.2095803402886552,
+          "n": 128,
+          "sd": 0.03181160958370243,
+          "low": 0.20401634379005182,
+          "high": 0.21514433678725856
+        }
+      },
+      "requirements": [
+        {
+          "metric": "rmse",
+          "direction": "max",
+          "limit": 0.25,
+          "bound": 0.5998619390031978,
+          "plannedRAtObservedMargin": 11934
+        },
+        {
+          "metric": "coverage",
+          "direction": "min",
+          "limit": 0.95,
+          "bound": 0.849891692802099,
+          "plannedRAtObservedMargin": 1154
+        },
+        {
+          "metric": "fpr",
+          "direction": "max",
+          "limit": 0.05,
+          "bound": 0.15010830719790103,
+          "plannedRAtObservedMargin": 1154
+        },
+        {
+          "metric": "recall",
+          "direction": "min",
+          "limit": 0.8,
+          "bound": 0.7780166928020987,
+          "plannedRAtObservedMargin": 176
+        }
+      ],
+      "feasible": true,
+      "confirmed": false,
+      "gainStatus": "interval_crosses_zero",
+      "roc": {
+        "auc": 0.9467809543495734,
+        "ap": 0.9168513356304944,
+        "auc_low": 0.9420511906816595,
+        "auc_high": 0.9509405483544058,
+        "ap_low": 0.9111986062285827,
+        "ap_high": 0.9223072821376648
+      },
+      "survival": {
+        "n": 640,
+        "events": 594,
+        "censored": 46,
+        "median": 11,
+        "rmst": 12.214062499999999,
+        "tau": 20
+      }
+    }
+  ]
+}
