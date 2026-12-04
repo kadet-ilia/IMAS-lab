@@ -75,6 +75,11 @@ export function scopedSensitivityRows(rows,pointKey,networkEnabled){
    if(histogram.ticks===0&&["honest","bad"].some(k=>histogram[k].some(v=>v!==0))||histogram.ticks>0&&["honest","bad"].some(k=>histogram[k].reduce((s,v)=>s+v,0)<histogram.ticks))throw Error("E1 sensitivity: inconsistent histogram counts");
    common.trust_agent_histogram=histogram;
   }
+  if(a.detection_records!==undefined){
+   if([...g.values()].some(x=>JSON.stringify(x.detection_records)!==JSON.stringify(a.detection_records)))throw Error("E1 sensitivity: inconsistent detection records");
+   if(!Array.isArray(a.detection_records)||a.detection_records.filter(x=>x.attack_opportunity_step!==null).length!==common.attack_eligible_count||a.detection_records.filter(x=>x.detected).length!==common.detected_count||a.detection_records.filter(x=>x.right_censored).length!==common.right_censored_count)throw Error("E1 sensitivity: invalid survival record counts");
+   common.detection_records=a.detection_records;
+  }
   shared.push(common);
   const pair={[pointKey]:a[pointKey],run:a.run,method:PAIR};
   for(const k of PAIR_METRICS)pair[k]=finite(a[k])&&finite(b[k])?a[k]-b[k]:null;
