@@ -53,6 +53,19 @@ export function compoundTV(c){
  const drift=Math.min(1,c.groups[0]*Math.abs(c.u[1][0]-.45)*c.optP2Drift);
  return [0,1].map(x=>clip(x*drift+c.optP2Cross+N*mask+B*c.optP2Bias));
 }
+// Necessary limits of THIS confidence-bound construction, not a proof of
+// true infeasibility. Useful when a strict experiment cannot possibly admit.
+export function certificateCeilings(c,K,alpha,N0,N1){
+ const n=N0+N1,L=Math.max(c.b,c.f,c.d,c.c),log=Math.log(4*K/alpha),h=n=>n>0?Math.sqrt(log/(2*n)):null,eps=c.optTV;
+ const maxCoverage=clip(1-h(n)-eps),minRisk=Math.min(L,L*(h(n)+eps)),minFN=N1?clip(h(N1)+eps):null,minFP=N0?clip(h(N0)+eps):null;
+ const impossible=[];
+ if(maxCoverage<c.requiredCoverage-1e-12)impossible.push("coverage");
+ if(minRisk>c.riskLimit+1e-12)impossible.push("risk");
+ if(minFN===null||minFN>c.optFNMax+1e-12)impossible.push("FN");
+ if(minFP===null||minFP>c.optFPMax+1e-12)impossible.push("FP");
+ const need=limit=>limit>=1?1:limit<=eps?null:Math.ceil(log/(2*(limit-eps)**2));
+ return {N0,N1,N:n,maxCoverage,minRisk,minFN,minFP,impossible,necessaryClassN1:need(c.optFNMax),necessaryClassN0:need(c.optFPMax),scope:"necessary_for_this_certificate_not_actual_feasibility"};
+}
 function blocks(c,rep){
  const seeds=seq(5).map(i=>seedFor(c.seed,200000+rep*64+i)),n=c.structBlock;
  const rows=(s,N,stress=false)=>{const next=physicalSource(c,s,stress);return seq(N).map(i=>next(i));};
@@ -139,6 +152,7 @@ export function jointOptimization(raw,unit={rep:0}){
    }
   }
  }
+ const N1=data.validation.filter(r=>r.x===1).length,ceilings=certificateCeilings(c,B.rules,B.alphaValidation,data.validation.length-N1,N1);
  const profile=radiusProfile(c,rules,B.rules,B.alphaValidation),point=profile.find(v=>v.epsilon===c.optTV),rows=point.rows,front=p2Front(rows),best=rows.find(v=>v.id===point.selected)??null;
  const original=partitionLabel(originalPartition(c.groups)),baselineRule=rules.find(r=>r.agents===N&&r.partition===original&&r.method===6);
  const baseline=baselineRule?score(c,actions.get(baselineRule.id),data.test):null,selected=best?score(c,actions.get(best.ruleId),data.test):null,stress=best?score(c,actions.get(best.ruleId),data.stress):null;
@@ -148,7 +162,7 @@ export function jointOptimization(raw,unit={rep:0}){
  utility.forEach((v,i)=>v.marginalGain=i&&finite(v.upperRisk)&&finite(utility[i-1].upperRisk)?utility[i-1].upperRisk-v.upperRisk:null);
  // Optional exact reference is evaluated by the campaign on the identical
  // blocks, never used to change the primary search result.
- return {unit,status:best?(c.structSearch==="exact"?"exact_finite_bound_objective":"best_found"):"no_certified_candidate",rules,rows,front,profile:profile.map(({rows,...v})=>v),selected:best,baseline:strip(baseline),test:strip(selected),testBounds,stress:strip(stress),stressTV,stressWithinRadius:Math.max(...stressTV)<=c.optTV,gain:baseline&&selected?paired(c,baseline.losses,selected.losses,B.alphaTest/2):null,utility,archives,planned:B,seeds:data.seeds,split:{discovery:c.structBlock,calibration:c.structBlock,validation:c.structBlock,test:c.structTest,stress:c.structTest},fullUniverse:fullN&&c.structSearch==="exact",gap:best&&c.structSearch==="exact"?0:null,trueRiskGap:null,ms:performance.now()-t0,operationalApproval:false};
+ return {unit,status:best?(c.structSearch==="exact"?"exact_finite_bound_objective":"best_found"):"no_certified_candidate",rules,rows,front,profile:profile.map(({rows,...v})=>v),selected:best,baseline:strip(baseline),test:strip(selected),testBounds,stress:strip(stress),stressTV,stressWithinRadius:Math.max(...stressTV)<=c.optTV,gain:baseline&&selected?paired(c,baseline.losses,selected.losses,B.alphaTest/2):null,utility,archives,ceilings,planned:B,seeds:data.seeds,split:{discovery:c.structBlock,calibration:c.structBlock,validation:c.structBlock,test:c.structTest,stress:c.structTest},fullUniverse:fullN&&c.structSearch==="exact",gap:best&&c.structSearch==="exact"?0:null,trueRiskGap:null,ms:performance.now()-t0,operationalApproval:false};
 }
 export function compareJoint(c,unit,algorithms=sum(c.groups)<=6?["exact","graph","local","nsga2"]:["graph","local","nsga2"]){
  if(new Set(algorithms).size!==algorithms.length||algorithms.length>4||algorithms.some(a=>!["exact","graph","local","nsga2"].includes(a))||sum(c.groups)>6&&algorithms.includes("exact"))throw Error("P2: недопустимый набор поисков");
@@ -166,6 +180,8 @@ export function evaluateJoint(c,unit){
  return {...r,comparison:all.map(v=>({algorithm:v.algorithm,status:v.status,objective:v.selected?.upperRisk??null,selected:v.selected?.id??null,gap:v.referenceGap,epsilon:v.epsilon,exactFrontRecall:v.exactFrontRecall,partitions:sum((v.archives??[]).map(a=>a.count)),rules:v.rules.length,front:v.front.length,ms:v.ms??null,scope:"common_blocks_common_upper_archive_budget_not_equal_cpu"}))};
 }
 export function summarizeJoint(c,records){
+ const selected=records.filter(r=>r.selected).map(r=>r.selected),counts=key=>[...new Set(selected.map(r=>r[key]))].map(value=>({value,count:selected.filter(r=>r[key]===value).length})).sort((a,b)=>b.count-a.count||String(a.value).localeCompare(String(b.value))),designs=counts("id"),methods=counts("method"),pairs=selected.length*(selected.length-1)/2;
+ const repeatability={completed:records.length,planned:c.structReps,admitted:selected.length,designs,methods,designAgreement:pairs?sum(designs.map(r=>r.count*(r.count-1)/2))/pairs:null,methodAgreement:pairs?sum(methods.map(r=>r.count*(r.count-1)/2))/pairs:null,scope:"descriptive_selected_repetitions_only"};
  const reps=new Set(records.map(r=>r.unit.rep)),complete=records.length===c.structReps&&reps.size===c.structReps&&[...reps].every(v=>integer(v,0,c.structReps-1));
- return {schema:OPT_P2_SCHEMA,complete,rows:records.map(r=>({rep:r.unit.rep,status:r.status,id:r.selected?.id??null,upperRisk:r.selected?.upperRisk??null,tight:r.selected?.tight??null,fnUpper:r.selected?.fnUpper??null,fpUpper:r.selected?.fpUpper??null,cost:r.selected?.cost??null,agents:r.selected?.agents??null,staff:r.selected?.staff??null,robustRadius:r.selected?.robustRadius??null,queueWait:r.selected?.queueWait??null,loss:r.test?.loss??null,testStatus:r.testBounds?.status??null,stressLoss:r.stress?.loss??null,stressWithinRadius:r.stressWithinRadius??null,gain:r.gain?.mean??null,gainLow:r.gain?.lo??null,gainHigh:r.gain?.hi??null,gap:r.referenceGap??r.gap??null})),aux:records.flatMap(r=>r.front.map(v=>({...v,rep:r.unit.rep}))),operationalApproval:false};
+ return {schema:OPT_P2_SCHEMA,complete,repeatability,rows:records.map(r=>({rep:r.unit.rep,status:r.status,id:r.selected?.id??null,upperRisk:r.selected?.upperRisk??null,tight:r.selected?.tight??null,fnUpper:r.selected?.fnUpper??null,fpUpper:r.selected?.fpUpper??null,cost:r.selected?.cost??null,agents:r.selected?.agents??null,staff:r.selected?.staff??null,robustRadius:r.selected?.robustRadius??null,queueWait:r.selected?.queueWait??null,loss:r.test?.loss??null,testStatus:r.testBounds?.status??null,stressLoss:r.stress?.loss??null,stressWithinRadius:r.stressWithinRadius??null,gain:r.gain?.mean??null,gainLow:r.gain?.lo??null,gainHigh:r.gain?.hi??null,gap:r.referenceGap??r.gap??null})),aux:records.flatMap(r=>r.front.map(v=>({...v,rep:r.unit.rep}))),operationalApproval:false};
 }

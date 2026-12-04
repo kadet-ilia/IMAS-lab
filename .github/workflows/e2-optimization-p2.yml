@@ -51,3 +51,21 @@ jobs:
             p2-*-summary.json
           if-no-files-found: warn
           retention-days: 30
+  aggregate:
+    needs: [controls, campaign]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: e2-opt-p2-*
+          path: p2-artifacts
+      - run: node tests/reference/merge-optimization-p2.mjs p2-artifacts e2-optimization-p2-complete.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: e2-optimization-p2-complete
+          path: e2-optimization-p2-complete.json
+          retention-days: 30

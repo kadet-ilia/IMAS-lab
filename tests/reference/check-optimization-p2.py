@@ -97,6 +97,7 @@ def front_ids(rows):
     if not rows:return set()
     a=np.array([[r["upperRisk"],1-r["tight"],r["cost"],-(r["robustRadius"] or 0)] for r in rows])
     u,inverse=np.unique(a,axis=0,return_inverse=True)
+    inverse=inverse.reshape(-1)
     keep=np.ones(len(u),dtype=bool)
     # Independent exhaustive dominance on unique vectors, vectorized in blocks.
     for i in range(0,len(u),64):
@@ -104,6 +105,19 @@ def front_ids(rows):
         dominates=(u[None,:,:]<=v[:,None,:]).all(axis=2)&(u[None,:,:]<v[:,None,:]).any(axis=2)
         keep[i:i+len(v)]=~dominates.any(axis=1)
     return {r["id"] for r,k in zip(rows,inverse) if keep[k]}
+
+
+def epsilon_front(found,exact):
+    if not found or not exact:return None
+    vectors=lambda rows:np.unique(np.array([[r["upperRisk"],1-r["tight"],r["cost"],-(r["robustRadius"] or 0)] for r in rows]),axis=0)
+    F,E=vectors(found),vectors(exact)
+    scale=np.maximum(1e-12,np.ptp(np.concatenate((F,E)),axis=0))
+    worst=0.0
+    for i in range(0,len(E),64):
+        v=E[i:i+64]
+        err=np.maximum(0,(F[None,:,:]-v[:,None,:])/scale).max(axis=2)
+        worst=max(worst,float(err.min(axis=1).max()))
+    return worst
 
 
 def restricted_bell(n,m):
@@ -159,6 +173,12 @@ def check_run(c,r):
             chosen=next(v for v in pool if v["id"]==p["selected"])
             base=row(c,next(v for v in r["rules"] if v["id"]==chosen["ruleId"]),chosen["staff"],0,K,alpha,qcs)
             eq(p["fixedInflation"],chosen["upperRisk"]-base["upperRisk"])
+    previous=None
+    for u in r["utility"]:
+        best_n=pick([v for v in ref if v["agents"]==u["agents"]])
+        eq(u["upperRisk"],best_n["upperRisk"] if best_n else None)
+        eq(u["marginalGain"],previous-u["upperRisk"] if previous is not None and u["upperRisk"] is not None else None)
+        previous=u["upperRisk"]
     for x in (0,1):
         d=min(1,c["groups"][0]*abs(c["u"][1][0]-.45)*c["optP2Drift"])*x+c["optP2Cross"]+n*max(abs(.35-(1-c["drop"])),abs(.75-(1-c["drop"])))*c["optP2MNAR"]+len(c["groups"])*c["optP2Bias"]
         eq(r["stressTV"][x],clip(d))
@@ -175,6 +195,7 @@ def check_unit(u):
     for r in runs:
         gap=max(0,r["selected"]["upperRisk"]-exact["selected"]["upperRisk"]) if exact and exact["selected"] and r["selected"] else None
         eq(r["referenceGap"],gap)
+        eq(r["epsilon"],epsilon_front(r["front"],exact["front"]) if exact else None)
         if exact and exact["front"]:
             ids={v["id"] for v in r["front"]}
             eq(r["exactFrontRecall"],sum(v["id"] in ids for v in exact["front"])/len(exact["front"]))
