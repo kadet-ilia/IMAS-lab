@@ -1,0 +1,91 @@
+name: E2 dynamics P2 scientific protocol
+on:
+  push:
+    branches: ['IMAS_Lab_test', 'IMAS_Lab']
+    paths:
+      - 'gui/src/automaticDecisions/dynamics*.js'
+      - 'gui/src/automaticDecisions/Dynamics*.jsx'
+      - 'gui/src/automaticDecisions/extendedStudies.js'
+      - 'gui/scripts/e2-dynamics-p2-*.mjs'
+      - 'research/automatic-decisions/reference/dynamics_p2_*'
+      - 'tests/js/automaticDecisions/dynamics*.test.mjs'
+      - '.github/workflows/e2-dynamics-p2.yml'
+  workflow_dispatch:
+    inputs:
+      start:
+        description: First confirmation cell
+        required: true
+        default: '15'
+      end:
+        description: Last exclusive confirmation cell (at most four cells per shard)
+        required: true
+        default: '16'
+      confirmation:
+        description: Execute all 30 repeats of the selected frozen cells
+        type: boolean
+        default: false
+      legacy_controls:
+        description: Run existing VOI, long POMDP, economics and detector control suites
+        type: boolean
+        default: false
+jobs:
+  dynamics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: P0/P1/P2 modular regression
+        run: node --test tests/js/automaticDecisions/dynamicsP0.test.mjs tests/js/automaticDecisions/dynamicsP0Ledger.test.mjs tests/js/automaticDecisions/dynamicsAnalytics.test.mjs tests/js/automaticDecisions/dynamicsP2.test.mjs
+      - name: Independent frozen fixture
+        run: python research/automatic-decisions/reference/dynamics_p2_reference.py
+      - name: Full-event smoke (not confirmation)
+        run: |
+          node gui/scripts/e2-dynamics-p2-campaign.mjs dynamics-smoke.jsonl 15 16 2 full
+          python research/automatic-decisions/reference/dynamics_p2_reference.py dynamics-smoke.jsonl
+      - name: Frozen confirmation shard
+        if: github.event_name == 'workflow_dispatch' && inputs.confirmation
+        env:
+          FIRST: ${{ inputs.start }}
+          LAST: ${{ inputs.end }}
+        run: |
+          node --input-type=module -e 'const a=Number(process.env.FIRST),b=Number(process.env.LAST);if(!Number.isInteger(a)||!Number.isInteger(b)||a<0||b>108||b<=a||b-a>4)process.exit(1)'
+          node gui/scripts/e2-dynamics-p2-campaign.mjs dynamics-confirm.jsonl "$FIRST" "$LAST" 30 full
+          python research/automatic-decisions/reference/dynamics_p2_reference.py dynamics-confirm.jsonl > dynamics-reference.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dynamics-p2-evidence
+          path: |
+            dynamics-smoke.jsonl
+            dynamics-confirm.jsonl
+            dynamics-reference.json
+          if-no-files-found: warn
+  legacy-controls:
+    if: github.event_name == 'workflow_dispatch' && inputs.legacy_controls
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node gui/scripts/e2-robust-voi-campaign.mjs voi-controls 0 7 1 controls
+      - run: node gui/scripts/e2-long-pomdp-campaign.mjs long-controls 0 8 controls
+      - run: node gui/scripts/e2-safe-structure-campaign.mjs structure-controls 0 3 controls
+      - run: node gui/scripts/e2-detector-campaign.mjs detector-smoke.jsonl 0 4 2 full
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dynamics-legacy-controls
+          path: |
+            voi-controls/
+            long-controls/
+            structure-controls/
+            detector-smoke.jsonl
+          if-no-files-found: warn
