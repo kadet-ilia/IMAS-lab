@@ -144,7 +144,7 @@ export function exactExt(raw,counts0=null,compareM7=false,compareMethods=false,a
  let actualTV=0;
  const evidence=p2&&comparison?Object.fromEntries(METHODS.map(id=>[id,{classAction:[[0,0,0],[0,0,0]],attainable:[false,false,false],representative:[null,null,null]}])):null;
  const matchedIdsP2=[3,4,8,11],mp=p2&&comparison?{z0:new Float64Array(size),z1:new Float64Array(size),p:Object.fromEntries(matchedIdsP2.map(id=>[id,new Float64Array(size)]))}:null;
- const clean=robust&&comparison&&c.stress==="contamination"&&c.eta>0&&!counts0?tables(c,calibration(c,nominal)):null,cleanBox=clean?(c.family==="box"?clean:tables({...c,family:"box"},calibration(c,nominal))):null,cleanNom=clean?marginal(nomT,clean.hat):null,cleanFit=clean?Object.fromEntries([3,8,11].map(id=>[id,marginal(nomT,comparisonLaw(c,clean.hat,id))])):null;
+ const clean=robust&&comparison&&(compound?.contamination>0||c.stress==="contamination"&&c.eta>0)&&!counts0?tables(c,calibration(c,nominal)):null,cleanBox=clean?(c.family==="box"?clean:tables({...c,family:"box"},calibration(c,nominal))):null,cleanNom=clean?marginal(nomT,clean.hat):null,cleanFit=clean?Object.fromEntries([3,8,11].map(id=>[id,marginal(nomT,comparisonLaw(c,clean.hat,id))])):null;
  if(robustRows)for(const id of METHODS){robustRows[id].transitionMatrix=Array.from({length:3},()=>[0,0,0]);robustRows[id].transitionScope="nominal_rule_to_current_on_current_test_law";}
  const matchedIds=[3,4,8,10,11],analysis=analytics&&!robust&&compareMethods?{z0:new Float64Array(size),z1:new Float64Array(size),p:Object.fromEntries(matchedIds.map(id=>[id,new Float64Array(size)])),transitions:Array.from({length:3},()=>[0,0,0]),referenceMass:0}:null;
  let reference=null;

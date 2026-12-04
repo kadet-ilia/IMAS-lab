@@ -37,6 +37,7 @@ export function linearTV(e,h,epsilon){
 }
 const objectives=c=>({loss:[0,1].map(x=>[0,1,2].map(a=>loss(c,a,x))),coverage:[[-1,-1,0],[-1,-1,0]],fn:[[0,0,0],[1/c.prior,0,0]],fp:[[0,1/(1-c.prior),0],[0,0,0]]});
 export function exactLinearBounds(c,e,epsilon){
+ if(Math.abs(sum(e.classAction[1])-c.prior)>1e-8||Math.abs(sum(e.classAction[0])-(1-c.prior))>1e-8)throw Error("P2: class mass mismatch");
  const result={};for(const [k,h] of Object.entries(objectives(c))){const s=linearTV(e,h,epsilon);result[k]={...s,value:k==="coverage"?-s.value:s.value};}return result;
 }
 const scalar=b=>Object.fromEntries(Object.entries(b).map(([k,v])=>[k,v.value]));
@@ -51,7 +52,7 @@ export function radiusBracket(c,r,e){
  return {lower,upper,gap:upper-lower,p0Lower:old.radiusLower,status:"numerical_bracket_fixed_policy_known_law",bounds:{...scalar(exactLinearBounds(c,e,lower)),violation:tvBounds(c,r,lower).violation},upperLimiting:Object.entries(exactLinearBounds(c,e,Math.min(1,upper+1e-7))).filter(([k,v])=>k==="coverage"?v.value<c[limits[k]]:v.value>c[limits[k]]).map(([k])=>k)};
 }
 export function evaluateRobustP2(c,unit){
- const conf={...c,stress:"none",eta:0,family:unit.family,seed:seedFor(c.seed,unit.rep)},q=lawsExt(conf).nominal,counts=calibration(conf,q),nominal=unit.case===0,summary=[],matched=[],worst=[];
+ const conf={...c,stress:"none",eta:0,family:unit.family,seed:seedFor(c.seed,unit.rep)},q=lawsExt(conf).nominal,counts=calibration(conf,q),nominal=unit.case===0,summary=[],matched=[],worst=[],fitCounts={};
  for(const policyMode of modes(c)){
   const r=exactExt(conf,policyMode==="fixed"?counts:null,false,true,{robustness:true,p2:true,compound:unit.compound});
   for(const v of r.comparison){
@@ -60,9 +61,9 @@ export function evaluateRobustP2(c,unit){
    if(nominal&&policyMode==="fixed"&&v.method!==10){const e=r.p2Evidence.actions[v.method],bounds=exactLinearBounds(c,e,c.rpTV);worst.push({method:v.method,epsilon:c.rpTV,evidence:e,bounds,violationUpper:tvBounds(c,m,c.rpTV).violation,radius:radiusBracket(c,m,e)});}
   }
   for(const v of r.p2Evidence.matched)matched.push({...metricsFor(v,c),policyMode,target:r.p2Evidence.target,scope:r.p2Evidence.matchedScope});
-  if(policyMode==="recalibrated")summary.filter(v=>v.policyMode===policyMode).forEach(v=>{v.fitCounts=r.counts;});
+  fitCounts[policyMode]=r.counts;
  }
- return {unit,seed:conf.seed,counts,summary,matched,worst,informationBudget:{classGroupSamples:c.m,groups:c.groups.length,sharedWithinMode:true,oracleExcluded:true},scope:"synthetic_exact_enumeration"};
+ return {unit,seed:conf.seed,counts,fitCounts,summary,matched,worst,informationBudget:{classGroupSamples:c.m,groups:c.groups.length,sharedWithinMode:true,oracleExcluded:true},scope:"synthetic_exact_enumeration"};
 }
 // Fixed sample size, finite family declared before observation. The random
 // variable is exact test risk of a policy fitted to an independent calibration.
