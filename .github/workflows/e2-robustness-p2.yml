@@ -5,6 +5,7 @@ on:
     paths:
       - 'gui/src/automaticDecisions/robustnessP2.js'
       - 'gui/src/automaticDecisions/RobustnessP2Panel.jsx'
+      - 'gui/src/automaticDecisions/robustnessMonitorP2.js'
       - 'gui/src/automaticDecisions/extendedModel.js'
       - 'tests/js/automaticDecisions/robustnessP*.test.mjs'
       - 'tests/reference/*robustness-p2*'
