@@ -14,19 +14,21 @@ export const P2_NAMES={grid_p2:"Сетка параметров / f × b",morris
 export function defaultP2Protocol(c,mode){
  const max=Math.floor((c.n_agents-1)/2);
  const factors=[{id:"n_byzantine",lo:0,hi:Math.min(max,Math.max(1,c.n_byzantine*2))},{id:"trim_each_side",lo:0,hi:Math.min(max,Math.max(1,c.trim_each_side*2))}];
- return {factors,repeats:4,blocks:16,levels:5,bootstrap:199,scope:"proposed_robust",metric:"probability_correct",limits:{rmse:.25,coverage:.95,fpr:.05,recall:.8,halfwidth:.03},...(mode==="confirm_p2"?{discoverySeed:null,candidates:[Object.fromEntries(factors.map(f=>[f.id,c[f.id]]))]}:{})};
+ return {factors,repeats:4,blocks:16,levels:5,bootstrap:199,scope:"proposed_robust",metric:"probability_correct",limits:{rmse:.25,coverage:.95,fpr:.05,recall:.8,halfwidth:.03,gainMin:null},...(mode==="confirm_p2"?{discoverySeed:null,candidates:[Object.fromEntries(factors.map(f=>[f.id,c[f.id]]))]}:{})};
 }
 export function makeP2Plan(c,scenario,payload,definitions,apply,validate){
- const mode=payload.sensitivity_mode,p=payload.p2||{},r=integer(p.repeats??4,2,100,"repeats"),blocks=integer(p.blocks??16,4,512,"blocks"),boot=integer(p.bootstrap??199,99,999,"bootstrap");
+ const mode=payload.sensitivity_mode,p=payload.p2??{};
+ if(!p||typeof p!=="object"||Array.isArray(p)||Object.keys(p).some(k=>!["factors","repeats","blocks","levels","axisValues","bootstrap","scope","metric","limits","discoverySeed","candidates"].includes(k)))throw Error("P2: неизвестное поле протокола");
+ const r=integer(p.repeats??4,2,mode==="confirm_p2"?10000:100,"repeats"),blocks=integer(p.blocks??16,4,512,"blocks"),boot=integer(p.bootstrap??199,99,999,"bootstrap");
  const defaultFactors=[{id:"n_byzantine",lo:0,hi:Math.min(definitions.n_byzantine.hi,Math.max(1,c.n_byzantine*2))},{id:"trim_each_side",lo:0,hi:Math.min(definitions.trim_each_side.hi,Math.max(1,c.trim_each_side*2))}];
  const factors=p.factors??defaultFactors;
  if(!Array.isArray(factors)||factors.length<2||factors.length>6||new Set(factors.map(f=>f.id)).size!==factors.length)throw Error("P2: 2–6 различных факторов");
- for(const f of factors){const d=definitions[f.id];if(!d||!finite(f.lo)||!finite(f.hi)||f.lo>=f.hi||f.lo<d.lo||f.hi>d.hi||d.integer&&(!Number.isInteger(f.lo)||!Number.isInteger(f.hi)))throw Error("P2: недопустимые границы "+f.id);}
+ for(const f of factors){if(!f||typeof f!=="object"||Object.keys(f).some(k=>!["id","lo","hi"].includes(k)))throw Error("P2: неправильное описание фактора");const d=definitions[f.id];if(!d||!finite(f.lo)||!finite(f.hi)||f.lo>=f.hi||f.lo<d.lo||f.hi>d.hi||d.integer&&(!Number.isInteger(f.lo)||!Number.isInteger(f.hi)))throw Error("P2: недопустимые границы "+f.id);}
  const metric=p.metric??"probability_correct",scope=p.scope??"proposed_robust";
  if(!["probability_correct","decision_coverage","rmse_to_truth","mae_to_truth","attack_rmse","detection_rate","false_honest_rate","trust_separation"].includes(metric)||![...METHODS,CONTROLLER,PAIR].includes(scope))throw Error("P2: неизвестный отклик");
  if((scope===CONTROLLER)!==["detection_rate","false_honest_rate","trust_separation"].includes(metric)||scope===PAIR&&!["probability_correct","decision_coverage","rmse_to_truth","mae_to_truth","attack_rmse"].includes(metric))throw Error("P2: несовместимые область и отклик");
- const limits={rmse:p.limits?.rmse??.25,coverage:p.limits?.coverage??.95,fpr:p.limits?.fpr??.05,recall:p.limits?.recall??.8,halfwidth:p.limits?.halfwidth??.03};
- if(Object.values(limits).some(x=>!finite(x)||x<0)||limits.coverage>1||limits.fpr>1||limits.recall>1||limits.halfwidth<=0)throw Error("P2: недопустимые критерии");
+ const limits={rmse:p.limits?.rmse??.25,coverage:p.limits?.coverage??.95,fpr:p.limits?.fpr??.05,recall:p.limits?.recall??.8,halfwidth:p.limits?.halfwidth??.03,gainMin:p.limits?.gainMin??null};
+ if(p.limits!==undefined&&(!p.limits||typeof p.limits!=="object"||Array.isArray(p.limits)||Object.keys(p.limits).some(k=>!(k in limits)))||Object.entries(limits).some(([k,x])=>k==="gainMin"?x!==null&&!finite(x):!finite(x)||x<0)||limits.coverage>1||limits.fpr>1||limits.recall>1||limits.halfwidth<=0)throw Error("P2: недопустимые критерии");
  const rng=uniform(hash(c.seed,22021)),points=[],tasks=[],seeds=new Map();
  const add=(values,block,role,paired=false)=>{
   let settings={...c};for(const [id,v] of Object.entries(values))settings=apply(settings,id,v);
@@ -66,7 +68,7 @@ export function makeP2Plan(c,scenario,payload,definitions,apply,validate){
   for(let block=0;block<blocks;block++){const a=draw(),b=draw();add(a,block,"A");add(b,block,"B");for(const f of factors)add({...a,[f.id]:b[f.id]},block,f.id);}
  }else if(mode==="confirm_p2"){
   const candidates=p.candidates;
-  if(!Array.isArray(candidates)||!candidates.length||candidates.length>12||!Number.isInteger(p.discoverySeed)||p.discoverySeed===c.seed)throw Error("Контроль: 1–12 фиксированных кандидатов, отличный от поискового seed");
+  if(!Array.isArray(candidates)||!candidates.length||candidates.length>12||!Number.isInteger(p.discoverySeed)||p.discoverySeed< -2147483648||p.discoverySeed>2147483647||p.discoverySeed===c.seed)throw Error("Контроль: 1–12 фиксированных кандидатов, отличный от поискового seed");
   for(const candidate of candidates){if(Object.keys(candidate).sort().join()!==factors.map(f=>f.id).sort().join()||factors.some(f=>!finite(candidate[f.id])||candidate[f.id]<f.lo||candidate[f.id]>f.hi||definitions[f.id].integer&&!Number.isInteger(candidate[f.id])))throw Error("Контроль: недопустимый кандидат");add(candidate,points.length,"confirmation");}
  }else throw Error("P2: неизвестный режим");
  if(tasks.length>20000||tasks.length*c.n_steps*(c.n_agents+c.n_sybil_agents)**2>5e9)throw Error("P2: превышен лимит вычислительного плана");
@@ -120,6 +122,8 @@ export function operatorDecomposition(rows){
 }
 export function assembleP2(plan,scoped,partial){
  const p=plan.p2,{metric,scope,repeats:r,points,factors,limits}=p,ids=factors.map(f=>f.id);
+ const taskMap=new Map(plan.tasks.map(t=>[t.index+"/"+t.run,t]));
+ for(const row of scoped.aggregators){const t=taskMap.get(row.design_index+"/"+row.run);if(!t||row.seed!==t.c.seed||row.block!==t.p2Point.block||row.role!==t.p2Point.role||Object.entries(t.p2Point.values).some(([k,v])=>row["factor_"+k]!==v))throw Error("P2: несовпадение результата с протоколом");}
  const rows=scope===CONTROLLER?scoped.shared:scope===PAIR?scoped.pairs:scoped.aggregators.filter(x=>x.method===scope);
  const by=new Map();for(const row of rows){if(!by.has(row.design_index))by.set(row.design_index,[]);by.get(row.design_index).push(row);}
  const source=point=>(by.get(point.index)||[]).slice().sort((a,b)=>a.run-b.run);
@@ -130,26 +134,32 @@ export function assembleP2(plan,scoped,partial){
  const grid=points.map(point=>{
   const arms=aggregates.get(point.index)||[],rr=arms.filter(x=>x.method==="proposed_robust"),ss=shared.get(point.index)||[],pair=pairs.get(point.index)||[];
   const stat=(a,k)=>ci(a.map(x=>x[k]).filter(finite));
-  const stats={rmse:stat(rr,"rmse_to_truth"),coverage:stat(rr,"decision_coverage"),fpr:stat(ss,"false_honest_rate"),recall:stat(ss,"detection_rate"),gain:stat(pair,"rmse_to_truth"),response:ci(values(point).filter(finite))};
+  const stats={rmse:stat(rr,"rmse_to_truth"),coverage:stat(rr,"decision_coverage"),fpr:stat(ss,"false_honest_rate"),recall:stat(ss,"detection_rate"),gain:stat(pair,"rmse_to_truth"),trim:stat(ss,"trim_guarantee_rate"),response:ci(values(point).filter(finite))};
   const exposed=ss.some(x=>x.attack_eligible_count>0);
-  const requirements=[["rmse","max",limits.rmse],["coverage","min",limits.coverage],["fpr","max",limits.fpr],...(exposed?[["recall","min",limits.recall]]:[])];
+  const requirements=[["rmse","max",limits.rmse],["coverage","min",limits.coverage],["fpr","max",limits.fpr],...(exposed?[["recall","min",limits.recall]]:[]),...(limits.gainMin!==null?[["gain","min",limits.gainMin]]:[])];
   const defined=requirements.every(([k])=>stats[k].n===r);
   const feasible=defined?requirements.every(([k,dir,l])=>dir==="max"?stats[k].mean<=l:stats[k].mean>=l):null;
   // Conservative, distribution-free simultaneous Hoeffding bounds for bounded
   // run responses. RMSE is bounded by the safe action domain, conditional
   // missingness disqualifies confirmation. No selection on confirmation data.
   const rangeRMSE=Math.max(Math.abs(plan.c.safe_action_min-plan.c.desired_action),Math.abs(plan.c.safe_action_max-plan.c.desired_action));
-  const family=points.length*4,alpha=.05/family;
-  const bound=(k,dir)=>{const st=stats[k],width=(k==="rmse"?rangeRMSE:1)*Math.sqrt(Math.log(1/alpha)/(2*r));return st.n===r?st.mean+(dir==="max"?width:-width):null;};
+  const family=points.length*(limits.gainMin===null?4:5),alpha=.05/family;
+  const responseRange=k=>k==="rmse"?rangeRMSE:k==="gain"?2*rangeRMSE:1;
+  const bound=(k,dir)=>{const st=stats[k],width=responseRange(k)*Math.sqrt(Math.log(1/alpha)/(2*r));return st.n===r?st.mean+(dir==="max"?width:-width):null;};
+  const requiredR=(k,dir,l)=>{const m=stats[k].mean;if(!finite(m))return null;const margin=dir==="max"?l-m:m-l;return margin>0?Math.ceil(responseRange(k)**2*Math.log(1/alpha)/(2*margin**2)):null;};
   const exposureKnown=ss.length===r&&ss.every(x=>Number.isInteger(x.attack_eligible_count))&&(!exposed||ss.every(x=>x.attack_eligible_count>0));
   const confirmed=plan.mode==="confirm_p2"&&!partial&&defined&&exposureKnown&&requirements.every(([k,dir,l])=>dir==="max"?bound(k,dir)<=l:bound(k,dir)>=l);
   const precision=Object.fromEntries(Object.entries(stats).map(([k,s])=>[k,s.low===null?null:Math.max(2,Math.ceil(s.n*((s.high-s.low)/2/limits.halfwidth)**2))]));
   const sufficient=Object.fromEntries(Object.entries(stats).map(([k,s])=>[k,s.low===null?null:s.n===r&&(s.high-s.low)/2<=limits.halfwidth]));
-  return {...point,stats,exposed,feasible,confirmed,requirements:requirements.map(([k,d,l])=>({metric:k,direction:d,limit:l,bound:bound(k,d)})),precision,sufficient,completed:rr.length,
+  const gainStatus=stats.gain.n!==r?"undefined":stats.gain.low===null?"descriptive_only":stats.gain.low>0?"positive_interval":stats.gain.high<0?"negative_interval":"interval_crosses_zero";
+  return {...point,stats,exposed,feasible,confirmed,gainStatus,requirements:requirements.map(([k,d,l])=>({metric:k,direction:d,limit:l,bound:bound(k,d),plannedRAtObservedMargin:requiredR(k,d,l)})),precision,sufficient,completed:rr.length,
    roc:rocPr(ss.map(x=>x.trust_agent_histogram)),survival:plan.mode==="grid_p2"||plan.mode==="confirm_p2"?survivalByRun(ss,p.bootstrap,hash(plan.c.seed,22024,point.index)):kaplanMeier(ss.flatMap(x=>x.detection_records||[])),decomposition:operatorDecomposition(arms)};
  });
- const eligible=plan.mode==="grid_p2"&&!partial?grid.filter(x=>x.feasible===true):[];
- const pareto=eligible.filter(x=>!eligible.some(y=>y!==x&&y.exposed===x.exposed&&["rmse","fpr"].every(k=>y.stats[k].mean<=x.stats[k].mean)&&y.stats.coverage.mean>=x.stats.coverage.mean&&(!x.exposed||y.stats.recall.mean>=x.stats.recall.mean)&&(["rmse","fpr"].some(k=>y.stats[k].mean<x.stats[k].mean)||y.stats.coverage.mean>x.stats.coverage.mean||x.exposed&&y.stats.recall.mean>x.stats.recall.mean))).map(x=>x.index);
+ const contextFactors=ids.filter(id=>["n_byzantine","attack_intensity_multiplier","honest_noise_sigma"].includes(id));
+ const designFactors=ids.filter(id=>!contextFactors.includes(id));
+ const sameContext=(x,y)=>x.exposed===y.exposed&&contextFactors.every(id=>x.values[id]===y.values[id]);
+ const eligible=plan.mode==="grid_p2"&&!partial&&designFactors.length?grid.filter(x=>x.feasible===true):[];
+ const pareto=eligible.filter(x=>!eligible.some(y=>y!==x&&sameContext(x,y)&&["rmse","fpr"].every(k=>y.stats[k].mean<=x.stats[k].mean)&&y.stats.coverage.mean>=x.stats.coverage.mean&&(!x.exposed||y.stats.recall.mean>=x.stats.recall.mean)&&(["rmse","fpr"].some(k=>y.stats[k].mean<x.stats[k].mean)||y.stats.coverage.mean>x.stats.coverage.mean||x.exposed&&y.stats.recall.mean>x.stats.recall.mean))).map(x=>x.index);
  let global=null;
  if(plan.mode==="morris_p2"){
   const effects=Object.fromEntries(ids.map(id=>[id,[]]));let complete=0;
@@ -164,5 +174,5 @@ export function assembleP2(plan,scoped,partial){
   const noiseOfHalfMean=blocks.length===p.blocks&&!partial?avg(blocks.flatMap(b=>[b.A,b.B].map(x=>(x[0]-x[1])**2/2))):null;
   global={kind:"sobol",completedBlocks:blocks.length,plannedBlocks:p.blocks,convergence:e?[...new Set([4,8,16,32,64,128,256,p.blocks].filter(n=>n<=p.blocks))].map(n=>({blocks:n,...sobolEstimate(blocks.slice(0,n),ids)})):[],variance:e?.variance??null,noiseOfHalfMean,indices:e?.indices??ids.map(factor=>({factor,first:null,total:null})),intervals:e?.variance>1e-14?bootstrapIntervals(blocks,ids,p.bootstrap,hash(plan.c.seed,22023)):[],raw_blocks:blocks,limitation:"independent uniform physical inputs (discrete uniform for integers); conditional-mean variance via independent replicate halves; finite-sample indices not clipped; bootstrap entire independent blocks"};
  }
- return {schema:P2_SCHEMA,protocol:p,grid,pareto,global,partial,acceptance:{status:plan.mode==="confirm_p2"&&!partial?"evaluated":"exploratory",confirmed:plan.mode==="confirm_p2"?grid.filter(x=>x.confirmed).map(x=>x.index):[],freshness:"different declared seed; independence from external prior experiments not certified",limits,limitation:"internal simulation acceptance only; exploratory Pareto on observed means; no universal boundary; simultaneous Hoeffding one-sided bounds for fixed candidates; recall not applicable if no attack opportunity"}};
+ return {schema:P2_SCHEMA,protocol:p,grid,pareto,paretoContextFactors:contextFactors,paretoDesignFactors:designFactors,global,partial,acceptance:{status:plan.mode==="confirm_p2"&&!partial?"evaluated":"exploratory",confirmed:plan.mode==="confirm_p2"?grid.filter(x=>x.confirmed).map(x=>x.index):[],freshness:"different declared seed; independence from external prior experiments not certified",limits,limitation:"internal simulation acceptance only; exploratory Pareto on observed means within fixed exogenous strata; no universal boundary; simultaneous Hoeffding one-sided bounds for fixed candidates; recall not applicable if no attack opportunity"}};
 }
