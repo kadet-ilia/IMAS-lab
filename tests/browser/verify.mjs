@@ -1390,10 +1390,14 @@ for(const experiment of ["globalP2","dependentP2","factorialP2","scenarioP2"]){
  await page.getByTestId("sensitivity-p2").waitFor();
  if(experiment==="globalP2"||experiment==="dependentP2"){
   await page.getByRole("heading",{name:"Диагностика точности глобальных оценок",exact:true}).waitFor();
+  await page.getByTestId("sensitivity-research-rank").waitFor({state:"attached"});
+  if(p.tables.p2.research?.schema!=="e2-a2-research-p2-1")throw Error("A2 P2 rank report missing");
   await page.getByRole("heading",{name:"Сходимость глобальных оценок",exact:true}).waitFor();
   if(p.tables.rows.some(v=>v.diagnostic==="diagnostic_pass"))throw Error("P2 insufficient sample must not pass diagnostics");
  }else{
   await page.getByRole("heading",{name:"Карта рационального выбора метода P2",exact:true}).waitFor();
+  await page.getByTestId("sensitivity-research-domain").waitFor({state:"attached"});
+  if(!p.tables.p2.research?.domain?.points.length)throw Error("A2 P2 domain report missing");
   if(p.tables.p2.domains.some(v=>v.methods.includes(10)))throw Error("P2 oracle used in rational selection");
  }
  extensionEvidence["Чувствительность P2 "+experiment]={blocks:p.records.length,rows:p.tables.rows.length,complete:true};

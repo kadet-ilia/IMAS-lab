@@ -107,6 +107,7 @@ try{
  const result=await download("Скачать полный протокол проверки");
  assert.deepEqual(result.frozenPlan,frozen);assert.equal(result.confirmationRecords.length,16);assert.equal(result.challengeRecords.length,4);
  assert.ok(result.fresh.rules.every(v=>v.pHolm!==null)&&result.targeted.rules.every(v=>v.p===null));
+ if(descriptive.rules.length||result.fresh.rules.length){await page.getByTestId("sensitivity-hypothesis-registry").waitFor({state:"attached"});const registry=await download("Скачать реестр гипотез JSON");assert.ok(registry.registry.filter(r=>r.family==="retrospective").length===descriptive.rules.length);assert.ok(registry.registry.filter(r=>r.family==="prospective").length===result.fresh.rules.length);}
  assert.equal(await button("Выполнить независимую проверку").isDisabled(),true);
  assert.deepEqual(errors,[]);
  console.log("E2.32_BROWSER_ACCEPTANCE "+JSON.stringify({source:40,confirmation:16,targeted:4,rules:result.fresh.rules.length,internalSeriesVerified:true,frozen:true}));

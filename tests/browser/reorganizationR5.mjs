@@ -197,7 +197,7 @@ async function runRoute(r){
   }else if(r.runner==="stability"){
    assert.equal(x.certificate.rho,0);assert.equal(x.summary.settlingSteps,1);assert.equal(x.summary.finalNorm,0);assert.equal(x.summary.simplexValidAll,true);
   }else if(r.runner==="patterns"){
-   assert.ok(x.symbolic);assert.ok(Array.isArray(x.rules));assert.ok(x.rules.every(v=>v.p===null));
+   assert.ok(x.symbolic);assert.ok(Array.isArray(x.rules));assert.ok(x.rules.every(v=>v.p===null));if(x.rules.length)await view.getByTestId("sensitivity-hypothesis-registry").waitFor({state:"attached"});
   }else{
    assert.equal(x.complete,true);assert.ok(x.tables?.rows?.length,r.id+" empty result");
    assert.equal(x.seriesProtocol.complete,true);assert.equal(x.seriesProtocol.phase,"complete");assert.equal(x.seriesProtocol.completed,x.seriesProtocol.planned);assert.equal(x.seriesProtocol.scientificAcceptance,false);assert.equal(x.seriesProtocol.operationalApproval,false);
@@ -210,6 +210,9 @@ async function runRoute(r){
    if(r.id==="A3.2")assert.ok(x.records.every(v=>v.scope.graphResidualTrueUpper<1e-12));
    if(r.id==="A3.4")assert.equal(x.robustnessP2Schema,"robustness-p2-1");
    if(r.id==="A5.4")assert.equal(x.optimizationP2Schema,"optimization-p2-1");
+   if(r.id==="A2.1"){await view.getByTestId("sensitivity-local-p1").waitFor({state:"attached"});}
+   if(r.id==="A2.2"){await view.getByTestId("sensitivity-rank-status").waitFor({state:"attached"});assert.ok(x.tables.globalComparison?.length);}
+   if(r.id==="A2.3"){assert.ok(x.tables.rows.some(v=>Number.isFinite(v.interactionM6)));}
    if(r.id==="A1.4"){assert.ok(x.tables.rows.every(v=>Number.isFinite(v.exactMiss)&&v.maxWeight<=v.weightBound+1e-10));await view.getByTestId("a1-mc-quality").waitFor({state:"attached"});}
    if(r.id==="A1.5"){await view.getByTestId("a1-policy-panel").waitFor({state:"attached"});await view.getByTestId("a1-decision-view").waitFor({state:"attached"});await view.getByRole("combobox",{name:"Политика, калибровка и эпоха A1",exact:true}).selectOption({label:"PAC — средний риск · R1"});await view.getByTestId("a1-admission-map").waitFor({state:"attached"});}
   }

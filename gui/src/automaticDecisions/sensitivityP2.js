@@ -1,6 +1,7 @@
 /* E2 sensitivity P2: noise-corrected pick-freeze and conditional Shapley. */
 import {random,compute,METHODS} from "./kernel.js";
 import {validLimits,plannedBlockCoverage} from "./sensitivityScientific.js";
+import {RESEARCH_SCHEMA,rankEvidence,profileDifferences,rankAgreement,domainEvidence} from "./sensitivityResearch.js";
 import {validateExt,spaceSize,seedFor,exactExt} from "./extendedModel.js";
 import {decorateSensitivity,sensitivityMetrics,pairedContrast} from "./sensitivityResults.js";
 export const P2_MODES=["globalP2","dependentP2","factorialP2","scenarioP2"];
@@ -135,13 +136,14 @@ export function estimateIndices(blocks,d,dependent){
  return {v,noise,factors,pairs};
 }
 function percentile(a,p){const v=a.filter(finite).sort((x,y)=>x-y);if(!v.length)return null;const k=p*(v.length-1),i=Math.floor(k);return v[i]+(v[Math.min(i+1,v.length-1)]-v[i])*(k-i);}
-export function bootstrapIndices(blocks,d,dependent,B,alpha,seed){
+export function bootstrapIndices(blocks,d,dependent,B,alpha,seed,retainSamples=false){
  const est=estimateIndices(blocks,d,dependent),r=random(seed),samples=[];
  for(let b=0;b<B;b++)samples.push(estimateIndices(seq(blocks.length).map(()=>blocks[Math.floor(r()*blocks.length)]),d,dependent));
  const interval=(v,access)=>{const a=samples.map(access).filter(finite);return {low:finite(v)&&a.length>=Math.ceil(.9*B)?percentile(a,alpha/2):null,high:finite(v)&&a.length>=Math.ceil(.9*B)?percentile(a,1-alpha/2):null,valid:a.length,requested:B};};
  const factors=est.factors.map((f,i)=>({...f,...Object.fromEntries((dependent?["shapley"]:["first","total"]).flatMap(k=>{const t=interval(f[k],s=>s.factors[i][k]);return [[k+"Low",t.low],[k+"High",t.high],[k+"Valid",t.valid]];}))}));
  const pairs=est.pairs.map((p,i)=>{const t=interval(p.second,s=>s.pairs[i]?.second);return {...p,secondLow:t.low,secondHigh:t.high,secondValid:t.valid};});
- return {...est,factors,pairs};
+ const key=dependent?"shapley":"total",point=est.factors.map(f=>f[key]),draws=samples.map(s=>s.factors.map(f=>f[key]));
+ return {...est,factors,pairs,rank:rankEvidence(point,draws,alpha,B),...(retainSamples?{rankSamples:{point,samples:draws}}:{})};
 }
 function aggregatePoint(c,block,tag){
  const a=block.points.filter(v=>v.tag===tag).sort((x,y)=>x.rep-y.rep),rows=[];
@@ -162,12 +164,12 @@ export function rationalPoint(rows,limits){
  const best=Math.min(...feasible.map(v=>v.loss));return {...detail,status:allEvaluated?"empirical_mean_only":"empirical_partial_candidates",methods:feasible.filter(v=>Math.abs(v.loss-best)<=1e-10).map(v=>v.method),loss:best};
 }
 export function summarizeP2(c,records,withBootstrap=true){
- const rows=[],pairs=[],convergence=[],domains=[],profiles=c.experiment==="scenarioP2"?[]:p2Profiles(c),complete=plannedBlockCoverage(records,p2Plan(c),u=>JSON.stringify([u.scenario??null,u.m??null,u.profile??null,u.i??null]));
+ const rows=[],pairs=[],convergence=[],domains=[],ranks=[],profileComparisons=[],bootstrapByProfile=new Map(),profiles=c.experiment==="scenarioP2"?[]:p2Profiles(c),complete=plannedBlockCoverage(records,p2Plan(c),u=>JSON.stringify([u.scenario??null,u.m??null,u.profile??null,u.i??null]));
  if(c.experiment==="factorialP2"||c.experiment==="scenarioP2"){
   for(const block of records){const u=block.unit,tag=u.scenario?"scenario":"point",a=aggregatePoint(c,block,tag),loc=u.scenario?{scenario:u.scenario,m:u.m}:{profile:u.profile,point:u.i,values:JSON.stringify(u.points[0].values)};
    rows.push(...a.map(v=>({...loc,...v})));
    const limits={coverage:c.requiredCoverage,loss:c.riskLimit,fn:c.safeFN,fp:c.safeFP};domains.push({...loc,...rationalPoint(a,limits),limits});
-  }return {rows,aux:domains,p2:{version:P2_VERSION,complete,domains,profiles,kind:c.experiment}};
+  }return {rows,aux:domains,p2:{version:P2_VERSION,complete,domains,profiles,kind:c.experiment,research:{schema:RESEARCH_SCHEMA,domain:domainEvidence(p2Plan(c),records,c.p2R,{coverage:c.requiredCoverage,loss:c.riskLimit,fn:c.safeFN,fp:c.safeFP})}}};
  }
  const dep=c.experiment==="dependentP2";
  for(const p of profiles){const d=p.factors.length,blocks=records.filter(r=>r.unit.profile===p.name).sort((a,b)=>a.unit.i-b.unit.i);
@@ -175,8 +177,8 @@ export function summarizeP2(c,records,withBootstrap=true){
    const data=blocks.map(r=>blockStats(r,method,metric,d,c.p2R,dep)).filter(Boolean);if(!blocks.length)continue;
    // Do not infer unconditional sensitivity by deleting blocks where a metric is undefined.
    const allDefined=data.length===blocks.length, usable=allDefined&&data.length>=2;
-   const estimate=usable?(complete&&withBootstrap?bootstrapIndices(data,d,dep,c.p2Bootstrap,c.p2CI,seedFor(c.seed,2200000+method*100+P2_METRICS.indexOf(metric))):estimateIndices(data,d,dep)):estimateIndices([],d,dep);
-   const common={profile:p.name,method,metric,N:data.length,plannedN:c.p2N,R:c.p2R,complete:data.length===c.p2N,variance:estimate.v,calibrationVariance:estimate.noise,scope:usable?"noise_corrected_mean_response":"undefined_metric_on_design",intervalScope:usable&&complete&&withBootstrap?"block_bootstrap_pointwise":"not_estimated"};
+   const estimate=usable?(complete&&withBootstrap?bootstrapIndices(data,d,dep,c.p2Bootstrap,c.p2CI,seedFor(c.seed,2200000+method*100+P2_METRICS.indexOf(metric)),profiles.length>1):estimateIndices(data,d,dep)):estimateIndices([],d,dep);
+   const common={profile:p.name,method,metric,N:data.length,plannedN:c.p2N,R:c.p2R,complete:complete&&data.length===c.p2N,variance:estimate.v,calibrationVariance:estimate.noise,scope:usable?"noise_corrected_mean_response":"undefined_metric_on_design",intervalScope:usable&&complete&&withBootstrap?"block_bootstrap_pointwise":"not_estimated"};
    const half=usable&&data.length>=4?estimateIndices(data.slice(0,Math.floor(data.length/2)),d,dep):null,k=dep?"shapley":"total";
    for(const f of estimate.factors){
     const previous=half?.factors[f.i]?.[k],change=finite(f[k])&&finite(previous)?Math.abs(f[k]-previous):null,width=finite(f[k+"Low"])&&finite(f[k+"High"])?f[k+"High"]-f[k+"Low"]:null;
@@ -184,11 +186,14 @@ export function summarizeP2(c,records,withBootstrap=true){
     const diagnostic=!usable?"undefined_metric":!finite(f[k])?"nonpositive_variance":!complete||!withBootstrap?"preliminary":data.length<32?"insufficient_blocks":inconsistent?"index_inconsistency":!finite(width)||!finite(change)?"no_interval":change<=c.p2Tol&&width<=c.p2MaxWidth?"diagnostic_pass":"diagnostic_not_met";
     rows.push({...common,factor:p.factors[f.i].id,...f,changeHalf:change,intervalWidth:width,diagnostic});
    }
+   if(estimate.rank){const rr=rows.filter(r=>r.profile===p.name&&r.method===method&&r.metric===metric),rank=estimate.rank,diagnosticPass=rr.length===d&&rr.every(r=>r.diagnostic==="diagnostic_pass");ranks.push({profile:p.name,method,metric,factors:p.factors.map(f=>f.id),...rank,diagnosticPass,leader:diagnosticPass&&rank.leader!==null?p.factors[rank.leader].id:null,status:diagnosticPass?rank.status:"diagnostic_not_met"});}
+   if(estimate.rankSamples)bootstrapByProfile.set(JSON.stringify([p.name,method,metric]),estimate.rankSamples);
    for(const q of estimate.pairs)pairs.push({...common,factor1:p.factors[q.i].id,factor2:p.factors[q.j].id,...q});
    if(usable)for(const n of [...new Set([Math.floor(data.length/4),Math.floor(data.length/2),data.length])].filter(n=>n>=2)){const e=estimateIndices(data.slice(0,n),d,dep);for(const f of e.factors)convergence.push({profile:p.name,method,metric,factor:p.factors[f.i].id,N:n,first:f.first,total:f.total,shapley:f.shapley,variance:e.v});}
   }
  }
  const profileEffects=[];
+ if(profiles.length>1)for(const method of METHODS)for(const metric of P2_METRICS){const a=bootstrapByProfile.get(JSON.stringify(["base",method,metric])),b=bootstrapByProfile.get(JSON.stringify(["alternative",method,metric]));if(a&&b)profileComparisons.push({method,metric,factors:profiles[0].factors.map(f=>f.id),agreement:rankAgreement(a.point,b.point),differences:profileDifferences(a,b,c.p2CI,c.p2Bootstrap)}); }
  if(profiles.length>1)for(const a of rows.filter(r=>r.profile==="base")){const b=rows.find(r=>r.profile==="alternative"&&r.method===a.method&&r.metric===a.metric&&r.factor===a.factor),k=dep?"shapley":"total";if(b)profileEffects.push({method:a.method,metric:a.metric,factor:a.factor,base:a[k],alternative:b[k],delta:finite(a[k])&&finite(b[k])?b[k]-a[k]:null,scope:"descriptive_distribution_comparison"});}
- return {rows,aux:pairs,p2:{version:P2_VERSION,complete,kind:c.experiment,profiles,pairs,convergence,profileEffects,diagnosticCriteria:{minBlocks:32,maxChange:c.p2Tol,maxWidth:c.p2MaxWidth,scope:"heuristic_not_proof",theoreticalOrderCheck:true}}};
+ return {rows,aux:pairs,p2:{version:P2_VERSION,complete,kind:c.experiment,profiles,pairs,convergence,profileEffects,research:{schema:RESEARCH_SCHEMA,ranks,profileComparisons},diagnosticCriteria:{minBlocks:32,maxChange:c.p2Tol,maxWidth:c.p2MaxWidth,scope:"heuristic_not_proof",theoreticalOrderCheck:true}}};
 }

@@ -7,6 +7,9 @@ on:
       - 'tests/js/automaticDecisions/sensitivityP2.test.mjs'
       - 'tests/js/automaticDecisions/sensitivityScientificP0.test.mjs'
       - 'tests/js/automaticDecisions/sensitivityDashboardP1.test.mjs'
+      - 'tests/js/automaticDecisions/sensitivityResearchP2.test.mjs'
+      - 'tests/reference/run-a2-research-p2.mjs'
+      - 'tests/reference/check-a2-research-p2.py'
       - 'tests/reference/run-sensitivity-p2.mjs'
       - 'tests/reference/check-sensitivity-p2.py'
       - '.github/workflows/e2-sensitivity-p2.yml'
@@ -24,7 +27,7 @@ jobs:
         with:
           python-version: '3.13'
       - name: P0–P2 numerical regressions
-        run: node --test tests/js/automaticDecisions/sensitivityP0.test.mjs tests/js/automaticDecisions/sensitivityP1.test.mjs tests/js/automaticDecisions/sensitivityP2.test.mjs tests/js/automaticDecisions/sensitivityScientificP0.test.mjs tests/js/automaticDecisions/sensitivityDashboardP1.test.mjs
+        run: node --test tests/js/automaticDecisions/sensitivityP0.test.mjs tests/js/automaticDecisions/sensitivityP1.test.mjs tests/js/automaticDecisions/sensitivityP2.test.mjs tests/js/automaticDecisions/sensitivityScientificP0.test.mjs tests/js/automaticDecisions/sensitivityDashboardP1.test.mjs tests/js/automaticDecisions/sensitivityResearchP2.test.mjs
       - name: Predeclared analytic benchmarks and expanded synthetic campaigns
         run: node tests/reference/run-sensitivity-p2.mjs e2-sensitivity-p2.json
       - name: Independent Python parity
@@ -34,5 +37,30 @@ jobs:
         with:
           name: e2-sensitivity-p2-evidence
           path: e2-sensitivity-p2.json
+          if-no-files-found: warn
+          retention-days: 30
+
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Independent confirmation and domain challenge campaign
+        run: node tests/reference/run-a2-research-p2.mjs e2-a2-research-p2.json
+      - name: Independent Python research verification
+        run: python tests/reference/check-a2-research-p2.py e2-a2-research-p2.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2-a2-research-p2-evidence
+          path: |
+            e2-a2-research-p2.json
+            e2-a2-research-p2.json.plan.json
           if-no-files-found: warn
           retention-days: 30
