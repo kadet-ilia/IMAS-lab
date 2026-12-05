@@ -9,7 +9,7 @@ export function StabilityP2({result:r}){
  const [view,setView]=useState("certificate"),[certificateView,setCertificateView]=useState("time");
  const end=r.stochastic.rows.at(-1),last=r.certificate.rows.at(-1);
  const download=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(r,null,2)],{type:"application/json"})),a=document.createElement("a");a.href=url;a.download="imas_e2_lyapunov_p2.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
- return <ExperimentPanel title="Расширенные исследования устойчивости" subtitle="Одна аналитическая задача за раз. Все расчёты серии доступны в экспорте.">
+ return <ExperimentPanel researchRole="primary" title="Расширенные исследования устойчивости" subtitle="Одна аналитическая задача за раз. Все расчёты серии доступны в экспорте.">
  <div className="r27-result-tools"><button type="button" className="r27-settings-reset" onClick={download}>Экспорт P2 JSON</button></div>
  <label className="field"><span>Анализируемый результат</span><select aria-label="Анализируемый результат" value={view} onChange={e=>setView(e.target.value)}><option value="certificate">Допустимость решений M6</option><option value="stochastic">Выборочная адаптация</option><option value="iss">Ограниченное возмущение (ISS)</option><option value="delay">Задержка обратной связи</option><option value="switch">Переключение режимов</option></select></label>
  {view==="certificate"?<><h3>Достаточное условие сохранения решения M6</h3>{r.certificate.status==="exact"?<>
