@@ -73,6 +73,7 @@ const launchEnv = usingSystemBrowser
 
 const browser = await playwright.launch({ executablePath, args: launchArgs, headless: true, env: launchEnv });
 const page = await browser.newPage({ viewport: { width: 1491, height: 1023 }, deviceScaleFactor: 1 });
+await page.addInitScript(()=>sessionStorage.setItem("imas-e2-presentation-v1","detailed"));
 const errors = [];
 const warnings = [];
 const apiCalls=[];
@@ -667,9 +668,9 @@ for (let i=0; i<researchTabs.length; i++) {
   if(surface.overflowY!=="auto" || surface.nested!==0 || surface.panelCount<1){
     throw Error(researchTabs[i]+": research layout must share the trust content scroller and independent panels: "+JSON.stringify(surface));
   }
-  const researchOverview=researchMain.locator(":scope > .r27-study-topline > .r27-topology-full");
+  const researchOverview=researchMain.locator(".r27-study-topline > .r27-topology-full");
   const summaryInTopline=researchMain.locator(":scope > .r27-study-topline > section.panel.r27-summary-panel");
-  const summaryBelowTopline=researchMain.locator(":scope > section.panel.r27-summary-panel");
+  const summaryBelowTopline=researchMain.locator("section.panel.r27-summary-panel");
   const petriStudy=researchValues[i]==="study-petri";
   if((await researchOverview.locator(":scope > .r27-replay-compact").count())!==1||
      (await summaryInTopline.count())!==(petriStudy?1:0)||
@@ -781,12 +782,12 @@ if(!plotBox||!matrixBox||Math.abs(plotBox.width-matrixBox.width)>3||Math.abs(plo
    Math.abs(matrixBox.x-(plotBox.x+plotBox.width+12))>5)
  throw Error("UI-E2: chart and scenario matrix must be equal-width adjacent panels: "+JSON.stringify({plotBox,matrixBox}));
 if((await page.locator(".r27-comparison-matrix").count())!==1)throw Error("UI-E2: duplicate comparison matrix");
-const analyticalOrder=await page.locator("main[data-study='uncertainty']").evaluate(el=>{
- const nodes=[...el.children],study=el.querySelector(":scope > .r27-study-summary"),kpis=el.querySelector(":scope > .r27-research-kpis"),details=el.querySelector(":scope > details.e2a-details"),topline=el.querySelector(":scope > .r27-study-topline"),analytics=el.querySelector(":scope > .e2a-grid"),summary=el.querySelector(":scope > .r27-summary-panel");
- return Boolean(study&&kpis&&details&&topline&&analytics&&summary&&nodes.indexOf(study)<nodes.indexOf(kpis)&&kpis.nextElementSibling===details&&details.nextElementSibling===topline&&topline.nextElementSibling===analytics&&nodes.indexOf(analytics)<nodes.indexOf(summary));
+const analyticalOrder=await page.locator("main[data-study='uncertainty'] .e2-result-layout").evaluate(el=>{
+ const nodes=[...el.children],study=el.querySelector(":scope > .r27-study-summary"),kpis=el.querySelector(":scope > .r27-research-kpis"),analytics=el.querySelector(":scope > .e2a-grid"),summary=el.querySelector(":scope > .r27-summary-panel"),topline=el.querySelector(".r27-study-topline");
+ return Boolean(study&&kpis&&analytics&&summary&&topline&&nodes.indexOf(study)<nodes.indexOf(kpis)&&nodes.indexOf(kpis)<nodes.indexOf(analytics)&&nodes.indexOf(analytics)<nodes.indexOf(summary)&&(summary.compareDocumentPosition(topline)&Node.DOCUMENT_POSITION_FOLLOWING));
 });
-if(!analyticalOrder)throw Error("E2: topology and comparison matrix must immediately follow additional KPI, before analytical charts and detailed table");
-if((await page.locator(".r27-research-kpis > .kpi").count())!==4||await page.locator(".e2a-metrics > div").count()!==12)throw Error("E2 P1: KPI accounting mismatch");
+if(!analyticalOrder)throw Error("R4: key analytical charts and summary must precede topology diagnostics");
+if((await page.locator(".r27-research-kpis > .kpi").count())!==6||await page.locator(".e2a-metrics > div").count()!==10)throw Error("R4: KPI accounting mismatch");
 for(const title of ["Структура решений","Декомпозиция ожидаемых потерь","Автоматизация — потери","Разброс по калибровкам"])await page.getByRole("heading",{name:title,exact:true}).waitFor();
 
 await page.getByRole("combobox",{name:"Таблица результатов"}).selectOption("validity");
