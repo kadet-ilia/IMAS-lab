@@ -125,14 +125,22 @@ const kernel = (function kernel(){
   }
   const p=policies[method],admit=(policy,i)=>policy.a[i]===2?0:policy.acc?policy.acc[i]:1,th=theta(c);
   const bins=24,cells=new Map(),best={likely:null,boundary:null,escalated:null,miss:null,false:null,disagree:null},scores={};
+  // Diagnostic replay only. The mutually exclusive categories partition the escalation mass.
+  const rejectionReasonMass={};
+  const addReason=(ledger,reason,m0,m1)=>{const a=ledger[reason]??(ledger[reason]={mass:0,benign:0,threat:0});a.benign+=m0;a.threat+=m1;a.mass+=m0+m1;};
   const consider=(key,i,score)=>{if(best[key]===null||score>scores[key]){best[key]=i;scores[key]=score;}};
   for(let i=0;i<G.size;i++){
    const mass=z[i];if(!(mass>0))continue;
    const a=p.a[i],prob=admit(p,i),x=Math.min(bins-1,Math.floor(clamp(p.l[i],0,1)*bins)),y=Math.min(bins-1,Math.floor(clamp(p.h[i],0,1)*bins)),key=x+":"+y;
-   if(!cells.has(key))cells.set(key,{x,y,mass:0,observe:0,respond:0,escalate:0,count:0,representative:i,representativeMass:mass});
+   if(!cells.has(key))cells.set(key,{x,y,mass:0,observe:0,respond:0,escalate:0,rejectionReasons:{},count:0,representative:i,representativeMass:mass});
    const cell=cells.get(key);cell.mass+=mass;cell.count++;cell.observe+=a===0?mass*prob:0;cell.respond+=a===1?mass*prob:0;cell.escalate+=mass*(1-prob);if(mass>cell.representativeMass){cell.representative=i;cell.representativeMass=mass;}
    consider("likely",i,mass);consider("boundary",i,-Math.min(Math.abs(p.l[i]-th),Math.abs(p.h[i]-th)));
-   if(prob<1)consider("escalated",i,mass*(1-prob));
+   if(prob<1){
+    const reason=p.acc?(prob>0?"ranked_boundary":"ranked_reject"):method===7?"minimax_risk":p.l[i]<=th&&p.h[i]>=th?"threshold":"worst_risk";
+    const m0=(1-c.prior)*P[0][i]*(1-prob),m1=c.prior*P[1][i]*(1-prob);
+    addReason(rejectionReasonMass,reason,m0,m1);addReason(cell.rejectionReasons,reason,m0,m1);
+    consider("escalated",i,mass*(1-prob));
+   }
    if(a===0&&prob>0&&P[1][i]>0)consider("miss",i,c.prior*P[1][i]*prob);
    if(a===1&&prob>0&&P[0][i]>0)consider("false",i,(1-c.prior)*P[0][i]*prob);
    if(method!==6&&policies[6]){const other=policies[6],q=admit(other,i);if(Math.abs(prob-q)>1e-12||(prob>0&&q>0&&a!==other.a[i]))consider("disagree",i,mass);}
@@ -143,7 +151,8 @@ const kernel = (function kernel(){
   const totals=[...cells.values()].reduce((v,a)=>[v[0]+a.mass,v[1]+a.observe+a.respond,v[2]+a.escalate],[0,0,0]);
   if(Math.abs(totals[0]-1)>1e-8||Math.abs(totals[1]-actual.find(r=>r.method===method).coverage)>1e-8||Math.abs(totals[1]+totals[2]-1)>1e-8)throw Error("Нарушена нормировка карты решений");
   const strictRegion=method===6||method===9?{observeMax:Math.min(th,cost/c.b),respondMin:Math.max(th,(c.f-cost)/(c.f-c.d))}:null;
-  const base={bins,cells:[...cells.values()],best,size:G.size,threshold:th,cost,totals,method,table,scenario:s,rep,strictRegion};
+  if(Math.abs(sum(Object.values(rejectionReasonMass).map(r=>r.mass))-totals[2])>1e-8||[...cells.values()].some(cell=>Math.abs(sum(Object.values(cell.rejectionReasons).map(r=>r.mass))-cell.escalate)>1e-8))throw Error("Нарушена декомпозиция эскалации");
+  const base={bins,cells:[...cells.values()],best,size:G.size,threshold:th,cost,totals,method,table,scenario:s,rep,strictRegion,rejectionReasonMass};
   if(chosen==null)return {...base,sample:null,comparison:[]};
   const i=chosen,ix=[Math.floor(i/(G.shape[1]*G.shape[2])),Math.floor(i/G.shape[2])%G.shape[1],i%G.shape[2]],pairs=ix.map((j,g)=>G.pairs[g][j]);
   const comparison=Object.entries(policies).map(([id,policy])=>{

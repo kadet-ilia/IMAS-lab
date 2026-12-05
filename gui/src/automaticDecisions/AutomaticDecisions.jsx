@@ -16,7 +16,7 @@ import {methodLabel,methodShortLabel,resolveGeneralContext} from "./generalResul
 import {heatScore} from "./generalAnalytics.js";
 import {COMPARISON_METRICS,metricExplanation} from "./e2HelpCatalog.js";
 import {AnalysisPanels,KpiDetails} from "./GeneralAnalytics.jsx";
-import {ObservationControls,ObservationMap,useObservation} from "./ObservationPanel.jsx";
+import {ObservationControls,ObservationMap,useObservation,AdmissionReasonMass} from "./ObservationPanel.jsx";
 import {keyFor,load,save,remove} from "./storage.js";
 import {loadBundledFixture} from "./autonomousData.js";
 import {E2_AREAS,E2_SERVICES,DEFAULT_AREA,areaById,resolveNavigation} from "./researchNavigation.js";
@@ -177,6 +177,7 @@ const GeneralDecisions=forwardRef(function GeneralDecisions({navigation,onRuntim
  <div className="kpi-grid r27-research-kpis">{kpiItems.filter(([label])=>primaryLabels.has(label)).map(([label,value,note,k])=><ExperimentKpi key={label} label={label} value={format(k,value)} note={!evidence.complete&&result?"Предварительно · "+note:note} tone="blue"/>)}</div>
  {result?<KpiDetails items={kpiItems.filter(([label])=>!primaryLabels.has(label))}/>:null}
  {result?<AnalysisPanels result={result} active={active} config={c} metric={metric} complete={evidence.complete}/>:null}
+ {result?<AdmissionReasonMass state={observationState} active={active} complete={evidence.complete}/>:null}
   <ExperimentPanel title="Сводная таблица результатов" subtitle={(!evidence.complete&&result?"Предварительно · ":"")+(SERIES[shown]||shown)+(active.rep===null?" · средние / сводные результаты":" · калибровка "+(active.rep+1))} className="r27-summary-panel"><Table rows={rows} table={shown}/></ExperimentPanel>
  {result?<ScientificFindings conclusions={conclusions} complete={evidence.complete}/>:null}
  {result?<ResearchDisclosure title="Диагностика конкретного наблюдения"><ExperimentPanel title="Исследование наблюдения" subtitle="Только выбранная калибровка"><ObservationControls request={observation} setRequest={setObservation} state={observationState} active={active}/></ExperimentPanel><ObservationMap state={observationState} setRequest={setObservation}/></ResearchDisclosure>:null}

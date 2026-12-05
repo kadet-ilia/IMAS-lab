@@ -1,5 +1,7 @@
 // P1: statistics shared by MC panels. All probabilities use the target law.
 import {normalizeMCRow} from "./mcResults.js";
+import {lossComponents} from "./a1Analytics.js";
+import {orderedInterval} from "./a1Correctness.js";
 const finite=Number.isFinite, cap=k=>k[0].toUpperCase()+k.slice(1);
 export const PAIR_KEYS=["coverage","loss","miss","false"];
 export const makePairHist=()=>Array.from({length:2},()=>Array.from({length:3},()=>[0,0,0]));
@@ -28,8 +30,7 @@ export function decisionMatrix(hist,n,weights=[1,1]){
  return hist.map((a,x)=>a.map(v=>v*weights[x]/n));
 }
 export function lossParts(c,matrix){
- if(!matrix)return null;
- return [{name:"Пропуск угрозы",value:c.b*matrix[1][0]},{name:"Ложная реакция",value:c.f*matrix[0][1]},{name:"Правильная реакция",value:c.d*matrix[1][1]},{name:"Эскалация",value:c.c*(matrix[0][2]+matrix[1][2])}];
+ return lossComponents(c,matrix)?.map(({name,value})=>({name:name==="Ложное реагирование"?"Ложная реакция":name==="Правильное реагирование"?"Правильная реакция":name,value}))??null;
 }
 export function classicTrace(result){
  if(!result)return [];
@@ -38,7 +39,7 @@ export function classicTrace(result){
  return [...map.values()].map(r=>normalizeMCRow(r,result.config.prior,"classic"));
 }
 export function intervalRow(r,k){
- const estimate=r?.[k],lower=r?.[k+"Low"],upper=r?.[k+"High"],exact=r?.["exact"+cap(k)];
+ const estimate=r?.[k],lo=r?.[k+"Low"],hi=r?.[k+"High"],exact=r?.["exact"+cap(k)],valid=orderedInterval(lo,hi),lower=valid?lo:null,upper=valid?hi:null;
  return {estimate:finite(estimate)?estimate:null,lower:finite(lower)?lower:null,upper:finite(upper)?upper:null,exact:finite(exact)?exact:null,
  error:finite(estimate)&&finite(exact)?estimate-exact:null,
  radius:[estimate,lower,upper].every(finite)?Math.max(Math.abs(estimate-lower),Math.abs(upper-estimate)):null};

@@ -2,6 +2,9 @@ import React,{useState} from "react";
 import {ExperimentPanel,ExperimentKpi} from "../ExperimentLayout.jsx";
 import {ResearchDisclosure} from "./ResearchPresentation.jsx";
 import {policyEvidence,policyRowKey} from "./a1Correctness.js";
+import {policyMatrix,policyRequirements} from "./a1Analytics.js";
+import {DecisionView} from "./A1DecisionView.jsx";
+import AdmissionAnalytics,{MarginValue} from "./A1AdmissionAnalytics.jsx";
 
 const fmt=(v,prob=false)=>Number.isFinite(v)?(prob?100*v:v).toLocaleString("ru-RU",{maximumFractionDigits:5})+(prob?" %":""):"—";
 const candidateCriteria={
@@ -25,17 +28,8 @@ export default function A1PolicyPanel({config,rows,records,complete,integrity}){
  const mass=["alternatives","riskBounds"].includes(config.experiment);
  const display=evidence.status==="invalid"?{}:row;
  const usable=evidence.status==="conditional";
- const limits=mass?[]:[
-  ["FN | X=1",display.fn,display.fnUpper,config.safeFN,"upper"],
-  ["FP | X=0",display.fp,display.fpUpper,config.safeFP,"upper"],
-  ["Автоматизация",display.coverage,display.coverageLower,config.safeCoverage,"lower"],
-  ...(config.experiment==="jointSafe"?[
-   ["Сквозной FN",display.endFN,display.endFNUpper,config.jcEndFN,"upper"],
-   ["Сквозной FP",display.endFP,display.endFPUpper,config.jcEndFP,"upper"],
-   ["Отказы",display.failed,display.failureUpper,config.jcFail,"upper"],
-   ["Совокупные потери",display.total,display.totalUpper,config.jcRisk,"upper"]
-  ]:[])
- ];
+ const limits=mass?[]:policyRequirements(config,{errorOnly:config.experiment==="safeDecision"&&/^M13(?:\s|$)/.test(row.policy),joint:config.experiment==="jointSafe"});
+ const ledger=evidence.status==="invalid"?null:policyMatrix(config,row,record);
  const name=r=>r.policy+" · R"+(r.rep+1)+(Number.isSafeInteger(r.epoch)?" · эпоха "+(r.epoch+1):"");
  return <section data-testid="a1-policy-panel" data-status={evidence.status}>
  <ExperimentPanel researchRole="context" title="Политика и область применимости" subtitle={complete?"Завершённая серия":"Предварительная серия"}>
@@ -54,8 +48,11 @@ export default function A1PolicyPanel({config,rows,records,complete,integrity}){
  ].map(([label,v,prob,note])=><ExperimentKpi key={label} label={label} value={fmt(v,prob)} note={note}/>)}
  </div>
  {limits.length?<ExperimentPanel researchRole="primary" title="Проверка требований выбранной политики" subtitle="Фактические значения и условные границы не взаимозаменяемы">
- <div className="r27-table-scroll"><table className="r27-table"><thead><tr><th>Требование</th><th>Факт</th><th>Граница</th><th>Порог</th><th>Статус проверки</th></tr></thead><tbody>{limits.map(([label,actual,bound,target,direction])=>{const prob=label!=="Совокупные потери",known=usable&&Number.isFinite(bound)&&Number.isFinite(target),met=known&&(direction==="upper"?bound<=target:bound>=target);return <tr key={label}><th>{label}</th><td>{fmt(actual,prob)}</td><td>{fmt(bound,prob)}</td><td>{fmt(target,prob)}</td><td>{known?met?"Граница удовлетворяет порогу":"Граница не подтверждает порог":"Не подтверждено"}</td></tr>;})}</tbody></table></div>
+ <div className="r27-table-scroll"><table className="r27-table" data-testid="a1-policy-margins"><thead><tr><th>Требование</th><th>Факт</th><th>Граница</th><th>Порог</th><th>Фактический запас</th><th>Запас по границе</th><th>Статус проверки</th></tr></thead><tbody>{limits.map(r=>{const actual=display[r.actual],bound=display[r.bound],target=r.target,known=usable&&Number.isFinite(bound)&&Number.isFinite(target),met=known&&(r.direction==="upper"?bound<=target:bound>=target);return <tr key={r.id}><th>{r.label}</th><td>{fmt(actual,r.prob)}</td><td>{fmt(bound,r.prob)}</td><td>{fmt(target,r.prob)}</td><td><MarginValue bound={actual} target={target} direction={r.direction} prob={r.prob} usable={evidence.status!=="invalid"}/></td><td><MarginValue bound={bound} target={target} direction={r.direction} prob={r.prob} usable={usable}/></td><td>{known?met?"Граница удовлетворяет порогу":"Граница не подтверждает порог":"Не подтверждено"}</td></tr>;})}</tbody></table></div>
+ {config.experiment==="safeDecision"&&/^M13(?:\s|$)/.test(row.policy)?<p>Справочно: фактический запас автоматизации относительно цели M14 — <MarginValue bound={display.coverage} target={config.safeCoverage} direction="lower" usable={evidence.status!=="invalid"}/>. Эта цель не является условием выбора M13.</p>:null}
  <p className="r27-note">Границы при неустановленной применимости или незавершённой серии являются только диагностическими. Отдельное выполнение порогов не устанавливает новую совместную гарантию.</p></ExperimentPanel>:null}
+ <AdmissionAnalytics key={policyRowKey(row)} config={config} row={row} record={record} complete={complete} integrity={integrity&&unique}/>
+ <ExperimentPanel researchRole="support" title="Матрица решений 2 × 3 и структура потерь" subtitle="Выбранная политика и повтор">{ledger?<DecisionView key={policyRowKey(row)} {...ledger} config={config} expectedLoss={display.loss} coverage={display.coverage}/>:<p className="r27-note">Совместные массы для этой политики не сохранены или не идентифицируются; сквозные операторские потери не заменяются бинарной матрицей.</p>}</ExperimentPanel>
  <ResearchDisclosure title="Сравнительная таблица политик и повторностей"><div className="r27-table-scroll"><table className="r27-table"><thead><tr><th>Политика / повтор</th><th>Автоматизация</th><th>Потери</th><th>{mass?"Масса FN":"FN | X=1"}</th><th>{mass?"Масса FP":"FP | X=0"}</th><th>Статус</th></tr></thead><tbody>{options.map((r,i)=>{const e=policyEvidence(r,records.find(v=>v.unit?.rep===r.rep),complete,integrity&&unique);const v=e.status==="invalid"?{}:r;return <tr key={i}><th>{name(r)}</th><td>{fmt(v.coverage,true)}</td><td>{fmt(v.loss)}</td><td>{fmt(mass?v.miss:v.fn,true)}</td><td>{fmt(mass?v.false:v.fp,true)}</td><td>{e.label}</td></tr>;})}</tbody></table></div></ResearchDisclosure>
  </section>;
 }

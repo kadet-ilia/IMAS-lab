@@ -187,8 +187,13 @@ async function runRoute(r){
    assert.ok(q,"selected table row missing");const cells=await view.locator(".e2-decision-matrix td[data-mass]").evaluateAll(a=>a.map(v=>Number(v.dataset.mass)));
    assert.equal(cells.length,6);[q.true_negative,q.false,1-q.threat_prior-q.true_negative-q.false,q.miss,q.true_positive,q.threat_prior-q.miss-q.true_positive].forEach((v,i)=>near(v,cells[i]));
    near(cells.reduce((a,b)=>a+b),1);near(cells[0]+cells[1]+cells[3]+cells[4],q.coverage);
+   await view.getByTestId("a1-scenario-effects").waitFor({state:"attached"});
+   await view.getByTestId("a1-rejection-mass").waitFor({state:"attached"});
+   if(r.id==="A1.2")await view.getByTestId("a1-matched-effects").waitFor({state:"attached"});
   }else if(r.runner==="mc"){
    assert.equal(x.n,3000);assert.equal(x.checkpoints.length,16);assert.ok(x.exact);assert.equal(x.pairHist.flat(2).reduce((a,b)=>a+b,0),3000);
+   await view.getByTestId("a1-mc-quality").waitFor({state:"attached"});
+   await view.getByTestId("a1-loss-ledger").waitFor({state:"attached"});
   }else if(r.runner==="stability"){
    assert.equal(x.certificate.rho,0);assert.equal(x.summary.settlingSteps,1);assert.equal(x.summary.finalNorm,0);assert.equal(x.summary.simplexValidAll,true);
   }else if(r.runner==="patterns"){
@@ -205,7 +210,8 @@ async function runRoute(r){
    if(r.id==="A3.2")assert.ok(x.records.every(v=>v.scope.graphResidualTrueUpper<1e-12));
    if(r.id==="A3.4")assert.equal(x.robustnessP2Schema,"robustness-p2-1");
    if(r.id==="A5.4")assert.equal(x.optimizationP2Schema,"optimization-p2-1");
-   if(r.id==="A1.4")assert.ok(x.tables.rows.every(v=>Number.isFinite(v.exactMiss)&&v.maxWeight<=v.weightBound+1e-10));
+   if(r.id==="A1.4"){assert.ok(x.tables.rows.every(v=>Number.isFinite(v.exactMiss)&&v.maxWeight<=v.weightBound+1e-10));await view.getByTestId("a1-mc-quality").waitFor({state:"attached"});}
+   if(r.id==="A1.5"){await view.getByTestId("a1-policy-panel").waitFor({state:"attached"});await view.getByTestId("a1-decision-view").waitFor({state:"attached"});await view.getByRole("combobox",{name:"Политика, калибровка и эпоха A1",exact:true}).selectOption({label:"PAC — средний риск · R1"});await view.getByTestId("a1-admission-map").waitFor({state:"attached"});}
   }
   // Distinguish an unavailable guarantee from operational approval.
   for(const k of ["scientificAcceptance","operationalApproval","operationalAcceptance"])if(k in x)assert.equal(x[k],false);

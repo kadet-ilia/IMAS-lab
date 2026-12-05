@@ -1,5 +1,7 @@
 import {studentCritical} from "./statistics.js";
 import {sameRepeatIds} from "./a1Correctness.js";
+import {decisionMatrix} from "./presentationCatalog.js";
+import {lossComponents} from "./a1Analytics.js";
 const finite=Number.isFinite;
 export const FRACTION_METRICS=new Set(["coverage","miss","false","escalation","correct_auto","error_given_auto","miss_given_threat","false_given_no_threat","width","posterior_mass","risk_violation_mass","lower","lower_tight","nominal"]);
 const LOW=new Set(["loss","miss","false","error_given_auto","miss_given_threat","false_given_no_threat","risk_violation_mass"]);
@@ -29,7 +31,8 @@ export function decisionBreakdown(row){
 }
 export function lossBreakdown(row,c,cost=c.c){
  if(!decisionBreakdown(row)||!finite(row.loss)||![c.b,c.f,c.d,cost].every(v=>finite(v)&&v>=0))return null;
- const parts=[["miss","Пропуск угрозы",c.b,"#bf4850"],["false","Ложное реагирование",c.f,"#d68a36"],["true_positive","Верное реагирование",c.d,"#159477"],["escalation","Передача оператору",cost,"#8795a7"]].map(([key,label,price,color])=>({key,label,color,value:row[key]*price}));
+ const matrix=decisionMatrix(row),parts=lossComponents({...c,c:cost},matrix)?.map(p=>({...p,label:p.name}));
+ if(!parts)return null;
  return Math.abs(parts.reduce((s,p)=>s+p.value,0)-row.loss)<=1e-8*Math.max(1,row.loss)?parts:null;
 }
 export function paretoRows(raw,summary,target,complete=true){
