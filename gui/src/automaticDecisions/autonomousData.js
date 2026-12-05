@@ -2,6 +2,7 @@
 import {exampleDataset,partialExampleDataset,parseDataset} from "./dataValidation.js";
 import {externalExample,parseDataImport,evaluateImportedDataset} from "./externalValidation.js";
 import {digest,parseTrustedFixture} from "./storage.js";
+import {seedFor} from "./extendedModel.js";
 export const SYNTHETIC_VERSION="e2-r2-synthetic-1";
 export function syntheticDescription(kind,calibrationMode,N=1000){
  if(kind==="selective")return "Синтетический контроль · 1000 строк";
@@ -15,14 +16,17 @@ export function generateSyntheticDataset(config,{kind="observations",N=1000}={})
  if(!Number.isInteger(seed)||seed<1||seed>4294967295||!Number.isFinite(fraction)||fraction<.1||fraction>.9)throw Error("Некорректное зерно или разделение");
  if(kind==="selective")return parseDataImport(externalExample());
  if(kind==="individual")return parseDataset({schema:"imas-e2-observations-v1",groups:[1],synthetic:true,source:"Синтетический одноагентный эталон",rows:Array.from({length:300},(_,i)=>({time:i,x:i%2,agents:[[i%5===0?null:i%2]]}))});
- const f=config.calibrationMode==="complete"?exampleDataset(N,seed,fraction):partialExampleDataset(N,seed,fraction);
- return parseDataset(f);
+ const cut=Math.floor(N*fraction),trainSeed=seedFor(seed,271001),testSeed=seedFor(seed,271002);
+ const train=config.calibrationMode==="complete"?exampleDataset(cut,trainSeed,1):partialExampleDataset(cut,trainSeed,1);
+ const test=exampleDataset(N-cut,testSeed,0);
+ return parseDataset({...train,rows:[...train.rows,...test.rows].map((r,i)=>({...r,time:i}))});
 }
 export async function runSyntheticData(config,options={}){
  const dataset=generateSyntheticDataset(config,options),dataHash=await digest(JSON.stringify(dataset));
- const result=evaluateImportedDataset(dataset,config);
+ const effective=options.kind==="selective"?{...config,calibrationMode:"complete",discoverGroups:false,iidTest:false,trainFraction:.6}:config;
+ const result=evaluateImportedDataset(dataset,effective);
  if(result.synthetic!==true)throw Error("Источник не является синтетическим");
- return {dataHash,result:{...result,sourceScope:"internal-synthetic",generator:{version:SYNTHETIC_VERSION,kind:options.kind??"observations",seed:(options.kind??"observations")==="observations"?config.seed:null,rows:dataset.rows.length,trainFraction:options.kind==="selective"?.6:config.trainFraction??.6},scientificAcceptance:false,operationalApproval:false}};
+ return {dataHash,result:{...result,...(options.kind==="selective"?{warning:"Внутренний синтетический контроль селективной разметки. Границы относятся к конечной тестовой когорте, не являются доверительными интервалами или эксплуатационным сертификатом."}:{}),sourceScope:"internal-synthetic",generator:{version:SYNTHETIC_VERSION,kind:options.kind??"observations",seed:(options.kind??"observations")==="observations"?config.seed:null,rows:dataset.rows.length,trainFraction:options.kind==="selective"?.6:config.trainFraction??.6,streams:(options.kind??"observations")==="observations"?{calibration:seedFor(config.seed,271001),test:seedFor(config.seed,271002)}:null},scientificAcceptance:false,operationalApproval:false}};
 }
 export async function loadBundledFixture(fetcher=globalThis.fetch,base=import.meta.env?.BASE_URL??"/"){
  const [response,manifest]=await Promise.all([fetcher(base+"e2-fixtures.json",{cache:"no-cache"}),fetcher(base+"e2-fixtures.sha256",{cache:"no-cache"})]);
