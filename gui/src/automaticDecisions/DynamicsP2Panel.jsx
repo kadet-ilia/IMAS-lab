@@ -7,7 +7,7 @@ export default function DynamicsP2Panel({config:c,result,records,download}){
  const p=result.dynamicsP2;if(!p)return null;
  const policies=result.dynamics.policies,events=records.map(r=>({rep:r.unit.rep,shift:r.unit.shift,changes:r.changePoints.length,alarms:r.alarms.length,gates:r.gates.length,accepted:r.gates.filter(g=>g.accepted).length,decay:r.decay}));
  const gates=records.flatMap(r=>r.gates.map(g=>({rep:r.unit.rep,shift:r.unit.shift,at:g.at,attempt:g.attempt,accepted:g.accepted,...g.bound})));
- return <ExperimentPanel title="P2 — синтетические сценарии и протокол гипотез" subtitle={DYN_SCENARIOS.find(x=>x[0]===c.dynScenario)?.[1]}>
+ return <ExperimentPanel researchRole="table" title="P2 — синтетические сценарии и протокол гипотез" subtitle={DYN_SCENARIOS.find(x=>x[0]===c.dynScenario)?.[1]}>
  <p className="r27-note">Серия: {p.complete?"полная":"неполная"}. Проверка первичных журналов: {p.integrity?"согласованы":"не подтверждена"}. Научная и эксплуатационная приемка не заявляются. Оракульная масса нарушения — доля автоматических действий с истинным условным риском выше цены эскалации в известном синтетическом режиме, не доступный в эксплуатации показатель.</p>
  <Table rows={policies} keys={[["policy","Политика"],["shift","Сдвиг"],["reps","Повторы"],["loss","Потери"],["coverage","Автоматизация"],["fn","FN"],["fp","FP"],["violation","Масса нарушения"]]}/>
  <h4>Парные гипотезы (односторонний знаковый тест, Holm)</h4>

@@ -47,7 +47,7 @@ const PatternPanel=forwardRef(function PatternPanel({records,config,complete,onB
   setReport(analyzeBatch(records,batchPlan(config),batchAxes(config).map(a=>a.factor),{metric,candidate:cand,baseline:base==="__threshold"?null:base,threshold:+threshold,direction,margin:+margin,minN:+minN,target:+target,seed:+seed,maxRules:5}));setError("");
  }catch(e){setReport(null);setError(e.message||String(e));}}
  const change=(setter,v)=>{if(busy||attempted)return;setter(v);setReport(null);setError("");if(!attempted)setFrozen(null);};
- return <ExperimentPanel title="Выявление закономерностей и контрпримеров" subtitle="Поиск правил на одной половине конфигураций, оценка фиксированных правил на другой">
+ return <ExperimentPanel researchRole="primary" title="Выявление закономерностей и контрпримеров" subtitle="Поиск правил на одной половине конфигураций, оценка фиксированных правил на другой">
  <p className="r27-note">Единица анализа — конфигурация, не повтор. Положительный эффект означает улучшение. Для уже рассчитанной серии проверка описательная, без p-значений. Подбор настроек после просмотра результатов не является независимой проверкой.</p>
  <div className="r27-result-tools"><label>Показатель <select aria-label="Показатель закономерности" value={metric} onChange={e=>change(setMetric,e.target.value)}>{metrics.map(k=><option key={k} value={k}>{({loss:"Потери",coverage:"Автоматизация",miss:"Пропуск",false:"Ложная реакция",failed:"Отказы",upperRisk:"Верхняя граница риска",tight:"Нижняя граница автоматизации"})[k]}</option>)}</select></label>
  <label>Исследуемая политика <select aria-label="Исследуемая политика" value={cand} onChange={e=>change(setCandidate,e.target.value)}>{policies.map(k=><option key={k}>{k}</option>)}</select></label>
