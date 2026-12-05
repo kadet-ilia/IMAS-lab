@@ -92,6 +92,7 @@ try{
  await page.getByRole("textbox",{name:"Заявки E2.48 JSON"}).fill(JSON.stringify([{arrival:0,deadline:2,p:[.4,.6]},{arrival:0,deadline:1,p:[.3,.5]}]));
  await page.locator(".topbar").getByRole("button",{name:"Запустить",exact:true}).click();
  await page.getByRole("status").filter({hasText:"Экспериментальная серия завершена"}).waitFor({timeout:60000});
+ await page.getByTestId("queue-legacy").locator("summary").click();
  for(const name of ["E2.48 — совместный робастный допуск M15","Совместный выбор штата и политики","Сквозные ошибки и законы"])await page.getByRole("heading",{name,exact:true}).waitFor();
  const [file]=await Promise.all([page.waitForEvent("download"),page.locator("main.content").getByRole("button",{name:"Скачать JSON",exact:true}).click()]);
  const records=JSON.parse(fs.readFileSync(await file.path(),"utf8")).records;assert.equal(records.length,1);const r=records[0];assert.equal(r.designs.length,2);assert.ok(r.policies.length>=14&&r.lowerBound<=r.upperBound+1e-8);assert.ok(r.selected===null||r.summary.find(v=>v.selected).feasible);assert.deepEqual(errors,[]);console.log("E2.48_BROWSER_ACCEPTANCE joint M15 and policy export");

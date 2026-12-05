@@ -84,6 +84,7 @@ try{
  for(const [name,value] of [["Горизонт потока (ч)","1"],["Разогрев (ч)","0"],["Поток запросов λ (1/ч)","20"],["Повторностей","1"],["Сквозной дедлайн завершения (ч)","0.2"]])await page.getByRole("spinbutton",{name,exact:true}).fill(value);
  await page.locator(".topbar").getByRole("button",{name:"Запустить",exact:true}).click();
  await page.getByRole("status").filter({hasText:"Экспериментальная серия завершена"}).waitFor({timeout:60000});
+ await page.getByTestId("queue-legacy").locator("summary").click();
  for(const name of ["Сквозной дедлайн и причины потерь","Общие ресурсы источников","Точный малый эталон совместного распределения"])await page.getByRole("heading",{name,exact:true}).waitFor();
  const [file]=await Promise.all([page.waitForEvent("download"),page.locator("main.content").getByRole("button",{name:"Скачать JSON",exact:true}).click()]);
  const records=JSON.parse(fs.readFileSync(await file.path(),"utf8")).records;assert.equal(records.length,1);assert.equal(records[0].summary.length,4);assert.ok(records[0].jointBenchmark);assert.ok(records[0].outcomes.every(v=>v.resourceLedger));
