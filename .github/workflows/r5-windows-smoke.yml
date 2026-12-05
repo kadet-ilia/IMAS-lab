@@ -1,0 +1,28 @@
+name: R5 Windows local verifier smoke
+on:
+  push:
+    branches: [IMAS_Lab_test]
+    paths:
+      - 'gui/scripts/verify-r5-local.ps1'
+      - 'gui/scripts/r5-local-helpers.ps1'
+      - 'tests/windows/r5-local-smoke.ps1'
+      - '.github/workflows/r5-windows-smoke.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shell: [powershell, pwsh]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          architecture: x64
+      - name: Test native process evidence and interpreter selection
+        shell: ${{ matrix.shell }}
+        run: ./tests/windows/r5-local-smoke.ps1 -Python python.exe

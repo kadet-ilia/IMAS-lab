@@ -1,7 +1,7 @@
 # Windows PowerShell 5.1 / PowerShell 7. Local evidence, not CI acceptance.
 [CmdletBinding()]
 param(
-    [string]$Python = "python",
+    [string]$Python = "",
     [string]$ChromiumPath = "",
     [string]$ReportDirectory = "",
     [switch]$SkipBrowser
@@ -9,6 +9,7 @@ param(
 $ErrorActionPreference = "Stop"
 $root = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $gui = Join-Path $root "gui"
+. (Join-Path $PSScriptRoot "r5-local-helpers.ps1")
 if (-not $ReportDirectory) {
     $ReportDirectory = Join-Path ([System.IO.Path]::GetTempPath()) ("imas-r5-" + (Get-Date -Format "yyyyMMdd-HHmmss"))
 }
@@ -25,17 +26,10 @@ $steps = New-Object 'System.Collections.Generic.List[object]'
 $preview = $null
 $commit = $null
 $completed = $false
+$failure = $null
+$identity = $null
 function Invoke-Step([string]$Name,[string]$Exe,[string[]]$Arguments) {
-    Write-Host ("--- " + $Name + " ---")
-    $log = Join-Path $report ($Name + ".log")
-    $savedPreference = $ErrorActionPreference
-    try {
-        $ErrorActionPreference = "Continue"
-        & $Exe @Arguments 2>&1 | Tee-Object -FilePath $log
-        $code = $LASTEXITCODE
-    } finally { $ErrorActionPreference = $savedPreference }
-    $steps.Add([ordered]@{ id=$Name; exitCode=$code; log=(Split-Path $log -Leaf); sha256=(Get-FileHash $log -Algorithm SHA256).Hash.ToLowerInvariant() })
-    if ($code -ne 0) { throw "$Name failed ($code); see $log" }
+    Invoke-R5Step -Name $Name -Exe $Exe -Arguments $Arguments -Report $report -Steps $steps
 }
 Push-Location $root
 try {
@@ -46,12 +40,22 @@ try {
     $env:GITHUB_SHA = $commit
     $env:OPENBLAS_NUM_THREADS = "1"
     $env:OMP_NUM_THREADS = "1"
-    $venv = Join-Path $root ".venv-e2"
+    # Use a separate environment; never delete or silently reuse the old 3.14 venv.
+    $venv = Join-Path $root ".venv-e2-py313"
     $py = Join-Path $venv "Scripts\python.exe"
-    if (-not (Test-Path $py)) { Invoke-Step "venv" $Python @("-m","venv",$venv) }
+    $basePython = Resolve-R5Python -Python $Python
+    if (-not (Test-Path -LiteralPath $py -PathType Leaf)) {
+        if (Test-Path -LiteralPath $venv) { throw "Incomplete environment: $venv. Rename it before retrying." }
+        Invoke-Step "venv" $basePython @("-m","venv",$venv)
+    }
+    $identity = Get-R5PythonIdentity -Exe $py
+    if (-not $identity -or -not $identity.venv) { throw "Invalid Python environment: $venv. Rename it and rerun with CPython 3.13." }
     $env:E2_PYTHON = $py
     $env:PYTHON = $py
-    Invoke-Step "python-dependencies" $py @("-m","pip","install","-r","research/automatic-decisions/reference/requirements.txt","-r","gui/scripts/e2-local-requirements.txt")
+    Invoke-Step "python-version" $py @("--version")
+    Invoke-Step "python-dependencies" $py @("-m","pip","install","--only-binary=:all:","-r","research/automatic-decisions/reference/requirements.txt","-r","gui/scripts/e2-local-requirements.txt")
+    Invoke-Step "python-pip-check" $py @("-m","pip","check")
+    Invoke-Step "python-pinned-versions" $py @("-c","import importlib.metadata as m; expected={'numpy':'2.3.5','scipy':'1.17.0','pandas':'2.2.3','matplotlib':'3.10.8','psutil':'7.0.0'}; actual={k:m.version(k) for k in expected}; print(actual); raise SystemExit(0 if actual==expected else 1)")
     Set-Location $gui
     # npm ci must succeed before any build or tests. Never kill unrelated processes.
     Invoke-Step "npm-ci" $npm @("ci")
@@ -103,10 +107,13 @@ try {
     }
     $completed = $true
     Write-Host "Local checks completed; report: $report"
+} catch {
+    $failure = $_.Exception.Message
+    throw
 } finally {
     if ($preview -and -not $preview.HasExited) { Stop-Process -Id $preview.Id -Force -ErrorAction SilentlyContinue }
     foreach ($key in $oldEnv.Keys) { [Environment]::SetEnvironmentVariable($key,$oldEnv[$key],"Process") }
-    [ordered]@{ schema="imas-r5-local-v1"; commit=$commit; completed=$completed; browserRequested=(-not $SkipBrowser); steps=@($steps.ToArray()); programmaticAcceptance=$false; scientificAcceptance=$false; operationalApproval=$false; scope="Local evidence only; R5 CI aggregator remains authoritative." } | ConvertTo-Json -Depth 6 | Set-Content (Join-Path $report "local-evidence.json") -Encoding UTF8
+    [ordered]@{ schema="imas-r5-local-v1"; commit=$commit; completed=$completed; failure=$failure; python=$identity; browserRequested=(-not $SkipBrowser); steps=@($steps.ToArray()); programmaticAcceptance=$false; scientificAcceptance=$false; operationalApproval=$false; scope="Local evidence only; R5 CI aggregator remains authoritative." } | ConvertTo-Json -Depth 6 | Set-Content (Join-Path $report "local-evidence.json") -Encoding UTF8
     Write-Host "Evidence directory: $report"
     Pop-Location
 }
