@@ -2,6 +2,7 @@
 import {exactExt,calibration,lawsExt,spaceSize,seedFor,loss} from "./extendedModel.js";
 import {metricsFor,criteria,tvBounds,fixedRadius} from "./robustnessResults.js";
 import {pairedContrast} from "./sensitivityResults.js";
+import {assertPlannedRecords,criterionEvidence,summarizeCriterionEvidence,cubeBoundary,validMetric,aggregateCertificateScope,ROBUST_METHODOLOGY_SCHEMA} from "./robustnessMethodology.js";
 import {validateRobustMonitor,robustMonitorStudy,MONITOR_EPOCHS} from "./robustnessMonitorP2.js";
 export const RP2_SCHEMA="robustness-p2-1";
 export const RP2_FACTORS=["drift","cross","mnar","biasedMask","contamination"];
@@ -47,7 +48,7 @@ const linearOK=(c,b)=>Object.entries(b).every(([k,v])=>k==="coverage"?v.value>=c
 const fullOK=(c,b)=>RP2_METRICS.every(k=>k==="coverage"?b[k]>=c[limits[k]]:b[k]<=c[limits[k]]);
 export function radiusBracket(c,r,e){
  if(r.method===10)return {lower:null,upper:null,status:"oracle_excluded"};
- if(criteria(c,r).status!=="admissible")return {lower:null,upper:null,status:"nominal_infeasible"};
+ const nominal=criteria(c,r).status;if(nominal!=="admissible")return {lower:null,upper:null,status:nominal==="violated"?"nominal_infeasible":"unknown"};
  const ok=t=>fullOK(c,{...scalar(exactLinearBounds(c,e,t)),violation:tvBounds(c,r,t).violation}),lin=t=>linearOK(c,exactLinearBounds(c,e,t));
  function bisect(fn){if(fn(1))return [1,1];let a=0,b=1;for(let i=0;i<42;i++){const m=(a+b)/2;if(fn(m))a=m;else b=m;}return [a,b];}
  const [lo]=bisect(ok),[,hi]=bisect(lin),lower=Math.max(0,lo-1e-10),upper=Math.min(1,hi+1e-10),old=fixedRadius(c,r);
@@ -73,12 +74,13 @@ export function evaluateRobustP2(c,unit){
 export function simultaneous(c,rows,plannedCells){
  const K=plannedCells*RP2_METRICS.length,complete=rows.length===c.reps;
  return RP2_METRICS.map(metric=>{const values=rows.map(v=>v[metric]);const range=metric==="loss"?Math.max(c.b,c.f,c.d,c.c):1;
-  if(!complete||!values.every(finite))return {metric,mean:null,low:null,high:null,n:rows.length,K,status:"incomplete"};
+  if(!complete||!values.every(v=>validMetric(metric,v)&&v<=range+1e-12))return {metric,mean:null,low:null,high:null,n:rows.length,K,status:"incomplete"};
   const m=mean(values),h=range*Math.sqrt(Math.log(2*K/c.rpAlpha)/(2*c.reps)),low=Math.max(0,m-h),high=Math.min(range,m+h),limit=c[limits[metric]];
   return {metric,mean:m,low,high,n:rows.length,K,limit,status:metric==="coverage"?low>=limit?"admissible":high<limit?"violated":"unknown":high<=limit?"admissible":low>limit?"violated":"unknown"};
  });
 }
 export function summarizeRobustP2(c,records,plan=robustP2Plan(c)){
+ assertPlannedRecords(records,plan);
  const monitor=records.filter(r=>r.unit.kind==="robustP2Monitor"),staticRecords=records.filter(r=>r.unit.kind==="robustP2");
  const by=new Map(staticRecords.map(r=>[JSON.stringify([r.unit.case,r.unit.family,r.unit.rep]),r])),cells=[],interactions=[],matched=[],worst=[],empiricalRadii=[],F=factors(c),L=c.rpLevels,nCells=L**F.length*families(c).length*modes(c).length*fixedIds.length;
  const get=(i,f,rep,method,mode)=>by.get(JSON.stringify([i,f,rep]))?.summary.find(v=>v.method===method&&v.policyMode===mode);
@@ -87,12 +89,13 @@ export function summarizeRobustP2(c,records,plan=robustP2Plan(c)){
   for(let i=0;i<L**F.length;i++){
    const a=seq(c.reps).map(rep=>get(i,family,rep,method,policyMode)).filter(Boolean);if(!a.length)continue;
    const values=plan.find(u=>u.case===i).values,bounds=method===10?[]:simultaneous(c,a,nCells),status=a.some(v=>v.status==="violated")?"violated":a.length===c.reps&&a.every(v=>v.status==="admissible")?"admissible":"unknown",simultaneousStatus=!bounds.length?"oracle_excluded":bounds.some(v=>v.status==="violated")?"violated":bounds.every(v=>v.status==="admissible")?"admissible":"unknown";
-   cells.push({case:i,values,family,policyMode,method,reps:a.length,complete:a.length===c.reps,status,simultaneousStatus,bounds,...Object.fromEntries([...RP2_METRICS,"actualTV","calibrationTVMax","fitCalibrationTVMax"].map(k=>[k,mean(a.map(v=>v[k]).filter(finite))]))});
+   const evidence=bounds.map(b=>criterionEvidence(c,b.metric,b.mean,b.metric==="coverage"?b.low:b.high,b.metric==="coverage"?b.high:b.low,b.status!=="incomplete"));
+   const criterionSummary=method===10?null:summarizeCriterionEvidence(evidence);
+   cells.push({case:i,values,family,policyMode,method,policyScope:method===10?"oracle_recomputed":policyMode,reps:a.length,complete:a.length===c.reps,status,simultaneousStatus,bounds,criterionEvidence:evidence,criterionSummary,certificateScope:aggregateCertificateScope(a,c.reps,method===6),...Object.fromEntries([...RP2_METRICS,"actualTV","calibrationTVMax","fitCalibrationTVMax"].map(k=>[k,mean(a.map(v=>v[k]).filter(finite))]))});
   }
   // All nodes in the nested cube [0,h]^d, not just its diagonal.
-  const part=cells.slice(first),prefix=[];
-  for(let k=0;k<L;k++){const required=part.filter(v=>v.values.every(x=>x<=k/(L-1)+1e-12));if(required.length!==(k+1)**F.length||required.some(v=>v.status!=="admissible"))break;prefix.push(k/(L-1));}
-  empiricalRadii.push({family,policyMode,method,cubePrefix:prefix.at(-1)??null,complete:part.length===L**F.length&&part.every(v=>v.complete)});
+  const part=cells.slice(first),empirical=method===10?null:cubeBoundary(part,L,F.length,"status"),statistical=method===10?null:cubeBoundary(part,L,F.length,"simultaneousStatus");
+  empiricalRadii.push({family,policyMode,method,cubePrefix:empirical?.prefix??null,simultaneousCubePrefix:statistical?.prefix??null,empirical,statistical,status:method===10?"oracle_excluded":"discrete_grid",complete:part.length===L**F.length&&part.every(v=>v.complete)});
   // Full corner contrasts for every subset of >=2 factors, other factors zero.
   for(let mask=1;mask<(1<<F.length);mask++){
    const axes=seq(F.length).filter(j=>mask&(1<<j));if(axes.length<2)continue;
@@ -100,6 +103,6 @@ export function summarizeRobustP2(c,records,plan=robustP2Plan(c)){
   }
  }
  for(const r of staticRecords){for(const v of r.matched)matched.push({case:r.unit.case,family:r.unit.family,rep:r.unit.rep,...v});for(const v of r.worst)worst.push({family:r.unit.family,rep:r.unit.rep,...v});}
- const radiusSummary=[];for(const family of families(c))for(const method of fixedIds){const a=worst.filter(v=>v.family===family&&v.method===method),valid=a.length===c.reps&&a.every(v=>finite(v.radius.lower)&&finite(v.radius.upper));radiusSummary.push({family,method,reps:a.length,lower:valid?Math.min(...a.map(v=>v.radius.lower)):null,upper:valid?Math.min(...a.map(v=>v.radius.upper)):null,status:valid?"bracket_min_observed_calibrations":a.some(v=>v.radius.status==="nominal_infeasible")?"nominal_infeasible":"incomplete"});}
- return {rows:cells,aux:interactions,rp2:{schema:RP2_SCHEMA,factors:F,complete:records.length===plan.length,plannedUnits:plan.length,completedUnits:records.length,plannedCells:nCells,simultaneousFamily:nCells*RP2_METRICS.length,alpha:c.rpAlpha,cells,interactions,matched,worst,radiusSummary,empiricalRadii,monitor:{enabled:c.rpMonitor,planned:c.rpMonitor?c.reps:0,completed:monitor.length,epochs:MONITOR_EPOCHS,records:monitor},scope:"mean_over_iid_calibrations_fixed_plan_not_per_policy_certificate",budget:"shared class-group counts within mode; not equal CPU; matched coverage uses known test mass"}};
+ const radiusSummary=[];for(const family of families(c))for(const method of fixedIds){const a=worst.filter(v=>v.family===family&&v.method===method),valid=a.length===c.reps&&a.every(v=>finite(v.radius.lower)&&finite(v.radius.upper));radiusSummary.push({family,method,reps:a.length,lower:valid?Math.min(...a.map(v=>v.radius.lower)):null,upper:valid?Math.min(...a.map(v=>v.radius.upper)):null,gap:valid?Math.max(0,Math.min(...a.map(v=>v.radius.upper))-Math.min(...a.map(v=>v.radius.lower))):null,scope:"fixed_policy_known_law_min_observed_calibrations",status:valid?"bracket_min_observed_calibrations":a.some(v=>v.radius.status==="nominal_infeasible")?"nominal_infeasible":"incomplete"});}
+ return {rows:cells,aux:interactions,rp2:{schema:RP2_SCHEMA,methodologySchema:ROBUST_METHODOLOGY_SCHEMA,factors:F,complete:records.length===plan.length,plannedUnits:plan.length,completedUnits:records.length,plannedCells:nCells,simultaneousFamily:nCells*RP2_METRICS.length,alpha:c.rpAlpha,cells,interactions,matched,worst,radiusSummary,empiricalRadii,monitor:{enabled:c.rpMonitor,planned:c.rpMonitor?c.reps:0,completed:monitor.length,epochs:MONITOR_EPOCHS,records:monitor},scope:"mean_over_iid_calibrations_fixed_plan_not_per_policy_certificate",budget:"shared class-group counts within mode; not equal CPU; matched coverage uses known test mass"}};
 }

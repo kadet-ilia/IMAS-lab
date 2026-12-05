@@ -5,8 +5,9 @@ import {sensitivityStats,pairedContrast} from "./sensitivityResults.js";
 export const ROBUST_ANALYTICS_SCHEMA="robustness-p1-1";
 export const STRESS_LABELS={drift:"Сдвиг закона",cross:"Межгрупповая зависимость",mnar:"Информативные пропуски (MNAR)",nonexchangeable:"Необменность",biasedMask:"Смещённая маска",contamination:"Загрязнение калибровки",dependenceRobust:"Остаточная зависимость (TV)"};
 export const METRIC_LABELS={loss:"Ожидаемые потери",coverage:"Автоматизация",fn:"Условный FN",fp:"Условный FP",violation:"Масса нарушения риска",violationGivenAuto:"Нарушения среди автоматических",unsafePreference:"Масса нарушения предпочтения",posteriorMass:"Покрытие истинного posterior",width:"Средняя ширина posterior",correctAuto:"Правильная автоматизация",autoError:"Ошибки среди автоматических",actualTV:"Фактическая TV",calibrationTVMax:"TV загрязнения калибровки",fitCalibrationTVMax:"TV использованной калибровки",actualTVMax:"Максимальная TV по классам",minRiskMargin:"Минимальный запас риска",meanRiskMargin:"Средний запас риска",minPrefMargin:"Минимальный запас предпочтения",meanPrefMargin:"Средний запас предпочтения",lossRelative:"Относительное изменение потерь",tight:"Применимая нижняя граница",upperRisk:"Применимая верхняя граница"};
-export const CRITERIA=[["loss","robustRiskMax","max"],["coverage","robustCoverageMin","min"],["fn","robustFNMax","max"],["fp","robustFPMax","max"],["violation","robustViolationMax","max"]];
-export const STATUS_LABELS={admissible:"Допустимо",violated:"Нарушено",unknown:"Не установлено",missing:"Нет расчёта",not_planned:"Не предусмотрено"};
+import {CRITERIA,criterionEvidence,summarizeCriterionEvidence,ROBUST_METHODOLOGY_SCHEMA,validMetric} from "./robustnessMethodology.js";
+export {CRITERIA};
+export const STATUS_LABELS={admissible:"Допустимо",violated:"Нарушено",unknown:"Не установлено",missing:"Нет расчёта",not_planned:"Не предусмотрено",oracle_excluded:"Оракул — вне оценки",incomplete:"Неполная серия"};
 export const SCOPE_LABELS={conditional_pointwise:"Условно, поточечно",synthetic_membership_only:"Синтетическое членство",not_applicable:"Не применимо",not_claimed:"Не заявлено",unknown:"Не установлено"};
 export const MODE_LABELS={fixed:"Фиксированная",recalibrated:"Перекалибровка",oracle_recomputed:"Оракул (пересчитывается)",unknown:"Не установлено"};
 const finite=Number.isFinite,mean=a=>a.length?a.reduce((s,v)=>s+v,0)/a.length:null,unique=a=>[...new Set(a)],xsOf=c=>Array.from({length:c.levels},(_,i)=>i/(c.levels-1)),stressOf=c=>c.stress==="all"?Object.keys(STRESS_LABELS).filter(k=>k!=="dependenceRobust"):[c.stress];
@@ -18,18 +19,18 @@ export function rawRows(records){
  return records.flatMap(r=>(r.robustComparison??r.summary??[]).map(v=>({...v,stress:r.unit.stress??"dependenceRobust",x:r.unit.x,rep:r.unit.rep,policyMode:v.policyMode??v.policyScope??"unknown"})));
 }
 export function pointCriteria(c,rows){
- return CRITERIA.map(([metric,limitKey,direction])=>{
-  const limit=c[limitKey],expected=c.reps,used=rows.map(r=>({value:r[metric],conservative:r.criteriaBounds?.[metric]??(r.evaluation==="mc"?null:r[metric]),optimistic:r.criteriaOptimistic?.[metric]??(r.evaluation==="mc"?null:r[metric])}));
-  const bad=(v)=>finite(v)&&finite(limit)&&(direction==="min"?v<limit-1e-12:v>limit+1e-12);
-  const worse=a=>a.length?(direction==="min"?Math.min(...a):Math.max(...a)):null;
-  const conservative=worse(used.map(v=>v.conservative).filter(finite)),observed=worse(used.map(v=>v.value).filter(finite));
-  const fail=used.some(v=>bad(v.optimistic)),all=rows.length===expected&&used.every(v=>finite(v.conservative)&&!bad(v.conservative))&&finite(limit);
-  return {metric,limit,direction,observed,conservative,status:fail?"violated":all?"admissible":rows.length?"unknown":"missing",reps:rows.length,plannedReps:expected,slack:finite(conservative)&&finite(limit)?(direction==="min"?conservative-limit:limit-conservative):null};
+ return CRITERIA.map(([metric,,direction])=>{
+  const expected=c.reps,used=rows.map(r=>({value:r[metric],conservative:r.evaluation==="mc"?(r.criteriaBounds?.[metric]??null):r[metric],optimistic:r.evaluation==="mc"?(r.criteriaOptimistic?.[metric]??null):r[metric]}));
+  const worst=a=>a.length?(direction==="min"?Math.min(...a):Math.max(...a)):null;
+  const valid=a=>a.filter(v=>validMetric(metric,v));
+  const complete=rows.length===expected&&expected>0&&used.every(v=>validMetric(metric,v.conservative));
+  const evidence=criterionEvidence(c,metric,worst(valid(used.map(v=>v.value))),worst(valid(used.map(v=>v.conservative))),worst(valid(used.map(v=>v.optimistic))),complete);
+  return {...evidence,status:rows.length?evidence.status:"missing",reps:rows.length,plannedReps:expected};
  });
 }
 export function paretoAt(points){
  const candidates=points.filter(v=>v.complete&&finite(v.loss)&&finite(v.coverage)&&v.method!==10);
- return points.map(v=>({...v,pareto:candidates.includes(v)?!candidates.some(q=>q!==v&&q.loss<=v.loss&&q.coverage>=v.coverage&&(q.loss<v.loss||q.coverage>v.coverage)):null,paretoScope:"descriptive_same_stress_eta_not_equal_information_budget"}));
+ return points.map(v=>({...v,pareto:candidates.includes(v)?!candidates.some(q=>q!==v&&q.policyMode===v.policyMode&&q.loss<=v.loss&&q.coverage>=v.coverage&&(q.loss<v.loss||q.coverage>v.coverage)):null,paretoScope:"descriptive_same_stress_eta_and_policy_mode_not_equal_information_budget",operationalRanking:false}));
 }
 export function buildRobustnessAnalytics(c,result,records){
  const raw=rawRows(records),points=(result.comparison??[]).map(r=>({...r,key:policyKey(r),label:policyName(r),short:policyShort(r)})),radii=(result.radii??[]).map(r=>({...r,key:policyKey(r)}));
@@ -60,13 +61,14 @@ export function buildRobustnessAnalytics(c,result,records){
   const a=rawMap.get(JSON.stringify([p.stress,p.x,p.key]))??[],ref=raw.filter(v=>v.variantId==="M6-R1"&&v.x===p.x),byRep=new Map(ref.map(v=>[v.rep,v]));
   for(const metric of ["loss","coverage","fn","fp","violation"]){const s=pairedContrast(a.map(v=>finite(v[metric])&&finite(byRep.get(v.rep)?.[metric])?v[metric]-byRep.get(v.rep)[metric]:null),c.alpha);if(s.n)contrasts.push({stress:p.stress,x:p.x,key:p.key,variantId:p.variantId,metric,kind:"variant_minus_R1",...s,complete:s.n===c.reps});}
  }
- return {schema:ROBUST_ANALYTICS_SCHEMA,stresses,xs,catalog,points,radii,matrix,transitions,margins,hidden,contrasts,raw,scope:"synthetic_pointwise_descriptive"};
+ return {schema:ROBUST_ANALYTICS_SCHEMA,methodologySchema:ROBUST_METHODOLOGY_SCHEMA,stresses,xs,catalog,points,radii,matrix,transitions,margins,hidden,contrasts,raw,scope:"synthetic_pointwise_descriptive"};
 }
 export function selectRobustness(a,wanted={}){
  const stress=a.stresses.includes(wanted.stress)?wanted.stress:a.points[0]?.stress??a.stresses[0],available=a.points.filter(p=>p.stress===stress),keys=unique(a.catalog.filter(p=>p.stress===stress).map(p=>p.key)),key=keys.includes(wanted.key)?wanted.key:keys.find(k=>JSON.parse(k)[0]==="M6"&&JSON.parse(k)[1]==="fixed")??keys.find(k=>JSON.parse(k)[0]==="M6-R2")??keys.find(k=>JSON.parse(k)[0]==="M6")??keys[0];
  const profile=a.xs.map(x=>available.find(p=>p.key===key&&p.x===x)??{x,key,stress,status:"missing",complete:false});
  const x=a.xs.includes(wanted.x)?wanted.x:profile.filter(p=>p.complete).at(-1)?.x??profile.find(p=>p.status!=="missing")?.x??a.xs[0],point=profile.find(p=>p.x===x),radius=a.radii.find(r=>r.key===key&&r.stress===stress),raw=a.raw.filter(r=>r.stress===stress&&r.x===x&&policyKey(r)===key).sort((a,b)=>a.rep-b.rep);
- return {stress,key,x,keys,profile,point,radius,raw,criteria:a.matrix.find(v=>v.stress===stress&&v.key===key&&v.x===x)?.criteria??[],pareto:paretoAt(available.filter(p=>p.x===x)),transition:a.transitions.find(v=>v.stress===stress&&v.key===key&&v.x===x),margins:a.margins.filter(v=>v.stress===stress&&v.key===key&&v.x===x),hidden:a.hidden.filter(v=>v.stress===stress&&v.key===key)};
+ const criteria=a.matrix.find(v=>v.stress===stress&&v.key===key&&v.x===x)?.criteria??[];
+ return {stress,key,x,keys,profile,point,radius,raw,criteria,criterionSummary:summarizeCriterionEvidence(criteria),pareto:paretoAt(available.filter(p=>p.x===x)),transition:a.transitions.find(v=>v.stress===stress&&v.key===key&&v.x===x),margins:a.margins.filter(v=>v.stress===stress&&v.key===key&&v.x===x),hidden:a.hidden.filter(v=>v.stress===stress&&v.key===key)};
 }
 export function graphEvidence(record){
  const g=record?.graph;if(!g?.tree)return null;

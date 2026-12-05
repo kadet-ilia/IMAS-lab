@@ -4,6 +4,10 @@ on:
     branches: [IMAS_Lab_test]
     paths:
       - 'gui/src/automaticDecisions/robustnessP2.js'
+      - 'gui/src/automaticDecisions/robustnessMethodology.js'
+      - 'gui/src/automaticDecisions/robustnessResults.js'
+      - 'gui/src/automaticDecisions/robustnessAnalytics.js'
+      - 'gui/src/automaticDecisions/RobustnessAnalyticsPanel.jsx'
       - 'gui/src/automaticDecisions/RobustnessP2Panel.jsx'
       - 'gui/src/automaticDecisions/robustnessMonitorP2.js'
       - 'gui/src/automaticDecisions/robustnessPower.js'
@@ -26,7 +30,7 @@ jobs:
         with:
           python-version: '3.13'
       - run: python -m pip install -r research/automatic-decisions/reference/requirements.txt
-      - run: node --test tests/js/automaticDecisions/robustnessP0.test.mjs tests/js/automaticDecisions/robustnessP1.test.mjs tests/js/automaticDecisions/robustnessP2.test.mjs
+      - run: node --test tests/js/automaticDecisions/robustnessP*.test.mjs
       - run: node tests/reference/run-robustness-p2.mjs e2-robustness-p2.json
       - run: python tests/reference/check-robustness-p2.py e2-robustness-p2.json
       - run: python research/automatic-decisions/reference/robustness_p0_reference.py
