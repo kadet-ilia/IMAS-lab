@@ -40,6 +40,10 @@ jobs:
           git diff --exit-code e04e9db7adbaca8a093f1f060e007194ccfe5dc5 HEAD -- research/automatic-decisions/reference/ gui/public/e2-fixtures.json gui/public/e2-fixtures.sha256
           python -m pip install -r research/automatic-decisions/reference/requirements.txt -r gui/scripts/e2-local-requirements.txt
           npm ci --prefix gui
+      - name: A1 P2 independent work-budget and planning audit
+        run: |
+          node tests/reference/run-a1-p2.mjs r5-reference/a1-p2-reference.json
+          python tests/reference/check-a1-p2.py r5-reference/a1-p2-reference.json > r5-reference/a1-p2-audit.json
       - name: P2 independent historical registry inventory
         run: python research/automatic-decisions/reorganization/verify_p2_registry.py r5-reference/p2-registry.json
       - name: Independent E2 references, publication regeneration and complete unit suite

@@ -88,6 +88,10 @@ try{
  const [file]=await Promise.all([page.waitForEvent("download"),page.locator("main.content").getByRole("button",{name:"Скачать JSON",exact:true}).click()]);
  const payload=JSON.parse(fs.readFileSync(await file.path(),"utf8"));const {records}=payload;assert.ok(records.length>0);
  assert.equal(payload.complete,true);assert.equal(payload.config.mcVariant,"equalWork");
+ await page.getByTestId("a1-equal-budget").waitFor({state:"visible"});
+ const [p2file]=await Promise.all([page.waitForEvent("download"),page.getByRole("button",{name:"Пакет A1 JSON",exact:true}).click()]);
+ const p2=JSON.parse(fs.readFileSync(await p2file.path(),"utf8"));assert.equal(p2.status,"complete");assert.equal(p2.scientificAcceptance,false);assert.ok(p2.budget.length);assert.ok(p2.budget.every(v=>v.workVerified));
+
  const first=records.find(r=>r.unit.rep===0);assert.ok(first);assert.deepEqual(visiblePilot,first.pilots);
  for(const r of records){assert.equal(r.summary.length,4);assert.equal(r.pilots.length,2);assert.equal(new Set(r.summary.map(v=>v.totalGroupDraws)).size,1);}
  assert.deepEqual(errors,[]);console.log("E2.30_BROWSER_ACCEPTANCE equal work, pilots and export");

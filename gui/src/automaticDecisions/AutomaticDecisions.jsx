@@ -16,6 +16,7 @@ import {methodLabel,methodShortLabel,resolveGeneralContext} from "./generalResul
 import {heatScore} from "./generalAnalytics.js";
 import {COMPARISON_METRICS,metricExplanation} from "./e2HelpCatalog.js";
 import {AnalysisPanels,KpiDetails} from "./GeneralAnalytics.jsx";
+import A1P2Panel from "./A1P2Panel.jsx";
 import {ObservationControls,ObservationMap,useObservation,AdmissionReasonMass} from "./ObservationPanel.jsx";
 import {keyFor,load,save,remove} from "./storage.js";
 import {loadBundledFixture} from "./autonomousData.js";
@@ -178,6 +179,7 @@ const GeneralDecisions=forwardRef(function GeneralDecisions({navigation,onRuntim
  {result?<KpiDetails items={kpiItems.filter(([label])=>!primaryLabels.has(label))}/>:null}
  {result?<AnalysisPanels result={result} active={active} config={c} metric={metric} complete={evidence.complete}/>:null}
  {result?<AdmissionReasonMass state={observationState} active={active} complete={evidence.complete}/>:null}
+ {result?<A1P2Panel kind="general" config={c} complete={evidence.complete} integrity={evidence.integrity} scope={{series:active.series,scenario:active.scenario,method:active.method,rep:active.rep,point:active.point,pointKey:active.pointKey}} rows={(result.raw[active.series==="paired"?"matched":active.series]??[]).filter(r=>r.scenario===active.scenario&&(active.rep===null||r.rep===active.rep)&&(!active.pointKey||r[active.pointKey]===active.point))} findings={conclusions.findings} source={{modelVersion:VERSION,fixtureHash:c.mode==="article"?loaded?.hash:null,records,runEvidence:evidence,selectedScope,certificate,paired:result.tables.paired??[]}} result={result} active={active}/>:null}
   <ExperimentPanel title="Сводная таблица результатов" subtitle={(!evidence.complete&&result?"Предварительно · ":"")+(SERIES[shown]||shown)+(active.rep===null?" · средние / сводные результаты":" · калибровка "+(active.rep+1))} className="r27-summary-panel"><Table rows={rows} table={shown}/></ExperimentPanel>
  {result?<ScientificFindings conclusions={conclusions} complete={evidence.complete}/>:null}
  {result?<ResearchDisclosure title="Диагностика конкретного наблюдения"><ExperimentPanel title="Исследование наблюдения" subtitle="Только выбранная калибровка"><ObservationControls request={observation} setRequest={setObservation} state={observationState} active={active}/></ExperimentPanel><ObservationMap state={observationState} setRequest={setObservation}/></ResearchDisclosure>:null}

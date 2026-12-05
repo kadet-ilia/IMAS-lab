@@ -216,6 +216,8 @@ async function runRoute(r){
   // Distinguish an unavailable guarantee from operational approval.
   for(const k of ["scientificAcceptance","operationalApproval","operationalAcceptance"])if(k in x)assert.equal(x[k],false);
   assert.ok(await view.locator(".kpi:visible, .panel-body table:visible, .panel-body svg:visible").count()>0,"no analytical output");
+  if(r.id.startsWith("A1.")){const panel=view.getByTestId("a1-p2-panel");await panel.waitFor({state:"attached"});const p=await download("Пакет A1 JSON");assert.equal(p.schema,"e2-a1-p2-report-1");assert.equal(p.scientificAcceptance,false);assert.equal(p.operationalApproval,false);assert.equal(p.status,"complete");assert.ok(p.rows.length);}
+
   await button("Подробный режим").click();assert.equal(await view.getAttribute("data-e2-view"),"detailed");
   const y=await download(exportName);assert.deepEqual(sciencePayload(y),sciencePayload(x),r.id+" data changed in detailed view");
   await button("Основные результаты").click();assert.equal(await view.getAttribute("data-e2-view"),"compact");

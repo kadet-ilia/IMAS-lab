@@ -5,6 +5,7 @@ import {policyEvidence,policyRowKey} from "./a1Correctness.js";
 import {policyMatrix,policyRequirements} from "./a1Analytics.js";
 import {DecisionView} from "./A1DecisionView.jsx";
 import AdmissionAnalytics,{MarginValue} from "./A1AdmissionAnalytics.jsx";
+import A1P2Panel from "./A1P2Panel.jsx";
 
 const fmt=(v,prob=false)=>Number.isFinite(v)?(prob?100*v:v).toLocaleString("ru-RU",{maximumFractionDigits:5})+(prob?" %":""):"—";
 const candidateCriteria={
@@ -53,6 +54,7 @@ export default function A1PolicyPanel({config,rows,records,complete,integrity}){
  <p className="r27-note">Границы при неустановленной применимости или незавершённой серии являются только диагностическими. Отдельное выполнение порогов не устанавливает новую совместную гарантию.</p></ExperimentPanel>:null}
  <AdmissionAnalytics key={policyRowKey(row)} config={config} row={row} record={record} complete={complete} integrity={integrity&&unique}/>
  <ExperimentPanel researchRole="support" title="Матрица решений 2 × 3 и структура потерь" subtitle="Выбранная политика и повтор">{ledger?<DecisionView key={policyRowKey(row)} {...ledger} config={config} expectedLoss={display.loss} coverage={display.coverage}/>:<p className="r27-note">Совместные массы для этой политики не сохранены или не идентифицируются; сквозные операторские потери не заменяются бинарной матрицей.</p>}</ExperimentPanel>
+ <A1P2Panel kind="policy" config={config} complete={complete} integrity={integrity&&unique} scope={{experiment:config.experiment,policy:row.policy,rep:row.rep,epoch:row.epoch??null}} rows={options.filter(v=>v.rep===row.rep&&(row.epoch===undefined||v.epoch===row.epoch))} findings={[{status:evidence.status,statement:evidence.label}]} source={{record,selectedPolicy:row}}/>
  <ResearchDisclosure title="Сравнительная таблица политик и повторностей"><div className="r27-table-scroll"><table className="r27-table"><thead><tr><th>Политика / повтор</th><th>Автоматизация</th><th>Потери</th><th>{mass?"Масса FN":"FN | X=1"}</th><th>{mass?"Масса FP":"FP | X=0"}</th><th>Статус</th></tr></thead><tbody>{options.map((r,i)=>{const e=policyEvidence(r,records.find(v=>v.unit?.rep===r.rep),complete,integrity&&unique);const v=e.status==="invalid"?{}:r;return <tr key={i}><th>{name(r)}</th><td>{fmt(v.coverage,true)}</td><td>{fmt(v.loss)}</td><td>{fmt(mass?v.miss:v.fn,true)}</td><td>{fmt(mass?v.false:v.fp,true)}</td><td>{e.label}</td></tr>;})}</tbody></table></div></ResearchDisclosure>
  </section>;
 }
