@@ -1,30 +1,7 @@
-import {aggregate,METHODS} from "./kernel.js";
+import {aggregate} from "./kernel.js";
 import {deriveMetrics} from "./statistics.js";
 
-// Persistent research IDs are not ordinal display indices. Extended methods
-// remain in the catalog but are never injected into the article experiment.
-const definitions=[
- [3,"Независимое байесовское объединение","article"],
- [4,"Точечная групповая модель","article"],
- [6,"Структурно-вероятностная интервальная модель","article"],
- [7,"Поточечный минимакс","article"],
- [8,"Бета-биномиальная модель","article"],
- [9,"Робастная покомпонентная модель","article"],
- [10,"Эталон с известным истинным законом","oracle"],
- [11,"Параметрическая модель смеси","article"],
- [13,"Метод M13 (расширенная постановка E2)","extended"],
- [14,"Метод M14 (расширенная постановка E2)","extended"],
- [15,"Совместное управление ИМАС и СМО","extended"]
-];
-export const METHOD_CATALOG=Object.freeze([...METHODS,...definitions.filter(x=>x[2]==="extended").map(x=>x[0])].map((id,i)=>{
- const [,name,scope]=definitions.find(x=>x[0]===id);
- return Object.freeze({id,name,scope,ordinal:i+1});
-}));
-export function methodLabel(id){
- const m=METHOD_CATALOG.find(x=>x.id===id);
- return m?m.ordinal+". M"+id+" — "+m.name:"M"+id;
-}
-export function methodShortLabel(id){const m=METHOD_CATALOG.find(x=>x.id===id);return m?m.ordinal+". M"+id:"M"+id;}
+export {METHOD_CATALOG,methodLabel,methodShortLabel} from "./methodCatalog.js";
 const unique=(rows,key)=>[...new Set(rows.map(r=>r[key]).filter(Number.isFinite))].sort((a,b)=>a-b);
 const select=(options,wanted,preferred)=>options.includes(wanted)?wanted:options.includes(preferred)?preferred:options[0]??null;
 const match=(r,key,value)=>value==null||r[key]===value;

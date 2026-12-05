@@ -1,9 +1,10 @@
 // E2.5 P0: finite synthetic laws, fixed-policy TV certificates and paired grid diagnostics.
-import {METHOD_CATALOG} from "./generalResults.js";
+import {METHOD_CATALOG} from "./methodCatalog.js";
+import {conditionalRatio as ratio,binaryConditionalMetrics,correctAutomation} from "./metricCatalog.js";
 import {sensitivityStats,pairedContrast} from "./sensitivityResults.js";
 export const ROBUSTNESS_SCHEMA="robustness-p0-1";
 export const ROBUST_DEFAULTS={robustRiskMax:.8,robustCoverageMin:.3,robustFNMax:.1,robustFPMax:.1,robustViolationMax:.01};
-const finite=Number.isFinite, sum=a=>a.reduce((s,v)=>s+v,0), ratio=(a,b)=>finite(a)&&finite(b)&&b>0?a/b:null;
+const finite=Number.isFinite, sum=a=>a.reduce((s,v)=>s+v,0);
 export const tv=(a,b)=>sum(a.map((v,i)=>Math.abs(v-b[i])))/2;
 export const marginThresholds=L=>[1e-6,1e-4,.001,.005,.01,.025,.05,.1,.2,.4,.8,1].map(v=>v*L);
 export function initRobust(L){return {posteriorMass:0,width:0,unsafePreference:0,minPrefMargin:null,minRiskMargin:null,riskMarginSum:0,prefMarginSum:0,slackMass:marginThresholds(L).map(()=>0)};}
@@ -35,7 +36,8 @@ export function validateRobustCriteria(c){
 }
 export function metricsFor(r,c){
  const m=METHOD_CATALOG.find(x=>x.id===r.method);
- return {...r,ordinal:m?.ordinal??null,methodScope:m?.scope??null,fn:ratio(r.miss,c.prior),fp:ratio(r.false,1-c.prior),violationGivenAuto:ratio(r.violation,r.coverage),correctAuto:finite(r.coverage)&&finite(r.miss)&&finite(r.false)?r.coverage-r.miss-r.false:null,autoError:ratio(finite(r.miss)&&finite(r.false)?r.miss+r.false:null,r.coverage),meanRiskMargin:ratio(r.riskMarginSum,r.coverage),meanPrefMargin:ratio(r.prefMarginSum,r.coverage)};
+ const {fn,fp,autoError}=binaryConditionalMetrics(r,c.prior);
+ return {...r,ordinal:m?.ordinal??null,methodScope:m?.scope??null,fn,fp,violationGivenAuto:ratio(r.violation,r.coverage),correctAuto:correctAutomation(r,"rawResidual"),autoError,meanRiskMargin:ratio(r.riskMarginSum,r.coverage),meanPrefMargin:ratio(r.prefMarginSum,r.coverage)};
 }
 export function criteria(c,r){
  const tests=[["loss",r.loss,c.robustRiskMax,"max"],["coverage",r.coverage,c.robustCoverageMin,"min"],["fn",r.fn,c.robustFNMax,"max"],["fp",r.fp,c.robustFPMax,"max"],["violation",r.violation,c.robustViolationMax,"max"]];

@@ -1,15 +1,15 @@
 // E2 sensitivity P0: additive result schema, no change to frozen article data.
 import {studentCritical} from "./statistics.js";
-import {METHOD_CATALOG} from "./generalResults.js";
+import {METHOD_CATALOG} from "./methodCatalog.js";
+import {conditionalRatio as ratio,binaryConditionalMetrics,correctAutomation} from "./metricCatalog.js";
 export const SENSITIVITY_SCHEMA="sensitivity-p0-1";
 export const SENSITIVITY_METRICS=["coverage","loss","miss","false","fn","fp","correctAuto","autoError","violation","tight","upperRisk"];
 export const GLOBAL_METRICS=["coverage","loss","fn","fp","correctAuto","autoError","violation","tight"];
 const mean=a=>a.reduce((s,v)=>s+v,0)/a.length;
-const ratio=(x,y)=>Number.isFinite(x)&&Number.isFinite(y)&&y>0?x/y:null;
 const finite=Number.isFinite;
 export function sensitivityMetrics(r,prior){
- const correctAuto=finite(r.true_positive)&&finite(r.true_negative)?r.true_positive+r.true_negative:finite(r.coverage)&&finite(r.miss)&&finite(r.false)?Math.max(0,r.coverage-r.miss-r.false):null;
- return {...r,fn:ratio(r.miss,prior),fp:ratio(r.false,1-prior),correctAuto,autoError:ratio(finite(r.miss)&&finite(r.false)?r.miss+r.false:null,r.coverage)};
+ const {fn,fp,autoError}=binaryConditionalMetrics(r,prior);
+ return {...r,fn,fp,correctAuto:correctAutomation(r,"clippedResidual"),autoError};
 }
 export function sensitivityStats(values,alpha){
  const a=values.filter(finite),n=a.length;

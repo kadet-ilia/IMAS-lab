@@ -1,4 +1,5 @@
 import {aggregate} from "./kernel.js";
+import {deriveArticleMetrics} from "./metricCatalog.js";
 // Inverse Student distribution via regularized incomplete beta; no asymptotic normal substitution.
 function logGamma(z){const p=[676.5203681218851,-1259.1392167224028,771.3234287776531,-176.6150291621406,12.507343278686905,-.13857109526572012,9.984369578019572e-6,1.5056327351493116e-7];if(z<.5)return Math.log(Math.PI)-Math.log(Math.sin(Math.PI*z))-logGamma(1-z);z--;let x=.9999999999998099;for(let i=0;i<p.length;i++)x+=p[i]/(z+i+1);let t=z+7.5;return .5*Math.log(2*Math.PI)+(z+.5)*Math.log(t)-t+Math.log(x);}
 function cf(a,b,x){const tiny=1e-300;let qab=a+b,qap=a+1,qam=a-1,c=1,d=1-qab*x/qap;if(Math.abs(d)<tiny)d=tiny;d=1/d;let h=d;for(let m=1;m<=200;m++){let m2=2*m,aa=m*(b-m)*x/((qam+m2)*(a+m2));d=1+aa*d;if(Math.abs(d)<tiny)d=tiny;c=1+aa/c;if(Math.abs(c)<tiny)c=tiny;d=1/d;h*=d*c;aa=-(a+m)*(qab+m)*x/((a+m2)*(qap+m2));d=1+aa*d;if(Math.abs(d)<tiny)d=tiny;c=1+aa/c;if(Math.abs(c)<tiny)c=tiny;d=1/d;let delta=d*c;h*=delta;if(Math.abs(delta-1)<1e-13)break;}return h;}
@@ -12,11 +13,7 @@ export function paired(rows,alpha=.05){
 }
 // Ratios of pooled masses, not averages of per-calibration ratios.
 // Undefined denominators stay null in JSON/CSV and are rendered as unavailable.
-export function deriveMetrics(row){
- if(!["coverage","miss","false","true_positive","true_negative","threat_prior"].every(k=>Number.isFinite(row[k])))return row;
- const ratio=(n,d)=>d>0?n/d:null;
- return {...row,escalation:Math.max(0,1-row.coverage),correct_auto:row.true_positive+row.true_negative,error_given_auto:ratio(row.miss+row.false,row.coverage),miss_given_threat:ratio(row.miss,row.threat_prior),false_given_no_threat:ratio(row.false,1-row.threat_prior)};
-}
+export function deriveMetrics(row){return deriveArticleMetrics(row);}
 export function summarize(records,alpha=.05,{includePaired=true}={}){const raw={};for(const r of records)for(const [key,rows] of Object.entries(r.rows))(raw[key]??=[]).push(...rows.map(deriveMetrics));
  const keys={fixed:["scenario","method"],matched:["scenario","method"],validity:["scenario","method"],sensitivity:["scenario","method","n"],cost:["scenario","cost","method"],validation:["scenario","method"],monte_carlo:["scenario"],certificate_checks:["scenario"]};
  const tables=Object.fromEntries(Object.entries(raw).map(([key,rows])=>[key,aggregate(rows,keys[key]||[]).map(deriveMetrics)]));if(includePaired&&raw.matched)tables.paired=paired(raw.matched,alpha);
