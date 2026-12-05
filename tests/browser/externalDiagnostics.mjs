@@ -1,3 +1,4 @@
+import {selectE2Mode} from "./e2Navigation.mjs";
 import fs, { createReadStream, createWriteStream } from "node:fs";
 import { mkdir, chmod, rm } from "node:fs/promises";
 import path from "node:path";
@@ -77,7 +78,7 @@ const errors=[];page.on("pageerror",e=>errors.push(e.message));
 try{
  await page.goto("http://127.0.0.1:4173",{waitUntil:"domcontentloaded"});
  await page.getByRole("combobox",{name:"Выбор эксперимента"}).selectOption("study-uncertainty");
- await page.getByRole("group",{name:"Режим эксперимента"}).getByRole("button",{name:"Данные",exact:true}).click();
+ await selectE2Mode(page,"Данные");
  await page.getByRole("combobox",{name:"Внутренний сценарий наблюдений"}).selectOption("selective");
  await page.getByText("Синтетический контроль · 1000 строк",{exact:true}).waitFor();
  await page.locator(".topbar").getByRole("button",{name:"Запустить",exact:true}).click();

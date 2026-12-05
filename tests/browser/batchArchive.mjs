@@ -1,3 +1,4 @@
+import {selectE2Mode} from "./e2Navigation.mjs";
 import fs, { createReadStream, createWriteStream } from "node:fs";
 import { mkdir, chmod, rm } from "node:fs/promises";
 import path from "node:path";
@@ -88,7 +89,7 @@ const run=async()=>{await page.locator(".topbar").getByRole("button",{name:"За
 try{
  await page.goto("http://127.0.0.1:4173",{waitUntil:"domcontentloaded"});
  await page.getByRole("combobox",{name:"Выбор эксперимента"}).selectOption("study-uncertainty");
- await page.getByRole("group",{name:"Режим эксперимента"}).getByRole("button",{name:"Серии экспериментов",exact:true}).click();
+ await selectE2Mode(page,"Серии экспериментов");
  await page.getByRole("heading",{name:"Внутренние серии и экспорт",exact:true}).waitFor();
  await page.getByRole("combobox",{name:"План конфигураций"}).selectOption("lhs");
  for(const [name,value] of [["Число различных конфигураций","4"],["Параллельных потоков","2"],["M — объём калибровки на закон","100"],["R — калибровок на точку","2"]])await page.getByRole("spinbutton",{name,exact:true}).fill(value);
@@ -97,13 +98,13 @@ try{
  const baseline=await download("Скачать JSON"),archive=await download("Сохранить архив серии");
  assert.equal(baseline.records.length,8);assert.equal(archive.manifest.complete,true);
  assert.equal(await page.locator('input[type="file"]').count(),0);
- const modes=page.getByRole("group",{name:"Режим эксперимента"});
- await modes.getByRole("button",{name:"Анализ закономерностей",exact:true}).click();
+
+ await selectE2Mode(page,"Анализ закономерностей");
  await page.getByRole("combobox",{name:"Внутренняя завершённая серия"}).locator("option").filter({hasText:"8 ед."}).waitFor({state:"attached"});
  await page.getByRole("button",{name:"Открыть внутреннюю серию",exact:true}).click();await status("Внутренняя серия готова к анализу");
  await page.reload({waitUntil:"domcontentloaded"});
  await page.getByRole("combobox",{name:"Выбор эксперимента"}).selectOption("study-uncertainty");
- await page.getByRole("group",{name:"Режим эксперимента"}).getByRole("button",{name:"Анализ закономерностей",exact:true}).click();
+ await selectE2Mode(page,"Анализ закономерностей");
  await page.getByRole("combobox",{name:"Внутренняя завершённая серия"}).locator("option").filter({hasText:"8 ед."}).waitFor({state:"attached"});
  const selected=await page.getByRole("combobox",{name:"Внутренняя завершённая серия"}).inputValue();
  await page.getByRole("button",{name:"Открыть внутреннюю серию",exact:true}).click();await status("Внутренняя серия готова к анализу");

@@ -1,3 +1,4 @@
+import {selectE2Mode} from "./e2Navigation.mjs";
 import fs, { createReadStream, createWriteStream } from "node:fs";
 import { mkdir, chmod, rm } from "node:fs/promises";
 import path from "node:path";
@@ -77,7 +78,7 @@ const errors=[];page.on("pageerror",e=>errors.push(e.message));
 try{
  await page.goto("http://127.0.0.1:4173",{waitUntil:"domcontentloaded"});
  await page.getByRole("combobox",{name:"Выбор эксперимента"}).selectOption("study-uncertainty");
- await page.getByRole("group",{name:"Режим эксперимента"}).getByRole("button",{name:"Монте-Карло",exact:true}).click();
+ await selectE2Mode(page,"Монте-Карло");
  await page.getByRole("button",{name:"Расширенный Монте-Карло",exact:true}).click();
  await page.getByRole("combobox",{name:"Метод имитации"}).selectOption("equalWork");
  for(const [name,value] of [["Бюджет частиц на метод (включая пилот)","1000"],["Пилотных блоков на кандидата","8"]])await page.getByRole("spinbutton",{name,exact:true}).fill(value);

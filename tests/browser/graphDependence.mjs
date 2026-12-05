@@ -1,3 +1,4 @@
+import {selectE2Mode} from "./e2Navigation.mjs";
 import fs, { createReadStream, createWriteStream } from "node:fs";
 import { mkdir, chmod, rm } from "node:fs/promises";
 import path from "node:path";
@@ -85,7 +86,7 @@ const run=async()=>{
 try{
  await page.goto("http://127.0.0.1:4173",{waitUntil:"domcontentloaded"});
  await combo("Выбор эксперимента").selectOption("study-uncertainty");
- await page.getByRole("group",{name:"Режим эксперимента"}).getByRole("button",{name:"Робастность",exact:true}).click();
+ await selectE2Mode(page,"Робастность");
  await combo("Тип нарушения").selectOption("dependenceRobust");
  for(const [name,value] of [["Размеры групп (через запятую)","1,1,1"],["u при X=0 (через запятую)","0.2,0.3,0.3"],["u при X=1 (через запятую)","0.8,0.7,0.7"],["Корреляции ρ (через запятую)","0,0,0"]])await page.getByRole("textbox",{name,exact:true}).fill(value);
  for(const [name,value] of [["Уровней интенсивности (0–1)","2"],["M — объём калибровки на закон","300"],["R — калибровок на точку","1"]])await page.getByRole("spinbutton",{name,exact:true}).fill(value);
