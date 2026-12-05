@@ -1,0 +1,62 @@
+name: E2 R2 autonomous research acceptance
+on:
+  push:
+    branches: [IMAS_Lab_test]
+    paths:
+      - '.github/workflows/e2-r2.yml'
+      - 'gui/src/automaticDecisions/autonomousData.js'
+      - 'gui/src/automaticDecisions/autonomousVerification.js'
+      - 'gui/src/automaticDecisions/extendedStorage.js'
+      - 'gui/src/automaticDecisions/ExtendedStudyPanel.jsx'
+      - 'gui/src/automaticDecisions/AutomaticDecisions.jsx'
+      - 'gui/src/automaticDecisions/PatternStudyPanel.jsx'
+      - 'gui/src/automaticDecisions/VerificationPanel.jsx'
+      - 'gui/src/automaticDecisions/dataValidation.js'
+      - 'gui/src/automaticDecisions/extended.worker.js'
+      - 'tests/js/automaticDecisions/reorganizationR2.test.mjs'
+      - 'tests/browser/batchArchive.mjs'
+      - 'tests/browser/prospectivePattern.mjs'
+      - 'tests/browser/verificationPanel.mjs'
+      - 'tests/browser/individualMissing.mjs'
+      - 'tests/browser/externalDiagnostics.mjs'
+      - 'tests/browser/localBackend.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  targeted:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Record environment and install dependencies
+        run: |
+          mkdir -p r2-evidence
+          git rev-parse HEAD > r2-evidence/commit.txt
+          node --version > r2-evidence/environment.txt
+          cd gui
+          npm ci
+      - name: Unit acceptance and historical archive controls
+        run: |
+          set -o pipefail
+          node --test tests/js/automaticDecisions/reorganizationR2.test.mjs tests/js/automaticDecisions/extendedStudies.test.mjs tests/js/automaticDecisions/batchArchive.test.mjs tests/js/automaticDecisions/batchStudy.test.mjs tests/js/automaticDecisions/verificationReport.test.mjs tests/js/automaticDecisions/externalValidation.test.mjs tests/js/automaticDecisions/externalDiagnostics.test.mjs tests/js/automaticDecisions/prospectivePattern.test.mjs 2>&1 | tee r2-evidence/unit.log
+      - name: Build and verify autonomous browser flows
+        working-directory: gui
+        run: |
+          set -o pipefail
+          npm run build 2>&1 | tee ../r2-evidence/build.log
+          npm run preview > ../r2-evidence/preview.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173 >/dev/null && break || sleep 1; done
+          for test in batchArchive prospectivePattern verificationPanel individualMissing externalDiagnostics localBackend; do
+            node "../tests/browser/$test.mjs" 2>&1 | tee "../r2-evidence/$test.log"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r2-autonomous-evidence
+          path: r2-evidence/
+          if-no-files-found: error
