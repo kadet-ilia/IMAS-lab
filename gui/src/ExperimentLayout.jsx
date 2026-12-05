@@ -1,4 +1,6 @@
-import React, {useRef,useState} from "react";
+import React, {useId,useRef,useState} from "react";
+import {ResearchPresentation,useResearchView} from "./automaticDecisions/ResearchPresentation.jsx";
+import {panelRole,panelInitiallyOpen} from "./automaticDecisions/presentationCatalog.js";
 import {availablePanelFormats,savePanelAsset} from "./figureExport.js";
 
 /**
@@ -18,23 +20,24 @@ export function ExperimentLayout({sidebar,navigation,authors,title,description=n
    </header>
    {progress}
    {error}
-   {children}
+   {studyId==="uncertainty"?<ResearchPresentation>{children}</ResearchPresentation>:children}
   </main>
  </>;
 }
 
 /** Common card components: all experiments use the same class names and DOM shape. */
-export function ExperimentPanel({title,subtitle,children,className="",headerAside=null,exportAction=null}){
+export function ExperimentPanel({title,subtitle,children,className="",headerAside=null,exportAction=null,researchRole=null}){
  const root=useRef(null),[open,setOpen]=useState(false),[error,setError]=useState("");
- const formats=open?availablePanelFormats(root.current):[];
+ const view=useResearchView(),role=view?panelRole(researchRole,className):null,[expanded,setExpanded]=useState(false),bodyId=useId(),visible=!view||view.detailed||panelInitiallyOpen(role)||expanded;
+ const formats=open&&visible?availablePanelFormats(root.current):[];
  const save=format=>{
   setOpen(false);setError("");
   savePanelAsset(root.current,title,format).catch(e=>setError(e.message||String(e)));
  };
- return <section ref={root} className={["panel",className].filter(Boolean).join(" ")}>
+ return <section ref={root} className={["panel",className].filter(Boolean).join(" ")} data-e2-role={role??undefined} data-e2-expanded={view?String(visible):undefined}>
   <header className="panel-header"><div><h2>{title}</h2>{subtitle?<p>{subtitle}</p>:null}</div>
-   <div className="panel-header-actions">{headerAside}
-    <div className="panel-export">
+   <div className="panel-header-actions">{view&&!view.detailed&&role==="diagnostic"?<button type="button" className="e2-panel-toggle" aria-label={(visible?"Свернуть: ":"Раскрыть: ")+title} aria-expanded={visible} aria-controls={bodyId} onClick={()=>{setExpanded(v=>!v);setOpen(false);}}>{visible?"Свернуть":"Раскрыть"}</button>:null}{visible?headerAside:null}
+    <div className="panel-export" hidden={!visible}>
      <button type="button" className="panel-export-trigger"
       aria-label={(exportAction?"Сохранить: ":"Сохранить объект: ")+title}
       aria-expanded={exportAction?undefined:open}
@@ -47,7 +50,7 @@ export function ExperimentPanel({title,subtitle,children,className="",headerAsid
    </div>
   </header>
   {error?<p className="imas-validation-error" role="alert">{error}</p>:null}
-  <div className="panel-body">{children}</div>
+  <div className="panel-body" id={bodyId} hidden={!visible}>{children}</div>
  </section>;
 }
 export function ExperimentKpi({label,value,note,tone="blue"}){

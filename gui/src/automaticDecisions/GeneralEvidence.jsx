@@ -15,7 +15,7 @@ export function EvidenceStatus({evidence}){
 const statusLabels={preliminary:"Предварительно",descriptive:"Описательный результат",conditional:"Условное подтверждение",statistical:"Статистическое сравнение",unknown:"Не подтверждено",observed_violation:"Обнаруженное нарушение",invalid:"Ошибка целостности"};
 export function ScientificFindings({conclusions,complete}){
  const scope=conclusions.scope;
- return <ExperimentPanel title="Формализованные научные выводы" subtitle={(complete?"Итоговый расчёт":"Предварительный расчёт")+" · "+scope.series+(scope.scenario==null?"":" · S"+scope.scenario)+(scope.method==null?"":" · M"+scope.method)+(scope.rep==null?"":" · повтор "+(scope.rep+1))+(scope.pointKey?" · "+scope.pointKey+"="+scope.point:"")} className="e2-scientific-findings">
+ return <ExperimentPanel researchRole="conclusion" title="Формализованные научные выводы" subtitle={(complete?"Итоговый расчёт":"Предварительный расчёт")+" · "+scope.series+(scope.scenario==null?"":" · S"+scope.scenario)+(scope.method==null?"":" · M"+scope.method)+(scope.rep==null?"":" · повтор "+(scope.rep+1))+(scope.pointKey?" · "+scope.pointKey+"="+scope.point:"")} className="e2-scientific-findings">
  <div className="e2-findings">{conclusions.findings.map(f=><div key={f.id} className="e2-finding" data-status={f.status} data-finding={f.id}><strong>{statusLabels[f.status]||f.status}: {f.statement}</strong><p>{f.detail}</p></div>)}</div>
  <p className="r27-note">Выводы формируются детерминированными правилами по метрикам выбранной серии, без генеративной модели. Неопределённость не заменяется утверждением о невозможности или превосходстве.</p>
  </ExperimentPanel>;

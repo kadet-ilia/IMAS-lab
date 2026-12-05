@@ -1,3 +1,4 @@
+import {METHOD_COLORS} from "./presentationCatalog.js";
 import React from "react";
 import {ExperimentPanel} from "../ExperimentLayout.jsx";
 import {methodShortLabel} from "./generalResults.js";
@@ -6,7 +7,7 @@ import "./generalAnalytics.css";
 const f=(v,d=4)=>Number.isFinite(v)?v.toLocaleString("ru-RU",{maximumFractionDigits:d}):"—";
 const pct=v=>Number.isFinite(v)?f(v*100,3)+"%":"—";
 const display=(v,metric)=>FRACTION_METRICS.has(metric)?pct(v):f(v);
-const colors={3:"#2164ba",4:"#0a947b",6:"#db6b38",7:"#7955a8",8:"#5d8eaa",9:"#9b7946",10:"#6e7786",11:"#ad647b"};
+const colors=METHOD_COLORS;
 const empty=<p className="r27-note">Нет сопоставимых данных в выбранном контексте.</p>;
 export function KpiDetails({items}){
  return <details className="e2a-details"><summary>Дополнительные показатели эффективности, безопасности и доказательности</summary><dl className="e2a-metrics">{items.map(([label,value,note,k])=><div key={label}><dt>{label}</dt><dd>{k==="pp"?(Number.isFinite(value)?f(value*100)+" п.п.":"—"):display(value,k)}</dd><small>{note}</small></div>)}</dl></details>;
@@ -53,9 +54,9 @@ export function AnalysisPanels({result,active,config,metric,complete=true}){
  const sweep=active.pointKey?scopedRows(result,active,{allPoints:true}):[];
  const paired=active.series==="matched"||active.series==="paired"?(result.tables.paired||[]).filter(r=>r.scenario===active.scenario):[];
  return <div className="e2a-grid" data-testid="e2-analysis" data-e2-complete={String(complete)}>
- {active.certificate?<ExperimentPanel title={title("Автоматизация и нижние границы")} subtitle="Выбранная политика и точка"><Bounds active={active} config={config}/></ExperimentPanel>:null}
- {rows.length?<><ExperimentPanel title={title("Структура решений")} subtitle="Все запросы · выбранный сценарий и точка"><Stacks rows={rows} config={config}/></ExperimentPanel><ExperimentPanel title={title("Декомпозиция ожидаемых потерь")} subtitle="Условные единицы на запрос"><Stacks rows={rows} config={config} cost={active.pointKey==="cost"?active.point:config.c} loss/></ExperimentPanel><ExperimentPanel title={title("Автоматизация — потери")} subtitle="Фактический фронт Парето · выбранная серия"><Pareto raw={raw} rows={rows} target={config.target}/></ExperimentPanel><ExperimentPanel title={title("Разброс по калибровкам")} subtitle="Выбранный показатель и сценарий"><BoxPlot rows={raw} metric={metric} alpha={config.alpha}/></ExperimentPanel></>:null}
- {paired.length?<ExperimentPanel title={title("Парные разности потерь")} subtitle={"S"+active.scenario+" · все повторности matched (не отдельная калибровка)"}><Forest rows={paired} alpha={config.alpha}/></ExperimentPanel>:null}
+ {active.certificate?<ExperimentPanel researchRole="support" title={title("Автоматизация и нижние границы")} subtitle="Выбранная политика и точка"><Bounds active={active} config={config}/></ExperimentPanel>:null}
+ {rows.length?<><ExperimentPanel researchRole="primary" title={title("Автоматизация — потери")} subtitle="Фактический фронт Парето · выбранная серия"><Pareto raw={raw} rows={rows} target={config.target}/></ExperimentPanel><ExperimentPanel researchRole="support" title={title("Структура решений")} subtitle="Все запросы · выбранный сценарий и точка"><Stacks rows={rows} config={config}/></ExperimentPanel><ExperimentPanel title={title("Декомпозиция ожидаемых потерь")} subtitle="Условные единицы на запрос"><Stacks rows={rows} config={config} cost={active.pointKey==="cost"?active.point:config.c} loss/></ExperimentPanel><ExperimentPanel title={title("Разброс по калибровкам")} subtitle="Выбранный показатель и сценарий"><BoxPlot rows={raw} metric={metric} alpha={config.alpha}/></ExperimentPanel></>:null}
+ {paired.length?<ExperimentPanel researchRole="support" title={title("Парные разности потерь")} subtitle={"S"+active.scenario+" · все повторности matched (не отдельная калибровка)"}><Forest rows={paired} alpha={config.alpha}/></ExperimentPanel>:null}
  {sweep.length?<><ExperimentPanel title={complete?"Средняя автоматизация и ДИ":"Предварительная средняя автоматизация"} subtitle="Все точки параметра, выбранный сценарий"><Intervals rows={sweep} axis={active.pointKey} metric="coverage" alpha={config.alpha} complete={complete}/></ExperimentPanel><ExperimentPanel title={complete?"Средние потери и ДИ":"Предварительные средние потери"} subtitle="Все точки параметра, выбранный сценарий"><Intervals rows={sweep} axis={active.pointKey} metric="loss" alpha={config.alpha} complete={complete}/></ExperimentPanel></>:null}
  </div>;
 }
