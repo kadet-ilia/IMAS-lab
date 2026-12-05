@@ -1,15 +1,15 @@
 import {digest} from "./storage.js";
-import {STUDY_VERSION} from "./extendedStudies.js";
-const DB="imas-e2-research-v1",STORE="series",RECORDS="records-v2",FORMAT="append-v2";
-function open(){return new Promise((resolve,reject)=>{const r=indexedDB.open(DB,2);r.onupgradeneeded=()=>{const db=r.result;if(!db.objectStoreNames.contains(STORE))db.createObjectStore(STORE);if(!db.objectStoreNames.contains(RECORDS))db.createObjectStore(RECORDS);};r.onsuccess=()=>{const db=r.result;db.onversionchange=()=>db.close();resolve(db);};r.onerror=()=>reject(r.error);r.onblocked=()=>reject(Error("Хранилище заблокировано другой вкладкой"));});}
+import {STUDY_VERSION,validateStudy,studyPlan} from "./extendedStudies.js";
+const DB="imas-e2-research-v1",STORE="series",RECORDS="records-v2",FORMAT="append-v2",CATALOG="completed-batches-v1";
+function open(){return new Promise((resolve,reject)=>{const r=indexedDB.open(DB,3);r.onupgradeneeded=()=>{const db=r.result;if(!db.objectStoreNames.contains(STORE))db.createObjectStore(STORE);if(!db.objectStoreNames.contains(RECORDS))db.createObjectStore(RECORDS);if(!db.objectStoreNames.contains(CATALOG))db.createObjectStore(CATALOG);};r.onsuccess=()=>{const db=r.result;db.onversionchange=()=>db.close();resolve(db);};r.onerror=()=>reject(r.error);r.onblocked=()=>reject(Error("Хранилище заблокировано другой вкладкой"));});}
 const range=key=>IDBKeyRange.bound([key,0],[key,Number.MAX_SAFE_INTEGER]);
 async function transaction(mode,action){
  const db=await open();
  try{return await new Promise((resolve,reject)=>{
-  const t=db.transaction([STORE,RECORDS],mode),s=t.objectStore(STORE),r=t.objectStore(RECORDS);
+  const t=db.transaction([STORE,RECORDS,CATALOG],mode),s=t.objectStore(STORE),r=t.objectStore(RECORDS);
   let result,reason;const fail=e=>{reason=e;try{t.abort();}catch{}};
   t.oncomplete=()=>resolve(result);t.onerror=()=>reject(reason||t.error||Error("Ошибка хранилища"));t.onabort=()=>reject(reason||t.error||Error("Транзакция прервана"));
-  try{action(s,r,v=>{result=v;},fail);}catch(e){fail(e);}
+  try{action(s,r,v=>{result=v;},fail,t.objectStore(CATALOG));}catch(e){fail(e);}
  });}finally{db.close();}
 }
 // Result/telemetry contracts change checkpoint identity; do not silently resume incompatible series.
@@ -68,7 +68,7 @@ export async function readCheckpoint(key,plan){
  return a;
 }
 export async function readPayload(key){return decode(key,await snapshot(key));}
-export async function deleteCheckpoint(key){await transaction("readwrite",(s,r)=>{s.delete(key);r.delete(range(key));});}
+export async function deleteCheckpoint(key){await transaction("readwrite",(s,r,done,fail,catalog)=>{s.delete(key);r.delete(range(key));catalog.delete(key);});}
 // Compatibility for other consumers. Normal execution uses appendCheckpoint.
 export async function writeCheckpoint(key,records){
  const old=await readPayload(key)||[];
@@ -76,4 +76,27 @@ export async function writeCheckpoint(key,records){
  const d=await snapshot(key);
  if(d.meta&&d.meta.format!==FORMAT){await readCheckpoint(key,records.map(v=>v.unit));}
  if(records.length>old.length)await appendCheckpoint(key,old.length,records.slice(old.length));
+}
+
+/* Internal catalog contains only descriptors; records remain in the original hashed checkpoint. */
+export async function registerCompletedBatch(config){
+ const checked=validateStudy("batch",config),plan=studyPlan("batch",checked),key=await studyKey("batch",checked);
+ const records=await readCheckpoint(key,plan);
+ if(!plan.length||records.length!==plan.length)throw Error("Для анализа необходима полностью завершённая серия");
+ const descriptor={key,version:STUDY_VERSION,config:checked,total:plan.length,completedAt:new Date().toISOString()};
+ await transaction("readwrite",(s,r,done,fail,catalog)=>{const req=s.get(key);req.onsuccess=()=>{try{if(!manifest(req.result)||req.result.count!==plan.length)throw Error("Серия удалена или неполна");catalog.put(descriptor,key);done(descriptor);}catch(e){fail(e);}};});
+ return descriptor;
+}
+export async function listCompletedBatches(){
+ const items=await transaction("readonly",(s,r,done,fail,catalog)=>{const req=catalog.getAll();req.onsuccess=()=>done(req.result);});
+ return items.filter(v=>v?.version===STUDY_VERSION&&typeof v.key==="string"&&Number.isInteger(v.total)&&v.total>0).sort((a,b)=>String(b.completedAt).localeCompare(String(a.completedAt))||a.key.localeCompare(b.key));
+}
+export async function readCompletedBatch(key){
+ const item=await transaction("readonly",(s,r,done,fail,catalog)=>{const req=catalog.get(key);req.onsuccess=()=>done(req.result);});
+ if(!item||item.version!==STUDY_VERSION)throw Error("Внутренняя серия отсутствует или несовместима");
+ const config=validateStudy("batch",item.config),plan=studyPlan("batch",config);
+ if(await studyKey("batch",config)!==key||item.total!==plan.length)throw Error("Нарушена идентичность внутренней серии");
+ const records=await readCheckpoint(key,plan);
+ if(records.length!==plan.length||records.some(r=>!Array.isArray(r.summary)))throw Error("Для анализа необходима полностью завершённая серия");
+ return {config,plan,records,complete:true,key,completedAt:item.completedAt};
 }

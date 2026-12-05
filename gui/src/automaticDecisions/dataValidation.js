@@ -13,9 +13,9 @@ export function parseDataset(raw){
  for(const row of f.rows){if(!row||!Number.isFinite(row.time)||row.time<=prev||![0,1].includes(row.x)||!Array.isArray(row.agents)||row.agents.length!==f.groups.length||row.agents.some((a,g)=>!Array.isArray(a)||a.length!==f.groups[g]||a.some(v=>v!==0&&v!==1&&v!==null)))throw Error("Строки должны иметь строго возрастающее числовое time, x=0/1 и массивы agents заданных размеров (0,1,null)");prev=row.time;if(row.id!==undefined){if(typeof row.id!=="string"||ids.has(row.id))throw Error("Повтор или неверный id");ids.add(row.id);}}
  return {schema:DATA_SCHEMA,groups:f.groups.slice(),source:typeof f.source==="string"?f.source.slice(0,200):"Пользовательский набор",synthetic:f.synthetic===true,rows:f.rows.map(r=>({time:r.time,x:r.x,agents:r.agents.map(a=>a.slice()),...(r.id===undefined?{}:{id:r.id})}))};
 }
-export function exampleDataset(N=1000,seed=20261126){
+export function exampleDataset(N=1000,seed=20261126,trainFraction=.6){
  const c={...BASE,groups:[3,3,2],u:BASE.u,rho:BASE.rho},q=lawsExt(c).nominal,F=q.map(row=>row.map(a=>a.map((_,i)=>sum(a.slice(0,i+1))))),r=random(seed);
- return {schema:DATA_SCHEMA,groups:c.groups,source:"Синтетический демонстрационный набор; не реальные данные",synthetic:true,rows:seq(N).map(i=>{const x=+(r()<c.prior);return {time:i,x,agents:c.groups.map((n,g)=>{const j=draw(F[x][g],r()),a=seq(n).map(k=>+(k<j));for(let k=n-1;k>0;k--){const l=Math.floor(r()*(k+1));[a[k],a[l]]=[a[l],a[k]];}return i<Math.floor(N*.6)?a:a.map(v=>r()<.4?null:v);})};})};
+ return {schema:DATA_SCHEMA,groups:c.groups,source:"Синтетический демонстрационный набор; не реальные данные",synthetic:true,rows:seq(N).map(i=>{const x=+(r()<c.prior);return {time:i,x,agents:c.groups.map((n,g)=>{const j=draw(F[x][g],r()),a=seq(n).map(k=>+(k<j));for(let k=n-1;k>0;k--){const l=Math.floor(r()*(k+1));[a[k],a[l]]=[a[l],a[k]];}return i<Math.floor(N*trainFraction)?a:a.map(v=>r()<.4?null:v);})};})};
 }
 function diagnostics(train,test,groups){
  const positions=groups.flatMap((n,g)=>seq(n).map(i=>({g,i}))),out=[];
@@ -70,6 +70,6 @@ export function validateObservations(raw,config){
  base.grouped={config:grouped.config,counts:grouped.counts,hist:grouped.hist,diagnostics:grouped.diagnostics};return base;
 }
 
-export function partialExampleDataset(N=1000,seed=20261126){
- const f=exampleDataset(N,seed),r=random(seedFor(seed,170001));return {...f,source:"Синтетический пример неполной калибровки MCAR",rows:f.rows.map((v,i)=>i<Math.floor(N*.6)?{...v,agents:v.agents.map(a=>a.map(y=>r()<.4?null:y))}:v)};
+export function partialExampleDataset(N=1000,seed=20261126,trainFraction=.6){
+ const f=exampleDataset(N,seed,trainFraction),r=random(seedFor(seed,170001));return {...f,source:"Синтетический пример неполной калибровки MCAR",rows:f.rows.map((v,i)=>i<Math.floor(N*trainFraction)?{...v,agents:v.agents.map(a=>a.map(y=>r()<.4?null:y))}:v)};
 }
