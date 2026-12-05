@@ -48,7 +48,7 @@ export function coupledFixture(u){
  return {c,stream,outages:operatorOutages(c,0).paths,acquisitionSeed:seedFor(c.seed,5)};
 }
 export function coupledPolicy(f,p){
- const c={...f.c,queuePriority:p.priority,reserveOn:p.on,reserveOff:0,...(p.gain===undefined?{}:{feedbackGain:p.gain})},policy={...QUEUE_POLICIES[p.base],name:p.id,...(p.acquisition?{acquisition:p.acquisition}:{})};
+ const c={...f.c,queuePriority:p.priority,reserveOn:p.on,reserveOff:p.off??0,...(p.gain===undefined?{}:{feedbackGain:p.gain})},policy={...QUEUE_POLICIES[p.base],name:p.id,...(p.acquisition?{acquisition:p.acquisition}:{})};
  const r=processHeterogeneousQueue(c,f.stream,policy,f.outages,f.acquisitionSeed),m=eventQueueMetrics(c,r.summary,r.events,"acquisitionQueue");
  if(!m.valid||r.summary.unsafe!==0)throw Error("Coupled queue validation: "+p.id+" "+JSON.stringify(m));
  const es=r.events,threats=es.filter(e=>e.x===1),benign=es.filter(e=>e.x===0),correct=e=>["automatic","served"].includes(e.outcome)&&e.action===e.x&&e.finish<=e.slaDeadline+1e-10;

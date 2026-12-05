@@ -7,3 +7,6 @@ Protocol queue-p2a-2. This is a queue-only control, not a new IMAS safety model.
 - Foster–Lyapunov reference V(n)=n² for infinite M/M/s, not a stability proof for the finite simulation or the coupled IMAS.
 - P2.01–04 initiated; P2.13 independent Python analytical reference/verification, P2.14 reproducible exploratory campaign. Still open: P2.05–12 (priority threat effects, coupled automation, failures and reserve, SLA confirmation, joint robust domain, joint information/staff, network queues), P2.15 final scientific acceptance. P0/P1 CI must pass before claims of accepted implementation.
 Run: node gui/scripts/e2-queue-p2-campaign.mjs e2-queue-p2a 24; python research/automatic-decisions/reference/queue_p2_reference.py e2-queue-p2a.
+
+## Update: P2b/c and independent confirmation
+The earlier open-work list is historical. The subsequent fixed factorial P2b/c, network, independent P2a confirmation and reserve studies are described in E2_QUEUE_P2_FINAL_PROTOCOL.md. Full CI is an acceptance gate, not implied by an isolated experiment.

@@ -1,9 +1,19 @@
-name: E2 queue P2a scientific acceptance
+name: E2 queue P2 scientific acceptance
 on:
   push:
     branches: [IMAS_Lab_test]
     paths:
-      - 'gui/src/automaticDecisions/queueP2.js'
+      - 'gui/src/automaticDecisions/queueP2*.js'
+      - 'gui/src/automaticDecisions/queueFullP2.js'
+      - 'gui/src/automaticDecisions/queueNetworkP2.js'
+      - 'gui/src/automaticDecisions/queueReserveP2.js'
+      - 'gui/src/automaticDecisions/QueueFullP2Panel.jsx'
+      - 'gui/src/automaticDecisions/heterogeneousQueue.js'
+      - 'gui/src/automaticDecisions/jointQueueResources.js'
+      - 'gui/src/automaticDecisions/queueAcquisition.js'
+      - 'gui/scripts/e2-queue-full-p2-campaign.mjs'
+      - 'research/automatic-decisions/reference/queue_full_p2_reference.py'
+      - 'tests/js/automaticDecisions/queueFullP2.test.mjs'
       - 'gui/src/automaticDecisions/QueueP2Panel.jsx'
       - 'gui/src/automaticDecisions/ExtendedStudyPanel.jsx'
       - 'gui/scripts/e2-queue-p2-campaign.mjs'
@@ -17,7 +27,7 @@ permissions:
 jobs:
   controls:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -26,14 +36,18 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: node --test tests/js/automaticDecisions/queueResults.test.mjs tests/js/automaticDecisions/queueAnalytics.test.mjs tests/js/automaticDecisions/queueP2.test.mjs
+      - run: node --test tests/js/automaticDecisions/queueResults.test.mjs tests/js/automaticDecisions/queueAnalytics.test.mjs tests/js/automaticDecisions/queueP2.test.mjs tests/js/automaticDecisions/queueFullP2.test.mjs tests/js/automaticDecisions/jointDeadlineQueue.test.mjs tests/js/automaticDecisions/heterogeneousQueue.test.mjs tests/js/automaticDecisions/e2RobustJointQueue.test.mjs
       - run: node gui/scripts/e2-queue-p2-campaign.mjs e2-queue-p2a 24
       - run: python research/automatic-decisions/reference/queue_p2_reference.py e2-queue-p2a
+      - run: node gui/scripts/e2-queue-full-p2-campaign.mjs e2-queue-p2bc
+      - run: python research/automatic-decisions/reference/queue_full_p2_reference.py e2-queue-p2a e2-queue-p2bc
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: e2-queue-p2a
-          path: e2-queue-p2a/
+          name: e2-queue-p2-scientific
+          path: |
+            e2-queue-p2a/
+            e2-queue-p2bc/
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 20

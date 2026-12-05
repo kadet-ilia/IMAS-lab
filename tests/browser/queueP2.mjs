@@ -87,5 +87,11 @@ try{
  await page.getByRole("combobox",{name:"Показатель СМО P2"}).selectOption("blocking");
  const [file]=await Promise.all([page.waitForEvent("download"),page.locator("main.content").getByRole("button",{name:"Скачать JSON",exact:true}).click()]);
  const out=JSON.parse(fs.readFileSync(await file.path(),"utf8"));assert.equal(out.queueP2Schema,"queue-p2a-2");assert.equal(out.records.length,54);assert.equal(out.tables.queueP2.complete,true);assert.equal(out.tables.queueP2.groups.length,27);assert.deepEqual(errors,[]);
+ await page.getByRole("combobox",{name:"Вид исследования СМО"}).selectOption("scientificFullP2");
+ for(const name of ["Пилотных повторов P2","Подтверждающих повторов P2"])await page.getByRole("spinbutton",{name,exact:true}).fill("2");
+ await page.locator(".topbar").getByRole("button",{name:"Запустить",exact:true}).click();
+ await page.getByRole("status").filter({hasText:"Экспериментальная серия завершена"}).waitFor({timeout:120000});await page.getByTestId("queue-full-p2").waitFor();
+ await page.getByRole("combobox",{name:"Политика P2"}).selectOption("info-feedback");await page.getByRole("combobox",{name:"Показатель связанной СМО"}).selectOption("endFN");
+ const [f2]=await Promise.all([page.waitForEvent("download"),page.locator("main.content").getByRole("button",{name:"Скачать JSON",exact:true}).click()]);const b=JSON.parse(fs.readFileSync(await f2.path(),"utf8"));assert.equal(b.queueFullP2Schema,"queue-p2bc-1");assert.equal(b.records.length,72);assert.equal(b.tables.queueFullP2.complete,true);assert.equal(b.tables.queueFullP2.groups.length,288);assert.deepEqual(errors,[]);
  console.log("E2_QUEUE_P2_BROWSER_ACCEPTANCE");
 }finally{await browser.close();}
