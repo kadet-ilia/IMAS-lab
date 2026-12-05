@@ -1,0 +1,45 @@
+name: E2 queue P2a scientific acceptance
+on:
+  push:
+    branches: [IMAS_Lab_test]
+    paths:
+      - 'gui/src/automaticDecisions/queueP2.js'
+      - 'gui/src/automaticDecisions/QueueP2Panel.jsx'
+      - 'gui/src/automaticDecisions/ExtendedStudyPanel.jsx'
+      - 'gui/scripts/e2-queue-p2-campaign.mjs'
+      - 'tests/js/automaticDecisions/queueP2.test.mjs'
+      - 'research/automatic-decisions/reference/queue_p2_reference.py'
+      - '.github/workflows/e2-queue-p2.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  controls:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: node --test tests/js/automaticDecisions/queueResults.test.mjs tests/js/automaticDecisions/queueAnalytics.test.mjs tests/js/automaticDecisions/queueP2.test.mjs
+      - run: node gui/scripts/e2-queue-p2-campaign.mjs e2-queue-p2a 24
+      - run: python research/automatic-decisions/reference/queue_p2_reference.py e2-queue-p2a
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2-queue-p2a
+          path: e2-queue-p2a/
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - working-directory: gui
+        run: npm ci && npm run build

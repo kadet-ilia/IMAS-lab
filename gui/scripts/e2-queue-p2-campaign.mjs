@@ -1,0 +1,12 @@
+import fs from "node:fs";
+import path from "node:path";
+import {queueP2Plan,evaluateQueueP2,summarizeQueueP2} from "../src/automaticDecisions/queueP2.js";
+const [out="e2-queue-p2a",reps="24"]=process.argv.slice(2);
+const config={operators:3,service:4,q2Capacity:8,q2Horizon:200,q2Warmup:40,q2Switch:2,q2Reps:Number(reps),alpha:.05,seed:20261205};
+const plan=queueP2Plan(config),records=plan.map(u=>evaluateQueueP2(config,u)),summary=summarizeQueueP2(config,records,plan);
+if(!summary.complete)throw Error("Incomplete P2 campaign");
+fs.mkdirSync(out,{recursive:true});
+fs.writeFileSync(path.join(out,"config.json"),JSON.stringify(config,null,2));
+fs.writeFileSync(path.join(out,"records.json"),JSON.stringify(records));
+fs.writeFileSync(path.join(out,"summary.json"),JSON.stringify(summary,null,2));
+console.log(JSON.stringify({schema:summary.schema,completed:summary.completed,arrivals:records.reduce((s,r)=>s+r.observed.N,0),rows:summary.rows}));

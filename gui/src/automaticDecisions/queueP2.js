@@ -1,7 +1,7 @@
 // E2.8 P2a: independent queue-only reference and finite-window experiments.
 // No IMAS classification, operator errors or safety certificate are inferred.
 import {runStats} from "./queueResults.js";
-export const QUEUE_P2_SCHEMA="queue-p2a-1";
+export const QUEUE_P2_SCHEMA="queue-p2a-2";
 export const QUEUE_P2_DEFAULTS={q2Reps:8,q2Horizon:100,q2Warmup:20,q2Capacity:12,q2Switch:2};
 const finite=Number.isFinite, sum=a=>a.reduce((s,v)=>s+v,0), ratio=(a,b)=>b>0?a/b:null;
 const integer=(x,a,b)=>Number.isInteger(x)&&x>=a&&x<=b,real=(x,a,b)=>finite(x)&&x>=a&&x<=b;
@@ -30,10 +30,10 @@ export function fosterReference(lambda,mu,s){
 function mix(seed,salt){let x=(seed^salt)>>>0;x=Math.imul(x^(x>>>16),0x7feb352d);x=Math.imul(x^(x>>>15),0x846ca68b);return (x^(x>>>16))>>>0;}
 function rng(seed){let x=seed>>>0;return ()=>{x=(x+0x6d2b79f5)>>>0;let z=x;z=Math.imul(z^(z>>>15),z|1);z^=z+Math.imul(z^(z>>>7),z|61);return (((z^(z>>>14))>>>0)+.5)/4294967296;};}
 const exp=(u,rate)=>-Math.log(u)/rate;
-export function queueP2Arrivals(lambda,H,law,switchRate,r){
+export function queueP2Arrivals(lambda,H,law,switchRate,r,warmup=0){
  const t=[];function segment(a,b,rate){for(let x=a+exp(r(),rate);x<b;x+=exp(r(),rate)){t.push(x);if(t.length>200000)throw Error("P2 arrival limit");}}
  if(law==="poisson")segment(0,H,lambda);
- else if(law==="peak"){segment(0,H/4,.5*lambda);segment(H/4,3*H/4,1.5*lambda);segment(3*H/4,H,.5*lambda);}
+ else if(law==="peak"){const W=H-warmup,a=warmup+W/4,b=warmup+3*W/4;if(warmup>0)segment(0,warmup,lambda);segment(warmup,a,.5*lambda);segment(a,b,1.5*lambda);segment(b,H,.5*lambda);}
  else if(law==="mmpp"){let x=0,high=r()<.5;while(x<H){const y=Math.min(H,x+exp(r(),switchRate));segment(x,y,lambda*(high?1.6:.4));x=y;high=!high;}}
  else throw Error("Unknown arrival law");
  return t;
@@ -48,23 +48,28 @@ export function queueP2Service(law,mu,u,v){
 // arrivals in that window are followed to completion; blocking is a cohort outcome.
 export function finiteQueuePath(arrivals,services,s,K,start,end){
  if(arrivals.length!==services.length||!(end>start)||!integer(s,1,100)||!integer(K,s,10000)||arrivals.some((v,i)=>!finite(v)||v<0||v>=end||i>0&&v<arrivals[i-1])||services.some(v=>!finite(v)||v<=0))throw Error("Invalid queue path");
- const waiting=[],free=Array(s).fill(Infinity),jobs=[],states=Array(K+1).fill(0);
+ const waiting=[],free=Array(s).fill(Infinity),jobs=[],admitted=[],states=Array(K+1).fill(0);
  let head=0,last=0,N=0,A=0,B=0,D=0,area=0,areaQ=0,areaBusy=0,cohortWait=0,cohortSojourn=0,finished=0,carryStart=0,carryEnd=0;
  const n=()=>free.filter(finite).length+waiting.length-head;
  function integrate(t){const dt=Math.max(0,Math.min(t,end)-Math.max(last,start)),x=n();states[x]+=dt;area+=dt*x;areaQ+=dt*Math.max(0,x-s);areaBusy+=dt*Math.min(x,s);last=t;}
  function begin(i,j,t){j.start=t;j.finish=t+j.service;free[i]=j.finish;j.server=i;jobs[i]=j;}
  function advance(t){for(;;){let i=0;for(let k=1;k<s;k++)if(free[k]<free[i])i=k;const x=free[i];if(!finite(x)||x>t)break;integrate(x);const j=jobs[i];if(x>=start&&x<end)D++;if(j.measured){finished++;cohortWait+=j.start-j.t;cohortSojourn+=x-j.t;}free[i]=Infinity;jobs[i]=null;if(head<waiting.length){begin(i,waiting[head++],x);if(head>1024&&head*2>waiting.length){waiting.splice(0,head);head=0;}}}if(finite(t))integrate(t);}
- for(let k=0;k<arrivals.length;k++){const t=arrivals[k];advance(t);const measured=t>=start;if(measured)N++;if(n()>=K){if(measured)B++;continue;}if(measured)A++;const j={t,service:services[k],measured};const i=free.indexOf(Infinity);if(i<0)waiting.push(j);else begin(i,j,t);}
- advance(end);carryEnd=n();advance(Infinity);
+ for(let k=0;k<arrivals.length;k++){const t=arrivals[k];advance(t);const measured=t>=start;if(measured)N++;if(n()>=K){if(measured)B++;continue;}if(measured)A++;const j={t,service:services[k],measured};admitted.push(j);const i=free.indexOf(Infinity);if(i<0)waiting.push(j);else begin(i,j,t);}
+ advance(end);advance(Infinity);
+ // Reconstruct boundary counts and areas independently from admitted job intervals.
+ const overlap=(a,b)=>Math.max(0,Math.min(end,b)-Math.max(start,a));
+ carryStart=admitted.filter(j=>j.t<start&&j.finish>=start).length;carryEnd=admitted.filter(j=>j.t<end&&j.finish>=end).length;
+ const queueArea=sum(admitted.map(j=>overlap(j.t,j.start))),systemArea=sum(admitted.map(j=>overlap(j.t,j.finish))),calendarResidual=A+carryStart-D-carryEnd;
+ const queueResidual=(areaQ-queueArea)/(end-start),systemResidual=(area-systemArea)/(end-start);
  // state-time mass plus independent queue/system identities.
  const H=end-start,p=states.map(x=>x/H),L=area/H,Lq=areaQ/H,busy=areaBusy/H;
- if(A+B!==N||finished!==A||Math.abs(sum(p)-1)>1e-8||Math.abs(L-Lq-busy)>1e-8)throw Error("P2 balance failure");
- return {N,A,B,D,finished,carryEnd,blocking:ratio(B,N),throughput:D/H,admittedRate:A/H,L,Lq,busy,utilization:busy/s,W:ratio(cohortSojourn,A),Wq:ratio(cohortWait,A),p,occupationResidual:L-Lq-busy,probabilityResidual:sum(p)-1};
+ if(A+B!==N||finished!==A||calendarResidual!==0||Math.abs(queueResidual)>1e-8||Math.abs(systemResidual)>1e-8||Math.abs(sum(p)-1)>1e-8||Math.abs(L-Lq-busy)>1e-8)throw Error("P2 balance failure");
+ return {N,A,B,D,finished,carryStart,carryEnd,calendarResidual,queueResidual,systemResidual,blocking:ratio(B,N),throughput:D/H,admittedRate:A/H,L,Lq,busy,utilization:busy/s,W:ratio(cohortSojourn,A),Wq:ratio(cohortWait,A),p,occupationResidual:L-Lq-busy,probabilityResidual:sum(p)-1};
 }
 export function evaluateQueueP2(c,u){
  validateQueueP2(c);const lambda=u.load*c.operators*c.service,H=c.q2Horizon,K=c.operators+c.q2Capacity;
  const aseed=mix(c.seed,0x1a7000+u.rep),sseed=mix(c.seed,0x5e1200+u.rep),r=rng(sseed);
- const arrivals=queueP2Arrivals(lambda,H,u.arrival,c.q2Switch,rng(aseed)),services=arrivals.map(()=>queueP2Service(u.service,c.service,r(),r()));
+ const arrivals=queueP2Arrivals(lambda,H,u.arrival,c.q2Switch,rng(aseed),c.q2Warmup),services=arrivals.map(()=>queueP2Service(u.service,c.service,r(),r()));
  const observed=finiteQueuePath(arrivals,services,c.operators,K,c.q2Warmup,H),exact=u.arrival==="poisson"&&u.service==="exponential"?finiteMMsK(lambda,c.service,c.operators,K):null;
  return {unit:u,lambda,mu:c.service,s:c.operators,K,aseed,sseed,observed,exact,drift:fosterReference(lambda,c.service,c.operators),serviceSCV:u.service==="deterministic"?0:u.service==="exponential"?1:2.125,scope:"operator_queue_only"};
 }
