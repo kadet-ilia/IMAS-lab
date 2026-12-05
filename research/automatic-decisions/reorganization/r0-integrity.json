@@ -1,0 +1,48 @@
+{
+  "schema": "imas-e2-r0-integrity-v1",
+  "baselineCommit": "e04e9db7adbaca8a093f1f060e007194ccfe5dc5",
+  "baselineTree": "07814233cd985019144a4265e712a9e7ea8d0fb5",
+  "manifestChecked": 687,
+  "duplicates": 0,
+  "mismatches": 0,
+  "fixture": {
+    "bytes": 7288032,
+    "records": 390,
+    "seed": 20261125,
+    "sha256": "83734d90331e02f9edda6d347d7ef20f84a98a473633f3df1f13eddab292d1b1",
+    "gitBlob": "91418663085b172351e4601910a0ae59c4828a04",
+    "status": "pass"
+  },
+  "method": "GitHub API full immutable tree vs manifest; decoded actual base64 fixture bytes; SHA-256 implementation self-tested against abc",
+  "sourceIndex": "pending_ci",
+  "baselineRegression": "pending_ci",
+  "scientificAcceptance": false,
+  "operationalApproval": false,
+  "observedRuns": [
+    {
+      "id": 47529869706,
+      "status": "queued",
+      "conclusion": null
+    },
+    {
+      "id": 47529869633,
+      "status": "queued",
+      "conclusion": null
+    },
+    {
+      "id": 47529869618,
+      "status": "queued",
+      "conclusion": null
+    },
+    {
+      "id": 47529869597,
+      "status": "queued",
+      "conclusion": null
+    },
+    {
+      "id": 47529869579,
+      "status": "queued",
+      "conclusion": null
+    }
+  ]
+}

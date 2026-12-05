@@ -1,0 +1,106 @@
+name: E2 R0 R1 regression gate
+on:
+  push:
+    branches: [IMAS_Lab_test]
+    paths:
+      - 'gui/src/automaticDecisions/**'
+      - 'tests/js/automaticDecisions/**'
+      - 'research/automatic-decisions/reorganization/**'
+      - '.github/workflows/e2-r0-r1.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Validate frozen tree and index sources
+        run: |
+          mkdir -p r0-evidence
+          python research/automatic-decisions/reorganization/verify_r0.py --report r0-evidence/integrity.json
+          python research/automatic-decisions/reorganization/index_r0_sources.py --output r0-evidence/source-index.json
+          git worktree add --detach "$RUNNER_TEMP/imas-r0" e04e9db7adbaca8a093f1f060e007194ccfe5dc5
+          git -C "$RUNNER_TEMP/imas-r0" rev-parse HEAD > r0-evidence/commit.txt
+          node --version > r0-evidence/environment.txt
+          python --version >> r0-evidence/environment.txt
+      - name: Baseline numerical and browser regression
+        env:
+          E2_PYTHON: python
+          OPENBLAS_NUM_THREADS: '1'
+        run: |
+          set -o pipefail
+          evidence="$GITHUB_WORKSPACE/r0-evidence"
+          cd "$RUNNER_TEMP/imas-r0"
+          python -m pip install -r research/automatic-decisions/reference/requirements.txt -r gui/scripts/e2-local-requirements.txt
+          cd gui
+          npm ci
+          npm test 2>&1 | tee "$evidence/test.log"
+          npm run e2:parity 2>&1 | tee "$evidence/parity.log"
+          npm run build 2>&1 | tee "$evidence/build.log"
+          npm run preview > "$evidence/preview.log" 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173 >/dev/null && break || sleep 1; done
+          npm run verify 2>&1 | tee "$evidence/browser.log"
+      - name: Hash evidence
+        if: always()
+        run: |
+          if [ -d r0-evidence ]; then (cd r0-evidence && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 -r sha256sum > SHA256SUMS); fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r0-baseline-evidence
+          path: r0-evidence
+          if-no-files-found: error
+  candidate:
+    needs: baseline
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Candidate regression
+        env:
+          E2_PYTHON: python
+          OPENBLAS_NUM_THREADS: '1'
+        run: |
+          set -o pipefail
+          mkdir -p r1-evidence
+          evidence="$GITHUB_WORKSPACE/r1-evidence"
+          git rev-parse HEAD > "$evidence/commit.txt"
+          node --version > "$evidence/environment.txt"
+          python --version >> "$evidence/environment.txt"
+          python -m pip install -r research/automatic-decisions/reference/requirements.txt -r gui/scripts/e2-local-requirements.txt
+          cd gui
+          npm ci
+          npm test 2>&1 | tee "$evidence/test.log"
+          npm run e2:parity 2>&1 | tee "$evidence/parity.log"
+          npm run build 2>&1 | tee "$evidence/build.log"
+          npm run preview > "$evidence/preview.log" 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173 >/dev/null && break || sleep 1; done
+          npm run verify 2>&1 | tee "$evidence/browser.log"
+      - name: Hash evidence
+        if: always()
+        run: |
+          if [ -d r1-evidence ]; then (cd r1-evidence && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 -r sha256sum > SHA256SUMS); fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r1-candidate-evidence
+          path: r1-evidence
+          if-no-files-found: error
