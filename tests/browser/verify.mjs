@@ -1,3 +1,4 @@
+import {selectE2Mode,selectE2Route,selectE2Service,selectE2Analysis} from "./e2Navigation.mjs";
 import fs, { createReadStream, createWriteStream } from "node:fs";
 import { mkdir, chmod, rm } from "node:fs/promises";
 import path from "node:path";
@@ -621,7 +622,7 @@ for (let i=0; i<researchTabs.length; i++) {
   await page.locator("main.r27-experiment-content > .imas-experiment-heading > h2.r27-study-title").waitFor({ timeout: 10000 });
   await assertStandardWorkspace(researchTabs[i]);
   if(JSON.stringify(await navSignature())!==JSON.stringify(trustNavigation))throw Error(researchTabs[i]+": different experiment navigation markup");
-  if(i===0){const modes=page.getByRole("group",{name:"Режим эксперимента"});if(await modes.getByRole("button",{name:"Общее",exact:true}).getAttribute("aria-pressed")!=="true"||await modes.getByRole("button").count()!==12)throw Error("E2 navigation mismatch");}else {if((await page.getByRole("group",{name:"Режим эксперимента"}).getByText("Основной режим").count())!==1)throw Error("Research mode placeholder must preserve the shared navigation");if((await page.getByRole("group",{name:"Режим эксперимента"}).getByRole("button").count())!==0)throw Error("Trust-only modes displayed in unrelated experiment");}
+  if(i===0){const modes=page.getByRole("group",{name:"Режим эксперимента"});if(await modes.getByRole("button",{name:"Эффективность решений",exact:true}).getAttribute("aria-pressed")!=="true"||await modes.getByRole("button").count()!==6)throw Error("E2 navigation mismatch");}else {if((await page.getByRole("group",{name:"Режим эксперимента"}).getByText("Основной режим").count())!==1)throw Error("Research mode placeholder must preserve the shared navigation");if((await page.getByRole("group",{name:"Режим эксперимента"}).getByRole("button").count())!==0)throw Error("Trust-only modes displayed in unrelated experiment");}
   if(JSON.stringify(await toolbarSignature())!==JSON.stringify(trustToolbar))throw Error(researchTabs[i]+": different toolbar markup");
 
 
@@ -772,12 +773,6 @@ const [e2Download]=await Promise.all([page.waitForEvent("download",{timeout:1500
 const e2Result=JSON.parse(fs.readFileSync(await e2Download.path(),"utf8"));
 if(e2Result.records.length!==2||e2Result.raw.fixed.length!==16||e2Result.tables.fixed.length!==8||e2Result.config.m!==500)throw Error("E2: raw result incomplete");
 if(!e2Result.complete||e2Result.resultStatus!=="complete"||!e2Result.runEvidence.integrity||e2Result.runEvidence.completed!==2||e2Result.scientificAcceptance!==false||e2Result.operationalApproval!==false||!e2Result.scientificConclusions.findings.some(f=>f.id==="field"))throw Error("E2 P2: complete computation and field acceptance must remain distinct");
-await page.getByText("Реестр всех 50 этапов, источники и ограничения",{exact:true}).click();
-if(await page.locator(".e2-research-table tbody tr").count()!==50)throw Error("E2 P2: incomplete historical catalog");
-await page.getByRole("textbox",{name:"Поиск по результатам E2"}).fill("E2.50");
-if(await page.locator(".e2-research-table tbody tr").count()!==1||!await page.locator('[data-stage="E2.50"]').getByRole("link",{name:"CI 47107133631"}).count())throw Error("E2 P2: E2.50 closure source absent");
-await page.getByRole("textbox",{name:"Поиск по результатам E2"}).fill("");
-await page.getByText("Реестр всех 50 этапов, источники и ограничения",{exact:true}).click();
 if(e2Result.selectedContext?.series!=="fixed"||e2Result.selectedContext.method!==6||!e2Result.raw.fixed.every(r=>Number.isFinite(r.escalation)&&Number.isFinite(r.correct_auto)))throw Error("E2 P0: selected scope or additional metrics absent from export");
 const comparisonGrid=page.locator(".r27-study-topline");
 const plotBox=await comparisonGrid.locator(":scope > .r27-topology-full").boundingBox();
@@ -802,7 +797,17 @@ await page.getByRole("combobox",{name:"Таблица результатов"}).
 const topologyVisibleOnResearch = await page.locator(".r27-playback-svg").count();
 const researchScreenshot = path.join(here, "research2027.png");
 await page.screenshot({ path: researchScreenshot, fullPage: false });
-await page.getByRole("group",{name:"Режим эксперимента"}).getByRole("button",{name:"Монте-Карло",exact:true}).click();
+await selectE2Service(page,"verification");
+await page.getByText("Реестр всех 50 этапов, источники и ограничения",{exact:true}).click();
+if(await page.locator(".e2-research-table tbody tr").count()!==50)throw Error("E2 P2: incomplete historical catalog");
+await page.getByRole("textbox",{name:"Поиск по результатам E2"}).fill("E2.50");
+if(await page.locator(".e2-research-table tbody tr").count()!==1||!await page.locator('[data-stage="E2.50"]').getByRole("link",{name:"CI 47107133631"}).count())throw Error("E2 P2: E2.50 closure source absent");
+await page.getByRole("textbox",{name:"Поиск по результатам E2"}).fill("");
+await page.getByText("Реестр всех 50 этапов, источники и ограничения",{exact:true}).click();
+await page.getByText("Реестр всех 50 этапов, источники и ограничения",{exact:true}).click();
+await page.getByRole("combobox",{name:"Научное направление E2"}).selectOption("A3");
+if(await page.locator(".e2-research-table tbody tr").count()!==9)throw Error("R3 historical ownership filter");
+await selectE2Mode(page,"Монте-Карло");
 await page.getByRole("spinbutton",{name:"N — число имитаций"}).fill("3000");
 await page.getByRole("spinbutton",{name:"M — объём калибровки"}).fill("500");
 await page.locator(".topbar").getByRole("button",{name:"Запустить",exact:true}).click();
@@ -834,11 +839,11 @@ for(const [button,ext] of [["Карта SVG",".svg"],["Карта PNG",".png"],[
 }
 await page.getByRole("button",{name:"Сравнить M6/M7/M12 при равном N",exact:true}).click();
 await page.getByRole("heading",{name:"Равное число запросов — общие наблюдения",exact:true}).waitFor({timeout:90000});
-const modesE2=page.getByRole("group",{name:"Режим эксперимента"});
+
 const extensionEvidence={};
 // New deterministic Lyapunov mode: actual navigation, analytical result, export,
 // invalid probability gain, and independent linear negative control.
-await modesE2.getByRole("button",{name:"Устойчивость",exact:true}).click();
+await selectE2Mode(page,"Устойчивость");
 await page.getByRole("heading",{name:"Устойчивость по Ляпунову — математическая постановка",exact:true}).waitFor();
 await page.locator(".sidebar").getByRole("spinbutton",{name:"Коэффициент адаптации k"}).fill("1");
 await page.locator(".topbar").getByRole("button",{name:"Запустить",exact:true}).click();
@@ -871,8 +876,8 @@ await page.locator(".topbar").getByRole("button",{name:"Запустить",exac
 await page.getByText("Неустойчива",{exact:true}).waitFor();
 extensionEvidence["Устойчивость"]={mode:"stability",classification:lyapunovResult.certificate.classification,rows:lyapunovResult.rows.length,complete:true};
 for(const name of ["Чувствительность","Робастность","Оптимизация","Динамика","СМО","Данные"]){
- await modesE2.getByRole("button",{name,exact:true}).click();
- await page.getByRole("heading",{name:name+" — методика исследования",exact:true}).waitFor();
+ await selectE2Mode(page,name);
+ await page.getByRole("heading",{name:(name==="Данные"?"Неполные наблюдения":name)+" — методика исследования",exact:true}).waitFor();
  if(name!=="Данные"){
   if(name==="СМО"){
    await page.getByRole("combobox",{name:"Источник автоматизации"}).selectOption("manual");
@@ -883,7 +888,7 @@ for(const name of ["Чувствительность","Робастность","
    await page.getByRole("textbox",{name:"Размеры групп (через запятую)"}).fill("2,2,2");
    await page.getByRole("spinbutton",{name:"M — объём калибровки на закон"}).fill("100");
    if(name==="Чувствительность"){
-    await page.getByRole("combobox",{name:"Вид анализа"}).selectOption("two");
+    await selectE2Analysis(page,"two");
     await page.getByRole("spinbutton",{name:"Уровней первого фактора"}).fill("2");
     await page.getByRole("spinbutton",{name:"Уровней второго фактора"}).fill("2");
     await page.getByRole("spinbutton",{name:"R — калибровок на точку"}).fill("1");
@@ -950,6 +955,7 @@ const downloadE2=async()=>{
  return JSON.parse(fs.readFileSync(await d.path(),"utf8"));
 };
 const runE2=()=>page.locator(".topbar").getByRole("button",{name:"Запустить",exact:true}).click();
+await selectE2Route(page,"A5.3");
 for(const name of ["Автоматически выявить группы","Предположение независимых одинаково распределённых тестовых запросов"]){
  const checkbox=page.getByRole("checkbox",{name,exact:true});
  const size=await checkbox.boundingBox();
@@ -957,14 +963,14 @@ for(const name of ["Автоматически выявить группы","П�
  const inline=await checkbox.evaluate(el=>{const a=el.getBoundingClientRect(),b=el.nextElementSibling.getBoundingClientRect();return b.left>=a.right&&b.left-a.right<=12&&Math.abs(b.top-a.top)<=6;});
  if(!inline)throw Error("E2 checkbox and label alignment: "+name);
 }
-await page.getByRole("checkbox",{name:"Автоматически выявить группы"}).check();
+if(!await page.getByRole("checkbox",{name:"Автоматически выявить группы"}).isChecked())throw Error("R3 grouping preset not active");
 await runE2();
 const groupingE2=await downloadE2();
 if(!groupingE2.dataResult.grouping||groupingE2.dataResult.grouping.discoveryN!==300||groupingE2.dataResult.split.trainN!==300||groupingE2.dataResult.summary.length!==2)throw Error("E2.11 independent discovery/calibration/test split failed");
 await page.getByRole("img",{name:"Граф условных информационных зависимостей"}).waitFor();
 extensionEvidence["Группировка"]={groups:groupingE2.dataResult.grouping.groups.length,discovery:300,calibration:300,test:400};
 
-await modesE2.getByRole("button",{name:"Оптимизация",exact:true}).click();
+await selectE2Mode(page,"Оптимизация");
 await page.getByRole("combobox",{name:"Вид оптимизации / расширения"}).selectOption("heterogeneous");
 await page.getByRole("spinbutton",{name:"Независимых калибровок",exact:true}).fill("1");
 await page.getByRole("spinbutton",{name:"Независимый синтетический тест",exact:true}).fill("100");
@@ -976,7 +982,7 @@ const designE2=await downloadE2();
 if(designE2.records.length!==2||designE2.records[0].algorithm!=="exact"||designE2.records[1].algorithm!=="mc_certificate"||designE2.records[1].loss!==null)throw Error("E2.12 heterogeneous design or MC semantics failed");
 extensionEvidence["Неоднородные конфигурации"]={candidates:2,algorithm:designE2.records.map(r=>r.algorithm)};
 
-await modesE2.getByRole("button",{name:"Монте-Карло",exact:true}).click();
+await selectE2Mode(page,"Монте-Карло");
 await page.getByRole("button",{name:"Расширенный Монте-Карло",exact:true}).click();
 await page.getByRole("heading",{name:"Расширенный Монте-Карло — методика исследования",exact:true}).waitFor();
 for(const [name,value] of [["Размеры групп (через запятую)","2,2,2,2"],["u при X=0 (через запятую)","0.2,0.2,0.2,0.2"],["u при X=1 (через запятую)","0.8,0.8,0.8,0.8"],["Корреляции ρ (через запятую)","0.3,0.3,0.3,0.3"]])await page.getByRole("textbox",{name,exact:true}).fill(value);
@@ -998,7 +1004,7 @@ extensionEvidence["Расширенный Монте-Карло"]={groups:4,cali
 await page.getByRole("button",{name:"Классический Монте-Карло S1–S8",exact:true}).click();
 
 // E2.13–E2.16: four new calculations through the real browser controls.
-await modesE2.getByRole("button",{name:"Динамика",exact:true}).click();
+await selectE2Mode(page,"Динамика");
 await page.getByRole("combobox",{name:"Вид динамического исследования"}).selectOption("weighted");
 await page.getByRole("textbox",{name:"Размеры групп (через запятую)"}).fill("2,2,2");
 await page.getByRole("spinbutton",{name:"Количество запросов"}).fill("100");
@@ -1034,7 +1040,7 @@ await runE2();
 const optimalE2=await downloadE2();
 if(optimalE2.tables.rows.length!==3||optimalE2.tables.rows.some(r=>r.unsafe!==0)||optimalE2.tables.rows[2].nominalValue>optimalE2.tables.rows[1].nominalValue+1e-9)throw Error("E2.14 active DP missing");
 extensionEvidence["Активный запрос"]={states:optimalE2.records[0].states,policies:3};
-await modesE2.getByRole("button",{name:"СМО",exact:true}).click();
+await selectE2Mode(page,"СМО");
 await page.getByRole("combobox",{name:"Вид исследования СМО"}).selectOption("closed");
 await page.getByRole("textbox",{name:"Размеры групп (через запятую)"}).fill("2,2,2");
 await page.getByRole("spinbutton",{name:"M — объём калибровки на закон"}).fill("100");
@@ -1056,8 +1062,8 @@ if(jointE2.tables.rows.length!==2||jointE2.records.length!==2||jointE2.tables.ro
 extensionEvidence["Совместная оптимизация"]={candidates:2};
 
 // E2.17–E2.18: evaluate Bayesian/CRC policies and incomplete observations in the real UI.
-await modesE2.getByRole("button",{name:"Чувствительность",exact:true}).click();
-await page.getByRole("combobox",{name:"Вид анализа"}).selectOption("alternatives");
+await selectE2Mode(page,"Чувствительность");
+await selectE2Analysis(page,"alternatives");
 await page.getByRole("textbox",{name:"Размеры групп (через запятую)"}).fill("2,2,2");
 await page.getByRole("spinbutton",{name:"M — объём калибровки на закон"}).fill("100");
 await page.getByRole("spinbutton",{name:"R — калибровок на точку"}).fill("1");
@@ -1069,7 +1075,7 @@ if(alternativeE2.tables.rows.length!==5||alternativeE2.records[0].riskRows.lengt
 extensionEvidence["Байес и конформный риск"]={policies:5,calibration:100,test:1000};
 
 // E2.37: the actual UI must not convert infeasibility to permission.
-await page.getByRole("combobox",{name:"Вид анализа"}).selectOption("safeDecision");
+await selectE2Analysis(page,"safeDecision");
 await page.getByRole("spinbutton",{name:"Валидация на каждый класс"}).fill("100");
 await page.getByRole("spinbutton",{name:"Уровней каждого порога"}).fill("3");
 await page.getByRole("spinbutton",{name:"Минимум гарантируемой автоматизации"}).fill("0.85");
@@ -1082,7 +1088,10 @@ await page.getByRole("heading",{name:"Совместные ограничени�
 extensionEvidence["Многокритериальный безопасный допуск"]={policies:5,candidates:10,failClosed:true};
 
 // E2.38: synthetic prior shift, independent identification and explicit no-candidate output.
-await page.getByRole("combobox",{name:"Вид анализа"}).selectOption("priorShift");
+await selectE2Analysis(page,"priorShift");
+await page.getByRole("textbox",{name:"Размеры групп (через запятую)"}).fill("2,2,2");
+await page.getByRole("spinbutton",{name:"M — объём калибровки на закон"}).fill("100");
+await page.getByRole("spinbutton",{name:"R — калибровок на точку"}).fill("1");
 await page.getByRole("spinbutton",{name:"Тестовая доля угроз (синтетический генератор)"}).fill("0.0033");
 await page.getByRole("spinbutton",{name:"Размеченные наблюдения источника на класс"}).fill("100");
 await page.getByRole("spinbutton",{name:"Неразмеченные рабочие наблюдения"}).fill("100");
@@ -1093,7 +1102,7 @@ if(priorE2.tables.rows.length!==7||priorE2.records[0].ranges.length!==3||priorE2
 await page.getByRole("heading",{name:"Идентификация рабочей частоты угроз",exact:true}).waitFor();
 extensionEvidence["Сдвиг prior"]={policies:7,intervals:3,failClosed:true};
 
-await page.getByRole("combobox",{name:"Вид анализа"}).selectOption("hierarchy");
+await selectE2Analysis(page,"hierarchy");
 await page.getByRole("spinbutton",{name:"M — объём калибровки на закон"}).fill("500");
 await runE2();
 const hierE2=await downloadE2();
@@ -1101,7 +1110,7 @@ if(hierE2.tables.rows.length!==6||hierE2.records[0].trace.length!==4||!hierE2.re
 await page.getByRole("heading",{name:"Иерархическая модель зависимости",exact:true}).waitFor();
 extensionEvidence["Иерархическая зависимость"]={policies:6,regimes:2,scope:true};
 
-await page.getByRole("combobox",{name:"Вид анализа"}).selectOption("mnarTransport");
+await selectE2Analysis(page,"mnarTransport");
 await page.getByRole("spinbutton",{name:"M — объём калибровки на закон"}).fill("500");
 await runE2();
 const mnarE2=await downloadE2();
@@ -1109,7 +1118,7 @@ if(mnarE2.tables.rows.length!==6||mnarE2.records[0].trace.length!==6||!mnarE2.re
 await page.getByRole("heading",{name:"Совместная частичная идентификация MNAR",exact:true}).waitFor();
 extensionEvidence["Перенос MNAR"]={policies:6,scope:true};
 
-await page.getByRole("combobox",{name:"Вид анализа"}).selectOption("robustSources");
+await selectE2Analysis(page,"robustSources");
 await page.getByRole("spinbutton",{name:"M — объём калибровки на закон"}).fill("500");
 await runE2();
 const sourceE2=await downloadE2();
@@ -1117,7 +1126,9 @@ if(sourceE2.tables.rows.length!==5||sourceE2.records[0].trace.length!==5||!sourc
 await page.getByRole("heading",{name:"Робастная калибровка по источникам",exact:true}).waitFor();
 extensionEvidence["Робастная калибровка"]={policies:5,sources:5,scope:true};
 
-await page.getByRole("combobox",{name:"Вид анализа"}).selectOption("eventCertificates");
+await selectE2Analysis(page,"eventCertificates");
+await page.getByRole("spinbutton",{name:"M — объём калибровки на закон"}).fill("500");
+await page.getByRole("spinbutton",{name:"R — калибровок на точку"}).fill("1");
 await page.getByRole("spinbutton",{name:"Валидация на каждый класс"}).fill("100");
 await page.getByRole("spinbutton",{name:"Уровней каждого порога"}).fill("3");
 await page.getByRole("combobox",{name:"Технический допуск a0"}).selectOption("false");
@@ -1128,7 +1139,8 @@ if(eventE2.tables.rows.length!==4||eventE2.records[0].candidates.length!==10||ev
 await page.getByRole("heading",{name:"Событийные сертификаты безопасного допуска",exact:true}).waitFor();
 extensionEvidence["Событийные сертификаты"]={policies:4,candidates:10,failClosed:true};
 
-await page.getByRole("combobox",{name:"Вид анализа"}).selectOption("exactInteraction");
+await selectE2Analysis(page,"exactInteraction");
+await page.getByRole("spinbutton",{name:"R — калибровок на точку"}).fill("1");
 await page.getByRole("spinbutton",{name:"M — объём калибровки на закон"}).fill("500");
 await runE2();
 const exactE2=await downloadE2();
@@ -1136,7 +1148,7 @@ if(exactE2.tables.rows.length!==4||exactE2.records[0].coefficients.length!==20||
 await page.getByRole("heading",{name:"Точные области знака по доле пропусков",exact:true}).waitFor();
 extensionEvidence["Точное взаимодействие"]={policies:2,coefficients:20,exact:true};
 
-await page.getByRole("combobox",{name:"Вид анализа"}).selectOption("pairedInteraction");
+await selectE2Analysis(page,"pairedInteraction");
 await page.getByRole("spinbutton",{name:"Глубина точной классификации"}).fill("1");
 await runE2();
 const pairedE2=await downloadE2();
@@ -1144,7 +1156,7 @@ if(pairedE2.tables.rows.length!==20||pairedE2.records[0].results.map(v=>v.applie
 await page.getByRole("heading",{name:"Парная серия объёмов калибровки",exact:true}).waitFor();
 extensionEvidence["Парная калибровка"]={levels:5,policies:2,nested:true};
 
-await page.getByRole("combobox",{name:"Вид анализа"}).selectOption("tensorInteraction");
+await selectE2Analysis(page,"tensorInteraction");
 await page.getByRole("spinbutton",{name:"Глубина двумерной классификации"}).fill("1");
 await runE2();
 const tensorE2=await downloadE2();
@@ -1157,7 +1169,7 @@ extensionEvidence["Точная двумерная поверхность"]={met
 
 
 
-await modesE2.getByRole("button",{name:"Данные",exact:true}).click();
+await selectE2Mode(page,"Данные");
 await page.getByRole("combobox",{name:"Вид калибровочных наблюдений"}).selectOption("partial");
 await page.locator(".sidebar").getByText(/Синтетический пример неполной калибровки/).waitFor();
 await runE2();
@@ -1167,8 +1179,8 @@ await page.getByRole("heading",{name:"Оценки условных законо
 extensionEvidence["Неполная калибровка"]={policies:2,test:400};
 
 // E2.20: the finite differences use exactly four points per complete cell.
-await modesE2.getByRole("button",{name:"Чувствительность",exact:true}).click();
-await page.getByRole("combobox",{name:"Вид анализа"}).selectOption("interaction");
+await selectE2Mode(page,"Чувствительность");
+await selectE2Analysis(page,"interaction");
 await page.getByRole("textbox",{name:"Размеры групп (через запятую)"}).fill("2,2,2");
 await page.getByRole("spinbutton",{name:"M — объём калибровки на закон"}).fill("100");
 await page.getByRole("spinbutton",{name:"R — калибровок на точку"}).fill("1");
@@ -1179,7 +1191,7 @@ if(interE2.records.length!==9||interE2.tables.rows.length!==9||interE2.tables.au
 await page.getByRole("heading",{name:"Карта локального взаимодействия",exact:true}).waitFor();
 extensionEvidence["Взаимодействие факторов"]={points:9,pairedCells:4};
 
-await modesE2.getByRole("button",{name:"Серии экспериментов",exact:true}).click();
+await selectE2Mode(page,"Серии экспериментов");
 await page.getByRole("combobox",{name:"План конфигураций"}).selectOption("lhs");
 await page.getByRole("spinbutton",{name:"Число различных конфигураций"}).fill("4");
 await page.getByRole("spinbutton",{name:"Параллельных потоков"}).fill("2");
@@ -1193,10 +1205,13 @@ await runE2();
 const restoredBatchE2=await downloadE2();
 if(JSON.stringify(restoredBatchE2.records)!==JSON.stringify(batchE2.records))throw Error("E2.31 checkpoint not restored identically");
 extensionEvidence["Серии экспериментов"]={configurations:4,runs:8,workers:2,restored:true};
+await page.getByRole("button",{name:"Перейти к анализу закономерностей",exact:true}).click();
+await page.locator('[data-e2-active="A2.4"]').waitFor();
+await page.getByRole("button",{name:"Открыть внутреннюю серию",exact:true}).click();
 await page.getByRole("heading",{name:"Выявление закономерностей и контрпримеров",exact:true}).waitFor();
 await page.getByRole("spinbutton",{name:"Минимум конфигураций в правиле"}).fill("2");
 await page.getByRole("spinbutton",{name:"Уровень метрики"}).fill("10");
-await page.getByRole("button",{name:"Выявить закономерности",exact:true}).click();
+await page.locator("main.content").getByRole("button",{name:"Выявить закономерности",exact:true}).click();
 await page.getByText("Поиск: 2; проверка: 2;",{exact:false}).waitFor();
 const patternDownload=page.waitForEvent("download");
 await page.getByRole("button",{name:"Скачать анализ JSON",exact:true}).click();
@@ -1257,7 +1272,7 @@ console.log("E2_STORAGE_PROFILE "+JSON.stringify(scalingEvidence));
 
 
 
-await modesE2.getByRole("button",{name:"Робастность",exact:true}).click();
+await selectE2Mode(page,"Робастность");
 await page.getByRole("combobox",{name:"Тип нарушения"}).selectOption("dependenceRobust");
 await page.getByRole("textbox",{name:"Размеры групп (через запятую)"}).fill("2,2,2");
 await page.getByRole("spinbutton",{name:"M — объём калибровки на закон"}).fill("100");
@@ -1281,7 +1296,7 @@ await page.getByRole("combobox",{name:"P2: точка результатов"}).
 await page.getByRole("button",{name:"Скачать P2 JSON",exact:true}).waitFor();
 extensionEvidence["Робастность P2"]={units:4,cells:32};
 
-await modesE2.getByRole("button",{name:"Данные",exact:true}).click();
+await selectE2Mode(page,"Данные");
 await page.getByRole("combobox",{name:"Вид калибровочных наблюдений"}).selectOption("identified");
 await runE2();
 const identifiedE2=await downloadE2();
@@ -1289,7 +1304,7 @@ if(identifiedE2.tables.rows.length!==3||!identifiedE2.dataResult.partial.identif
 await page.getByRole("heading",{name:"Оценки условных законов и границы завершения",exact:true}).waitFor();
 extensionEvidence["Частичная идентификация"]={policies:3,test:400};
 
-await modesE2.getByRole("button",{name:"Динамика",exact:true}).click();
+await selectE2Mode(page,"Динамика");
 await page.getByRole("combobox",{name:"Вид динамического исследования"}).selectOption("monitor");
 await page.getByRole("textbox",{name:"Размеры групп (через запятую)"}).fill("2,2,2");
 await page.getByRole("spinbutton",{name:"M — объём калибровки на закон"}).fill("100");
@@ -1330,8 +1345,8 @@ await page.getByRole("combobox",{name:"Политика отзыва"}).selectOp
 await page.getByRole("combobox",{name:"Технический допуск a0"}).selectOption("true");
 await page.getByRole("combobox",{name:"Технический допуск a1"}).selectOption("true");
 
-await modesE2.getByRole("button",{name:"Чувствительность",exact:true}).click();
-await page.getByRole("combobox",{name:"Вид анализа"}).selectOption("riskBounds");
+await selectE2Mode(page,"Чувствительность");
+await selectE2Analysis(page,"riskBounds");
 await page.getByRole("textbox",{name:"Размеры групп (через запятую)"}).fill("2,2,2");
 await page.getByRole("spinbutton",{name:"M — объём калибровки на закон"}).fill("100");
 await page.getByRole("spinbutton",{name:"R — калибровок на точку"}).fill("1");
@@ -1346,7 +1361,7 @@ extensionEvidence["PAC с дисперсией"]={policies:7,charts:true};
 
 // P2: actual browser controls, worker, checkpoint and export on compact model.
 for(const experiment of ["globalP2","dependentP2","factorialP2","scenarioP2"]){
- await page.getByRole("combobox",{name:"Вид анализа"}).selectOption(experiment);
+ await selectE2Analysis(page,experiment);
  await page.getByRole("textbox",{name:"Размеры групп (через запятую)"}).fill("2,2,2");
  await page.getByRole("spinbutton",{name:"M — объём калибровки на закон"}).fill("100");
  await page.getByRole("spinbutton",{name:"Независимых калибровок P2"}).fill("2");
@@ -1371,7 +1386,7 @@ for(const experiment of ["globalP2","dependentP2","factorialP2","scenarioP2"]){
  extensionEvidence["Чувствительность P2 "+experiment]={blocks:p.records.length,rows:p.tables.rows.length,complete:true};
 }
 
-await modesE2.getByRole("button",{name:"Монте-Карло",exact:true}).click();
+await selectE2Mode(page,"Монте-Карло");
 await page.getByRole("button",{name:"Расширенный Монте-Карло",exact:true}).click();
 await page.getByRole("combobox",{name:"Метод имитации"}).selectOption("rare");
 await page.getByRole("textbox",{name:"Размеры групп (через запятую)"}).fill("2,2,2");
@@ -1386,7 +1401,7 @@ await page.getByRole("heading",{name:"Редкие события и эффек�
 if(rareE2.tables.rows.some(r=>r.matrix?.length!==2||Math.abs(r.matrix[1][0]-r.miss)>1e-10))throw Error("MC P1 rare matrix incomplete");
 extensionEvidence["Редкие ошибки"]={policies:3,N:1000};
 
-await modesE2.getByRole("button",{name:"Оптимизация",exact:true}).click();
+await selectE2Mode(page,"Оптимизация");
 await page.getByRole("combobox",{name:"Вид оптимизации / расширения"}).selectOption("structure");
 await page.getByRole("textbox",{name:"Размеры групп (через запятую)"}).fill("2,2");
 await page.getByRole("textbox",{name:"u при X=0 (через запятую)"}).fill(".15,.15");
@@ -1418,7 +1433,7 @@ const [jointView]=await Promise.all([page.waitForEvent("download"),page.getByRol
 if(JSON.parse(fs.readFileSync(await jointView.path(),"utf8")).schema!=="optimization-p2-1")throw Error("E2 P2 view export");
 extensionEvidence["Совместная оптимизация P2"]={rules:154,candidates:462};
 
-await modesE2.getByRole("button",{name:"Динамика",exact:true}).click();
+await selectE2Mode(page,"Динамика");
 await page.getByRole("combobox",{name:"Вид динамического исследования"}).selectOption("regroup");
 await page.getByRole("combobox",{name:"Поиск разбиения"}).selectOption("graph");
 await page.getByRole("spinbutton",{name:"Размер каждого блока данных"}).fill("100");
@@ -1432,7 +1447,7 @@ if(regroupE2.records.length!==2||regroupE2.tables.rows.length!==6||regroupE2.rec
 await page.getByRole("heading",{name:"Протокол выбора структуры",exact:true}).waitFor();
 extensionEvidence["Динамическая перегруппировка"]={runs:2,policies:3,requests:300};
 
-await modesE2.getByRole("button",{name:"Динамика",exact:true}).click();
+await selectE2Mode(page,"Динамика");
 await page.getByRole("combobox",{name:"Вид динамического исследования"}).selectOption("pomdp");
 await page.getByRole("spinbutton",{name:"Горизонт в тактах"}).fill("2");
 await runE2();
@@ -1442,7 +1457,7 @@ if(pomdpE2.tables.rows.length!==6||pomdpE2.records[0].lowerBound>pomdpE2.records
 await page.getByRole("heading",{name:"Сравнение индивидуальных политик POMDP",exact:true}).waitFor();
 extensionEvidence["Робастная динамическая POMDP"]={policies:6,horizon:2,nodes:pomdpE2.records[0].states};
 
-await modesE2.getByRole("button",{name:"СМО",exact:true}).click();
+await selectE2Mode(page,"СМО");
 await page.getByRole("combobox",{name:"Вид исследования СМО"}).selectOption("heterogeneous");
 await page.getByRole("spinbutton",{name:"Горизонт потока (ч)"}).fill("2");
 await page.getByRole("spinbutton",{name:"Разогрев (ч)"}).fill("0");
@@ -1454,7 +1469,7 @@ if(operatorsE2.tables.rows.length!==4||operatorsE2.records[0].operatorStats.leng
 await page.getByRole("heading",{name:"Динамика очереди и резерва",exact:true}).waitFor();
 extensionEvidence["Неоднородные операторы"]={policies:4,operators:3,N:operatorsE2.tables.rows[0].N};
 
-await modesE2.getByRole("button",{name:"Данные",exact:true}).click();
+await selectE2Mode(page,"Данные");
 await page.getByRole("combobox",{name:"Внутренний сценарий наблюдений"}).selectOption("selective");
 await page.getByText("Синтетический контроль · 1000 строк",{exact:true}).waitFor();
 await runE2();
@@ -1475,7 +1490,7 @@ console.log("E2_EXTERNAL_EXAMPLE "+JSON.stringify({split:ext.split,summary:ext.s
 
 
 
-await page.getByRole("group",{name:"Режим эксперимента"}).getByRole("button",{name:"Общее",exact:true}).click();
+await selectE2Mode(page,"Общее");
 await page.getByRole("combobox",{name:"Режим исследования"}).waitFor();
 
 await page.locator(".r27-experiment-navigation").getByRole("button", { name: "Справка", exact: true }).click();
