@@ -84,9 +84,12 @@ try{
  for(const [name,value] of [["Горизонт потока (ч)","1"],["Разогрев (ч)","0"],["Поток запросов λ (1/ч)","20"],["Повторностей","1"],["Сквозной дедлайн завершения (ч)","0.2"]])await page.getByRole("spinbutton",{name,exact:true}).fill(value);
  await page.locator(".topbar").getByRole("button",{name:"Запустить",exact:true}).click();
  await page.getByRole("status").filter({hasText:"Экспериментальная серия завершена"}).waitFor({timeout:60000});
+ await page.getByTestId("queue-analytics").waitFor();
+ await page.getByRole("group",{name:"Аналитические вкладки СМО"}).getByRole("button",{name:"Динамика и ресурсы",exact:true}).click();
+ await page.getByRole("img",{name:"Тепловая карта операторов"}).waitFor();
  await page.getByTestId("queue-legacy").locator("summary").click();
  for(const name of ["Сквозной дедлайн и причины потерь","Общие ресурсы источников","Точный малый эталон совместного распределения"])await page.getByRole("heading",{name,exact:true}).waitFor();
  const [file]=await Promise.all([page.waitForEvent("download"),page.locator("main.content").getByRole("button",{name:"Скачать JSON",exact:true}).click()]);
- const records=JSON.parse(fs.readFileSync(await file.path(),"utf8")).records;assert.equal(records.length,1);assert.equal(records[0].summary.length,4);assert.ok(records[0].jointBenchmark);assert.ok(records[0].outcomes.every(v=>v.resourceLedger));
+ const payload=JSON.parse(fs.readFileSync(await file.path(),"utf8"));assert.equal(payload.queueAnalyticsSchema,"queue-p1-1");assert.equal(payload.queueAnalytics.mode,"acquisitionQueue");const records=payload.records;assert.equal(records.length,1);assert.equal(records[0].summary.length,4);assert.ok(records[0].jointBenchmark);assert.ok(records[0].outcomes.every(v=>v.resourceLedger));
  assert.deepEqual(errors,[]);console.log("E2.29_BROWSER_ACCEPTANCE joint deadline and resource ledger");
 }finally{await browser.close();}

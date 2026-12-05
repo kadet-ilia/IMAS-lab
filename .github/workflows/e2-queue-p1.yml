@@ -12,6 +12,7 @@ on:
       - 'gui/src/automaticDecisions/heterogeneousDesign.js'
       - 'gui/src/automaticDecisions/robustJointQueue.js'
       - 'gui/src/automaticDecisions/ExtendedStudyPanel.jsx'
+      - 'gui/src/automaticDecisions/extendedStorage.js'
       - 'tests/js/automaticDecisions/queueAnalytics.test.mjs'
       - 'tests/browser/queueAnalytics.mjs'
       - 'tests/browser/jointDeadlineQueue.mjs'

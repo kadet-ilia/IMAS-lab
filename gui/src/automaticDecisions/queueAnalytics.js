@@ -15,7 +15,7 @@ export function queueKey(mode,unit,policy){return mode==="stationary"?"M/M/s":mo
 export function analyticProfile(c,lambda){
  const mu=c.service,s=c.operators;
  if(!F(lambda)||lambda<0||!(mu>0)||!Number.isInteger(s)||s<1)return null;
- const curves=Array.from({length:101},(_,i)=>{const rho=i/100,a=erlang(rho*s*mu,mu,s);return {rho,wait:a.Wq,tail:a.stable?a.waitProb*Math.exp(-(s*mu-rho*s*mu)*c.deadline):null,Lq:a.Lq};});
+ const curves=Array.from({length:101},(_,i)=>{const rho=i/100;if(i===100)return {rho,wait:null,tail:null,Lq:null};const a=erlang(rho*s*mu,mu,s);return {rho,wait:a.Wq,tail:a.stable?a.waitProb*Math.exp(-(s*mu-rho*s*mu)*c.deadline):null,Lq:a.Lq};});
  const maxArrival=Math.max(c.arrival*1.5,s*mu*1.25,1),map=Array.from({length:21},(_,j)=>Array.from({length:21},(_,i)=>{const arrival=i*maxArrival/20,gamma=j/20,rho=arrival*(1-gamma)/(s*mu);return {arrival,gamma,rho,stable:rho<1};}));
  return {curves,map,maxArrival,selectedRho:lambda/(s*mu),scope:"analytic_stationarity_only"};
 }
