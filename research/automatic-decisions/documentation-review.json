@@ -1,0 +1,1939 @@
+{
+  "schema": "imas-e2-documentation-review-v1",
+  "reviewDate": "2026-12-05",
+  "baselineCommit": "ac63721365b378d12161a599b5c1be10d0cc439f",
+  "baselineTree": "b9bd8c9b5b5432f38f81bf6c59ce12a0ec03f4ca",
+  "baselineFiles": 273,
+  "sourceScope": "Full Git tree inventory and Markdown review for interface obsolescence; no new numerical validation.",
+  "preserveEvidence": true,
+  "scientificAcceptance": false,
+  "operationalApproval": false,
+  "files": [
+    {
+      "path": "E2_22_23_ACCEPTANCE_REPORT.md",
+      "baselineBlob": "0d419428a0cad0897efba05a94d5495141f4a3b6",
+      "size": 5230,
+      "category": "historical_scientific_evidence",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_36_44_COMPLETION_REPORT.md",
+      "baselineBlob": "095bb98ea2ce865fb9affa837ef9b56645edff41",
+      "size": 5749,
+      "category": "historical_scientific_evidence",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_36_44_COMPLETION_RESULTS.json",
+      "baselineBlob": "b2df9aa8aaba0eea1581a42ed5b7d85b25aa9bcd",
+      "size": 3159,
+      "category": "scientific_data_or_plan",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "E2_50_CONFIRMATION_PLAN.json",
+      "baselineBlob": "fc062452c9cf69d976b31fe1d77d9f4fbe61634e",
+      "size": 2175,
+      "category": "scientific_data_or_plan",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "E2_50_FIELD_MANIFEST.template.json",
+      "baselineBlob": "543f107397cf9a1a4ee0797b8aa876e0a851f0af",
+      "size": 713,
+      "category": "scientific_data_or_plan",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "E2_50_FIRST_CAMPAIGN_REPLAY.json",
+      "baselineBlob": "0b60931345b99296642b40c52bf67a0bcc099739",
+      "size": 9971,
+      "category": "scientific_data_or_plan",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "E2_50_PROTOCOL.md",
+      "baselineBlob": "e456359ad1efbc0df419cbe24e8fefca0e1f0e64",
+      "size": 14977,
+      "category": "historical_scientific_evidence",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_ACCEPTANCE.md",
+      "baselineBlob": "24c0a1af5f0df6d44e124cb11219e5722c30c568",
+      "size": 3533,
+      "category": "historical_scientific_evidence",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_ACQUISITION_QUEUE.md",
+      "baselineBlob": "80bb82181977c4764134bff4d95074792e71859f",
+      "size": 7473,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_ADMISSION_PILOT_SUMMARY.json",
+      "baselineBlob": "70315eb3912ed250f8bf82f018e7fcfa945f168f",
+      "size": 49418,
+      "category": "scientific_data_or_plan",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "E2_ADMISSION_RESPONSE_METHOD.md",
+      "baselineBlob": "3afd1a1bb226c2ee286eb659d6b70cefa89197e4",
+      "size": 11336,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_ADMISSION_RESPONSE_SUMMARY.json",
+      "baselineBlob": "589fe925b45a9a104c17a9e64a9f62dec2c8c56e",
+      "size": 179987,
+      "category": "scientific_data_or_plan",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "E2_AUDITED_DEPENDENCE.md",
+      "baselineBlob": "3c0e15bcd61262a180efbb77d51ded47b3d853bf",
+      "size": 5698,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_AUDITED_PILOT_REPORT.md",
+      "baselineBlob": "8b2b3051ab3e964d6e0beb9e4d20a59641d5e55e",
+      "size": 3939,
+      "category": "historical_scientific_evidence",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_BATCH.md",
+      "baselineBlob": "997501d2f753500cb97ca826fa1ed397a41e253a",
+      "size": 3624,
+      "category": "stage_methodology",
+      "action": "update_context"
+    },
+    {
+      "path": "E2_BATCH_ARCHIVE.md",
+      "baselineBlob": "297955b7b984b37ff425714addc749f62e3cf478",
+      "size": 3532,
+      "category": "stage_methodology",
+      "action": "update_context"
+    },
+    {
+      "path": "E2_CAMPAIGN_PLAN.md",
+      "baselineBlob": "39948afec2b66568b13907fa5c0a16919f3500e3",
+      "size": 5638,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_CAMPAIGN_REPORT.md",
+      "baselineBlob": "bbecf3eaa51e6006b7261e521ad5e6d1edcc7995",
+      "size": 17883,
+      "category": "historical_scientific_evidence",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_CAMPAIGN_RESULTS.json",
+      "baselineBlob": "5d6adab878e0dfca67a7c27fc9c74fadb241115f",
+      "size": 84165,
+      "category": "scientific_data_or_plan",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "E2_COMPLETION_PILOT_REPORT.md",
+      "baselineBlob": "56ba9f4f6b2bdf0ac1e8a27dd8670c04a9c2600c",
+      "size": 2763,
+      "category": "historical_scientific_evidence",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_CONTINUOUS_MINIMAX.md",
+      "baselineBlob": "9d93e9e579358de8db9f40e50b0658b0c312be9b",
+      "size": 4281,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_CONTROLLED_POMDP.md",
+      "baselineBlob": "5fef5f5d8cc82be388a46ab2e2cd41b232575599",
+      "size": 9578,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_CONTROLLED_POMDP_ACCEPTANCE.md",
+      "baselineBlob": "bb23ca294790f9bccec38cf4d4de3969f6334160",
+      "size": 3479,
+      "category": "historical_scientific_evidence",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_DEPENDENCE_IDENTIFICATION.md",
+      "baselineBlob": "8349344483b86f253be82add8d349dce45e9548f",
+      "size": 7989,
+      "category": "stage_methodology",
+      "action": "update_context"
+    },
+    {
+      "path": "E2_DEPENDENT_SOURCES.md",
+      "baselineBlob": "c7843fca562d5e30b02803d13acaef23be2219f2",
+      "size": 4302,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_DETECTOR_ACCEPTANCE_REPORT.md",
+      "baselineBlob": "c064b10138901a52b5d1cf4f227564d1da84c196",
+      "size": 6154,
+      "category": "historical_scientific_evidence",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_DETECTOR_COMPARISON.md",
+      "baselineBlob": "1ee86e3e56cb8f583cf05f399eb54b52209b178e",
+      "size": 11438,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_DETECTOR_PILOT_RESULTS.json",
+      "baselineBlob": "5f2af3f6ca0f8024eace75f08ab55419cdf4eb6f",
+      "size": 15708,
+      "category": "scientific_data_or_plan",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "E2_DYNAMICS_P0.md",
+      "baselineBlob": "a587320fccac9eeb600beeff0eaf3190702554a8",
+      "size": 6949,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_DYNAMICS_P1.md",
+      "baselineBlob": "8ffa9f170694cb4a574dee9af3e8a2a42b0342d5",
+      "size": 5185,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_DYNAMICS_P2.md",
+      "baselineBlob": "685c341b278bca3c3475f85025c1daa9cfcb0432",
+      "size": 9248,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_DYNAMICS_P2_CONFIRM_CELL.json",
+      "baselineBlob": "b369179ef0f16888f5d22d7c0a427904b860b2c0",
+      "size": 299741,
+      "category": "scientific_data_or_plan",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "E2_DYNAMICS_P2_CONTRAST_PILOT.json",
+      "baselineBlob": "835a38d5f4b408220121d0f333ce6e2076aaa0e0",
+      "size": 23457,
+      "category": "scientific_data_or_plan",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "E2_DYNAMICS_P2_PILOT.json",
+      "baselineBlob": "eefad3729e595199fd4f46027ee7210fb9d48d2e",
+      "size": 6447,
+      "category": "scientific_data_or_plan",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "E2_EQUAL_WORK_ACCEPTANCE.md",
+      "baselineBlob": "fe0852159190cbdf781e0bb90a5c9355b16077a2",
+      "size": 5380,
+      "category": "historical_scientific_evidence",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_EQUAL_WORK_MC.md",
+      "baselineBlob": "258c7d980f2cc97b30b0d6fb459f4ccbf19471f3",
+      "size": 8868,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_EVENT_CERTIFICATES_METHOD.md",
+      "baselineBlob": "38c54d78bfe320856e8978263a4a1a8aa724d313",
+      "size": 11051,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_EVENT_PILOT_SUMMARY.json",
+      "baselineBlob": "86be46417bc3f60d9ae7bdd10f5ef23a7bd904d1",
+      "size": 262791,
+      "category": "scientific_data_or_plan",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "E2_EVENT_STRUCTURE.md",
+      "baselineBlob": "a3c4ef3a67fb5c3317971fabfc0b843a9a6f70a9",
+      "size": 3321,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_EXACT_INTERACTION_METHOD.md",
+      "baselineBlob": "c1a62b2081359ecdcb99cde332cf58fa09c7d2f5",
+      "size": 10042,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_EXACT_INTERACTION_PILOT_SUMMARY.json",
+      "baselineBlob": "30c585fa7066d803092865ef0a8d95521288f1ba",
+      "size": 378750,
+      "category": "scientific_data_or_plan",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "E2_EXTERNAL_VALIDATION.md",
+      "baselineBlob": "d2da51824d05f245ddfc77f5b2936e5187e3eb6d",
+      "size": 10760,
+      "category": "stage_methodology",
+      "action": "update_context"
+    },
+    {
+      "path": "E2_FINAL_VERIFICATION.md",
+      "baselineBlob": "0399aad97edcc3a75219cf57d4bdc1700ad4613e",
+      "size": 4323,
+      "category": "stage_methodology",
+      "action": "update_context"
+    },
+    {
+      "path": "E2_FIXED_SCENARIOS.md",
+      "baselineBlob": "6e9334db13022002ac9d7d331370b8460940b4dc",
+      "size": 2401,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_GENERAL_P0.md",
+      "baselineBlob": "23a1a50c990f91f4f57fbdc34ea237b61ce4b9b0",
+      "size": 5373,
+      "category": "stage_methodology",
+      "action": "update_context"
+    },
+    {
+      "path": "E2_GENERAL_P1.md",
+      "baselineBlob": "5f85b415dbf35f70c9f8ee29b3d9ddff80ab693b",
+      "size": 5505,
+      "category": "stage_methodology",
+      "action": "update_context"
+    },
+    {
+      "path": "E2_GENERAL_P2.md",
+      "baselineBlob": "a778c2fd942cac36c955719f33b20f01d7d31974",
+      "size": 9680,
+      "category": "stage_methodology",
+      "action": "update_context"
+    },
+    {
+      "path": "E2_GENERAL_SYMMETRIC_AND_LOCAL.md",
+      "baselineBlob": "4b80be9d1672ce53be047cfc0a53c25d227180ac",
+      "size": 2239,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_GRAPH_DEPENDENCE.md",
+      "baselineBlob": "32f4baae092bce0bec15bf7230205aa6ea7b4765",
+      "size": 6877,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_GUIDE.md",
+      "baselineBlob": "a488d73f44f23233737cb68632947a41fd1145e5",
+      "size": 25775,
+      "category": "current_guide",
+      "action": "update"
+    },
+    {
+      "path": "E2_HEADLESS.md",
+      "baselineBlob": "4396371d7a5e8b199c4ef6cc46e7ef5c25098c4b",
+      "size": 2347,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_HETEROGENEOUS_DESIGN.md",
+      "baselineBlob": "0057115d559cbab4d515ed379d686a483753ca6e",
+      "size": 6486,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_HIERARCHY_METHOD.md",
+      "baselineBlob": "654a82cc7d738ba02abab6ba295f2cf89b744617",
+      "size": 10803,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_HIERARCHY_PILOT_SUMMARY.json",
+      "baselineBlob": "2b9e88e08556e02fd4aa4ddce6fe7871e93706be",
+      "size": 321464,
+      "category": "scientific_data_or_plan",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "E2_HIGHER_ORDER_MONITOR.md",
+      "baselineBlob": "578d6a9760936b006915a8dd3dac7cac6e138980",
+      "size": 1789,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_INDIVIDUAL_MAR.md",
+      "baselineBlob": "96d4519f8f8bb47c6cb7bd9b5f33ee1a7bb99437",
+      "size": 9135,
+      "category": "stage_methodology",
+      "action": "update_context"
+    },
+    {
+      "path": "E2_INTERACTION.md",
+      "baselineBlob": "2b89f1bdd68bd5754fcd47d328cfe5b9296072fd",
+      "size": 8738,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_INTERACTION_PILOT_SUMMARY.json",
+      "baselineBlob": "9ae4c0ef40d2aff8a29ac96a109e92e605b31b84",
+      "size": 1344,
+      "category": "scientific_data_or_plan",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "E2_INTERACTION_REGIONS.md",
+      "baselineBlob": "28f434dd824909f87c3e0977af1c091fc13003d2",
+      "size": 10130,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_INTERSECTION_LP.md",
+      "baselineBlob": "cdb5d189b883a14902a6464b77a6d61cb75a4bc1",
+      "size": 2166,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_INTERSECTION_RECOVERY_REPORT.md",
+      "baselineBlob": "27788162541f826a571defe29091e25c05bd842c",
+      "size": 1744,
+      "category": "historical_scientific_evidence",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_IOT23_ACCEPTANCE.md",
+      "baselineBlob": "d1582237644fa7aa8b28ea6b0f5b001aab829b34",
+      "size": 8991,
+      "category": "historical_scientific_evidence",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_IOT23_PROTOCOL.md",
+      "baselineBlob": "e9253a0a146344919076e6553f7c9bc30faa2888",
+      "size": 6861,
+      "category": "historical_scientific_evidence",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_IOT23_RESULTS.json",
+      "baselineBlob": "e97562a13067897dfe0e05ee7b3e90e1c1bbba41",
+      "size": 15310,
+      "category": "scientific_data_or_plan",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "E2_JOINT_DEADLINE_ACCEPTANCE.md",
+      "baselineBlob": "953ccedfcba9095311b58d9f69591c97c4c03dfa",
+      "size": 4036,
+      "category": "historical_scientific_evidence",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_JOINT_DEADLINE_QUEUE.md",
+      "baselineBlob": "dcc054b1a46345403421795a9062856e86d61c13",
+      "size": 10132,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_JOINT_INTERACTION_METHOD.md",
+      "baselineBlob": "6293ab943f1f4b4ffbf4430940c5116837922292",
+      "size": 3742,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_JOINT_INTERSECTION.md",
+      "baselineBlob": "3612b51d921fe97f17bc09e0457506154e660de6",
+      "size": 3075,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_JOINT_OBSERVED_SHIFT.md",
+      "baselineBlob": "3e34d05cdefd514a144b0d50fa3fc3b01e4851b9",
+      "size": 1728,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_JOINT_SAFE_METHOD.md",
+      "baselineBlob": "cd30882eadcc6217a77db484ef0a986435d90437",
+      "size": 7477,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_LATENT_GLOBAL.md",
+      "baselineBlob": "8097b65ca355ac70a7f0c4483b9d2808b6136cdb",
+      "size": 3596,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_LATENT_LP.md",
+      "baselineBlob": "3d2fe123dacdf838fa50d34a0e2801cfb89cfcc4",
+      "size": 4285,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_LOCAL_BACKEND.md",
+      "baselineBlob": "24bc3340cdfa312d32146f875c5c8072be33b235",
+      "size": 10050,
+      "category": "stage_methodology",
+      "action": "update_context"
+    },
+    {
+      "path": "E2_LOCAL_BACKEND_ACCEPTANCE.md",
+      "baselineBlob": "c7b62224482915a7958a817033f706ff1f0cd620",
+      "size": 8364,
+      "category": "historical_scientific_evidence",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_LOCAL_SCALING_RESULTS.json",
+      "baselineBlob": "d60162a630e325f3634033bb6ed8da74a8d48dc7",
+      "size": 10869,
+      "category": "scientific_data_or_plan",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "E2_LONG_POMDP_METHOD.md",
+      "baselineBlob": "4d9be029b0951663b267f19671e335afd8910ed6",
+      "size": 9758,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_LONG_POMDP_REPORT.md",
+      "baselineBlob": "163776b2c6845f2d36e70f4a1e0a5554234562ac",
+      "size": 6116,
+      "category": "historical_scientific_evidence",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_LONG_POMDP_RESULTS.json",
+      "baselineBlob": "8212890f2a382758481cfb17992584e24225216c",
+      "size": 13621,
+      "category": "scientific_data_or_plan",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "E2_LYAPUNOV_P0.md",
+      "baselineBlob": "ec7bcf3f308bfd802b893ac80b1926ebf6f66fc5",
+      "size": 4189,
+      "category": "stage_methodology",
+      "action": "update_context"
+    },
+    {
+      "path": "E2_LYAPUNOV_P1.md",
+      "baselineBlob": "95f4ed26f2df80aaf6c04de01feb03e65787e29b",
+      "size": 7382,
+      "category": "stage_methodology",
+      "action": "update_context"
+    },
+    {
+      "path": "E2_LYAPUNOV_P2.md",
+      "baselineBlob": "4c05e5f7a35846f95a2b62fc256dd4df3902bffc",
+      "size": 12708,
+      "category": "stage_methodology",
+      "action": "update_context"
+    },
+    {
+      "path": "E2_METHODS.md",
+      "baselineBlob": "adf16ca01fb93c04f67b94ed6636732cb5f10e53",
+      "size": 43389,
+      "category": "stage_methodology",
+      "action": "update_context"
+    },
+    {
+      "path": "E2_MNAR_TRANSPORT_METHOD.md",
+      "baselineBlob": "be48552f66134c19d5e8e214006158c65952483b",
+      "size": 12195,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_MONITOR_PILOT_REPORT.md",
+      "baselineBlob": "e2e6011704c7f46d02ea3b2aa6a216d0d254c113",
+      "size": 6560,
+      "category": "historical_scientific_evidence",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_MONITOR_PILOT_RESULTS.json",
+      "baselineBlob": "c00ded163a504c945a815637616d0cb30f78103e",
+      "size": 8506,
+      "category": "scientific_data_or_plan",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "E2_MONITOR_STATISTICS.md",
+      "baselineBlob": "28cdba9e9dd687ac42f935471394f57411f4a1b1",
+      "size": 9328,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_MULTIFACTOR_BATCH.md",
+      "baselineBlob": "514130aa1764835b9e99fb00529f0c1f9a254852",
+      "size": 2336,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_MULTISCALE_ADAPTATION.md",
+      "baselineBlob": "5ff8dea6c2081274fdfe9d0e4ee03ead4d5e9c24",
+      "size": 3382,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_MULTI_RARE_METHOD.md",
+      "baselineBlob": "18000aaba310785c1e6a07dff68ccede873c5902",
+      "size": 5994,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_MULTI_RARE_REPORT.md",
+      "baselineBlob": "eb5293d67d348203421b5a3aaf44766fae4328d4",
+      "size": 9479,
+      "category": "historical_scientific_evidence",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_MULTI_RARE_RESULTS.json",
+      "baselineBlob": "dd4160303a3d50309f1ca93a9ec1bf73af8f844c",
+      "size": 692207,
+      "category": "scientific_data_or_plan",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "E2_NEXT_ROADMAP.md",
+      "baselineBlob": "ab25c6fa82abee6ec47884a9d9e3f0bce7e01c92",
+      "size": 97789,
+      "category": "obsolete",
+      "action": "remove_current_copy",
+      "reason": "Исторический план E2.20–E2.35 и последовательные дополнения; содержит уже заменённые инструкции импорта и прежние статусы; оригинал сохранён как историческое свидетельство.",
+      "historicalUrl": "https://github.com/kadet-ilia/IMAS-lab/blob/ac63721365b378d12161a599b5c1be10d0cc439f/research/automatic-decisions/E2_NEXT_ROADMAP.md"
+    },
+    {
+      "path": "E2_NSGA2.md",
+      "baselineBlob": "8cbd491c9d8a5f18dd7aaef24d422d3afa85583c",
+      "size": 3324,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_OBSERVED_KL.md",
+      "baselineBlob": "74a57db5ab70d16c7b3775eb4bcc881b07c9884c",
+      "size": 1975,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_OBSERVED_LAW.md",
+      "baselineBlob": "7503402c26f59cdf17e8bd8c61906456ed285b99",
+      "size": 3349,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_OPERATORS.md",
+      "baselineBlob": "45faa06fc99a6fdbe825ac72451a0688f238e2ed",
+      "size": 7832,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_OPERATOR_PILOT_REPORT.md",
+      "baselineBlob": "9be4689d86e57fa51c849fbbb256a5e1c404bd61",
+      "size": 6486,
+      "category": "historical_scientific_evidence",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_OPERATOR_PILOT_RESULTS.json",
+      "baselineBlob": "e8c22f6634c02c37e5fdb8f082f0407e86e2c8ec",
+      "size": 28159,
+      "category": "scientific_data_or_plan",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "E2_OPTIMIZATION_P0.md",
+      "baselineBlob": "1b8641148e122b4947c2b5f3459d724f6fb4c088",
+      "size": 5520,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_OPTIMIZATION_P1.md",
+      "baselineBlob": "94206a3adc591cb8f64bb23f5f97e90d194f11c4",
+      "size": 4262,
+      "category": "stage_methodology",
+      "action": "update_context"
+    },
+    {
+      "path": "E2_OPTIMIZATION_P2.md",
+      "baselineBlob": "2d91855458d004fb18b7f67378183b2ce59d6851",
+      "size": 5451,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_OPTIMIZATION_P2_CAMPAIGN.md",
+      "baselineBlob": "0f9ca5f6713e489b7bb0d8d83b7c75e44ae4ae44",
+      "size": 1944,
+      "category": "historical_scientific_evidence",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_OPTIMIZATION_P2_FULL_REPORT.md",
+      "baselineBlob": "3c0f3a0898de0bf7d86d598aac994ac49d1f0e63",
+      "size": 8086,
+      "category": "historical_scientific_evidence",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_OPTIMIZATION_P2_PILOT_REPORT.md",
+      "baselineBlob": "613dd96f6ae1a55f84a36728cd01a45411867675",
+      "size": 7548,
+      "category": "historical_scientific_evidence",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_PAIRED_INTERACTION_METHOD.md",
+      "baselineBlob": "3aad397554a2a9aa8f012734ee494223d4239ad4",
+      "size": 8979,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_PAIRED_INTERACTION_SUMMARY.json",
+      "baselineBlob": "4c492a2740f90eff5c738d061ed8b252aae19db4",
+      "size": 940624,
+      "category": "scientific_data_or_plan",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "E2_PARTIAL_ADMISSION_METHOD.md",
+      "baselineBlob": "0b1aaebfd2e9b6f783d948822a0c5bd283f6d958",
+      "size": 22667,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_PARTIAL_ADMISSION_SUMMARY.json",
+      "baselineBlob": "05033a24113cdfab012f33dfe862c59263382f16",
+      "size": 167020,
+      "category": "scientific_data_or_plan",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "E2_PATTERNS.md",
+      "baselineBlob": "7102eb3e6e94af60185514dd34956d678c72e7ba",
+      "size": 6296,
+      "category": "stage_methodology",
+      "action": "update_context"
+    },
+    {
+      "path": "E2_PAYBACK.md",
+      "baselineBlob": "260a12ca15487922fecf083bfcddcb5e57ff665c",
+      "size": 2330,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_PILOT_TILT_POLYNOMIAL.md",
+      "baselineBlob": "ed4c489bb969f6e3237419856e3664a47627ea59",
+      "size": 1627,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_POMDP.md",
+      "baselineBlob": "b47eb07401fb2382a3a604fc70820de7a72f48a8",
+      "size": 8084,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_POMDP_PILOT_REPORT.md",
+      "baselineBlob": "0966057a45679196317de9e9afed3c7b228e02a4",
+      "size": 7441,
+      "category": "historical_scientific_evidence",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_POMDP_PILOT_RESULTS.json",
+      "baselineBlob": "e2a355d3037f41ba2ee9e0aabf3254d38757058e",
+      "size": 16464,
+      "category": "scientific_data_or_plan",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "E2_PRIOR_PILOT_SUMMARY.json",
+      "baselineBlob": "fb7d781a1adf8b23d715c4d414c6a605791529d5",
+      "size": 184152,
+      "category": "scientific_data_or_plan",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "E2_PRIOR_SHIFT_METHOD.md",
+      "baselineBlob": "0e18476149321612d249c9e61021c90b39e85767",
+      "size": 9146,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_PROSPECTIVE_PATTERNS.md",
+      "baselineBlob": "44996b9f6f84dacd156ef675916d37ddbd54bd44",
+      "size": 5373,
+      "category": "stage_methodology",
+      "action": "update_context"
+    },
+    {
+      "path": "E2_QUEUE_P0.md",
+      "baselineBlob": "bbc85861e64dbd6064bae2f932682920e3a19269",
+      "size": 7820,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_QUEUE_P1.md",
+      "baselineBlob": "9f5e69a2b02b081edbd6508502b6cc3a3209e6c0",
+      "size": 6204,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_QUEUE_P2A_CONFIRM.json",
+      "baselineBlob": "9f566543666afc91e47333e1c0709eac81393e1a",
+      "size": 1618,
+      "category": "scientific_data_or_plan",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "E2_QUEUE_P2A_RESULTS.json",
+      "baselineBlob": "53cb859183965962754a1f5e580776b079f2ca7b",
+      "size": 56947,
+      "category": "scientific_data_or_plan",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "E2_QUEUE_P2A_RESULTS.md",
+      "baselineBlob": "e63d7da35b7b8375a98cdb61f89dc31655fc1170",
+      "size": 3636,
+      "category": "historical_scientific_evidence",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_QUEUE_P2BC_AUDIT.json",
+      "baselineBlob": "d4bf888cb5fe4b1209be0f5110dd1b3cbae41c9f",
+      "size": 128672,
+      "category": "scientific_data_or_plan",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "E2_QUEUE_P2BC_RESULTS.json",
+      "baselineBlob": "3b7d8fe406870667afdbf80dcbf392d5f71f4824",
+      "size": 974790,
+      "category": "scientific_data_or_plan",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "E2_QUEUE_P2BC_RESULTS.md",
+      "baselineBlob": "164c33107c85ae150862ffbb8046ef9e8d35386f",
+      "size": 4655,
+      "category": "historical_scientific_evidence",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_QUEUE_P2_AUDIT.md",
+      "baselineBlob": "387d540f5424a7f140f73e58c0f4dd70eee1fa20",
+      "size": 609,
+      "category": "historical_scientific_evidence",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_QUEUE_P2_FINAL_PROTOCOL.md",
+      "baselineBlob": "b38a7be2b5cb5800c1632b9a92d22a464022ff23",
+      "size": 8626,
+      "category": "historical_scientific_evidence",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_QUEUE_P2_HYSTERESIS.json",
+      "baselineBlob": "33bcc826f077a99991a48508aedc373003bb6ca3",
+      "size": 412903,
+      "category": "scientific_data_or_plan",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "E2_QUEUE_P2_HYSTERESIS.md",
+      "baselineBlob": "838ea20ba883c6438a468f21a3e41467ace823fb",
+      "size": 2449,
+      "category": "historical_scientific_evidence",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_QUEUE_P2_PROTOCOL.md",
+      "baselineBlob": "7e8079acb7e3463e5c29add2be9a3863594e3fe7",
+      "size": 2245,
+      "category": "historical_scientific_evidence",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_QUEUE_P2_RESERVE.json",
+      "baselineBlob": "dfa6d36a4854b0d3e1e49ad41f106419ccdf3b25",
+      "size": 493978,
+      "category": "scientific_data_or_plan",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "E2_QUEUE_P2_RESERVE.md",
+      "baselineBlob": "91812e46a9796f4bd87a83f22f73008c94ba0a62",
+      "size": 2360,
+      "category": "historical_scientific_evidence",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_RECOVERY_V6.md",
+      "baselineBlob": "6205e2fe37190484ae49f1d0d37678a0ab956072",
+      "size": 3373,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_REPEATED_QUERY_RESERVE.md",
+      "baselineBlob": "dee5ccc85e3833783c53378c37c9bc8e65cd8a79",
+      "size": 1952,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_RESIDUAL_GLOBAL.md",
+      "baselineBlob": "3ced009f439b3396b861c0a1fd7e9df4bcd2cf10",
+      "size": 4040,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_RESOURCE_POMDP.md",
+      "baselineBlob": "4cb054bb0c1dc3c4bab57e91190f8b9ee26cb797",
+      "size": 11453,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_RESOURCE_POMDP_ACCEPTANCE.md",
+      "baselineBlob": "66ff350f720981bc21263cf64941d654a4ca038a",
+      "size": 3779,
+      "category": "historical_scientific_evidence",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_ROADMAP.md",
+      "baselineBlob": "1374fef8a5f2605f87370ab4d0e6a5dfb5beb559",
+      "size": 16184,
+      "category": "obsolete",
+      "action": "remove_current_copy",
+      "reason": "Завершённый исторический план E2.1–E2.19; устаревшие названия вкладок и этапы; заменён действующим реестром и индексом. Оригинал закреплён как историческое свидетельство.",
+      "historicalUrl": "https://github.com/kadet-ilia/IMAS-lab/blob/ac63721365b378d12161a599b5c1be10d0cc439f/research/automatic-decisions/E2_ROADMAP.md"
+    },
+    {
+      "path": "E2_ROBUSTNESS_P0.md",
+      "baselineBlob": "6648a61434f721f98f2b0c95103720e2f64a5d4c",
+      "size": 9011,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_ROBUSTNESS_P1.md",
+      "baselineBlob": "f7395192abadd7f5562578e8cd996f2936652587",
+      "size": 6084,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_ROBUSTNESS_P2.md",
+      "baselineBlob": "b1b81a3ff85f7c230deb67e1056a5da079ff55a3",
+      "size": 19105,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_ROBUST_JOINT_QUEUE_METHOD.md",
+      "baselineBlob": "534d310952051dfc37f30fa87a4386b91ca5105c",
+      "size": 12029,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_ROBUST_JOINT_QUEUE_REPORT.md",
+      "baselineBlob": "8c4d095378bb5d92e25091892e64d8d9fd79b46b",
+      "size": 6867,
+      "category": "historical_scientific_evidence",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_ROBUST_JOINT_QUEUE_RESULTS.json",
+      "baselineBlob": "aaa2e9489a034af166b2d5f065f519ea4189e79f",
+      "size": 39340,
+      "category": "scientific_data_or_plan",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "E2_ROBUST_SOURCES_METHOD.md",
+      "baselineBlob": "512f6c0bfec1b72f5f5022974c15c52a5180d9b5",
+      "size": 11770,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_ROBUST_VOI_METHOD.md",
+      "baselineBlob": "14d87ce73f2f35cb057da723a1458b8c50eefbcd",
+      "size": 8966,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_ROBUST_VOI_REPORT.md",
+      "baselineBlob": "ebb4af6f763933ea26faef9b43356cf4d352edcc",
+      "size": 6015,
+      "category": "historical_scientific_evidence",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_ROBUST_VOI_RESULTS.json",
+      "baselineBlob": "3818435cc8fde222a4ac2e950b55ede0ff66f2ea",
+      "size": 20290,
+      "category": "scientific_data_or_plan",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "E2_SAFE_DECISION_METHOD.md",
+      "baselineBlob": "f31b8c95bd27900eb64b1de4b239a320805b3d40",
+      "size": 8868,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_SAFE_PILOT_REPORT.md",
+      "baselineBlob": "d07595cd0327e3891122b1a672c0de137f373023",
+      "size": 4001,
+      "category": "historical_scientific_evidence",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_SAFE_STRUCTURE_METHOD.md",
+      "baselineBlob": "e3111b08a457acd3467caf7afebbd545887f7fd4",
+      "size": 10794,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_SAFE_STRUCTURE_PILOT_REPORT.md",
+      "baselineBlob": "a02785e1f3e866b2d77d114eb6cd6ed21dfdfbe0",
+      "size": 3701,
+      "category": "historical_scientific_evidence",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_SAFE_STRUCTURE_PILOT_RESULTS.json",
+      "baselineBlob": "2463c28de6b3bd75179f9fc58d8d2fa80d0874b6",
+      "size": 2733,
+      "category": "scientific_data_or_plan",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "E2_SCALING.md",
+      "baselineBlob": "196291562b55509dc757c0d69f9ac5f45b26c210",
+      "size": 5451,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_SELECTIVE_MONITOR.md",
+      "baselineBlob": "0f697017f5966b1b63c4442d8ec242021373abc7",
+      "size": 7827,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_SELECTIVE_STRUCTURE_AUDIT.md",
+      "baselineBlob": "7d6e287698b64b518b8f01d1a48e3a2e2140f62f",
+      "size": 4494,
+      "category": "historical_scientific_evidence",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_SENSITIVITY_P0.md",
+      "baselineBlob": "d16d7fd431895e6f97b9a5281de9fe17d12bb0ab",
+      "size": 5036,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_SENSITIVITY_P1.md",
+      "baselineBlob": "cc9877af97f476a2aca6cd5de52f5e3f1a6f4b1b",
+      "size": 5315,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_SENSITIVITY_P2.md",
+      "baselineBlob": "21b6a054d6e4e926436db797d6a8fa7a16423a92",
+      "size": 9049,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_SEQUENTIAL_ADMISSION_METHOD.md",
+      "baselineBlob": "a176f2345890f9334e16e6f3d8416686b1bbbfda",
+      "size": 21396,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_SEQUENTIAL_STRUCTURE.md",
+      "baselineBlob": "32a6a9d0e45b49c13a0f77c2ba76f27e464105db",
+      "size": 1821,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_SOURCE_PILOT_SUMMARY.json",
+      "baselineBlob": "76fa6517406c97ae80d80922aad4e37e9a9e1b20",
+      "size": 252009,
+      "category": "scientific_data_or_plan",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "E2_SPLITTING.md",
+      "baselineBlob": "b018c50fad7be81b63928e8648d5c3ae9505aad5",
+      "size": 3401,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_STABILITY_UI.md",
+      "baselineBlob": "d66dcf60bd9ac2544c5ef601d5cad84d014df5ea",
+      "size": 2836,
+      "category": "obsolete",
+      "action": "remove_current_copy",
+      "reason": "Предыдущая специализированная компоновка, заменена актуальным руководством A4.1 и общим контрактом R4; исходный текст сохранён в Git.",
+      "historicalUrl": "https://github.com/kadet-ilia/IMAS-lab/blob/ac63721365b378d12161a599b5c1be10d0cc439f/research/automatic-decisions/E2_STABILITY_UI.md"
+    },
+    {
+      "path": "E2_STRUCTURE.md",
+      "baselineBlob": "4d71b83490149284dcfa4187e23e91cfbd69210c",
+      "size": 7732,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_STRUCTURE_BENCHMARK.md",
+      "baselineBlob": "bf904832ee625254c5845d86b5967f362584b0a6",
+      "size": 5302,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_STRUCTURE_ECONOMICS.md",
+      "baselineBlob": "754314539b8a09d7470f6b8511aec898c9368ec0",
+      "size": 8958,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_STRUCTURE_ECONOMICS_ACCEPTANCE.md",
+      "baselineBlob": "2f06e7a1594a94e34b8d666e04e581e6eb635dcf",
+      "size": 2890,
+      "category": "historical_scientific_evidence",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_STRUCTURE_PILOT_REPORT.md",
+      "baselineBlob": "bb4d5ce45d3f92cae1442cda5f2b2274d1b05020",
+      "size": 6368,
+      "category": "historical_scientific_evidence",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_STRUCTURE_PILOT_RESULTS.json",
+      "baselineBlob": "6523a47182834970be021cc0487387aa480997e8",
+      "size": 9568,
+      "category": "scientific_data_or_plan",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "E2_TENSOR_INTERACTION_METHOD.md",
+      "baselineBlob": "e5d4589c0405ab4740873da0f71c26cee1b98f85",
+      "size": 15189,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_TENSOR_PILOT_SUMMARY.json",
+      "baselineBlob": "0142fcc36d05619b4936e884cf4dd05847f04709",
+      "size": 31661,
+      "category": "scientific_data_or_plan",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "E2_TENSOR_REFINED_SUMMARY.json",
+      "baselineBlob": "60c52afec866b9576444d75fe4d21adbf3f3f180",
+      "size": 64642,
+      "category": "scientific_data_or_plan",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "E2_THEORY_CORRECTION_ROADMAP.md",
+      "baselineBlob": "11bbde9db6d73513a56d1c4678e903f1832f52c4",
+      "size": 16271,
+      "category": "obsolete",
+      "action": "remove_current_copy",
+      "reason": "Закрытый исторический план E2.36–E2.50; итоговые свидетельства сохранены в закреплённой версии, действующие обязательства вынесены в новый реестр.",
+      "historicalUrl": "https://github.com/kadet-ilia/IMAS-lab/blob/ac63721365b378d12161a599b5c1be10d0cc439f/research/automatic-decisions/E2_THEORY_CORRECTION_ROADMAP.md"
+    },
+    {
+      "path": "E2_TRIPLE_CONTRAST.md",
+      "baselineBlob": "b0d4d95087db021596b1d6288b4343c649a12e6d",
+      "size": 1706,
+      "category": "stage_methodology",
+      "action": "preserve_document"
+    },
+    {
+      "path": "E2_TRIPLE_CONTRAST_REPORT.md",
+      "baselineBlob": "668db852dffca8aecf09404fd405de00b4706266",
+      "size": 1754,
+      "category": "historical_scientific_evidence",
+      "action": "preserve_document"
+    },
+    {
+      "path": "interaction_exact.py",
+      "baselineBlob": "82636e916364c493cd1df49f073d325f4778d3c9",
+      "size": 5447,
+      "category": "verification_or_research_utility",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "iot23_external_plan.json",
+      "baselineBlob": "1ee97d0ea2f8fbd21b37a14c3d6b76ab95ec2060",
+      "size": 15174,
+      "category": "scientific_data_or_plan",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "optimization-p2-full-0.json",
+      "baselineBlob": "d4ed941eca14f82da1fa44f1bf44f85787ff8c37",
+      "size": 129241,
+      "category": "scientific_data_or_plan",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "optimization-p2-full-16.json",
+      "baselineBlob": "800bf57726299e05c09f17177faaa83578249084",
+      "size": 63316,
+      "category": "scientific_data_or_plan",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "optimization-p2-full-20.json",
+      "baselineBlob": "32a1e2e197049129156a58d346139b21b3e7007f",
+      "size": 63315,
+      "category": "scientific_data_or_plan",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "optimization-p2-full-24.json",
+      "baselineBlob": "981d17406f983b044e164eb86c7c1c998cb0d9cf",
+      "size": 46899,
+      "category": "scientific_data_or_plan",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "optimization-p2-full-28.json",
+      "baselineBlob": "607e7809ec29760fa877caff2b6cd32ec7db99ef",
+      "size": 46864,
+      "category": "scientific_data_or_plan",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "optimization-p2-full-32.json",
+      "baselineBlob": "e4559d2cc9e83562711783b937fad822dc5d0562",
+      "size": 94276,
+      "category": "scientific_data_or_plan",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "optimization-p2-full-40.json",
+      "baselineBlob": "af43516ef702bb6c014705fdb28f39ed2a95393c",
+      "size": 71559,
+      "category": "scientific_data_or_plan",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "optimization-p2-full-48.json",
+      "baselineBlob": "0bd56a18b5b25c1537057c9bda90bfb8099a7483",
+      "size": 96044,
+      "category": "scientific_data_or_plan",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "optimization-p2-full-56.json",
+      "baselineBlob": "5e0b485ea23b4f0088ac8cb8df8be130e0d67c16",
+      "size": 71822,
+      "category": "scientific_data_or_plan",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "optimization-p2-full-8.json",
+      "baselineBlob": "605062be1b2f9f43efa211e34c2f9285b9e4c0a5",
+      "size": 97538,
+      "category": "scientific_data_or_plan",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "optimization-p2-full-summary.json",
+      "baselineBlob": "16875c4d362563f6451e94d70d16429ab9ed186e",
+      "size": 6543,
+      "category": "scientific_data_or_plan",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "optimization-p2-pilot-0.json",
+      "baselineBlob": "664d4c8758198b5143c9e9da5cc3b84fb8008e11",
+      "size": 65411,
+      "category": "scientific_data_or_plan",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "optimization-p2-pilot-1.json",
+      "baselineBlob": "2be830deab2f9a8a697f8f4a0b1c76dae389fcbc",
+      "size": 61893,
+      "category": "scientific_data_or_plan",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "optimization-p2-pilot-2.json",
+      "baselineBlob": "5a24c5c1f0decf85f04b06afa2473e517ba755e4",
+      "size": 46771,
+      "category": "scientific_data_or_plan",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "optimization-p2-pilot-3.json",
+      "baselineBlob": "1a18454a700fe886b050ac6bae46e3d2dd46a660",
+      "size": 47411,
+      "category": "scientific_data_or_plan",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/adaptive_replay.py",
+      "baselineBlob": "716de26a809848c15a4805d9cf9120bdb6d36167",
+      "size": 11583,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/admission_response_reference.py",
+      "baselineBlob": "b577a6b76bc164ce8480aeb8a2a2f2ef1e1a4764",
+      "size": 7295,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/audit_external_report.py",
+      "baselineBlob": "a55a9c10a681f6526d2b433d9c94bf59121a2c5f",
+      "size": 5799,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/audited_reference.py",
+      "baselineBlob": "b597f637cf2ecdc72bc315d19c54bb8f7db39c3e",
+      "size": 5098,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/controlled_pomdp.py",
+      "baselineBlob": "64c1091dc9fa7feccba520ccabe3a8eb4fa7e5d4",
+      "size": 6786,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/convert_external_csv.py",
+      "baselineBlob": "5c76cb456b81e20cd4ee4b2c51550ea83a107da5",
+      "size": 3353,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/detector_comparison.py",
+      "baselineBlob": "ef8b4e84bac1572098f231c6afbc8e8435fdbd42",
+      "size": 2910,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/detector_pilot_summary.py",
+      "baselineBlob": "0677279c86f8f3690e83fc96a09a275021f625d3",
+      "size": 1301,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/dynamics_p2_fixture.json",
+      "baselineBlob": "d5ba8b25051d2fa5bbcad7d32c6fed1118d895e1",
+      "size": 2214,
+      "category": "reference_fixture",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/dynamics_p2_reference.py",
+      "baselineBlob": "5d06d92435578a73bc8662863d6c2de50b7874c7",
+      "size": 7485,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/dynamics_reference.py",
+      "baselineBlob": "7610a82c2fabfd403f4636a3be517b106b97458e",
+      "size": 981,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/equal_work_mc.py",
+      "baselineBlob": "324f6534a42013a5acce51d2f8f487d9ee069de7",
+      "size": 6628,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/event_certificates_reference.py",
+      "baselineBlob": "1e4291f9e51ac7a2d52315dcb1357bdbe35b28cc",
+      "size": 5256,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/exact_interaction_reference.py",
+      "baselineBlob": "17a2afaca0252f2877cb5c006bff66032f40217b",
+      "size": 6397,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/experiment.py",
+      "baselineBlob": "fe078befc477e08cb0663f4b5ee8a9122be1e91a",
+      "size": 9155,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/extended_reference.py",
+      "baselineBlob": "b8596d962debb0014f237d4fba5bf59f71142d6d",
+      "size": 6911,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/extra_checks.py",
+      "baselineBlob": "72e712c7a22bc7723c604d1d1a2b92ddfe5ad6c5",
+      "size": 2465,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/final_campaign_audit.py",
+      "baselineBlob": "f131d0f73e2ba8f1277e86aae6a4788d1f10acf0",
+      "size": 12277,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/final_campaign_merge.py",
+      "baselineBlob": "7e19948bb21aee279cdafb47d4818576d1dae6fb",
+      "size": 2126,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/final_plan_audit.py",
+      "baselineBlob": "a0ceb51b97141ca2a96a2fe82d1f07cd65ded4b6",
+      "size": 12325,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/generate_fixtures.py",
+      "baselineBlob": "8b93935adfe9741c02ae1cc460c21ab0dd29e271",
+      "size": 3398,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/heterogeneous_replay.py",
+      "baselineBlob": "4e281e3bd039c1109f5517dde2395f2cccdaccc6",
+      "size": 8997,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/hierarchy_reference.py",
+      "baselineBlob": "5574ba2c9155cf689b007124fc54f1951f0a62b0",
+      "size": 5233,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/individual_missing.py",
+      "baselineBlob": "3c91c703dcbd35485a22f9defdcccd0897c6868e",
+      "size": 2294,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/interaction_campaign.py",
+      "baselineBlob": "f75dab6aea5318d72b35078e7e5f0c7fb74d0cab",
+      "size": 2668,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/interaction_reference.py",
+      "baselineBlob": "5838be3bc403c1ba599efba974914e30450d7981",
+      "size": 1537,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/joint_deadline_queue.py",
+      "baselineBlob": "2b845105dcd866e3d03f5c24c31febd185819bfb",
+      "size": 7478,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/joint_interaction_reference.py",
+      "baselineBlob": "badb7ee50ef144b450d3b6b0d32b4e3a59df4216",
+      "size": 3701,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/joint_safe_reference.py",
+      "baselineBlob": "8b145aaae2f4b24ed0a186914a73f5312cf585d3",
+      "size": 10912,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/late_reference.py",
+      "baselineBlob": "77f153be1affa5f5b71ac22c6f947e055055440c",
+      "size": 5327,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/long_pomdp_reference.py",
+      "baselineBlob": "c369f3f0881685919fbd769b18b92c8bebbdd04a",
+      "size": 13807,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/lyapunov_reference.py",
+      "baselineBlob": "c0b99c4591836c51b13b012374d060bc238cbd90",
+      "size": 1854,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/mnar_transport_reference.py",
+      "baselineBlob": "c0ad5edc494ecf628f6df8c683e321a570b4fbff",
+      "size": 6004,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/multi_rare_reference.py",
+      "baselineBlob": "3c8f35c42c759f458294a304730f7ac0cd2197f8",
+      "size": 11209,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/next_reference.py",
+      "baselineBlob": "560cdbaa65800974192f06e6af1669d8420834c7",
+      "size": 11066,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/paired_interaction_reference.py",
+      "baselineBlob": "e86e41e625a6fe8d7e6a3b5cec7dcb7d7eccb497",
+      "size": 1662,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/partial_admission_reference.py",
+      "baselineBlob": "d07271698dcbf53ff4fa5672dbfa8cd109985b18",
+      "size": 12180,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/prepare_iot23.py",
+      "baselineBlob": "d00cbaa4b3d5d4eb9ca39fafb9afd9d9a9302178",
+      "size": 6942,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/prior_shift_reference.py",
+      "baselineBlob": "7d24810bf4a2d84fb9a404ab5985263a45de08e5",
+      "size": 4625,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/queue_full_p2_reference.py",
+      "baselineBlob": "1ec500c3a5eb7195abf4165a2cd487b61086c799",
+      "size": 16375,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/queue_p2_reference.py",
+      "baselineBlob": "270981a4bd7ec4047004676e6b502523d6d4b95b",
+      "size": 3280,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/requirements.txt",
+      "baselineBlob": "da9b1761cfc982821db2234c7fd96c20da110f9b",
+      "size": 60,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/resource_pomdp.py",
+      "baselineBlob": "b095b24b610ec5c049241cd6af357a0322adcf37",
+      "size": 10071,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/robust_joint_queue_reference.py",
+      "baselineBlob": "60a0c69e4e588e3518fd4a3bb3bf6ab859f2ae06",
+      "size": 13656,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/robust_sources_reference.py",
+      "baselineBlob": "cd1fcdd807ebafcb6efdf3867663fe05dcbf9e6d",
+      "size": 4378,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/robust_voi_reference.py",
+      "baselineBlob": "d6d11404f0b5527a48e5b3a64648d3a524f45384",
+      "size": 11182,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/robustness_p0_reference.py",
+      "baselineBlob": "745c6dff8fab8aa4510b475971a272a1f87ffbf2",
+      "size": 2265,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/run_e2_verification.py",
+      "baselineBlob": "54b9b8d4175cfdae9f5fbb453fefb35e7e024007",
+      "size": 4410,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/safe_decision_reference.py",
+      "baselineBlob": "25ae2b3440ab1dc895c8138208c3e8cc3260c9ca",
+      "size": 2703,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/safe_structure_reference.py",
+      "baselineBlob": "079bef09b242fc647cf071ded0bbf1b9d0573f35",
+      "size": 11839,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/selective_monitor.py",
+      "baselineBlob": "80ed542806b10c7826a68e7e6e246d5150659845",
+      "size": 3029,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/sequential_admission_reference.py",
+      "baselineBlob": "1976ab818eb12d7d21b04739aa8b50cf635c30a5",
+      "size": 10486,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/stability_p2_reference.py",
+      "baselineBlob": "d8a5e10ab941557a90529c7b0d8d9bd482db73a0",
+      "size": 3150,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/strict_admission_reference.py",
+      "baselineBlob": "94a88435a68a5d7b426e7f12bf2daf073d64be99",
+      "size": 7251,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/structure_economics.py",
+      "baselineBlob": "49f7152f87b7f0e52fb5d23db5185aed76de5d7f",
+      "size": 5237,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/structure_front.py",
+      "baselineBlob": "b64a429d69db92dc9acd78674eb9be8007891d57",
+      "size": 1866,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/tensor_interaction_reference.py",
+      "baselineBlob": "ffc0c961058a7c6503dda584ada0a3a7fdf3e203",
+      "size": 6470,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/verification_browser.py",
+      "baselineBlob": "883e1fb618d636e7fd1e5330e3c9b3c6a444d534",
+      "size": 1025,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reference/verify_iot23_replay.py",
+      "baselineBlob": "25ed543ea66c6474df777415c84407cb4db2fea3",
+      "size": 1431,
+      "category": "independent_reference",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reorganization/R0_CLOSURE.md",
+      "baselineBlob": "2332e5c52f25c888f4c198debfedd8638f4f3675",
+      "size": 1841,
+      "category": "historical_reorganization_protocol",
+      "action": "preserve_document"
+    },
+    {
+      "path": "reorganization/R0_INVENTORY.md",
+      "baselineBlob": "19de117be79b9c0fc553c6777039d0171b6fc448",
+      "size": 17688,
+      "category": "historical_reorganization_protocol",
+      "action": "preserve_document"
+    },
+    {
+      "path": "reorganization/R1_CORE.md",
+      "baselineBlob": "4b823cc1400b1734bfc573d499d28cb41329c742",
+      "size": 3957,
+      "category": "historical_reorganization_protocol",
+      "action": "preserve_document"
+    },
+    {
+      "path": "reorganization/R1_TARGETED_VERIFICATION.md",
+      "baselineBlob": "24b38442c616fa5400d501f8147eab8113c255cf",
+      "size": 1992,
+      "category": "historical_reorganization_protocol",
+      "action": "preserve_document"
+    },
+    {
+      "path": "reorganization/R2_AUTONOMOUS.md",
+      "baselineBlob": "307ac37626679cf3d7a2a0d119475738df71421a",
+      "size": 4973,
+      "category": "historical_reorganization_protocol",
+      "action": "preserve_document"
+    },
+    {
+      "path": "reorganization/R3_SIX_AREAS.md",
+      "baselineBlob": "4b87fcbbd09de436ed22ced1e347946b5cff6eda",
+      "size": 6688,
+      "category": "historical_reorganization_protocol",
+      "action": "preserve_document"
+    },
+    {
+      "path": "reorganization/R4_PRESENTATION.md",
+      "baselineBlob": "54201858c63cf62f43098cf04c0acd7f262dbd9c",
+      "size": 5700,
+      "category": "historical_reorganization_protocol",
+      "action": "update_context"
+    },
+    {
+      "path": "reorganization/R5_1_P0.md",
+      "baselineBlob": "499a57abec85a11db51074065a255a2558bcfb93",
+      "size": 5624,
+      "category": "historical_reorganization_protocol",
+      "action": "preserve_document"
+    },
+    {
+      "path": "reorganization/R5_1_P1.md",
+      "baselineBlob": "704eb30fae5949f07fae0aa47b8b13e94536467f",
+      "size": 8458,
+      "category": "historical_reorganization_protocol",
+      "action": "preserve_document"
+    },
+    {
+      "path": "reorganization/R5_1_P2.md",
+      "baselineBlob": "0f3497266ced8fd93024898b63a78ee271821fb4",
+      "size": 7958,
+      "category": "historical_reorganization_protocol",
+      "action": "preserve_document"
+    },
+    {
+      "path": "reorganization/R5_ACCEPTANCE.md",
+      "baselineBlob": "e0e970c2f3551dc11f91fd6ea263b1ab36903ee9",
+      "size": 8100,
+      "category": "historical_reorganization_protocol",
+      "action": "update_context"
+    },
+    {
+      "path": "reorganization/baseline.json",
+      "baselineBlob": "e5058a80e2a21aee6f5feb3a85ebc7f0148e29b5",
+      "size": 246943,
+      "category": "frozen_integrity_evidence",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reorganization/index_r0_sources.py",
+      "baselineBlob": "2558aed88fb28bcc9cc53d02ec554c64675aaf47",
+      "size": 4287,
+      "category": "verification_or_research_utility",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reorganization/r0-integrity.json",
+      "baselineBlob": "23647b57d01603af8b4fff33103127c851bdb7b8",
+      "size": 1224,
+      "category": "frozen_integrity_evidence",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reorganization/r1-targeted-evidence.json",
+      "baselineBlob": "7c494c4d94ec41daea62bbf2f3f79f46272feb94",
+      "size": 992,
+      "category": "frozen_integrity_evidence",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reorganization/r3-structural-evidence.json",
+      "baselineBlob": "7e088f50a54401418f4077da27ff2d50ce7212af",
+      "size": 1569,
+      "category": "frozen_integrity_evidence",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reorganization/r5-executed-evidence.json",
+      "baselineBlob": "2d0b98e692b729aae4435341a5d78f75a0d4858d",
+      "size": 2670,
+      "category": "frozen_integrity_evidence",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reorganization/r5_evidence.py",
+      "baselineBlob": "6df5a7586a2e8e2b53c3ee6ee986b130a213b583",
+      "size": 4364,
+      "category": "verification_or_research_utility",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reorganization/verify_p2_registry.py",
+      "baselineBlob": "2dcfb988c897afac94fff087087b7dd7d7a931ae",
+      "size": 4938,
+      "category": "verification_or_research_utility",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reorganization/verify_r0.py",
+      "baselineBlob": "bf9835439cb03f9c229c789fc376c3d2daff30c9",
+      "size": 2713,
+      "category": "verification_or_research_utility",
+      "action": "preserve_blob"
+    },
+    {
+      "path": "reorganization/verify_r5.py",
+      "baselineBlob": "c6d26b3be9fe814925decce051508fba16fa6250",
+      "size": 6499,
+      "category": "verification_or_research_utility",
+      "action": "preserve_blob"
+    }
+  ],
+  "added": [
+    "README.md",
+    "E2_RESEARCH_STATUS.md",
+    "DOCUMENTATION_INVENTORY.md",
+    "documentation-review.json",
+    "reorganization/verify_documentation.py"
+  ]
+}
