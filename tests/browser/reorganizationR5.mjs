@@ -138,7 +138,7 @@ async function runRoute(r){
     await page.getByRole("status").filter({hasText:"Внутренняя серия готова к анализу"}).waitFor({timeout:30000});
     await configure([["Минимум конфигураций в правиле",3],["Уровень метрики",10]]);
     // Use the explicitly labelled local analysis button rather than starting a second batch.
-    await button("Выявить закономерности").click();
+    await page.locator("main.content").getByRole("button",{name:"Выявить закономерности",exact:true}).click();
     await page.getByText("Поиск: 20; проверка: 20;",{exact:false}).waitFor();
     exportName="Скачать анализ JSON";break;
    case "A3.1":

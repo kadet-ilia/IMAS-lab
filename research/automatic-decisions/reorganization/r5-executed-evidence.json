@@ -1,0 +1,104 @@
+{
+  "schema": "imas-e2-r5-executed-evidence-v1",
+  "date": "2026-12-05",
+  "sourceCommit": "3d3b364852862d6f626884dcef1fb08fc95e805a",
+  "kernelBlob": "60bce3a04d1f6b28f8f6b4c3447c5eb968621183",
+  "fixtureBlob": "91418663085b172351e4601910a0ae59c4828a04",
+  "execution": "Actual connector-sourced JS executed in isolated V8 in six disjoint groups. Source imports/exports adapted to evaluator; no browser, npm or independent Python regeneration.",
+  "publication": {
+    "planned": 390,
+    "completed": 390,
+    "failed": 0,
+    "groups": [
+      {
+        "selection": "rep===0",
+        "completed": 13,
+        "checkedRows": 161,
+        "seconds": 19.006
+      },
+      {
+        "selection": "rep!==0",
+        "range": [
+          0,
+          100
+        ],
+        "completed": 100,
+        "checkedRows": 100,
+        "seconds": 18.037
+      },
+      {
+        "selection": "rep!==0",
+        "range": [
+          100,
+          180
+        ],
+        "completed": 80,
+        "checkedRows": 600,
+        "seconds": 27.746
+      },
+      {
+        "selection": "rep!==0",
+        "range": [
+          180,
+          245
+        ],
+        "completed": 65,
+        "checkedRows": 1764,
+        "seconds": 52.598
+      },
+      {
+        "selection": "rep!==0",
+        "range": [
+          245,
+          310
+        ],
+        "completed": 65,
+        "checkedRows": 1200,
+        "seconds": 40.683
+      },
+      {
+        "selection": "rep!==0",
+        "range": [
+          310,
+          377
+        ],
+        "completed": 67,
+        "checkedRows": 1005,
+        "seconds": 34.297
+      }
+    ],
+    "rawTableRows": {
+      "fixed": 1920,
+      "matched": 1440,
+      "cost": 480,
+      "validity": 240,
+      "sensitivity": 150,
+      "validation": 600,
+      "monte_carlo": 4,
+      "certificate_checks": 8
+    },
+    "binaryRowsChecked": 4830,
+    "maxCoverageBalanceDeviation": 0,
+    "maxLossFormulaDeviation": 0,
+    "maxMatchedCoverageDeltaOnNonzeroRepeats": 3.552713678800501e-15,
+    "matchedFirstRepeats": "computed, not separately audited for equal automation in this execution",
+    "pairedContrasts": "not regenerated from pooled results in this execution",
+    "independentLpBoxScenarios": 8,
+    "independentLpL1Scenarios": 5,
+    "maxLpError": 2.498001805406602e-16,
+    "controlLaws": 800,
+    "controlViolations": 0,
+    "pythonCsvParity": "pending"
+  },
+  "isolatedUnit": {
+    "passed": 9,
+    "failed": 0,
+    "integerLedgers": 1287,
+    "routeIdentities": 26
+  },
+  "browserRoutesExecuted": 0,
+  "programmaticAcceptance": false,
+  "syntheticModelAcceptance": false,
+  "scientificAcceptance": false,
+  "operationalApproval": false
+}
