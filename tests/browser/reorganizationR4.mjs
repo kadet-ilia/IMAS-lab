@@ -114,6 +114,31 @@ try{
  const topology=view.locator(".e2-disclosure").filter({has:page.getByRole("button",{name:"Структура ИМАС и матрица сценариев"})});
  assert.equal(await topology.getAttribute("data-e2-expanded"),"false");
  await topology.getByRole("button").first().click();assert.equal(await topology.getAttribute("data-e2-expanded"),"true");
+ assert.equal(await view.evaluate(el=>{
+  const summary=el.querySelector(".r27-study-summary"),top=el.querySelector(".r27-study-topline"),kpis=el.querySelector(".r27-research-kpis");
+  return !!(summary&&top&&kpis&&(summary.compareDocumentPosition(top)&Node.DOCUMENT_POSITION_FOLLOWING)&&(top.compareDocumentPosition(kpis)&Node.DOCUMENT_POSITION_FOLLOWING));
+ }),true,"Topology must follow passport and precede KPI");
+ const metric=page.getByRole("combobox",{name:"Показатель сравнительных графиков",exact:true});
+ const hint=page.getByTestId("e2-comparison-explanation");
+ const beforeMetric=await download("Скачать JSON");
+ const beforeKpi=await view.locator(".r27-research-kpis > .kpi").allTextContents();
+ const beforeTable=await view.locator(".r27-summary-panel tbody").textContent();
+ await metric.selectOption("miss_given_threat");
+ assert.equal(await hint.getAttribute("data-metric"),"miss_given_threat");
+ assert.match(await hint.textContent(),/miss\/π/);
+ assert.deepEqual(await view.locator(".r27-research-kpis > .kpi").allTextContents(),beforeKpi);
+ assert.equal(await view.locator(".r27-summary-panel tbody").textContent(),beforeTable);
+ const afterMetric=await download("Скачать JSON");
+ for(const k of ["records","raw","tables","runEvidence","scientificConclusions"])assert.deepEqual(afterMetric[k],beforeMetric[k],"Metric selection must not alter "+k);
+ await metric.selectOption("loss");
+ const parameter=page.getByRole("spinbutton",{name:"M — наблюдений на условный закон",exact:true});
+ await page.waitForFunction(()=>!!document.querySelector('input[aria-label="M — наблюдений на условный закон"]')?.getAttribute("aria-description"));
+ const iconAnchor=parameter.locator("..").locator("[data-e2-help]").first();await iconAnchor.hover();
+ const popup=page.locator(".e2-context-popup");await popup.waitFor();assert.match(await popup.textContent(),/частоты|наблюдений/i);
+ await page.keyboard.press("Escape");assert.equal(await popup.isVisible(),false);
+ await parameter.focus();await popup.waitFor();assert.ok((await popup.textContent()).length>25);
+ await page.keyboard.press("Escape");
+ await page.waitForFunction(()=>[...document.querySelectorAll("main[data-study=uncertainty] .r27-research-kpis > .kpi .kpi-label")].every(e=>e.hasAttribute("data-e2-help")));
  await topology.getByRole("button").first().click();
  evidence.push(await checkView("A1"));
  for(const [id,name] of [["A2.1","A2"],["A3.1","A3"],["A5.1","A5"]]){
@@ -121,7 +146,18 @@ try{
   if(name==="A2"){await select("Вид анализа","two");await number("Уровней первого фактора",2);await number("Уровней второго фактора",2);await number("R — калибровок на точку",1);}
   if(name==="A3"){await number("Уровней интенсивности (0–1)",2);await number("R — калибровок на точку",1);}
   if(name==="A5"){await number("Независимых калибровок",1);await number("Независимый синтетический тест",100);await number("Максимум групп",2);await number("Максимум агентов в группе",3);}
-  await start();await done();evidence.push(await checkView(name));
+  await start();await done();
+  if(name==="A5"){
+   const forest=page.getByTestId("optimization-test-gain");
+   if(await forest.count()){
+    const chart=forest.getByRole("img",{name:"Парные выигрыши относительно базовой конфигурации"});
+    await chart.waitFor();const bounds=await chart.boundingBox();assert.ok(bounds&&bounds.width>=900,"Gain forest too narrow");
+    const total=Number(await forest.getAttribute("data-total"));
+    assert.equal(await chart.locator("[data-gain-row]").count(),Math.min(10,total));
+    if(total>10){await forest.getByRole("button",{name:"Следующие оценки"}).click();assert.equal(await forest.getAttribute("data-page"),"2");await forest.getByRole("button",{name:"Предыдущие оценки"}).click();}
+   }
+  }
+  evidence.push(await checkView(name));
  }
  await route("A4.1");await number("Коэффициент адаптации k",1);await start();await page.getByRole("heading",{name:"Динамика отклонения и функция Ляпунова",exact:true}).waitFor();evidence.push(await checkView("A4","Экспорт JSON"));
  await route("A6.1");await select("Источник автоматизации","manual");await number("Число запросов к операторам",200);await number("Исключить первых запросов",20);await number("Повторностей",1);await start();await done();

@@ -14,14 +14,15 @@ export function useE2ContextHelp(mainRef,studyId){
   const touched=new Set(),controlDescriptions=new Set(),focusable=new Set();
   let active=null,timer=null,hovered=null;
   const panelContext=node=>node.closest(".panel")?.querySelector(".panel-header h2")?.textContent?.trim()||node.closest(".sidebar-section")?.querySelector("h3")?.textContent?.trim()||"";
-  const clean=node=>{const clone=node.cloneNode(true);clone.querySelectorAll("input,select,textarea,button,svg,.parameter-tooltip,[role=tooltip]").forEach(n=>n.remove());return clone.textContent.trim().replace(/\s+/g," ");};
+  const clean=node=>{const clone=node.cloneNode(true);clone.querySelectorAll("input,select,textarea,svg,.parameter-tooltip,[role=tooltip]").forEach(n=>n.remove());return clone.textContent.trim().replace(/\s+/g," ");};
   function annotate(node,label,kind,note="",control=null){
    const info=e2Help(label,{kind,context:panelContext(node),note});if(!info)return;
    node.dataset.e2Help=info.text;node.dataset.e2HelpQuality=info.quality;
    if(node.querySelector(".parameter-tooltip"))node.dataset.e2HelpExisting="true";else delete node.dataset.e2HelpExisting;
    touched.add(node);
-   if(control&&!control.hasAttribute("aria-description")){control.setAttribute("aria-description",info.text);controlDescriptions.add(control);}
-   else if(control&&controlDescriptions.has(control))control.setAttribute("aria-description",info.text);
+   const described=control||node;
+   if(!described.hasAttribute("aria-description")){described.setAttribute("aria-description",info.text);controlDescriptions.add(described);}
+   else if(controlDescriptions.has(described)&&described.getAttribute("aria-description")!==info.text)described.setAttribute("aria-description",info.text);
    if(!control&&node.matches("th,dt,.kpi-label,.panel-header h2,.recharts-legend-item-text")&&!node.hasAttribute("tabindex")&&!node.querySelector("a,button,input,select")){node.tabIndex=0;focusable.add(node);}
   }
   function scan(){
@@ -49,6 +50,7 @@ export function useE2ContextHelp(mainRef,studyId){
     // Metric names in table bodies (e.g. MC reports) are indicators too;
     // don't decorate arbitrary numerical cells or change table exports.
     for(const node of root.querySelectorAll("tbody td:first-child,tbody td:nth-child(2)")){
+     const raw=node.textContent.trim();if(!raw||raw.length>90||/^[-−+]?\d/.test(raw))continue;
      const name=clean(node);if(!name||name.length>90)continue;const info=e2Help(name);
      if(info?.quality==="definition")annotate(node,name,"indicator");
     }
