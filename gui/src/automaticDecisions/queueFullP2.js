@@ -36,7 +36,7 @@ export function fullP2Plan(c){
  for(const load of [.7,1.3])for(const route of [.35,.85])for(let rep=0;rep<c.q2ConfirmReps;rep++)units.push({kind:"queueNetworkP2",phase:"confirm",load,route,rep});
  return units;
 }
-const blockSeed=u=>seedFor(FULL_P2_ROOT,(u.phase==="pilot"?0:10000)+u.rep*32);
+const blockSeed=u=>seedFor(u.root??FULL_P2_ROOT,(u.phase==="pilot"?0:10000)+u.rep*32);
 export function coupledConfig(u){
  const strong=u.quality==="strong",op=(name,rate,fn,fp,hourly,reserve)=>({name,rate,fn,fp,cost:reserve ? .24 : .18,hourly,reserve,failureRate:u.outage ? .8 : 0,repairRate:5});
  return {...BASE,seed:blockSeed(u),groups:[2,2],u:strong?[[.06,.08],[.94,.92]]:[[.22,.25],[.78,.75]],rho:strong?[.05,.05]:[.25,.25],m:1200,reps:1,prior:.3,drop:strong ? .1:.4,alpha:.05,b:6,f:2,d:.6,c:.65,family:"l1",stress:"none",eta:0,queueExperiment:"acquisitionQueue",queueJointMode:true,queueHorizon:6,queueWarmup:1,queueReps:1,arrival:u.load*12,service:1,operators:2,peakMultiplier:1,peakStart:.25,peakEnd:.75,deadline:.2,queueSla:u.sla,queueCapacity:6,queuePriority:true,priorityThreshold:.55,feedbackGain:1.5,safetyRisk:1.1,queueWaitCost:.7,failureCost:2,queueOperatorLoss:1.25,reserveOn:1,reserveOff:0,reserveDelay:.08,operatorSpec:[op("A",8,.10,.08,.6,false),op("B",4,.03,.03,.9,false),op("R",8,.06,.05,.8,true)],queueAcqHorizon:2,queueAcqTick:.04,queueInfoBudget:2,queueInfoQueries:2,pomdpRepeat:false,p01:.02,p10:.03,transitionRadius:.01,waitCost:.025,pomdpAgents:[{name:"S",u0:strong ? .08:.25,u1:strong ? .92:.75,availability:strong ? .98:.75,radius:.02,delay:1,cost:.035,capacity:4,initialTokens:4,refill:8,units:1,slots:1,cooldown:.01}],requiredCoverage:P2_LIMITS.coverage,failureLimit:P2_LIMITS.failureAll,queueEndFNMax:P2_LIMITS.endFN,queueEndFPMax:P2_LIMITS.endFP,queueSLAMin:P2_LIMITS.slaSuccess,riskLimit:P2_LIMITS.lossIncludingDrain};
@@ -48,7 +48,7 @@ export function coupledFixture(u){
  return {c,stream,outages:operatorOutages(c,0).paths,acquisitionSeed:seedFor(c.seed,5)};
 }
 export function coupledPolicy(f,p){
- const c={...f.c,queuePriority:p.priority,reserveOn:p.on,reserveOff:0},policy={...QUEUE_POLICIES[p.base],name:p.id,...(p.acquisition?{acquisition:p.acquisition}:{})};
+ const c={...f.c,queuePriority:p.priority,reserveOn:p.on,reserveOff:0,...(p.gain===undefined?{}:{feedbackGain:p.gain})},policy={...QUEUE_POLICIES[p.base],name:p.id,...(p.acquisition?{acquisition:p.acquisition}:{})};
  const r=processHeterogeneousQueue(c,f.stream,policy,f.outages,f.acquisitionSeed),m=eventQueueMetrics(c,r.summary,r.events,"acquisitionQueue");
  if(!m.valid||r.summary.unsafe!==0)throw Error("Coupled queue validation: "+p.id+" "+JSON.stringify(m));
  const es=r.events,threats=es.filter(e=>e.x===1),benign=es.filter(e=>e.x===0),correct=e=>["automatic","served"].includes(e.outcome)&&e.action===e.x&&e.finish<=e.slaDeadline+1e-10;
