@@ -47,3 +47,47 @@ export function requireMCCompletion(result,plannedLooks,total){
  if(preview.completed!==total||preview.look!==total||JSON.stringify(result.plannedLooks)!==JSON.stringify(plannedLooks))throw Error("Неполная имитационная серия");
  return true;
 }
+
+// Descriptive conclusions use only explicit fields of the selected native output.
+// A row is not assumed to be an independent trial; unavailable is not zero.
+export function observedFindings({mode,config={},rows=[],records=[],mcStates=[],dataResult=null,complete=false}){
+ const out=[],status=complete?"descriptive":"preliminary";
+ const add=(id,statement,detail,evidence)=>out.push({id,status,statement,detail,evidence});
+ const missing=(id,detail)=>out.push({id,status:"unknown",statement:"Не установлено",detail,evidence:{n:0}});
+ const observed=(id,field,label,domain=()=>true)=>{
+  const v=rows.map(r=>r[field]).filter(x=>Number.isFinite(x)&&domain(x));
+  if(!v.length){missing(id,"Нет определённых значений: "+label);return;}
+  const lo=v.reduce((a,b)=>Math.min(a,b),Infinity),hi=v.reduce((a,b)=>Math.max(a,b),-Infinity);
+  add(id,label+": ["+lo+"; "+hi+"]","По "+v.length+" из "+rows.length+" строк результата; не доверительный интервал и не глобальная граница.",{field,n:v.length,rows:rows.length,min:lo,max:hi});
+ };
+ if(mode==="mcExtended"){
+  const v=mcStates.map(r=>r.exactAgreement).filter(x=>typeof x==="boolean");
+  if(v.length)add("mc-exact-agreement","Согласованность доступных точных эталонов: "+v.filter(Boolean).length+" / "+v.length,"Контексты выбранного алгоритма и политики; не эмпирическое доказательство уровня покрытия.",{n:v.length,consistent:v.filter(Boolean).length,unavailable:mcStates.length-v.length});
+  else missing("mc-exact-agreement","Точный эталон или проверяемые интервалы недоступны.");
+ }else if(mode==="robustness"){
+  observed("observed-violation","violation","Наблюдаемая масса нарушения ограничения риска",x=>x>=0&&x<=1+1e-10);
+ }else if(mode==="sensitivity"&&config.experiment==="interaction"){
+  observed("observed-interaction","interactionM6","Контраст взаимодействия M6");
+ }else if(mode==="sensitivity"&&["grid","two","tornado","families"].includes(config.experiment)){
+  observed("observed-loss","loss","Потери в исследованных точках",x=>x>=0);
+ }else if(mode==="dynamics"&&config.experiment==="pomdp"){
+  const v=records.filter(r=>Number.isFinite(r.lowerBound)&&Number.isFinite(r.upperBound)&&r.lowerBound<=r.upperBound+1e-10);
+  if(v.length){const gaps=v.map(r=>r.upperBound-r.lowerBound);add("pomdp-gap","Разрыв вычислительных границ: ["+Math.min(...gaps)+"; "+Math.max(...gaps)+"]","Границы конечной задачи, а не статистический интервал.",{n:v.length,min:Math.min(...gaps),max:Math.max(...gaps)});}
+  else missing("pomdp-gap","Сопоставимые вычислительные границы отсутствуют.");
+ }else if(mode==="optimization"&&["grid","heterogeneous","structure","jointP2"].includes(config.experiment)){
+  const v=rows.filter(r=>["feasible","not_certified","not_evaluated","incomplete","oracle"].includes(r.status));
+  if(v.length){const feasible=v.filter(r=>r.status==="feasible").length;add("model-feasibility","Строки с модельной допустимостью: "+feasible+" / "+v.length,"Только явно присвоенные статусы; не оценка доли допустимых решений в генеральной совокупности.",{n:v.length,feasible,unavailable:rows.length-v.length});}
+  else missing("model-feasibility","В этой постановке нет сопоставимых статусов модельной допустимости.");
+ }else if(mode==="queue"&&["joint","heterogeneousDesign"].includes(config.queueExperiment)){
+  const v=rows.filter(r=>["simulation_bound","empirical","not_certified","not_evaluated","incomplete"].includes(r.status));
+  if(v.length)add("queue-model-bound","Подтверждённые имитационными границами строки: "+v.filter(r=>r.status==="simulation_bound").length+" / "+v.length,"По конечной сетке и заданной модели; не эксплуатационное SLA.",{n:v.length,confirmed:v.filter(r=>r.status==="simulation_bound").length});
+  else missing("queue-model-bound","Нет сопоставимых статусов имитационных границ.");
+ }else if(mode==="queue"&&config.queueExperiment==="stationary"){
+  observed("queue-deadline","deadlineMiss","Наблюдаемая доля превышения времени ожидания",x=>x>=0&&x<=1);
+ }else if(mode==="data"){
+  const n=dataResult?.generator?.rows;
+  if(integer(n)&&n>0)add("synthetic-n","Сформировано синтетических наблюдений: "+n,"Не независимая предметная выборка.",{n});
+  else missing("synthetic-n","Внутренний набор ещё не сформирован.");
+ }
+ return out;
+}

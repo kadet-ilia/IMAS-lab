@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {verifySeriesSlice,requireSeriesCompletion,requireDataCompletion,seriesProtocol,mcCheckpointPreview,requireMCCompletion} from "../../../gui/src/automaticDecisions/p2SeriesEvidence.js";
+import {verifySeriesSlice,requireSeriesCompletion,requireDataCompletion,seriesProtocol,mcCheckpointPreview,requireMCCompletion,observedFindings} from "../../../gui/src/automaticDecisions/p2SeriesEvidence.js";
 const plan=[{kind:"exact",rep:0},{kind:"exact",rep:1},{kind:"exact",rep:2}],rows=plan.map(unit=>({unit,summary:[]}));
 test("P2 validates durable prefixes and offset waves",()=>{
  assert.equal(verifySeriesSlice(plan,[]),0);assert.equal(verifySeriesSlice(plan,rows.slice(0,1)),1);assert.equal(verifySeriesSlice(plan,rows.slice(1),1),3);
@@ -35,4 +35,11 @@ test("P2 MC preliminary view uses last saved planned look without inventing esti
  assert.throws(()=>mcCheckpointPreview({...partial,checkpoints:partial.checkpoints.slice(1)},looks,6000));
  assert.throws(()=>mcCheckpointPreview({...partial,checkpoints:[partial.checkpoints[1],...partial.checkpoints.slice(1)]},looks,6000));
  assert.throws(()=>mcCheckpointPreview({...partial,n:6001},looks,6000));
+});
+
+test("P2 conclusions distinguish missing values, observed violations and non-generalizable evidence",()=>{
+ const missing=observedFindings({mode:"robustness",rows:[{violation:null},{}]})[0];assert.equal(missing.status,"unknown");assert.equal(missing.evidence.n,0);
+ const obs=observedFindings({mode:"robustness",rows:[{violation:0},{violation:.2},{}],complete:true})[0];assert.deepEqual(obs.evidence,{field:"violation",n:2,rows:3,min:0,max:.2});assert.equal(obs.status,"descriptive");
+ const mc=observedFindings({mode:"mcExtended",mcStates:[{exactAgreement:true},{exactAgreement:false},{exactAgreement:null}]})[0];assert.deepEqual(mc.evidence,{n:2,consistent:1,unavailable:1});assert.equal(mc.status,"preliminary");
+ const q=observedFindings({mode:"optimization",config:{experiment:"grid"},rows:[{status:"feasible"},{status:"not_evaluated"},{}]})[0];assert.deepEqual(q.evidence,{n:2,feasible:1,unavailable:1});
 });
