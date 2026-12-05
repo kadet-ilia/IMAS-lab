@@ -78,7 +78,7 @@ try{
  await page.goto("http://127.0.0.1:4173",{waitUntil:"domcontentloaded"});
  await page.getByRole("combobox",{name:"Выбор эксперимента"}).selectOption("study-uncertainty");
  await page.getByRole("group",{name:"Режим эксперимента"}).getByRole("button",{name:"Данные",exact:true}).click();
- await page.getByRole("button",{name:"Загрузить пример внешнего протокола",exact:true}).click();
+ await page.getByRole("combobox",{name:"Внутренний сценарий наблюдений"}).selectOption("selective");
  await page.getByText("Синтетический контроль · 1000 строк",{exact:true}).waitFor();
  await page.locator(".topbar").getByRole("button",{name:"Запустить",exact:true}).click();
  await page.getByRole("status").filter({hasText:"Экспериментальная серия завершена"}).waitFor({timeout:60000});

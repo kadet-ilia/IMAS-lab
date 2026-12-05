@@ -904,7 +904,6 @@ for(const name of ["Чувствительность","Робастность","
    }
   }
  }else{
-  await page.getByRole("button",{name:"Загрузить синтетический пример",exact:true}).click();
   await page.locator(".sidebar").getByText(/Синтетический демонстрационный набор/).waitFor();
  }
  await page.locator(".topbar").getByRole("button",{name:"Запустить",exact:true}).click();
@@ -1160,7 +1159,6 @@ extensionEvidence["Точная двумерная поверхность"]={met
 
 await modesE2.getByRole("button",{name:"Данные",exact:true}).click();
 await page.getByRole("combobox",{name:"Вид калибровочных наблюдений"}).selectOption("partial");
-await page.getByRole("button",{name:"Загрузить синтетический пример",exact:true}).click();
 await page.locator(".sidebar").getByText(/Синтетический пример неполной калибровки/).waitFor();
 await runE2();
 const partialE2=await downloadE2();
@@ -1285,7 +1283,6 @@ extensionEvidence["Робастность P2"]={units:4,cells:32};
 
 await modesE2.getByRole("button",{name:"Данные",exact:true}).click();
 await page.getByRole("combobox",{name:"Вид калибровочных наблюдений"}).selectOption("identified");
-await page.getByRole("button",{name:"Загрузить синтетический пример",exact:true}).click();
 await runE2();
 const identifiedE2=await downloadE2();
 if(identifiedE2.tables.rows.length!==3||!identifiedE2.dataResult.partial.identified||identifiedE2.dataResult.certified||identifiedE2.dataResult.diagnostics.some(v=>v.widthAfter>v.widthBefore+1e-10))throw Error("E2.22 identification incomplete");
@@ -1458,12 +1455,12 @@ await page.getByRole("heading",{name:"Динамика очереди и рез�
 extensionEvidence["Неоднородные операторы"]={policies:4,operators:3,N:operatorsE2.tables.rows[0].N};
 
 await modesE2.getByRole("button",{name:"Данные",exact:true}).click();
-await page.getByRole("button",{name:"Загрузить пример внешнего протокола",exact:true}).click();
+await page.getByRole("combobox",{name:"Внутренний сценарий наблюдений"}).selectOption("selective");
 await page.getByText("Синтетический контроль · 1000 строк",{exact:true}).waitFor();
 await runE2();
 const externalE2=await downloadE2(),ext=externalE2.dataResult;
 if(!ext.external||!ext.synthetic||ext.certified||ext.summary.length!==4||ext.split.trainN!==600||ext.split.testN!==400||ext.trace.length!==1600||ext.summary.some(v=>v.knownN>=400||v.lossLow>v.lossHigh)||ext.contrasts.length!==3)throw Error("E2.34 external protocol incomplete");
-await page.getByRole("heading",{name:"Протокол внешней валидации",exact:true}).waitFor();
+await page.getByRole("heading",{name:"Синтетический контроль селективной разметки",exact:true}).waitFor();
 await page.getByRole("heading",{name:"Границы потерь при неизвестных метках",exact:true}).waitFor();
 extensionEvidence["Внешний протокол"]={synthetic:true,train:600,test:400,known:ext.summary[0].knownN,policies:4,contrasts:3,certified:false};
 console.log("E2_EXTERNAL_EXAMPLE "+JSON.stringify({split:ext.split,summary:ext.summary,contrasts:ext.contrasts,synthetic:true}));

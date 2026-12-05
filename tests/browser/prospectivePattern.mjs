@@ -72,13 +72,11 @@ const launchEnv = usingSystemBrowser
 
 const browser = await playwright.launch({ executablePath, args: launchArgs, headless: true, env: launchEnv });
 import assert from "node:assert/strict";
-import {makeBatchArchive} from "../../gui/src/automaticDecisions/batchArchive.js";
 const page=await browser.newPage({viewport:{width:1491,height:1023}});
 const errors=[];page.on("pageerror",e=>errors.push(e.message));
 const button=name=>page.locator("main.content").getByRole("button",{name,exact:true});
 const status=text=>page.getByRole("status").filter({hasText:text}).waitFor({timeout:60000});
 const download=async name=>{const [file]=await Promise.all([page.waitForEvent("download"),button(name).click()]);return JSON.parse(fs.readFileSync(await file.path(),"utf8"));};
-const upload=async a=>page.getByLabel("Архив завершённой серии",{exact:true}).setInputFiles({name:"archive.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(a))});
 try{
  await page.goto("http://127.0.0.1:4173",{waitUntil:"domcontentloaded"});
  await page.getByRole("combobox",{name:"Выбор эксперимента"}).selectOption("study-uncertainty");
@@ -88,11 +86,10 @@ try{
  for(const [name,value] of [["Число различных конфигураций","40"],["Параллельных потоков","2"],["M — объём калибровки на закон","100"],["R — калибровок на точку","1"]])await page.getByRole("spinbutton",{name,exact:true}).fill(value);
  await page.getByRole("textbox",{name:"Размеры групп (через запятую)"}).fill("2,2,2");
  await page.locator(".topbar").getByRole("button",{name:"Запустить",exact:true}).click();await status("Экспериментальная серия завершена");
- const archive=await download("Сохранить архив серии");
  await modes.getByRole("button",{name:"Анализ закономерностей",exact:true}).click();
- await upload(await makeBatchArchive(archive.manifest.config,archive.items.slice(0,2).map(v=>JSON.parse(v.payload)),archive.manifest.draft));
- await page.locator(".error-banner").getByText("Для анализа необходима полностью завершённая серия",{exact:false}).waitFor();
- await upload(archive);await status("Архив готов к анализу");
+ await page.getByRole("combobox",{name:"Внутренняя завершённая серия"}).locator("option").filter({hasText:"40 ед."}).waitFor({state:"attached"});
+ assert.equal(await page.locator('input[type="file"]').count(),0);
+ await page.getByRole("button",{name:"Открыть внутреннюю серию",exact:true}).click();await status("Внутренняя серия готова к анализу");
  await page.getByRole("spinbutton",{name:"Минимум конфигураций в правиле"}).fill("3");
  await page.getByRole("spinbutton",{name:"Уровень метрики"}).fill("10");
  await button("Выявить закономерности").click();
@@ -111,5 +108,5 @@ try{
  assert.ok(result.fresh.rules.every(v=>v.pHolm!==null)&&result.targeted.rules.every(v=>v.p===null));
  assert.equal(await button("Выполнить независимую проверку").isDisabled(),true);
  assert.deepEqual(errors,[]);
- console.log("E2.32_BROWSER_ACCEPTANCE "+JSON.stringify({source:40,confirmation:16,targeted:4,rules:result.fresh.rules.length,archiveVerified:true,frozen:true}));
+ console.log("E2.32_BROWSER_ACCEPTANCE "+JSON.stringify({source:40,confirmation:16,targeted:4,rules:result.fresh.rules.length,internalSeriesVerified:true,frozen:true}));
 }finally{await browser.close();}

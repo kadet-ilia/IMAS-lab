@@ -74,13 +74,12 @@ const browser = await playwright.launch({ executablePath, args: launchArgs, head
 import assert from "node:assert/strict";
 const page=await browser.newPage({viewport:{width:1491,height:1023}});
 const errors=[];page.on("pageerror",e=>errors.push(e.message));
-const dataset={schema:"imas-e2-observations-v1",groups:[1],synthetic:true,source:"E2.22 browser",rows:Array.from({length:300},(_,i)=>({time:i,x:i%2,agents:[[i%5===0?null:i%2]]}))};
 try{
  await page.goto("http://127.0.0.1:4173",{waitUntil:"domcontentloaded"});
  await page.getByRole("combobox",{name:"Выбор эксперимента"}).selectOption("study-uncertainty");
  await page.getByRole("group",{name:"Режим эксперимента"}).getByRole("button",{name:"Данные",exact:true}).click();
- await page.getByLabel("Импорт наблюдений JSON",{exact:true}).setInputFiles({name:"individual.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(dataset))});
- await page.getByText("E2.22 browser · 300 строк",{exact:true}).waitFor();
+ await page.getByRole("combobox",{name:"Внутренний сценарий наблюдений"}).selectOption("individual");
+ await page.getByText("Синтетический одноагентный эталон · 300 строк",{exact:true}).waitFor();
  await page.getByRole("combobox",{name:"Вид калибровочных наблюдений"}).selectOption("latentLP");
  for(const mode of ["marIndividual","mnarIndividual","completionIndividual"]){
   await page.getByRole("combobox",{name:"Модель калибровочной доставки"}).selectOption(mode);
