@@ -102,6 +102,7 @@ jobs:
           mkdir -p ../r5-browser
           npm ci
           npm run build 2>&1 | tee ../r5-browser/build.log
+          node --test ../tests/js/cloudflareHosting.test.mjs 2>&1 | tee ../r5-browser/postbuild.log
           npm run preview > ../r5-browser/preview.log 2>&1 &
           trap 'kill $! 2>/dev/null || true' EXIT
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173 >/dev/null && break || sleep 1; done

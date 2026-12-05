@@ -3,6 +3,33 @@ import assert from "node:assert/strict";
 import {TRUST_METHOD_IDS,TRUST_METHOD_DEFINITIONS,assertAllTrustMethods} from "../../gui/src/trustMethods.js";
 import {METHODS,STABILITY_METHODS,aggregateProposals,trimmedWeightedMean,eigenTrust,validateConfig,simulateRun,runActionSync} from "../../gui/src/trustEngine.js";
 
+
+ // Independent expected response registry: do not derive expected keys from
+ // the implementation's own catalog, which would mask accidental omissions.
+function assertFactorialContract(result,network,profile){
+ const agg=["rmse_to_truth","mae_to_truth","bias","probability_correct","decision_coverage","attack_rmse","attack_coverage"];
+ const controller=["detection_rate","false_honest_rate","mean_detection_delay_steps","preserved_functionality","trust_separation","trust_honest","trust_bad","trim_guarantee_rate","trim_effective_mean","trim_reduced_rate","right_censored_count","trust_comparable_ticks","trim_evaluable_ticks","no_available_ticks",...(network?["delivery_ratio"]:[])];
+ const pair=["rmse_to_truth","mae_to_truth","probability_correct","decision_coverage","attack_rmse","attack_coverage"];
+ const factors=["n_byzantine","isolation_threshold",...(profile==="T2"?["t2_lambda","t2_alpha"]:["trust_window_steps","forgetting_factor"]),"attack_intensity_multiplier","honest_noise_sigma"];
+ assert.deepEqual(result.factors,factors);
+ const scopes=[...TRUST_METHOD_IDS.map(method=>[method,agg]),["shared_controller",controller],["m3_minus_m4",pair]];
+ const responseCount=network?49:48,expectedMain=[],expectedPair=[];
+ const key=(method,metric,indices)=>JSON.stringify([method,metric,indices]);
+ for(const [method,metrics] of scopes)for(const metric of metrics)for(let i=0;i<6;i++){
+  expectedMain.push(key(method,metric,[i]));
+  for(let j=i+1;j<6;j++)expectedPair.push(key(method,metric,[i,j]));
+ }
+ assert.equal(result.factorialUncertainty.expectedMainEffects,responseCount*6);
+ assert.equal(result.main_effects.length,responseCount*6);
+ assert.equal(result.interaction_effects.length,responseCount*15);
+ assert.equal(result.multipleTesting.planned,responseCount*21);
+ assert.deepEqual(result.main_effects.map(e=>key(e.method,e.metric,[e.factorIndex])).sort(),expectedMain.sort());
+ assert.deepEqual(result.interaction_effects.map(e=>key(e.method,e.metric,e.factorIndices)).sort(),expectedPair.sort());
+ for(const e of result.main_effects)assert.equal(e.factor,factors[e.factorIndex]);
+ for(const e of result.interaction_effects)assert.deepEqual(e.factors,e.factorIndices.map(i=>factors[i]));
+ assertAllTrustMethods(result.main_effects.filter(x=>x.metric==="probability_correct"&&x.factorIndex===0&&TRUST_METHOD_IDS.includes(x.method)));
+}
+
 test("all trust experiment modes use the same four immutable IDs",()=>{
  assert.deepEqual(METHODS,TRUST_METHOD_IDS);
  assert.equal(STABILITY_METHODS,METHODS);
@@ -70,10 +97,7 @@ test("Monte Carlo, single run, sensitivity and factorial all expose four methods
  const ablation=runActionSync({action:"sensitivity",sensitivity_mode:"ablation",config:c});
  assert.equal(ablation.ablation_rows.length,4*4);
  const factorial=runActionSync({action:"sensitivity",sensitivity_mode:"factorial",config:c});
- assert.equal(factorial.factorialUncertainty.expectedMainEffects,4*6*4);
- assert.equal(factorial.main_effects.length,4*6*4);
- assert.equal(factorial.interaction_effects.length,4*15*4);
- assertAllTrustMethods(factorial.main_effects.filter(x=>x.metric==="probability_correct"&&x.factorIndex===0));
+ assertFactorialContract(factorial,false,"T1");
 });
 
 test("regularized EigenTrust stationary distribution has a bounded fixed-point residual",()=>{
@@ -87,4 +111,12 @@ test("regularized EigenTrust stationary distribution has a bounded fixed-point r
  const next=pi.map((_,j)=>(1-d)/3+d*pi.reduce((t,x,i)=>t+x*C[i][j],0));
  assert.ok(next.reduce((total,x,j)=>total+Math.abs(x-pi[j]),0)<1e-9);
  assert.ok(pi.every(x=>x>0&&x<1));
+});
+
+test("Factorial contract preserves T2 and adds delivery response only to the shared network controller",()=>{
+ const config={n_agents:7,n_byzantine:1,n_steps:8,attack_start_step:2,trim_each_side:1,
+  n_runs:2,n_sensitivity_runs:1,factorial_runs_per_point:1,factorial_max_points:32,bootstrap_samples:100,seed:999,
+  trust_model:"T2",network_enabled:true,network_topology:"complete"};
+ const result=runActionSync({action:"sensitivity",sensitivity_mode:"factorial",config});
+ assertFactorialContract(result,true,"T2");
 });

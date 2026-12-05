@@ -5,7 +5,7 @@ import {SIMPLE_GUIDES} from "./SimpleGuides.js";
 
 const LEGACY_GROUPS={
  "Базовая модель":["purpose","configuration","agents"],
- "Доверие и безопасность":["trust","reputation","isolation","aggregation","network","sybil"],
+ "Доверие и безопасность":["trust","reputation","isolation","t2-trust","aggregation","network","sybil"],
  "Статистика и оценивание":["statistics","bootstrap","distributions","sensitivity","ablation"],
  "Устойчивость и точность":["lyapunov"],
  "Реализация и применение":["provenance-new","mc-panel","mc-p2","parallel","process","up34-parity","software","interpretation","glossary","limits"]

@@ -39,7 +39,12 @@ test("All-order parity contrasts preserve lower-order uniform marginals",()=>{
 test("Selective monitoring preserves common data and reconstructs delayed HT without labels of nonaudits",()=>{
  const r=monitorStudy(c,{kind:"monitor",rep:0,shift:.7}),f=monitorStudy({...c,monitorAuditMode:"full"},{kind:"monitor",rep:0,shift:.7});
  assert.deepEqual(r.events.map(v=>[v.x,v.ix,v.actions[0]]),f.events.map(v=>[v.x,v.ix,v.actions[0]]));
- const processed=r.events.filter(v=>v.reveal<c.steps),selected=processed.filter(v=>v.auditRequested),base=processed.filter(v=>v.auditRandom);
+ // HT denominators include every matured request, also unaudited zero
+ // contributions. A null label-reveal time must never be compared to a number.
+ const processed=r.events.filter(v=>v.t+Math.max(1,c.delay)<c.steps),selected=processed.filter(v=>v.auditRequested),base=processed.filter(v=>v.auditRandom);
+ assert.equal(processed.length,c.steps-c.delay);
+ for(const v of r.events)assert.equal(v.reveal,v.auditRequested?v.t+Math.max(1,c.delay):null);
+ assert.ok(r.audit.randomReleased<=r.audit.released&&r.audit.released<=r.audit.processed&&r.audit.processed<=c.steps);
  assert.equal(r.audit.processed,processed.length);assert.equal(r.audit.released,selected.length);assert.equal(r.audit.randomReleased,base.length);assert.equal(r.audit.requested,r.events.filter(v=>v.auditRequested).length);
  const L=Math.max(c.b,c.f,c.d,c.c),W=selected.map(v=>1/v.propensity),sum=W.reduce((a,v)=>a+v,0);
  near(r.audit.effectiveN,sum**2/W.reduce((a,v)=>a+v*v,0));
@@ -70,4 +75,46 @@ test("Guard and selective configuration validate and recovery receives only base
  const r=monitorStudy(z,{kind:"monitor",rep:0,shift:.9});
  if(r.recovery)for(const t of [...r.recovery.train,...r.recovery.validation])assert.ok(r.events[t].auditRandom&&t>r.eAlarm&&r.events[t].reveal<c.steps);
  if(r.recovery?.guard?.alarm!=null)for(const v of r.events.filter(v=>v.t>=r.recovery.guard.alarm))assert.equal(v.actions[4],2);
+});
+
+test("Delayed selective HT: exact horizon boundary, missing labels and zero matured denominator",()=>{
+ for(const delay of [0,1,5,99,100,101]){
+  const z={...c,steps:100,window:20,shortWindow:10,monitorMin:10,monitorRef:200,monitorDependence:"legacy",monitorRecovery:"off",delay};
+  const r=monitorStudy(z,{kind:"monitor",rep:0,shift:.7}),d=Math.max(1,delay),N=Math.max(0,z.steps-d);
+  const matured=r.events.slice(0,N),audited=matured.filter(v=>v.auditRequested),random=audited.filter(v=>v.auditRandom);
+  assert.equal(r.events.length,z.steps);
+  assert.equal(r.audit.processed,N);
+  assert.equal(r.released,N);
+  assert.equal(r.audit.released,audited.length);
+  assert.equal(r.audit.randomReleased,random.length);
+  assert.equal(r.audit.requested,r.events.filter(v=>v.auditRequested).length);
+  assert.ok(r.audit.randomReleased<=r.audit.released&&r.audit.released<=r.audit.processed&&r.audit.processed<=z.steps);
+  for(const [t,v] of r.events.entries()){
+   assert.equal(v.t,t);
+   assert.equal(v.reveal,v.auditRequested?t+d:null);
+   assert.equal(v.released,Math.max(0,t-d+1));
+  }
+  const W=audited.map(v=>1/v.propensity),sum=W.reduce((a,b)=>a+b,0),squares=W.reduce((a,b)=>a+b*b,0);
+  near(r.audit.weightSum,sum);near(r.audit.weightSquareSum,squares);
+  near(r.audit.effectiveN,squares?sum*sum/squares:0);
+  if(!N){assert.ok(Object.values(r.audit.estimates).every(v=>v===null));continue;}
+  // Reconstruct from the evaluation ledger, never use unaudited labels.
+  const expected={loss:0,autoLoss:0,miss:0,false:0,prior:0,risk0:0,risk1:0};
+  for(const v of audited){
+   const a=v.actions[0],x=v.x,w=1/v.propensity,L=a===0?z.b*x:a===1?z.f*(1-x)+z.d*x:z.c;
+   expected.loss+=w*L;expected.autoLoss+=w*(a===2?0:L);
+   expected.miss+=w*+(a===0&&x===1);expected.false+=w*+(a===1&&x===0);
+   expected.prior+=w*x;expected.risk0+=w*(x===0?L:0);expected.risk1+=w*(x===1?L:0);
+  }
+  for(const [key,value] of Object.entries(expected))near(r.audit.estimates[key],value/N);
+ }
+});
+test("Unaudited HT contribution has no label and does not disappear from processed denominator",()=>{
+ const a=createAuditAccounting(.25),v={action:0,x:null,audited:false,random:false,extra:false,propensity:.25};
+ a.request(v);
+ assert.equal(a.summary(c,1).estimates.loss,null);
+ assert.ok(a.release(c,v).every(([,x])=>x===0));
+ const out=a.summary(c,1);
+ assert.equal(out.processed,1);assert.equal(out.released,0);assert.equal(out.randomReleased,0);
+ assert.equal(out.effectiveN,0);assert.ok(Object.values(out.estimates).every(x=>x===0));
 });
