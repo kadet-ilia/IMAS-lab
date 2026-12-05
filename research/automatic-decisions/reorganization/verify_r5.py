@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 from r5_evidence import REPO, EXPECTED_REF, browser_names, clean_audit, digest, read_json, verify_seal
+from verify_p2_registry import CATALOG, NAVIGATION, registry_inventory
 
 COUNTS = (5, 4, 5, 4, 4, 4)
 
@@ -44,6 +45,17 @@ def evaluate(root, repo=REPO, env=os.environ):
         check("route-" + r["id"], r.get("status") == "passed" and r.get("exportsStable") is True
               and bool(re.fullmatch(r"[a-f0-9]{64}", str(r.get("payloadHash", "")))), r.get("error"))
     check("reference-integrity", verify_seal(root / "r5-reference", "reference", env, repo))
+    inventory = read_json(root / "r5-reference" / "p2-registry.json")
+    p2_valid = False
+    try:
+        expected_inventory = registry_inventory((repo / CATALOG).read_text(encoding="utf-8"),
+            (repo / NAVIGATION).read_text(encoding="utf-8"), inventory["sourceBlobs"])
+        expected_inventory.update(commit=commit, catalogSha256=digest(repo / CATALOG),
+                                  navigationSha256=digest(repo / NAVIGATION))
+        p2_valid = inventory == expected_inventory
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        pass
+    check("p2-registry-provenance", p2_valid)
     refdir = root / "r5-reference" / "verification"
     report = read_json(refdir / "verification.json")
     payload = None
@@ -91,7 +103,7 @@ def evaluate(root, repo=REPO, env=os.environ):
     return dict(schema="imas-e2-r5-acceptance-v1", commit=commit, checks=checks, routes=routes,
                 securityChecks=security_checks, programmaticAcceptance=accepted,
                 syntheticModelAcceptance=accepted, dependencySecurityPassed=security,
-                releaseReady=accepted and security, scientificAcceptance=False,
+                releaseReady=accepted and security, historicalRegistryInventoryPassed=p2_valid, scientificAcceptance=False,
                 operationalApproval=False, independentPeerReview=False,
                 externalFieldValidation=False, fullProjectCampaign=False,
                 scope="Frozen article reproduction, independent reference implementations, finite synthetic route cases and browser regression; no external scientific or operational certification. Release readiness covers the separate dependency gate, not field approval.")

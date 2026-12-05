@@ -9,6 +9,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "research/automatic-decisions/reorganization"))
 from r5_evidence import digest, seal
 from verify_r5 import COUNTS, EXPECTED_REF, evaluate
+from verify_p2_registry import CATALOG, NAVIGATION, PREFIX, registry_inventory
 
 
 def write_json(path, value):
@@ -50,6 +51,17 @@ class AcceptanceTests(unittest.TestCase):
                         runId=self.env["GITHUB_RUN_ID"],checks=checks,scientificAcceptance=False,operationalAcceptance=False)
         self.write_ref()
         (self.root/"r5-reference/commit.txt").write_text(self.env["GITHUB_SHA"]+"\n", encoding="utf-8")
+        # Minimal synthetic registry fixture: never evidence of real scientific acceptance.
+        catalog = [dict(id="E2."+str(i), title="test", status="test", result="test", sources=["test.md"], scientificAcceptance=False, operationalApproval=False) for i in range(1,51)]
+        source = dict(sourceRef="c"*40, scientificAcceptance=False, operationalApproval=False)
+        nav = "export const E2_STAGE_AREAS=Object.freeze({" + ",".join(a+":Object.freeze(["+",".join(map(str,ns))+"])" for a,ns in zip(("A1","A2","A3","A4","A5","A6","shared","archive","mixed"),[range(1,43),[43],[44],[45],[46],[47],[48],[49],[50]])) + "});"
+        text = "export const RESEARCH_EVIDENCE="+json.dumps(source)+";\nexport const RESEARCH_CATALOG="+json.dumps(catalog)+";\n"
+        (self.repo / CATALOG).parent.mkdir(parents=True,exist_ok=True)
+        (self.repo / CATALOG).write_text(text,encoding="utf-8")
+        (self.repo / NAVIGATION).write_text(nav,encoding="utf-8")
+        inv = registry_inventory(text,nav,{PREFIX+"test.md":"d"*40})
+        inv.update(commit=self.env["GITHUB_SHA"],catalogSha256=digest(self.repo/CATALOG),navigationSha256=digest(self.repo/NAVIGATION))
+        write_json(self.root/"r5-reference/p2-registry.json",inv)
         seal(self.root/"r5-reference","reference",self.env,self.repo)
         self.browser = self.root / "r5-browser"
         self.browser.mkdir()
@@ -84,6 +96,19 @@ class AcceptanceTests(unittest.TestCase):
         self.assertTrue(r["programmaticAcceptance"])
         self.assertFalse(r["scientificAcceptance"])
         self.assertFalse(r["operationalApproval"])
+
+    def test_p2_registry_wrong_digest_or_missing_source(self):
+        f=self.root/"r5-reference/p2-registry.json"
+        obj=json.loads(f.read_text())
+        obj["catalogSha256"]="0"*64
+        write_json(f,obj)
+        seal(self.root/"r5-reference","reference",self.env,self.repo)
+        self.assertFalse(self.result()["programmaticAcceptance"])
+        obj["catalogSha256"]=digest(self.repo/CATALOG)
+        obj["sourceBlobs"]={}
+        write_json(f,obj)
+        seal(self.root/"r5-reference","reference",self.env,self.repo)
+        self.assertFalse(self.result()["historicalRegistryInventoryPassed"])
 
     def test_stale_attempt(self):
         self.env["GITHUB_RUN_ATTEMPT"]="2"

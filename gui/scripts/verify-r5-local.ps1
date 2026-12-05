@@ -83,6 +83,7 @@ try {
         Invoke-Step "publication-replay" $node @("../tests/reference/r5-publication-replay.mjs","all","0","377",(Join-Path $report "publication-replay.json"))
         # Independent Python publication generation and JS parity.
         Set-Location $root
+        Invoke-Step "p2-registry" $py @("research/automatic-decisions/reorganization/verify_p2_registry.py",(Join-Path $report "p2-registry.json"))
         Invoke-Step "python-experiment" $py @("research/automatic-decisions/reference/experiment.py")
         Invoke-Step "python-extra" $py @("research/automatic-decisions/reference/extra_checks.py")
         Set-Location $gui

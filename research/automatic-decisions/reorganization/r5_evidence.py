@@ -37,7 +37,7 @@ def browser_names(repo=REPO):
 
 def required_files(kind, repo=REPO):
     if kind == "reference":
-        return {"commit.txt", "verification/verification.json"} | {"verification/" + n + ".log" for n in EXPECTED_REF}
+        return {"commit.txt", "p2-registry.json", "verification/verification.json"} | {"verification/" + n + ".log" for n in EXPECTED_REF}
     if kind == "routes":
         return {"routes.json", "build.log", "browser.log"}
     if kind == "browser":
