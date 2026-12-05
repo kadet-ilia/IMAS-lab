@@ -1,6 +1,6 @@
 # Run on Windows PowerShell and PowerShell 7 using setup-python 3.13.
 [CmdletBinding()]
-param([string]$Python = "python.exe")
+param([string]$Python = "python.exe",[string]$IncompatiblePython = "")
 $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "..\..\gui\scripts\r5-local-helpers.ps1")
 $report = Join-Path ([System.IO.Path]::GetTempPath()) ("imas-r5-smoke-" + [guid]::NewGuid().ToString("N"))
@@ -14,8 +14,13 @@ try {
     $auto = Resolve-R5Python
     Require ($null -ne (Get-R5PythonIdentity -Exe $auto)) "Automatic selection failed"
     $rejected = $false
-    try { Resolve-R5Python -Python "cmd.exe" | Out-Null } catch { $rejected = $true }
-    Require $rejected "Non-Python executable accepted"
+    try { Resolve-R5Python -Python "imas-not-an-executable-3ef9.exe" | Out-Null } catch { $rejected = $true }
+    Require $rejected "Missing Python executable accepted"
+    if ($IncompatiblePython) {
+        $rejected = $false
+        try { Resolve-R5Python -Python $IncompatiblePython | Out-Null } catch { $rejected = $true }
+        Require $rejected "Incompatible Python 3.14 accepted"
+    }
     Invoke-R5Step -Name "quiet" -Exe $exe -Arguments @("-c","pass") -Report $report -Steps $steps
     Require (Test-Path -LiteralPath (Join-Path $report "quiet.log")) "Silent command did not leave a log"
     Require ($steps[0].exitCode -eq 0) "Silent success not recorded"

@@ -20,9 +20,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
+        id: incompatible
+        with:
+          python-version: '3.14'
+          architecture: x64
+      - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
           architecture: x64
       - name: Test native process evidence and interpreter selection
         shell: ${{ matrix.shell }}
-        run: ./tests/windows/r5-local-smoke.ps1 -Python python.exe
+        env:
+          R5_WRONG_PYTHON: ${{ steps.incompatible.outputs.python-path }}
+        run: ./tests/windows/r5-local-smoke.ps1 -Python python.exe -IncompatiblePython $env:R5_WRONG_PYTHON

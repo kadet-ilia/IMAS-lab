@@ -16,6 +16,8 @@ pnpm-debug.log*
 __pycache__/
 *.py[cod]
 .venv/
+.venv-e2/
+.venv-e2-py313/
 venv/
 env/
 .pytest_cache/

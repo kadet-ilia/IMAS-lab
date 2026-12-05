@@ -5,7 +5,7 @@ function Invoke-R5Step {
         [Parameter(Mandatory=$true)][string]$Exe,
         [string[]]$Arguments = @(),
         [Parameter(Mandatory=$true)][string]$Report,
-        [Parameter(Mandatory=$true)][System.Collections.Generic.List[object]]$Steps
+        [Parameter(Mandatory=$true)][AllowEmptyCollection()][System.Collections.Generic.List[object]]$Steps
     )
     Write-Host ("--- " + $Name + " ---")
     $log = Join-Path $Report ($Name + ".log")
@@ -20,7 +20,7 @@ function Invoke-R5Step {
         # PS7 can optionally turn a native nonzero status into a PS error.
         $PSNativeCommandUseErrorActionPreference = $false
         $global:LASTEXITCODE = $null
-        & $app @Arguments 2>&1 | ForEach-Object { [string]$_ } | Tee-Object -FilePath $log -Append | Out-Host
+        & $app @Arguments 2>&1 | ForEach-Object { [string]$_ } | Tee-Object -FilePath $log -Append -ErrorAction Stop | Out-Host
         if ($null -ne $global:LASTEXITCODE) { $code = [int]$global:LASTEXITCODE }
         else { Add-Content -LiteralPath $log -Value "No native exit code was reported." }
     } catch {
@@ -36,6 +36,7 @@ function Invoke-R5Step {
 
 function Get-R5PythonIdentity {
     param([Parameter(Mandatory=$true)][string]$Exe,[string[]]$Prefix=@())
+    $savedExit = $global:LASTEXITCODE
     try {
         $app = (Get-Command $Exe -CommandType Application -ErrorAction Stop).Source
         $ErrorActionPreference = "Continue"
@@ -49,6 +50,7 @@ function Get-R5PythonIdentity {
         if (-not (Test-Path -LiteralPath $info.executable -PathType Leaf)) { return $null }
         return $info
     } catch { return $null }
+    finally { $global:LASTEXITCODE = $savedExit }
 }
 function Resolve-R5Python {
     param([string]$Python="")
