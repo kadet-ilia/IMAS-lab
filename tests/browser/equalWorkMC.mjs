@@ -1,4 +1,4 @@
-import {selectE2Mode} from "./e2Navigation.mjs";
+import {selectE2Mode,inspectRareMC} from "./e2Navigation.mjs";
 import fs, { createReadStream, createWriteStream } from "node:fs";
 import { mkdir, chmod, rm } from "node:fs/promises";
 import path from "node:path";
@@ -84,9 +84,11 @@ try{
  for(const [name,value] of [["Бюджет частиц на метод (включая пилот)","1000"],["Пилотных блоков на кандидата","8"]])await page.getByRole("spinbutton",{name,exact:true}).fill(value);
  await page.locator(".topbar").getByRole("button",{name:"Запустить",exact:true}).click();
  await page.getByRole("status").filter({hasText:"Экспериментальная серия завершена"}).waitFor({timeout:60000});
- for(const name of ["Редкие события при равном вычислительном бюджете","Сравнение доверительных границ и эффективности","Независимая оптимизация предложения и уровней расщепления"])await page.getByRole("heading",{name,exact:true}).waitFor();
+ const visiblePilot=await inspectRareMC(page,4);
  const [file]=await Promise.all([page.waitForEvent("download"),page.locator("main.content").getByRole("button",{name:"Скачать JSON",exact:true}).click()]);
- const records=JSON.parse(fs.readFileSync(await file.path(),"utf8")).records;assert.ok(records.length>0);
+ const payload=JSON.parse(fs.readFileSync(await file.path(),"utf8"));const {records}=payload;assert.ok(records.length>0);
+ assert.equal(payload.complete,true);assert.equal(payload.config.mcVariant,"equalWork");
+ const first=records.find(r=>r.unit.rep===0);assert.ok(first);assert.deepEqual(visiblePilot,first.pilots);
  for(const r of records){assert.equal(r.summary.length,4);assert.equal(r.pilots.length,2);assert.equal(new Set(r.summary.map(v=>v.totalGroupDraws)).size,1);}
  assert.deepEqual(errors,[]);console.log("E2.30_BROWSER_ACCEPTANCE equal work, pilots and export");
 }finally{await browser.close();}

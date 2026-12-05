@@ -38,3 +38,28 @@ export async function selectE2Analysis(page,experiment){
  if(!await option.count())await selectE2Route(page,{A1:"A1.5",A2:"A2.1",A3:"A3.5"}[owner]);
  if(await select.inputValue()!==experiment)await select.selectOption(experiment);
 }
+
+// R4 consolidated the specialized rare-event panels. Verify the actual common
+// analytical view and open the retained native pilot data, not retired titles.
+export async function inspectRareMC(page,algorithms){
+ const repeat=page.getByRole("combobox",{name:"Повтор калибровки",exact:true});
+ await repeat.selectOption("0");
+ await page.getByRole("combobox",{name:"Сравнение MC",exact:true}).selectOption("all");
+ const policy=page.getByRole("combobox",{name:"Решающая политика / алгоритм MC",exact:true});
+ assert.equal(await policy.locator("option").count(),algorithms);
+ for(const name of ["Аналитика Монте-Карло","Редкие события и эффективность оценивания","Сравнение альтернативных доверительных границ","Оценка, доверительные границы и точный эталон"]){
+  await page.getByRole("heading",{name,exact:true}).waitFor();
+ }
+ // Use direct summary selectors: ancestors of nested details must not match.
+ const summary=page.locator("summary").filter({hasText:"Первичные данные, пилот и технические показатели MC"});
+ await summary.waitFor();
+ const panel=summary.locator("..");
+ if(!await panel.evaluate(e=>e.open))await summary.click();
+ await panel.getByRole("heading",{name:"Техническая детализация Монте-Карло",exact:true}).waitFor();
+ const pilot=panel.locator("summary").filter({hasText:"Параметры независимого пилота"});
+ await pilot.waitFor();
+ if(!await pilot.locator("..").evaluate(e=>e.open))await pilot.click();
+ const preview=pilot.locator("..").locator("pre.e2-json-preview");
+ await preview.waitFor();
+ return JSON.parse(await preview.innerText());
+}

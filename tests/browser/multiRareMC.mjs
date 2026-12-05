@@ -1,4 +1,4 @@
-import {selectE2Mode} from "./e2Navigation.mjs";
+import {selectE2Mode,inspectRareMC} from "./e2Navigation.mjs";
 import fs, { createReadStream, createWriteStream } from "node:fs";
 import { mkdir, chmod, rm } from "node:fs/promises";
 import path from "node:path";
@@ -85,9 +85,11 @@ try{
  await page.getByRole("checkbox",{name:"Экспорт частот для независимого аудита"}).check();
  await page.locator(".topbar").getByRole("button",{name:"Запустить",exact:true}).click();
  await page.getByRole("status").filter({hasText:"Экспериментальная серия завершена"}).waitFor({timeout:60000});
- for(const name of ["E2.49 — многокритериальная выборка по значимости","Одновременные границы и точные дисперсии","Независимый пилот и выбор смеси"])await page.getByRole("heading",{name,exact:true}).waitFor();
+ const visiblePilot=await inspectRareMC(page,6);
  const [file]=await Promise.all([page.waitForEvent("download"),page.locator("main.content").getByRole("button",{name:"Скачать JSON",exact:true}).click()]);
- const records=JSON.parse(fs.readFileSync(await file.path(),"utf8")).records;assert.ok(records.length>0);
+ const payload=JSON.parse(fs.readFileSync(await file.path(),"utf8"));const {records}=payload;assert.ok(records.length>0);
+ assert.equal(payload.complete,true);assert.equal(payload.config.mcVariant,"multiRare");
+ const first=records.find(r=>r.unit.rep===0);assert.ok(first);assert.deepEqual(visiblePilot,first.pilot);
  for(const r of records){assert.equal(r.summary.length,6);assert.equal(r.trace.length,24);assert.equal(new Set(r.summary.map(v=>v.totalGroupDraws)).size,1);assert.ok(r.audits.every(v=>Array.isArray(v.hist)));}
  assert.deepEqual(errors,[]);console.log("E2.49_BROWSER_ACCEPTANCE pilot, intervals and audit export");
 }finally{await browser.close();}
