@@ -44,6 +44,9 @@ jobs:
         run: |
           set -o pipefail
           python research/automatic-decisions/reference/run_e2_verification.py r5-reference/verification 2>&1 | tee r5-reference/verification.log
+      - name: Seal independent reference for this run attempt
+        if: always()
+        run: python research/automatic-decisions/reorganization/r5_evidence.py r5-reference reference
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -161,6 +164,7 @@ jobs:
           pattern: r5-*
           path: r5-evidence
       - name: Negative controls for acceptance aggregator
+        id: aggregator-tests
         run: python tests/reference/test_r5_acceptance.py
       - name: Validate complete evidence for the current commit
         if: always()
@@ -169,6 +173,7 @@ jobs:
           R5_ROUTES: ${{ needs.routes.result }}
           R5_BROWSER: ${{ needs.browser-regression.result }}
           R5_SECURITY: ${{ needs.security.result }}
+          R5_AGGREGATOR_TESTS: ${{ steps.aggregator-tests.outcome }}
         run: python research/automatic-decisions/reorganization/verify_r5.py r5-evidence
       - uses: actions/upload-artifact@v4
         if: always()

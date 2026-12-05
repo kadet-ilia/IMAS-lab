@@ -7,6 +7,8 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
 SEVERITIES = ("info", "low", "moderate", "high", "critical", "total")
+EXPECTED_REF = {"adaptive-replay", "heterogeneous-replay", "article-parity", "extended-reference",
+                "next-reference", "late-reference", "audited-reference", "unit-tests", "browser"}
 
 
 def read_json(path):
@@ -34,6 +36,8 @@ def browser_names(repo=REPO):
 
 
 def required_files(kind, repo=REPO):
+    if kind == "reference":
+        return {"commit.txt", "verification/verification.json"} | {"verification/" + n + ".log" for n in EXPECTED_REF}
     if kind == "routes":
         return {"routes.json", "build.log", "browser.log"}
     if kind == "browser":

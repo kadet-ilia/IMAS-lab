@@ -23,7 +23,8 @@ class AcceptanceTests(unittest.TestCase):
         self.root = Path(self.temp.name) / "evidence"
         self.repo = Path(self.temp.name) / "repo"
         self.env = dict(GITHUB_SHA="a"*40, GITHUB_RUN_ID="100", GITHUB_RUN_ATTEMPT="1",
-                        R5_REFERENCE="success", R5_ROUTES="success", R5_BROWSER="success", R5_SECURITY="success")
+                        R5_REFERENCE="success", R5_ROUTES="success", R5_BROWSER="success", R5_SECURITY="success",
+                        R5_AGGREGATOR_TESTS="success")
         self.root.mkdir()
         (self.repo / "tests/browser").mkdir(parents=True)
         for name in ("verify", "rare", "e2Navigation", "reorganizationR5"):
@@ -48,6 +49,8 @@ class AcceptanceTests(unittest.TestCase):
         self.ref = dict(schema="imas-e2-verification-v1", commit=self.env["GITHUB_SHA"],
                         runId=self.env["GITHUB_RUN_ID"],checks=checks,scientificAcceptance=False,operationalAcceptance=False)
         self.write_ref()
+        (self.root/"r5-reference/commit.txt").write_text(self.env["GITHUB_SHA"]+"\n", encoding="utf-8")
+        seal(self.root/"r5-reference","reference",self.env,self.repo)
         self.browser = self.root / "r5-browser"
         self.browser.mkdir()
         for name in ("build","postbuild","rare","verify"):
@@ -103,9 +106,15 @@ class AcceptanceTests(unittest.TestCase):
     def test_bad_reference_shape_and_foreign_run(self):
         self.ref["checks"]=[None]
         self.write_ref()
+        seal(self.root/"r5-reference","reference",self.env,self.repo)
         self.assertFalse(self.result()["programmaticAcceptance"])
         self.ref["runId"]="99"
         self.write_ref()
+        seal(self.root/"r5-reference","reference",self.env,self.repo)
+        self.assertFalse(self.result()["programmaticAcceptance"])
+
+    def test_aggregator_controls_are_mandatory(self):
+        self.env["R5_AGGREGATOR_TESTS"]="failure"
         self.assertFalse(self.result()["programmaticAcceptance"])
 
     def test_dependency_failure_does_not_invalidate_numerical_evidence(self):

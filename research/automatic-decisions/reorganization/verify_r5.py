@@ -6,11 +6,9 @@ import re
 import sys
 from pathlib import Path
 
-from r5_evidence import REPO, browser_names, clean_audit, digest, read_json, verify_seal
+from r5_evidence import REPO, EXPECTED_REF, browser_names, clean_audit, digest, read_json, verify_seal
 
 COUNTS = (5, 4, 5, 4, 4, 4)
-EXPECTED_REF = {"adaptive-replay", "heterogeneous-replay", "article-parity", "extended-reference",
-                "next-reference", "late-reference", "audited-reference", "unit-tests", "browser"}
 
 
 def evaluate(root, repo=REPO, env=os.environ):
@@ -24,6 +22,7 @@ def evaluate(root, repo=REPO, env=os.environ):
     for key in ("REFERENCE", "ROUTES", "BROWSER"):
         value = env.get("R5_" + key)
         check("job-" + key.lower(), value == "success", value)
+    check("aggregator-negative-controls", env.get("R5_AGGREGATOR_TESTS") == "success")
     routes = []
     expected = {f"A{i}.{j}" for i, n in enumerate(COUNTS, 1) for j in range(1, n + 1)}
     for i, n in enumerate(COUNTS, 1):
@@ -44,6 +43,7 @@ def evaluate(root, repo=REPO, env=os.environ):
     for r in routes:
         check("route-" + r["id"], r.get("status") == "passed" and r.get("exportsStable") is True
               and bool(re.fullmatch(r"[a-f0-9]{64}", str(r.get("payloadHash", "")))), r.get("error"))
+    check("reference-integrity", verify_seal(root / "r5-reference", "reference", env, repo))
     refdir = root / "r5-reference" / "verification"
     report = read_json(refdir / "verification.json")
     payload = None
