@@ -81,6 +81,16 @@ try{
  await selectE2Mode(page,"Верификация");
  await page.getByRole("heading",{name:"Матрица верификации E2.20–E2.35",exact:true}).waitFor();
  assert.equal(await page.locator('input[type="file"]').count(),0);
+ await page.getByTestId("p2-catalog-summary").waitFor();
+ assert.equal(await page.locator("[data-review]").count(),6);
+ const [catalogFile]=await Promise.all([page.waitForEvent("download"),page.getByRole("button",{name:"Экспорт исторического реестра JSON",exact:true}).click()]);
+ const catalog=JSON.parse(fs.readFileSync(await catalogFile.path(),"utf8"));
+ assert.equal(catalog.total,50);assert.equal(new Set(catalog.entries.map(r=>r.id)).size,50);assert.equal(catalog.scientificAcceptance,false);assert.equal(catalog.operationalApproval,false);
+ assert.equal(Object.values(catalog.byArea).reduce((a,b)=>a+b,0),50);
+ const registry=page.locator("summary").filter({hasText:"Реестр всех 50 этапов, источники и ограничения"});
+ if(!await registry.locator("..").evaluate(e=>e.open))await registry.click();
+ await page.getByRole("combobox",{name:"Статус исторического исследования"}).selectOption(catalog.entries[0].status);
+ assert.equal(await page.locator("[data-stage]").count(),catalog.byStatus[catalog.entries[0].status]);
  await page.getByRole("button",{name:"Выполнить локальную проверку",exact:true}).click();
  await page.getByRole("status").filter({hasText:"Локальные проверки завершены"}).waitFor({timeout:60000});
  await page.getByText("3 / 4",{exact:true}).waitFor();
