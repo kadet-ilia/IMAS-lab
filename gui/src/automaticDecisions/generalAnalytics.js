@@ -1,4 +1,5 @@
 import {studentCritical} from "./statistics.js";
+import {sameRepeatIds} from "./a1Correctness.js";
 const finite=Number.isFinite;
 export const FRACTION_METRICS=new Set(["coverage","miss","false","escalation","correct_auto","error_given_auto","miss_given_threat","false_given_no_threat","width","posterior_mass","risk_violation_mass","lower","lower_tight","nominal"]);
 const LOW=new Set(["loss","miss","false","error_given_auto","miss_given_threat","false_given_no_threat","risk_violation_mass"]);
@@ -31,12 +32,14 @@ export function lossBreakdown(row,c,cost=c.c){
  const parts=[["miss","Пропуск угрозы",c.b,"#bf4850"],["false","Ложное реагирование",c.f,"#d68a36"],["true_positive","Верное реагирование",c.d,"#159477"],["escalation","Передача оператору",cost,"#8795a7"]].map(([key,label,price,color])=>({key,label,color,value:row[key]*price}));
  return Math.abs(parts.reduce((s,p)=>s+p.value,0)-row.loss)<=1e-8*Math.max(1,row.loss)?parts:null;
 }
-export function paretoRows(raw,summary,target){
+export function paretoRows(raw,summary,target,complete=true){
  const signatures=new Map();
  for(const r of raw){if(!signatures.has(r.method))signatures.set(r.method,[]);signatures.get(r.method).push(r.rep);}
  const rows=summary.filter(r=>finite(r.method)&&finite(r.coverage)&&finite(r.loss)).map(r=>({method:r.method,coverage:r.coverage,loss:r.loss,oracle:r.method===10,targetMet:r.coverage>=target,reps:(signatures.get(r.method)||[]).slice().sort((a,b)=>a-b)}));
- const eligible=rows.filter(r=>!r.oracle),signature=eligible[0]?.reps.join(",");
- const comparable=eligible.length>0&&eligible.every(r=>r.reps.length>0&&r.reps.join(",")===signature&&new Set(r.reps).size===r.reps.length);
+ const eligible=rows.filter(r=>!r.oracle),signature=eligible[0]?.reps??[];
+ const scopes=new Set(raw.map(r=>JSON.stringify([r.scenario??null,r.cost??null,r.n??null])));
+ const rawMethods=new Set(raw.filter(r=>r.method!==10).map(r=>r.method));
+ const comparable=complete&&eligible.length>0&&scopes.size===1&&rawMethods.size===eligible.length&&new Set(eligible.map(r=>r.method)).size===eligible.length&&eligible.every(r=>rawMethods.has(r.method)&&r.coverage>=0&&r.coverage<=1&&r.loss>=0&&sameRepeatIds(r.reps,signature))&&raw.every(r=>finite(r.coverage)&&finite(r.loss));
  return {comparable,points:rows.map(r=>({...r,frontier:comparable&&!r.oracle&&!eligible.some(p=>p.coverage>=r.coverage-1e-12&&p.loss<=r.loss+1e-12&&(p.coverage>r.coverage+1e-12||p.loss<r.loss-1e-12))}))};
 }
 export function heatScore(values,value,metric){

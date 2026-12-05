@@ -1,4 +1,5 @@
 import {aggregate} from "./kernel.js";
+import {matchedPair} from "./a1Correctness.js";
 import {deriveArticleMetrics} from "./metricCatalog.js";
 // Inverse Student distribution via regularized incomplete beta; no asymptotic normal substitution.
 function logGamma(z){const p=[676.5203681218851,-1259.1392167224028,771.3234287776531,-176.6150291621406,12.507343278686905,-.13857109526572012,9.984369578019572e-6,1.5056327351493116e-7];if(z<.5)return Math.log(Math.PI)-Math.log(Math.sin(Math.PI*z))-logGamma(1-z);z--;let x=.9999999999998099;for(let i=0;i<p.length;i++)x+=p[i]/(z+i+1);let t=z+7.5;return .5*Math.log(2*Math.PI)+(z+.5)*Math.log(t)-t+Math.log(x);}
@@ -7,8 +8,8 @@ function ibeta(a,b,x){if(x<=0)return 0;if(x>=1)return 1;const k=Math.exp(logGamm
 export function studentCritical(alpha,df){if(!(alpha>0&&alpha<1&&df>0))return null;const tail=t=>.5*ibeta(df/2,.5,df/(df+t*t));let a=0,b=1;while(tail(b)>alpha/2)b*=2;for(let i=0;i<80;i++){const mid=(a+b)/2;if(tail(mid)>alpha/2)a=mid;else b=mid;}return (a+b)/2;}
 export function paired(rows,alpha=.05){
  const scenarios=[...new Set(rows.map(r=>r.scenario))],family=scenarios.length*4,out=[];
- for(const scenario of scenarios){const selected=rows.filter(r=>r.scenario===scenario),base=new Map(selected.filter(r=>r.method===6).map(r=>[r.rep,r.loss]));
- for(const baseline of [3,4,8,11]){const d=selected.filter(r=>r.method===baseline&&base.has(r.rep)).map(r=>r.loss-base.get(r.rep)),n=d.length;if(!n)continue;const difference=d.reduce((a,b)=>a+b,0)/n,sd=n>1?Math.sqrt(d.reduce((a,b)=>a+(b-difference)**2,0)/(n-1)):null,half=sd===null?null:studentCritical(alpha/family,n-1)*sd/Math.sqrt(n);out.push({scenario,baseline,difference,lower:half===null?null:difference-half,upper:half===null?null:difference+half,reps:n,family});}}
+ for(const scenario of scenarios){
+ for(const baseline of [3,4,8,11]){const pair=matchedPair(rows,scenario,baseline);if(!pair)continue;const d=pair.differences,n=d.length;const difference=d.reduce((a,b)=>a+b,0)/n,sd=n>1?Math.sqrt(d.reduce((a,b)=>a+(b-difference)**2,0)/(n-1)):null,half=sd===null?null:studentCritical(alpha/family,n-1)*sd/Math.sqrt(n);out.push({scenario,baseline,difference,lower:half===null?null:difference-half,upper:half===null?null:difference+half,reps:n,family});}}
  return out;
 }
 // Ratios of pooled masses, not averages of per-calibration ratios.

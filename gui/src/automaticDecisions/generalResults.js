@@ -1,4 +1,5 @@
 import {aggregate} from "./kernel.js";
+import {sameRepeatIds} from "./a1Correctness.js";
 import {deriveMetrics} from "./statistics.js";
 
 export {METHOD_CATALOG,methodLabel,methodShortLabel} from "./methodCatalog.js";
@@ -27,7 +28,7 @@ export function resolveGeneralContext(result,records,selection,config){
  const comparison=["fixed","matched","validation"].includes(series)?displayRows:[];
  const peer=(id)=>{
   const rows=byScenario.filter(r=>r.method===id&&match(r,"rep",rep)&&(!pointKey||match(r,pointKey,point)));
-  if(!rows.length||rows.length!==selected.length||rows.some(r=>!selected.some(s=>s.rep===r.rep)))return null;
+  if(!sameRepeatIds(rows.map(r=>r.rep),selected.map(r=>r.rep)))return null;
   return deriveMetrics(aggregate(rows,[])[0]);
  };
  const m3=kpi?peer(3):null,m10=kpi?peer(10):null;
@@ -40,7 +41,7 @@ export function resolveGeneralContext(result,records,selection,config){
  const certs=eligible?matchingRecords.map(r=>r.certificateContext):[];
  let certificate=null;
  if(certs.length){
-  const complete=certs.length===selected.length&&certs.every(x=>x&&Number.isFinite(x.lower_tight));
+  const complete=sameRepeatIds(matchingRecords.map(r=>r.unit?.rep),selected.map(r=>r.rep))&&certs.every(x=>x&&Number.isFinite(x.lower_tight));
   const applicable=complete&&certs.every(x=>x.assumptionsByDesign===true&&x.certificateApplicable==="conditional_on_calibration_event");
   const mean=key=>complete&&certs.every(x=>Number.isFinite(x[key]))?certs.reduce((sum,x)=>sum+x[key],0)/certs.length:null;
   certificate={status:applicable?"conditional_on_calibration_event":"not_claimed",diagnosticStatus:"not_tested",count:certs.length,lower:mean("lower"),lower_tight:mean("lower_tight"),nominal:mean("nominal"),posterior_mass:mean("posterior_mass"),width:mean("width"),risk_violation_mass:mean("risk_violation_mass"),calibrationIncluded:complete?certs.filter(x=>x.calibration_included===1).length:null,targetCount:applicable?certs.filter(x=>x.lower_tight>=config.target).length:null,verifiedTargetCount:applicable?certs.filter(x=>x.calibration_included===1&&x.lower_tight>=config.target).length:null,alpha:config.alpha};
