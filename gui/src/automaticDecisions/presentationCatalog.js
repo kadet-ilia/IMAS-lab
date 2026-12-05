@@ -22,3 +22,13 @@ export function figurePages(count,limit=FIGURES_PER_PAGE){
  if(!Number.isInteger(count)||count<0||!Number.isInteger(limit)||limit<1||limit>4)throw Error("Invalid figure page");
  return Array.from({length:Math.ceil(count/limit)},(_,i)=>({from:i*limit,to:Math.min(count,(i+1)*limit)}));
 }
+
+ // Joint state/action masses, not conditional error rates. No fabricated zero for absent evidence.
+export function decisionMatrix(row,tolerance=1e-8){
+ if(!row)return null;
+ const {threat_prior:p,true_negative:tn,false:fp,miss:fn,true_positive:tp,coverage}=row;
+ if(![p,tn,fp,fn,tp,coverage].every(Number.isFinite))return null;
+ const masses=[[tn,fp,1-p-tn-fp],[fn,tp,p-fn-tp]];
+ if(p<0||p>1||coverage<0||coverage>1||masses.flat().some(v=>v < -tolerance||v>1+tolerance)||Math.abs(tn+fp+fn+tp-coverage)>tolerance)return null;
+ return masses;
+}

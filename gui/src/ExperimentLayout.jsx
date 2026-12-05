@@ -1,5 +1,5 @@
 import React, {useId,useRef,useState} from "react";
-import {ResearchPresentation,useResearchView} from "./automaticDecisions/ResearchPresentation.jsx";
+import {ResearchPresentation,useResearchView,useResearchDisclosure} from "./automaticDecisions/ResearchPresentation.jsx";
 import {panelRole,panelInitiallyOpen} from "./automaticDecisions/presentationCatalog.js";
 import {availablePanelFormats,savePanelAsset} from "./figureExport.js";
 
@@ -28,7 +28,7 @@ export function ExperimentLayout({sidebar,navigation,authors,title,description=n
 /** Common card components: all experiments use the same class names and DOM shape. */
 export function ExperimentPanel({title,subtitle,children,className="",headerAside=null,exportAction=null,researchRole=null}){
  const root=useRef(null),[open,setOpen]=useState(false),[error,setError]=useState("");
- const view=useResearchView(),role=view?panelRole(researchRole,className):null,[expanded,setExpanded]=useState(false),bodyId=useId(),visible=!view||view.detailed||panelInitiallyOpen(role)||expanded;
+ const view=useResearchView(),nested=useResearchDisclosure(),role=view?panelRole(researchRole,className):null,[expanded,setExpanded]=useState(false),bodyId=useId(),visible=!view||view.detailed||nested||panelInitiallyOpen(role)||expanded;
  const formats=open&&visible?availablePanelFormats(root.current):[];
  const save=format=>{
   setOpen(false);setError("");
@@ -36,7 +36,7 @@ export function ExperimentPanel({title,subtitle,children,className="",headerAsid
  };
  return <section ref={root} className={["panel",className].filter(Boolean).join(" ")} data-e2-role={role??undefined} data-e2-expanded={view?String(visible):undefined}>
   <header className="panel-header"><div><h2>{title}</h2>{subtitle?<p>{subtitle}</p>:null}</div>
-   <div className="panel-header-actions">{view&&!view.detailed&&role==="diagnostic"?<button type="button" className="e2-panel-toggle" aria-label={(visible?"Свернуть: ":"Раскрыть: ")+title} aria-expanded={visible} aria-controls={bodyId} onClick={()=>{setExpanded(v=>!v);setOpen(false);}}>{visible?"Свернуть":"Раскрыть"}</button>:null}{visible?headerAside:null}
+   <div className="panel-header-actions">{view&&!view.detailed&&!nested&&role==="diagnostic"?<button type="button" className="e2-panel-toggle" aria-label={(visible?"Свернуть: ":"Раскрыть: ")+title} aria-expanded={visible} aria-controls={bodyId} onClick={()=>{setExpanded(v=>!v);setOpen(false);}}>{visible?"Свернуть":"Раскрыть"}</button>:null}{visible?headerAside:null}
     <div className="panel-export" hidden={!visible}>
      <button type="button" className="panel-export-trigger"
       aria-label={(exportAction?"Сохранить: ":"Сохранить объект: ")+title}

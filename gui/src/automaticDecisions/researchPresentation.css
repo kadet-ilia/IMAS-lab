@@ -25,6 +25,8 @@
 .e2-result-layout[data-e2-view=compact] .e2a-grid{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
 .e2-result-layout[data-e2-view=compact] .e2a-grid>.panel[data-e2-role=primary]{grid-column:1/-1}
 .e2-result-layout .r27-table-scroll{max-width:100%;overflow-x:auto}
-.r27-unified-settings input[type=checkbox]{width:14px!important;height:14px!important;min-width:14px!important;min-height:14px!important;max-width:14px!important;flex:0 0 14px;margin:0;vertical-align:middle}
-.r27-unified-settings .r27-data-checkbox{display:flex;align-items:center;gap:7px;min-height:24px;font-size:12px;line-height:1.35}
+.r27-unified-settings:has(+ main[data-study="uncertainty"]) input[type=checkbox]{width:14px!important;height:14px!important;min-width:14px!important;min-height:14px!important;max-width:14px!important;flex:0 0 14px;margin:0;vertical-align:middle}
+.r27-unified-settings:has(+ main[data-study="uncertainty"]) .r27-data-checkbox{display:flex;align-items:center;gap:7px;min-height:24px;font-size:12px;line-height:1.35}
 @media(max-width:850px){.e2-result-layout[data-e2-view=compact] .e2a-grid{grid-template-columns:minmax(0,1fr)}.e2-view-toolbar{align-items:flex-start}}
+
+.e2-decision-matrix{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.e2-decision-matrix th,.e2-decision-matrix td{padding:9px 7px;border:1px solid #d5e0eb;text-align:center}.e2-decision-matrix th{background:#edf3f8}.e2-decision-matrix td[data-outcome="correct"]{background:#e8f4ed}.e2-decision-matrix td[data-outcome="error"]{background:#fff0e8}.e2-decision-matrix td[data-outcome="operator"]{background:#eff2f5}

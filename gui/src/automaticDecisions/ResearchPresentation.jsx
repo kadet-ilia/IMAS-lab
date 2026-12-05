@@ -1,7 +1,8 @@
 import React,{createContext,useContext,useId,useState} from "react";
 import {PRESENTATION_KEY,FIGURES_PER_PAGE,figurePages} from "./presentationCatalog.js";
 import "./researchPresentation.css";
-const View=createContext(null);
+const View=createContext(null),Disclosure=createContext(false);
+export const useResearchDisclosure=()=>useContext(Disclosure);
 export const useResearchView=()=>useContext(View);
 function initialDetailed(){try{return sessionStorage.getItem(PRESENTATION_KEY)==="detailed";}catch{return false;}}
 export function ResearchPresentation({children}){
@@ -11,7 +12,7 @@ export function ResearchPresentation({children}){
 }
 export function ResearchDisclosure({title,children,className=""}){
  const view=useResearchView(),[open,setOpen]=useState(false),id=useId(),visible=!view||view.detailed||open;
- return <section className={"e2-disclosure "+className} data-e2-role="diagnostic" data-e2-expanded={String(visible)}><button type="button" className="e2-disclosure-trigger" aria-expanded={visible} aria-controls={id} disabled={!!view?.detailed} onClick={()=>setOpen(v=>!v)}>{title}<span aria-hidden="true">{visible?"−":"+"}</span></button><div id={id} hidden={!visible}>{children}</div></section>;
+ return <section className={"e2-disclosure "+className} data-e2-role="diagnostic" data-e2-expanded={String(visible)}><button type="button" className="e2-disclosure-trigger" aria-expanded={visible} aria-controls={id} disabled={!!view?.detailed} onClick={()=>setOpen(v=>!v)}>{title}<span aria-hidden="true">{visible?"−":"+"}</span></button><div id={id} hidden={!visible}><Disclosure.Provider value={true}>{children}</Disclosure.Provider></div></section>;
 }
 // A page of figures is a view only; the inputs and raw exports remain unchanged.
 // Each figure is mounted only on its selected page (or all in detailed mode).

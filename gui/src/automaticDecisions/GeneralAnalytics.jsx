@@ -1,4 +1,4 @@
-import {METHOD_COLORS} from "./presentationCatalog.js";
+import {METHOD_COLORS,decisionMatrix} from "./presentationCatalog.js";
 import React from "react";
 import {ExperimentPanel} from "../ExperimentLayout.jsx";
 import {methodShortLabel} from "./generalResults.js";
@@ -47,6 +47,11 @@ function Bounds({active,config}){
  const data=[["Фактическая автоматизация",k.coverage,"#4979b8"],["Номинальная автоматизация",c.nominal,"#8795a7"],["Исходная нижняя граница",c.lower,"#7955a8"],["Уточнённая нижняя граница",c.lower_tight,"#159477"]];
  return <><div className="e2a-stack-list">{data.map(([label,value,color])=><div className="e2a-bound" key={label}><span>{label}</span><strong>{pct(value)}</strong><div className="e2a-stack-track"><span style={{width:(Number.isFinite(value)?100*value:0)+"%",background:color}}/><i style={{left:config.target*100+"%"}} title={"Цель "+pct(config.target)}/></div></div>)}</div><p className="r27-note">{c.status==="not_claimed"?"Стресс-сценарий: нижние границы только номинальные.":active.rep===null?"Средние условные границы не являются совместной гарантией.":c.calibrationIncluded===1?"Условный сертификат при выполнении предпосылок.":"Событие калибровки не выполнено; граница только номинальная."} Цель {pct(config.target)}. Независимая диагностика отсутствует.</p></>;
 }
+function DecisionMatrix({row}){
+ const matrix=decisionMatrix(row);
+ if(!matrix)return <p className="r27-note">Матрица недоступна: отсутствуют совместные вероятности либо нарушен баланс масс.</p>;
+ return <><table className="e2-decision-matrix"><thead><tr><th>Состояние</th><th>Наблюдение</th><th>Реагирование</th><th>Оператор</th></tr></thead><tbody>{matrix.map((r,i)=><tr key={i}><th>{i?"Угроза":"Нет угрозы"}</th>{r.map((v,j)=><td key={j} data-outcome={j===2?"operator":i===j?"correct":"error"}>{Math.abs(v)<1e-12?"≈0":pct(v)}</td>)}</tr>)}</tbody></table><p className="r27-note">Совместные вероятности P(X,A), сумма шести ячеек равна единице с учётом округления. Эскалация не означает правильное решение оператора.</p></>;
+}
 export function AnalysisPanels({result,active,config,metric,complete=true}){
  const title=value=>complete?value:"Предварительно · "+value;
  const raw=scopedRows(result,active),summary=active.displayRows.filter(r=>r.scenario===active.scenario&&(!active.pointKey||r[active.pointKey]===active.point));
@@ -54,8 +59,8 @@ export function AnalysisPanels({result,active,config,metric,complete=true}){
  const sweep=active.pointKey?scopedRows(result,active,{allPoints:true}):[];
  const paired=active.series==="matched"||active.series==="paired"?(result.tables.paired||[]).filter(r=>r.scenario===active.scenario):[];
  return <div className="e2a-grid" data-testid="e2-analysis" data-e2-complete={String(complete)}>
+ {rows.length?<><ExperimentPanel researchRole="primary" title={title("Автоматизация — потери")} subtitle="Фактический фронт Парето · выбранная серия"><Pareto raw={raw} rows={rows} target={config.target}/></ExperimentPanel>{active.kpi?<ExperimentPanel researchRole="support" title={title("Матрица решений 2 × 3")} subtitle="Выбранный метод и контекст"><DecisionMatrix row={active.kpi}/></ExperimentPanel>:null}<ExperimentPanel title={title("Структура решений")} subtitle="Все запросы · выбранный сценарий и точка"><Stacks rows={rows} config={config}/></ExperimentPanel><ExperimentPanel title={title("Декомпозиция ожидаемых потерь")} subtitle="Условные единицы на запрос"><Stacks rows={rows} config={config} cost={active.pointKey==="cost"?active.point:config.c} loss/></ExperimentPanel><ExperimentPanel title={title("Разброс по калибровкам")} subtitle="Выбранный показатель и сценарий"><BoxPlot rows={raw} metric={metric} alpha={config.alpha}/></ExperimentPanel></>:null}
  {active.certificate?<ExperimentPanel researchRole="support" title={title("Автоматизация и нижние границы")} subtitle="Выбранная политика и точка"><Bounds active={active} config={config}/></ExperimentPanel>:null}
- {rows.length?<><ExperimentPanel researchRole="primary" title={title("Автоматизация — потери")} subtitle="Фактический фронт Парето · выбранная серия"><Pareto raw={raw} rows={rows} target={config.target}/></ExperimentPanel><ExperimentPanel researchRole="support" title={title("Структура решений")} subtitle="Все запросы · выбранный сценарий и точка"><Stacks rows={rows} config={config}/></ExperimentPanel><ExperimentPanel title={title("Декомпозиция ожидаемых потерь")} subtitle="Условные единицы на запрос"><Stacks rows={rows} config={config} cost={active.pointKey==="cost"?active.point:config.c} loss/></ExperimentPanel><ExperimentPanel title={title("Разброс по калибровкам")} subtitle="Выбранный показатель и сценарий"><BoxPlot rows={raw} metric={metric} alpha={config.alpha}/></ExperimentPanel></>:null}
  {paired.length?<ExperimentPanel researchRole="support" title={title("Парные разности потерь")} subtitle={"S"+active.scenario+" · все повторности matched (не отдельная калибровка)"}><Forest rows={paired} alpha={config.alpha}/></ExperimentPanel>:null}
  {sweep.length?<><ExperimentPanel title={complete?"Средняя автоматизация и ДИ":"Предварительная средняя автоматизация"} subtitle="Все точки параметра, выбранный сценарий"><Intervals rows={sweep} axis={active.pointKey} metric="coverage" alpha={config.alpha} complete={complete}/></ExperimentPanel><ExperimentPanel title={complete?"Средние потери и ДИ":"Предварительные средние потери"} subtitle="Все точки параметра, выбранный сценарий"><Intervals rows={sweep} axis={active.pointKey} metric="loss" alpha={config.alpha} complete={complete}/></ExperimentPanel></>:null}
  </div>;
