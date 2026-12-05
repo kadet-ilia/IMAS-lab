@@ -5,6 +5,10 @@ on:
     paths:
       - 'gui/src/automaticDecisions/robustnessP2.js'
       - 'gui/src/automaticDecisions/robustnessMethodology.js'
+      - 'gui/src/automaticDecisions/robustnessPresentation.js'
+      - 'gui/src/automaticDecisions/RobustnessFigures.jsx'
+      - 'gui/src/automaticDecisions/robustnessAnalytics.css'
+      - 'tests/browser/robustnessPresentation.mjs'
       - 'gui/src/automaticDecisions/robustnessResults.js'
       - 'gui/src/automaticDecisions/robustnessAnalytics.js'
       - 'gui/src/automaticDecisions/RobustnessAnalyticsPanel.jsx'
@@ -44,3 +48,20 @@ jobs:
             e2-robustness-power.json
           if-no-files-found: warn
           retention-days: 30
+
+  browser:
+    needs: numerical
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - working-directory: gui
+        run: |
+          npm ci
+          npm run build
+          npm run preview > /tmp/imas-rob-p1.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173 >/dev/null && break || sleep 1; done
+          node ../tests/browser/robustnessPresentation.mjs
