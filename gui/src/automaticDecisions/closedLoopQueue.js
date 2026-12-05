@@ -19,15 +19,15 @@ export function makeQueueStream(c,rep,T,q){
 export function processQueue(c,stream,feedback){
  const servers=Array.from({length:c.operators},()=>null),waiting=[],trace=[],events=[];
  const measured=v=>v.t>=c.queueWarmup&&v.t<c.queueHorizon;
- const acc={N:0,auto:0,miss:0,fp:0,escalated:0,served:0,rejected:0,timeout:0,wait:0,loss:0,unsafe:0,price:0};
- let last=0,areaQ=0,areaBusy=0,peakQ=0,finished=0;
+ const acc={N:0,auto:0,miss:0,fp:0,escalated:0,served:0,rejected:0,timeout:0,wait:0,loss:0,unsafe:0,price:0,decisionLoss:0,operatorBundleLoss:0,waitLoss:0,failureLoss:0};
+ let last=0,areaQ=0,areaBusy=0,peakQ=0,finished=0,calendarServed=0,calendarEscalated=0;
  function integrate(t){const dt=Math.max(0,Math.min(t,c.queueHorizon)-Math.max(last,c.queueWarmup));areaQ+=dt*waiting.length;areaBusy+=dt*servers.filter(Boolean).length;last=t;}
  function log(v,kind,t,wait=0){if(!measured(v))return;events.push({id:v.id,t:v.t,outcome:kind,finish:t,wait,action:v.action,price:v.price,lo:v.lo,hi:v.hi,x:v.x});}
- function fail(v,kind,t){if(measured(v)){acc[kind]++;acc.loss+=c.failureCost+c.b*v.x+c.queueWaitCost*(t-v.t);log(v,kind,t,t-v.t);}}
- function fill(t){for(let i=0;i<servers.length;i++)if(!servers[i]&&waiting.length){let j=c.queuePriority?waiting.findIndex(v=>v.high):-1;if(j<0)j=0;const v=waiting.splice(j,1)[0],w=t-v.t;servers[i]={v,start:t,finish:t+v.service};if(measured(v)){acc.served++;acc.wait+=w;acc.loss+=c.queueOperatorLoss+c.queueWaitCost*w;log(v,"served",t+v.service,w);}}}
+ function fail(v,kind,t){if(measured(v)){acc[kind]++;acc.loss+=c.failureCost+c.b*v.x+c.queueWaitCost*(t-v.t);acc.decisionLoss+=c.b*v.x;acc.failureLoss+=c.failureCost;acc.waitLoss+=c.queueWaitCost*(t-v.t);log(v,kind,t,t-v.t);}}
+ function fill(t){for(let i=0;i<servers.length;i++)if(!servers[i]&&waiting.length){let j=c.queuePriority?waiting.findIndex(v=>v.high):-1;if(j<0)j=0;const v=waiting.splice(j,1)[0],w=t-v.t;servers[i]={v,start:t,finish:t+v.service};if(measured(v)){acc.served++;acc.wait+=w;acc.loss+=c.queueOperatorLoss+c.queueWaitCost*w;acc.operatorBundleLoss+=c.queueOperatorLoss;acc.waitLoss+=c.queueWaitCost*w;log(v,"served",t+v.service,w);}}}
  function advance(to){
   for(;;){const done=Math.min(Infinity,...servers.filter(Boolean).map(v=>v.finish)),expiry=waiting.length?waiting[0].t+c.deadline:Infinity,t=Math.min(done,expiry);if(!Number.isFinite(t)||t>to)break;integrate(t);
-   for(let i=0;i<servers.length;i++)if(servers[i]&&servers[i].finish<=t){servers[i]=null;finished++;}
+   for(let i=0;i<servers.length;i++)if(servers[i]&&servers[i].finish<=t){servers[i]=null;finished++;if(t>=c.queueWarmup&&t<c.queueHorizon)calendarServed++;}
    // Waiting deadline is exclusive; expire before starting service at the same time.
    while(waiting.length&&waiting[0].t+c.deadline<=t){const v=waiting.shift();fail(v,"timeout",t);}
    fill(t);
@@ -41,9 +41,9 @@ export function processQueue(c,stream,feedback){
   const cap=Math.min(v.price,c.safetyRisk),a=select({...c,c:cap},v.lo,v.hi);v.action=a;v.high=v.hi>=c.priorityThreshold;
   if(measured(v)){acc.N++;acc.price+=v.price;}
   if(a!==2){
-   if(measured(v)){acc.auto++;acc.miss+=+(a===0&&v.x===1);acc.fp+=+(a===1&&v.x===0);acc.unsafe+=+(select({...c,c:c.safetyRisk},v.lo,v.hi)!==a);acc.loss+=loss(c,a,v.x);log(v,"automatic",v.t);}
+   if(measured(v)){acc.auto++;acc.miss+=+(a===0&&v.x===1);acc.fp+=+(a===1&&v.x===0);acc.unsafe+=+(select({...c,c:c.safetyRisk},v.lo,v.hi)!==a);acc.loss+=loss(c,a,v.x);acc.decisionLoss+=loss(c,a,v.x);log(v,"automatic",v.t);}
   }else{
-   if(measured(v))acc.escalated++;
+   if(measured(v)){acc.escalated++;calendarEscalated++;}
    if(busy<c.operators){waiting.push(v);fill(v.t);}
    else if(waiting.length>=c.queueCapacity)fail(v,"rejected",v.t);
    else if(c.deadline===0)fail(v,"timeout",v.t);
@@ -55,7 +55,7 @@ export function processQueue(c,stream,feedback){
  advance(c.queueHorizon);advance(Infinity);
  if(acc.auto+acc.served+acc.rejected+acc.timeout!==acc.N)throw Error("Нарушен баланс запросов");
  const N=acc.N,H=c.queueHorizon-c.queueWarmup,rate=v=>N?v/N:null;
- return {N,coverage:rate(acc.auto),loss:rate(acc.loss),miss:rate(acc.miss),false:rate(acc.fp),escalation:rate(acc.escalated),served:rate(acc.served),rejected:rate(acc.rejected),timeout:rate(acc.timeout),failed:rate(acc.rejected+acc.timeout),deadlineMiss:acc.escalated?(acc.rejected+acc.timeout)/acc.escalated:null,Wq:acc.served?acc.wait/acc.served:null,Lq:areaQ/H,rho:areaBusy/(H*c.operators),peakQ,meanPrice:rate(acc.price),unsafe:acc.unsafe,counts:acc,trace,events,finished};
+ return {N,calendarServed,calendarEscalated,availableCapacity:c.operators*c.service,lossComponents:{decision:rate(acc.decisionLoss),operatorBundle:rate(acc.operatorBundleLoss),waiting:rate(acc.waitLoss),failure:rate(acc.failureLoss)},coverage:rate(acc.auto),loss:rate(acc.loss),miss:rate(acc.miss),false:rate(acc.fp),escalation:rate(acc.escalated),served:rate(acc.served),rejected:rate(acc.rejected),timeout:rate(acc.timeout),failed:rate(acc.rejected+acc.timeout),deadlineMiss:acc.escalated?(acc.rejected+acc.timeout)/acc.escalated:null,Wq:acc.served?acc.wait/acc.served:null,Lq:areaQ/H,rho:areaBusy/(H*c.operators),peakQ,meanPrice:rate(acc.price),unsafe:acc.unsafe,counts:acc,trace,events,finished};
 }
 export function closedQueue(raw,unit){
  const c=validateClosedQueue(validateExt({...raw,stress:"none",eta:0,...(unit.operators===undefined?{}:{operators:unit.operators}),...(unit.price===undefined?{}:{c:unit.price}),...(unit.gain===undefined?{}:{feedbackGain:unit.gain})}));
@@ -81,7 +81,7 @@ export function jointSummary(c,records){
   const K=jointPlan(c).length/c.queueReps,complete=a.length===c.queueReps&&new Set(a.map(r=>r.rep)).size===c.queueReps&&valid.length===a.length,h=Math.sqrt(Math.log(3*K/c.alpha)/(2*a.length));
   const Lmax=Math.max(c.b,c.f,c.d,c.queueOperatorLoss+c.queueWaitCost*c.deadline,c.failureCost+c.b+c.queueWaitCost*c.deadline);
   const coverage=mean("coverage"),L=mean("loss"),failure=mean("failed"),lower=complete?Math.max(0,coverage-h):null,upperRisk=complete?Math.min(Lmax,L+Lmax*h):null,upperFailure=complete?Math.min(1,failure+h):null;
-  const status=!complete?"incomplete":lower>=c.requiredCoverage&&upperRisk<=c.riskLimit&&upperFailure<=c.failureLimit?"simulation_bound":coverage>=c.requiredCoverage&&L<=c.riskLimit&&failure<=c.failureLimit?"empirical":"not_certified";
+  const status=!complete?"incomplete":a.some(r=>r.unsafe>0)?"not_certified":lower>=c.requiredCoverage&&upperRisk<=c.riskLimit&&upperFailure<=c.failureLimit?"simulation_bound":coverage>=c.requiredCoverage&&L<=c.riskLimit&&failure<=c.failureLimit?"empirical":"not_certified";
   rows.push({operators:v.operators,price:v.price,gain:v.gain,cost:v.operators*c.operatorCost,reps:a.length,validReps:valid.length,coverage,loss:L,failed:failure,lower,upperRisk,upperFailure,status,pareto:false,unsafe:sum(a.map(r=>r.unsafe))});
  }
  const candidates=rows.filter(r=>["simulation_bound","empirical"].includes(r.status));

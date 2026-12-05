@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {occupationLedger,eventQueueMetrics,runStats,buildQueueResults} from "../../../gui/src/automaticDecisions/queueResults.js";
+import {occupationLedger,eventQueueMetrics,runStats,buildQueueResults,queueAdmissibility} from "../../../gui/src/automaticDecisions/queueResults.js";
 import {erlang,simulateQueue} from "../../../gui/src/automaticDecisions/extendedStudies.js";
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-9,`${a} != ${b}`);
 test("finite window ledger: left and right censoring",()=>{
@@ -34,4 +34,19 @@ test("run-level inference and no interval for one observation",()=>{
 test("M15 states are not simulation intervals",()=>{
  const unit={kind:"robustJoint"},r=buildQueueResults({...c,queueExperiment:"robustJoint"},[{unit,status:"no_feasible_candidate",summary:[],designs:[]}],[unit]);
  assert.equal(r.status,"no_feasible_candidate");assert.equal(r.operationalApproval,false);
+});
+
+test("admissibility fails closed for missing SLA and violations",()=>{
+ const c={requiredCoverage:.5,riskLimit:2,failureLimit:.2,queueEndFNMax:.1,queueEndFPMax:.1,queueSLAMin:.9};
+ const metrics=Object.fromEntries([["coverage",.8],["loss",1],["failureAll",.1],["endFN",.02],["endFP",.03]].map(([k,mean])=>[k,{mean,n:2}]));
+ const g={complete:true,reps:2,metrics},runs=[{metrics:{unsafe:0}},{metrics:{unsafe:0}}];
+ assert.equal(queueAdmissibility(c,g,runs).status,"unresolved");
+ metrics.slaSuccess={mean:.96,n:2};
+ assert.equal(queueAdmissibility(c,g,runs).status,"empirical_pass");
+ metrics.endFN.mean=.2;
+ assert.equal(queueAdmissibility(c,g,runs).status,"empirical_violation");
+});
+test("calendar throughput is separate from completed cohort rate",()=>{
+ const r=eventQueueMetrics(c,{N:4,calendarServed:1,calendarEscalated:2,loss:3,lossComponents:{decision:1,processing:2}},events,"acquisitionQueue");
+ close(r.calendarServedRate,.5);close(r.servedRate,1);close(r.calendarOperatorRate,1);close(r.operatorRate,1.5);close(r.lossResidual,0);
 });

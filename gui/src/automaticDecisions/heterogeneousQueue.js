@@ -61,13 +61,13 @@ export function processHeterogeneousQueue(c,stream,policy,outages={},acquisition
  const spec=c.operatorSpec,servers=spec.map(o=>({o,active:!policy.dynamic||!o.reserve,job:null,readyAt:null,down:false,outages:outages[o.name]??[],outageIndex:0,downHours:0,interruptions:0,hours:0,busy:0,served:0,errors:0,loss:0,wait:0,activations:0}));
  const waiting=[],events=[],trace=[],acquiring=[],acquisitionWork={nodes:0},joint=!!c.queueJointMode&&(c.queueExperiment==="acquisitionQueue"||c.queueExperiment==="heterogeneousDesign"&&c.queueDesignAcquisition);let sources=joint?makeSharedSources(c):null;const bookings=[],blocked=new Map();
  const acc={N:0,auto:0,escalated:0,served:0,rejected:0,timeout:0,autoMiss:0,autoFalse:0,operatorMiss:0,operatorFalse:0,failedThreat:0,operatorErrors:0,decisionLoss:0,taskCost:0,waitLoss:0,failureLoss:0,wait:0,serviceTime:0,unsafe:0,price:0,staffCost:0,acquisitionCost:0,informationWaitLoss:0,informationDelay:0,queries:0,arrivalThreats:0,decisionThreats:0,threatStateChanges:0,serviceTimeout:0,queueTimeout:0,informationWaits:0,sourceUnits:0,sojourn:0,serviceWasted:0};
- let last=0,areaQ=0,peakQ=0;
+ let last=0,areaQ=0,peakQ=0,calendarServed=0,calendarEscalated=0,capacityHours=0;
  const due=v=>joint?v.originT+c.queueSla:Infinity,waitDue=v=>Math.min(v.t+c.deadline,due(v));
  const measured=v=>(v.originT??v.t)>=c.queueWarmup&&(v.originT??v.t)<c.queueHorizon,free=()=>servers.filter(s=>s.active&&!s.down&&!s.job);
  function integrate(t){
   const dt=Math.max(0,Math.min(t,c.queueHorizon)-Math.max(last,c.queueWarmup));
   areaQ+=dt*waiting.length;
-  for(const s of servers)if(s.active){s.hours+=dt;if(s.down)s.downHours+=dt;else if(s.job)s.busy+=dt;acc.staffCost+=dt*s.o.hourly;}
+  for(const s of servers)if(s.active){s.hours+=dt;if(s.down)s.downHours+=dt;else {capacityHours+=dt*s.o.rate;if(s.job)s.busy+=dt;}acc.staffCost+=dt*s.o.hourly;}
   last=t;
  }
  function activate(demand,t){if(policy.dynamic&&demand>=c.reserveOn)for(const s of servers)if(s.o.reserve&&!s.active&&s.readyAt===null){if((c.reserveDelay??0)===0){s.active=true;s.activations++;}else s.readyAt=t+c.reserveDelay;}}
@@ -100,6 +100,7 @@ export function processHeterogeneousQueue(c,stream,policy,outages={},acquisition
   release();
  }
  function complete(s,t){
+  if(t>=c.queueWarmup&&t<c.queueHorizon)calendarServed++;
   const {v,wait,service}=s.job,o=s.o,a=v.x?+(v.error>=o.fn):+(v.error<o.fp);
   if(measured(v)){
    const L=loss(c,a,v.x),error=+(a!==v.x);
@@ -163,6 +164,7 @@ export function processHeterogeneousQueue(c,stream,policy,outages={},acquisition
    if(measured(v)){acc.auto++;if(joint)acc.sojourn+=t-v.originT;acc.autoMiss+=+(a===0&&v.x===1);acc.autoFalse+=+(a===1&&v.x===0);acc.decisionLoss+=loss(c,a,v.x);acc.unsafe+=+(select({...c,c:c.safetyRisk},v.lo,v.hi)!==a);log(v,"automatic",t,{wait:0,action:a,operator:null});}
   }else{
    if(measured(v))acc.escalated++;
+   if(t>=c.queueWarmup&&t<c.queueHorizon)calendarEscalated++;
    if(joint&&due(v)<=t){fail(v,"timeout",t);return;}
    if(!free().length)activate(waiting.length+1,t);
    if(free().length){waiting.push(v);fill(t);}
@@ -198,7 +200,7 @@ export function processHeterogeneousQueue(c,stream,policy,outages={},acquisition
  if(acc.auto+acc.served+acc.rejected+acc.timeout!==acc.N||events.length!==acc.N||acc.escalated!==acc.served+acc.rejected+acc.timeout)throw Error("Нарушен баланс запросов");
  const H=c.queueHorizon-c.queueWarmup,N=acc.N,rate=x=>N?x/N:null,staffHours=sum(servers.map(s=>s.hours)),busyHours=sum(servers.map(s=>s.busy)),total=acc.decisionLoss+acc.taskCost+acc.waitLoss+acc.failureLoss+acc.staffCost+acc.acquisitionCost+acc.informationWaitLoss;
  const operators=servers.map(s=>({operator:s.o.name,reserve:s.o.reserve,activeHours:s.hours,busyHours:s.busy,downHours:s.downHours,interruptions:s.interruptions,availability:s.hours?1-s.downHours/s.hours:null,utilization:s.hours?s.busy/s.hours:null,served:s.served,errors:s.errors,errorRate:s.served?s.errors/s.served:null,meanWait:s.served?s.wait/s.served:null,activations:s.activations}));
- return {summary:{policy:policy.name,N,loss:rate(total),decisionLoss:rate(acc.decisionLoss),taskCost:rate(acc.taskCost),waitLoss:rate(acc.waitLoss),failureLoss:rate(acc.failureLoss),staffCost:rate(acc.staffCost),acquisitionCost:rate(acc.acquisitionCost),informationWaitLoss:rate(acc.informationWaitLoss),informationDelay:rate(acc.informationDelay),queries:rate(acc.queries),arrivalThreatRate:rate(acc.arrivalThreats),decisionThreatRate:rate(acc.decisionThreats),threatStateChangeRate:rate(acc.threatStateChanges),acquisitionNodes:acquisitionWork.nodes,...(joint?{serviceTimeout:rate(acc.serviceTimeout),queueTimeout:rate(acc.queueTimeout),informationWaits:rate(acc.informationWaits),sourceUnits:rate(acc.sourceUnits),meanSojourn:rate(acc.sojourn),wastedProcessing:rate(acc.serviceWasted)}:{}),coverage:rate(acc.auto),escalation:rate(acc.escalated),served:rate(acc.served),rejected:rate(acc.rejected),timeout:rate(acc.timeout),failed:rate(acc.rejected+acc.timeout),miss:rate(acc.autoMiss+acc.operatorMiss+acc.failedThreat),false:rate(acc.autoFalse+acc.operatorFalse),autoMiss:rate(acc.autoMiss),autoFalse:rate(acc.autoFalse),operatorError:acc.served?acc.operatorErrors/acc.served:null,operatorMiss:rate(acc.operatorMiss),operatorFalse:rate(acc.operatorFalse),failedThreat:rate(acc.failedThreat),Wq:acc.served?acc.wait/acc.served:null,meanService:acc.served?acc.serviceTime/acc.served:null,Lq:areaQ/H,rho:staffHours?busyHours/staffHours:null,meanStaff:staffHours/H,meanAvailableStaff:(staffHours-sum(servers.map(s=>s.downHours)))/H,interruptions:sum(servers.map(s=>s.interruptions)),peakQ,meanPrice:rate(acc.price),unsafe:acc.unsafe},operators,counts:acc,trace,events,...(joint?{resourceLedger:{bookings,blocked:[...blocked].map(([key,count])=>({key,count})),sources}}:{})};
+ return {summary:{policy:policy.name,N,calendarServed,calendarEscalated,availableCapacity:capacityHours/H,lossComponents:{decision:rate(acc.decisionLoss),processing:rate(acc.taskCost),waiting:rate(acc.waitLoss),failure:rate(acc.failureLoss),staff:rate(acc.staffCost),information:rate(acc.acquisitionCost),informationWaiting:rate(acc.informationWaitLoss)},loss:rate(total),decisionLoss:rate(acc.decisionLoss),taskCost:rate(acc.taskCost),waitLoss:rate(acc.waitLoss),failureLoss:rate(acc.failureLoss),staffCost:rate(acc.staffCost),acquisitionCost:rate(acc.acquisitionCost),informationWaitLoss:rate(acc.informationWaitLoss),informationDelay:rate(acc.informationDelay),queries:rate(acc.queries),arrivalThreatRate:rate(acc.arrivalThreats),decisionThreatRate:rate(acc.decisionThreats),threatStateChangeRate:rate(acc.threatStateChanges),acquisitionNodes:acquisitionWork.nodes,...(joint?{serviceTimeout:rate(acc.serviceTimeout),queueTimeout:rate(acc.queueTimeout),informationWaits:rate(acc.informationWaits),sourceUnits:rate(acc.sourceUnits),meanSojourn:rate(acc.sojourn),wastedProcessing:rate(acc.serviceWasted)}:{}),coverage:rate(acc.auto),escalation:rate(acc.escalated),served:rate(acc.served),rejected:rate(acc.rejected),timeout:rate(acc.timeout),failed:rate(acc.rejected+acc.timeout),miss:rate(acc.autoMiss+acc.operatorMiss+acc.failedThreat),false:rate(acc.autoFalse+acc.operatorFalse),autoMiss:rate(acc.autoMiss),autoFalse:rate(acc.autoFalse),operatorError:acc.served?acc.operatorErrors/acc.served:null,operatorMiss:rate(acc.operatorMiss),operatorFalse:rate(acc.operatorFalse),failedThreat:rate(acc.failedThreat),Wq:acc.served?acc.wait/acc.served:null,meanService:acc.served?acc.serviceTime/acc.served:null,Lq:areaQ/H,rho:staffHours?busyHours/staffHours:null,meanStaff:staffHours/H,meanAvailableStaff:(staffHours-sum(servers.map(s=>s.downHours)))/H,interruptions:sum(servers.map(s=>s.interruptions)),peakQ,meanPrice:rate(acc.price),unsafe:acc.unsafe},operators,counts:acc,trace,events,...(joint?{resourceLedger:{bookings,blocked:[...blocked].map(([key,count])=>({key,count})),sources}}:{})};
 }
 export function heterogeneousQueue(raw,unit,policyIndices=[0,1,2,3]){
  const c=validateHeterogeneousQueue(validateExt({...raw,stress:"none",eta:0})),q=lawsExt(c).nominal,calSeed=seedFor(c.seed,111000+unit.rep),counts=calibration(c,q,calSeed),T=tables(c,counts);

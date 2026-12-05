@@ -38,8 +38,9 @@ export function eventQueueMetrics(c,row,events,kind){
  const n1=count(threat),n0=count(benign),a1=count(e=>auto(e)&&threat(e)&&e.action===0),a0=count(e=>auto(e)&&benign(e)&&e.action===1);
  const misses=count(e=>served(e)&&threat(e)&&e.action===0),fps=count(e=>served(e)&&benign(e)&&e.action===1),unhandled=count(e=>failed(e)&&threat(e));
  const sojourn=e=>e.finish-e.t;
- const valid=Nauto+Nop===N&&known&&events.every(e=>Number.isFinite(e.t)&&Number.isFinite(e.finish)&&e.finish>=e.t&&(!auto(e)||e.action===0||e.action===1));
- const decomposed=["decisionLoss","taskCost","waitLoss","failureLoss","staffCost","acquisitionCost","informationWaitLoss"].every(k=>Number.isFinite(row[k]))?sum(["decisionLoss","taskCost","waitLoss","failureLoss","staffCost","acquisitionCost","informationWaitLoss"].map(k=>row[k])):null;
+ const matches=(k,n)=>!Number.isFinite(row[k])||N>0&&Math.abs(row[k]-n/N)<=1e-10;
+ const valid=Nauto+Nop===N&&known&&matches("coverage",Nauto)&&matches("escalation",Nop)&&matches("served",Ns)&&matches("rejected",Nr)&&matches("timeout",Nt)&&events.every(e=>Number.isFinite(e.t)&&Number.isFinite(e.finish)&&e.finish>=e.t&&(!auto(e)||e.action===0||e.action===1));
+ const decomposed=row.lossComponents&&Object.values(row.lossComponents).every(Number.isFinite)?sum(Object.values(row.lossComponents)):["decisionLoss","taskCost","waitLoss","failureLoss","staffCost","acquisitionCost","informationWaitLoss"].every(k=>Number.isFinite(row[k]))?sum(["decisionLoss","taskCost","waitLoss","failureLoss","staffCost","acquisitionCost","informationWaitLoss"].map(k=>row[k])):null;
  const sla=(kind==="acquisitionQueue"||kind==="heterogeneousDesign")&&c.queueJointMode&&events.every(e=>Number.isFinite(e.slaDeadline));
  const ontime=e=>decision(e)&&e.finish<=e.slaDeadline+1e-10;
  const correct=e=>decision(e)&&e.action===e.x;
@@ -55,17 +56,17 @@ export function eventQueueMetrics(c,row,events,kind){
  const xArrival=e=>e.xArrival??e.x;
  const arrivalN1=count(e=>xArrival(e)===1),arrivalN0=count(e=>xArrival(e)===0);
  return {valid,model:"finite_horizon_des",N,Nauto,Nop,Nserved:Ns,Nrejected:Nr,Ntimeout:Nt,n1,n0,arrivalN1,arrivalN0,
-  coverage:ratio(Nauto,N),operatorRate:ratio(Nop,H),servedRate:ratio(Ns,H),operatorThroughput:ratio(Ns,Nop),failureAll:ratio(Nr+Nt,N),failureOperator:ratio(Nr+Nt,Nop),rejectOperator:ratio(Nr,Nop),timeoutOperator:ratio(Nt,Nop),
-  offeredRho:ratio(ratio(Nop,H),capacity),utilizationActive:finite(row.rho),utilizationAvailable:ratio(busy,available),Lq:finite(row.Lq),waitProbabilityServed:ratio(count(e=>served(e)&&e.wait>0),Ns),
+  coverage:ratio(Nauto,N),operatorRate:ratio(Nop,H),servedRate:ratio(Ns,H),calendarOperatorRate:ratio(row.calendarEscalated,H),calendarServedRate:ratio(row.calendarServed,H),availableCapacity:finite(row.availableCapacity),operatorThroughput:ratio(Ns,Nop),failureAll:ratio(Nr+Nt,N),failureOperator:ratio(Nr+Nt,Nop),rejectOperator:ratio(Nr,Nop),timeoutOperator:ratio(Nt,Nop),
+  offeredRho:ratio(ratio(Nop,H),capacity),utilizationActive:finite(row.rho),utilizationAvailable:ratio(busy,available),Lq:finite(row.Lq),waitProbabilityServed:ratio(count(e=>served(e)&&e.wait>0),Ns),waitProbabilityOperator:ratio(count(e=>!auto(e)&&e.wait>0),Nop),
   waitServed:delayStats(operatorWait),waitUntilExitOperator:delayStats(allWait),serviceServed:delayStats(service),sojournServed:delayStats(events.filter(served).map(sojourn)),sojournAll:delayStats(events.map(sojourn)),
   autoMissMass:ratio(a1,N),autoFalseMass:ratio(a0,N),autoFN:ratio(a1,n1),autoFP:ratio(a0,n0),
   endFN:operatorKnown?ratio(a1+misses+unhandled,n1):null,endFP:operatorKnown?ratio(a0+fps,n0):null,
   arrivalEndFN:operatorKnown&&atArrivalKnown?ratio(count(e=>xArrival(e)===1&&(failed(e)||decision(e)&&e.action===0)),arrivalN1):null,
   arrivalEndFP:operatorKnown&&atArrivalKnown?ratio(count(e=>xArrival(e)===0&&decision(e)&&e.action===1),arrivalN0):null,
   unhandledThreat:ratio(unhandled,n1),operatorDecisionKnown:operatorKnown,slaSuccess:sla?ratio(count(ontime),N):null,
-  timelyCorrect:sla&&operatorKnown?ratio(count(e=>ontime(e)&&correct(e)),N):null,
+  timelyCorrect:sla&&operatorKnown?ratio(count(e=>ontime(e)&&correct(e)),N):null,timelyCorrectThreat:sla&&operatorKnown?ratio(count(e=>ontime(e)&&correct(e)&&threat(e)),n1):null,
   // Technical admissibility is not a full object-specific safety proof.
-  timelyCorrectSafe:null,loss:finite(row.loss),lossResidual:decomposed===null||!Number.isFinite(row.loss)?null:row.loss-decomposed,
+  timelyCorrectSafe:null,unsafe:finite(row.unsafe),loss:finite(row.loss),lossComponents:row.lossComponents??null,lossResidual:decomposed===null||!Number.isFinite(row.loss)?null:row.loss-decomposed,
   observation:{start:c.queueWarmup,end:c.queueHorizon,cohort:"arrivals_drain",occupation:"fixed_window",throughput:"completed_cohort_per_window_not_calendar_departures"},
   referenceState:"handoff_frozen_during_service",inference:"synthetic"};
 }
@@ -74,15 +75,28 @@ function stationaryMetrics(c,r){
  return {valid:!!r.windowLedger?.valid||r.lambda===0,model:"M/M/s",offeredRho:r.rho,stable:r.stable,coverage:r.gamma,operatorRate:r.lambda,
   exact,waitServed:r.waitStats??null,serviceServed:r.serviceStats??null,sojournServed:r.sojournStats??null,
   waitDeadlineTail:r.lambda>0?finite(r.deadlineMiss):null,waitProbabilityServed:r.lambda>0?finite(r.waitFraction):null,Lq:r.lambda>0?finite(r.Lq):0,
-  operatorThroughput:r.lambda>0?1:null,failureAll:null,loss:null,windowLedger:r.windowLedger??null,observation:{cohort:"post_warmup_arrivals_drain",occupation:"half_open_arrival_window"},inference:"stationary_reference_and_finite_des"};
+  operatorThroughput:r.lambda>0?1:null,failureAll:null,loss:null,windowLedger:r.windowLedger??null,systemLedger:r.systemLedger??null,observation:{cohort:"post_warmup_arrivals_drain",occupation:"half_open_arrival_window"},inference:"stationary_reference_and_finite_des"};
 }
 const value=(m,k)=>k.split(".").reduce((o,x)=>o?.[x],m);
-export const QUEUE_METRICS=["coverage","operatorRate","servedRate","operatorThroughput","offeredRho","utilizationActive","utilizationAvailable","Lq","waitProbabilityServed","waitServed.mean","waitServed.p95","waitServed.p99","serviceServed.mean","sojournServed.mean","sojournServed.p95","sojournAll.mean","failureAll","failureOperator","rejectOperator","timeoutOperator","waitDeadlineTail","autoFN","autoFP","endFN","endFP","arrivalEndFN","arrivalEndFP","unhandledThreat","slaSuccess","timelyCorrect","loss"];
+export const QUEUE_METRICS=["coverage","operatorRate","servedRate","calendarOperatorRate","calendarServedRate","availableCapacity","operatorThroughput","offeredRho","utilizationActive","utilizationAvailable","Lq","waitProbabilityServed","waitProbabilityOperator","exact.Wq","exact.W","exact.Lq","exact.L","exact.P0","waitServed.mean","waitServed.p95","waitServed.p99","serviceServed.mean","serviceServed.p95","serviceServed.p99","sojournServed.mean","sojournServed.p95","sojournServed.p99","sojournAll.mean","failureAll","failureOperator","rejectOperator","timeoutOperator","waitDeadlineTail","autoFN","autoFP","endFN","endFP","arrivalEndFN","arrivalEndFP","unhandledThreat","slaSuccess","timelyCorrect","timelyCorrectThreat","loss","lossResidual"];
 export function runStats(values,alpha=.05){
  const a=values.filter(Number.isFinite),n=a.length,m=mean(a),sd=n>1?Math.sqrt(sum(a.map(v=>(v-m)**2))/(n-1)):null,h=sd===null?null:studentCritical(alpha,n-1)*sd/Math.sqrt(n);
  return {n,mean:m,sd,low:h===null?null:m-h,high:h===null?null:m+h};
 }
-export function buildQueueResults(c,records,plan){
+// Common empirical gate; not a confidence certificate. Missing metrics do not pass.
+export function queueAdmissibility(c,g,runs){
+ const specs=[["coverage","min",c.requiredCoverage],["loss","max",c.riskLimit],["failureAll","max",c.failureLimit],["endFN","max",c.queueEndFNMax],["endFP","max",c.queueEndFPMax],["slaSuccess","min",c.queueSLAMin]];
+ const gates=specs.map(([metric,direction,limit])=>{
+  const s=g.metrics[metric],observed=s?.mean??null;
+  const status=!Number.isFinite(limit)||!Number.isFinite(observed)||s.n!==g.reps?"unknown":(direction==="min"?observed>=limit:observed<=limit)?"pass":"violation";
+  return {metric,direction,limit:finite(limit),observed,status};
+ });
+ const unsafe=runs.every(r=>Number.isFinite(r.metrics.unsafe))?sum(runs.map(r=>r.metrics.unsafe)):null;
+ gates.push({metric:"unsafe",direction:"max",limit:0,observed:unsafe,status:unsafe===null?"unknown":unsafe===0?"pass":"violation"});
+ const status=!g.complete?"incomplete":gates.some(v=>v.status==="violation")?"empirical_violation":gates.some(v=>v.status==="unknown")?"unresolved":"empirical_pass";
+ return {status,gates,scope:"run_mean_descriptive",operationalApproval:false};
+}
+export function buildQueueResults(c,records,plan,legacyRows=[]){
  const mode=c.queueExperiment,expected=plan.length,units=new Set(records.map(r=>JSON.stringify(r.unit))),complete=units.size===expected&&records.length===expected&&plan.every(u=>units.has(JSON.stringify(u)));
  if(mode==="robustJoint"){
   const r=records[0];return {schema:QUEUE_SCHEMA,mode,complete,expected,completed:records.length,scope:"finite_cohort_robust_bounds_not_CI",status:r?.status??"not_evaluated",selected:r?.selected??null,designs:r?.designs??[],policies:r?.summary??[],lower:r?.constrainedLower??null,upper:r?.constrainedUpper??null,operationalApproval:false};
@@ -100,15 +114,18 @@ export function buildQueueResults(c,records,plan){
  for(const key of new Set(runs.map(r=>r.key))){
   const all=runs.filter(r=>r.key===key),unique=new Set(all.map(r=>r.rep)),valid=all.filter(r=>r.metrics.valid&&r.metrics.N!==0);
   const metrics=Object.fromEntries(QUEUE_METRICS.map(k=>[k,runStats(valid.map(r=>value(r.metrics,k)),c.alpha??.05)]));
-  groups.push({key,policy:all[0].policy??key,reps:all.length,validReps:valid.length,complete:all.length===c.queueReps&&unique.size===all.length&&valid.length===all.length,metrics});
+  const group={key,policy:all[0].policy??key,reps:all.length,validReps:valid.length,complete:all.length===c.queueReps&&unique.size===all.length&&valid.length===all.length&&all.every(r=>Number.isInteger(r.rep)&&r.rep>=0&&r.rep<c.queueReps),metrics};
+  group.admissibility=mode==="stationary"?{status:group.complete&&all.every(r=>r.metrics.stable===true)?"stationary_reference_exists":group.complete?"stationary_reference_absent":"incomplete",scope:"analytical_stationarity_only"}:queueAdmissibility(c,group,all);
+  if(mode==="joint"||mode==="heterogeneousDesign"){const match=legacyRows.find(r=>(mode==="joint"?JSON.stringify([r.operators,r.price,r.gain]):String(r.candidate))===key);group.legacyStatus=match?.status??null;group.legacyPareto=match?.pareto??null;}
+  groups.push(group);
  }
  const contrasts=[];
  if(["closed","heterogeneous","acquisitionQueue"].includes(mode)&&groups.length){
-  const base=groups[0].key,lookup=new Map(runs.filter(r=>r.key===base&&r.metrics.valid).map(r=>[r.rep,r]));
+  const base=groups[0].key,baseRuns=runs.filter(r=>r.key===base&&r.metrics.valid&&r.metrics.N!==0),uniqueBase=baseRuns.filter(r=>baseRuns.filter(v=>v.rep===r.rep).length===1),lookup=new Map(uniqueBase.map(r=>[r.rep,r]));
   for(const g of groups.slice(1))for(const metric of ["loss","failureAll","coverage","slaSuccess","endFN","endFP"]){
-   const diffs=runs.filter(r=>r.key===g.key&&r.metrics.valid&&lookup.has(r.rep)).map(r=>{const a=value(r.metrics,metric),b=value(lookup.get(r.rep).metrics,metric);return Number.isFinite(a)&&Number.isFinite(b)?a-b:null;});
+   const candidate=runs.filter(r=>r.key===g.key&&r.metrics.valid&&r.metrics.N!==0);const diffs=candidate.filter(r=>lookup.has(r.rep)&&candidate.filter(v=>v.rep===r.rep).length===1).map(r=>{const a=value(r.metrics,metric),b=value(lookup.get(r.rep).metrics,metric);return Number.isFinite(a)&&Number.isFinite(b)?a-b:null;});
    contrasts.push({baseline:base,candidate:g.key,metric,...runStats(diffs,c.alpha??.05)});
   }
  }
- return {schema:QUEUE_SCHEMA,mode,expected,completed:records.length,complete,runs,groups,contrasts,intervalScope:"pointwise_approximate_student_independent_runs_not_request_iid_not_certificate",operationalApproval:false};
+ return {schema:QUEUE_SCHEMA,mode,expected,completed:records.length,complete,runs,groups,contrasts,empiricallyAdmissible:groups.filter(g=>g.admissibility.status==="empirical_pass").map(g=>g.key),intervalScope:"pointwise_approximate_student_independent_runs_not_request_iid_not_certificate",operationalApproval:false};
 }
