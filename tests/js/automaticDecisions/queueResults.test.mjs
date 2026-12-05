@@ -9,7 +9,7 @@ test("finite window ledger: left and right censoring",()=>{
 });
 test("M/M/1 W, L, P0 and overloaded boundary",()=>{
  const r=erlang(2,4,1);close(r.W,.5);close(r.L,1);close(r.P0,.5);assert.equal(erlang(4,4,1).stable,false);
- const s=simulateQueue(2,4,1,1000,100,.5,123);assert.equal(s.windowLedger.valid,true);assert.equal(s.systemLedger.valid,true);assert.equal(s.waitStats.n,900);
+ const s=simulateQueue(2,4,1,1000,100,.5,123);assert.equal(s.windowLedger.valid,true);assert.equal(s.systemLedger.valid,true);assert.equal(s.waitStats.n,899);assert.equal(s.waitStats.n,s.windowLedger.arrivals);close(s.waitStats.mean,s.windowLedger.cohortMean);
 });
 const events=[
  {id:0,t:0,finish:0,x:1,outcome:"automatic",action:0,wait:0,slaDeadline:1},
@@ -74,3 +74,5 @@ test("integration: stationary, closed, joint, heterogeneous and design summaries
   if(queueExperiment!=="stationary")assert.ok(r.runs.every(v=>Math.abs(v.metrics.lossResidual)<1e-8),queueExperiment);
  }
 });
+
+test("drain cost is separate and checked",()=>{const r=eventQueueMetrics(c,{N:4,loss:3,staffDrainCost:1,lossIncludingDrain:4},events,"acquisitionQueue");assert.equal(r.valid,true);close(r.lossIncludingDrain,4);assert.equal(eventQueueMetrics(c,{N:4,loss:3,staffDrainCost:1,lossIncludingDrain:3},events,"acquisitionQueue").valid,false);});

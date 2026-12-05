@@ -338,12 +338,12 @@ export function simulateQueue(lambda,mu,s,N,warmup,deadline,seed){
  const r=random(seed),exponential=rate=>-Math.log1p(-r())/rate,free=seq(s).map(()=>0),data=[],trace=[];
  if(lambda===0)return {Wq:0,Lq:0,deadlineMiss:0,waitFraction:0,observedRate:0,trace:[]};
  let t=0;for(let i=0;i<N;i++){t+=exponential(lambda);let j=0;for(let k=1;k<s;k++)if(free[k]<free[j])j=k;const start=Math.max(t,free[j]),finish=start+exponential(mu);free[j]=finish;data.push({t,start,finish,wait:start-t});}
- const start=data[warmup].t,end=data.at(-1).t,selected=data.slice(warmup),duration=end-start;
+ const start=data[warmup].t,end=data.at(-1).t,selected=data.slice(warmup,-1),duration=end-start;
  if(!(duration>0))throw Error("Недостаточный горизонт СМО");
  const Wq=mean(selected.map(v=>v.wait)),Lq=sum(data.map(v=>Math.max(0,Math.min(end,v.start)-Math.max(start,v.t))))/duration;
- for(let i=0;i<selected.length;i+=Math.max(1,Math.floor(selected.length/100))){const a=selected[i];trace.push({t:a.t-start,wait:a.wait,queue:data.filter(v=>v.t<=a.t&&v.start>a.t).length});}
+ let scan=0,entered=0;const starts=data.map(v=>v.start).sort((a,b)=>a-b);for(let i=0;i<selected.length;i+=Math.max(1,Math.floor(selected.length/100))){const a=selected[i];while(entered<data.length&&data[entered].t<=a.t)entered++;while(scan<starts.length&&starts[scan]<=a.t)scan++;trace.push({t:a.t-start,wait:a.wait,queue:entered-scan});}
  const grid=delayGrid({service:mu,deadline});
- return {delayCurves:{wait:survival(selected.map(v=>v.wait),grid),service:survival(selected.map(v=>v.finish-v.start),grid),sojourn:survival(selected.map(v=>v.finish-v.t),grid)},Wq,Lq,deadlineMiss:mean(selected.map(v=>+(v.wait>deadline))),waitFraction:mean(selected.map(v=>+(v.wait>0))),observedRate:(selected.length-1)/duration,trace,waitStats:delayStats(selected.map(v=>v.wait)),serviceStats:delayStats(selected.map(v=>v.finish-v.start)),sojournStats:delayStats(selected.map(v=>v.finish-v.t)),windowLedger:occupationLedger(data,start,end),systemLedger:occupationLedger(data,start,end,"finish")};
+ return {delayCurves:{wait:survival(selected.map(v=>v.wait),grid),service:survival(selected.map(v=>v.finish-v.start),grid),sojourn:survival(selected.map(v=>v.finish-v.t),grid)},Wq,Lq,deadlineMiss:mean(selected.map(v=>+(v.wait>deadline))),waitFraction:mean(selected.map(v=>+(v.wait>0))),observedRate:selected.length/duration,trace,waitStats:delayStats(selected.map(v=>v.wait)),serviceStats:delayStats(selected.map(v=>v.finish-v.start)),sojournStats:delayStats(selected.map(v=>v.finish-v.t)),windowLedger:occupationLedger(data,start,end),systemLedger:occupationLedger(data,start,end,"finish")};
 }
 function queueStudy(c,rep){
  const base=baseFor(c),model=c.gammaSource==="manual"?null:exactExt({...base,seed:seedFor(c.seed,0)}),gamma=model?(c.gammaSource==="lower"?model.tight:model.coverage):c.gamma,lambda=c.arrival*(1-gamma),a=erlang(lambda,c.service,c.operators),seed=seedFor(c.seed,30000+rep),sim=simulateQueue(lambda,c.service,c.operators,c.arrivals,c.warmup,c.deadline,seed);

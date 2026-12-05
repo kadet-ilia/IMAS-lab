@@ -51,7 +51,7 @@ for(const queueExperiment of ["stationary","closed","joint","heterogeneous","het
   assert.equal(a.schema,QUEUE_ANALYTICS_SCHEMA);assert.equal(a.complete,true);assert.ok(a.groups.length>0);
   for(const g of a.groups){
    const s=selectQueue(c,r,records,g.key,"all");assert.equal(s.valid,2);
-   if(queueExperiment==="stationary"){assert.ok(s.delays.wait.length>0);assert.equal(s.delays.wait[0].events,360);assert.ok(a.analytic);}
+   if(queueExperiment==="stationary"){assert.ok(s.delays.wait.length>0);assert.equal(s.delays.wait[0].events,358);assert.ok(a.analytic);}
    else {assert.equal(s.telemetry.length,48);assert.equal(s.telemetryRuns,2);assert.ok(s.balanceN>0);near(s.balance.reduce((v,r)=>v+r.share,0),1);for(const d of s.diagnostics){near(d.telemetryQueueResidual,0);near(d.telemetryCapacityResidual,0);near(d.telemetryCompletionResidual,0);}}
   }
  });
