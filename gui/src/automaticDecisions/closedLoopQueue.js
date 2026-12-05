@@ -78,7 +78,7 @@ export function jointSummary(c,records){
   const v=a[0],valid=a.filter(r=>r.N>0),mean=k=>valid.length?sum(valid.map(r=>r[k]))/valid.length:null;
   // Bounds for averages of independent run-level bounded quantities; no request-iid assertion.
   // Empty measured streams are excluded from empirical averages; fail closed for certification.
-  const K=jointPlan(c).length/c.queueReps,complete=a.length===c.queueReps&&valid.length===a.length,h=Math.sqrt(Math.log(3*K/c.alpha)/(2*a.length));
+  const K=jointPlan(c).length/c.queueReps,complete=a.length===c.queueReps&&new Set(a.map(r=>r.rep)).size===c.queueReps&&valid.length===a.length,h=Math.sqrt(Math.log(3*K/c.alpha)/(2*a.length));
   const Lmax=Math.max(c.b,c.f,c.d,c.queueOperatorLoss+c.queueWaitCost*c.deadline,c.failureCost+c.b+c.queueWaitCost*c.deadline);
   const coverage=mean("coverage"),L=mean("loss"),failure=mean("failed"),lower=complete?Math.max(0,coverage-h):null,upperRisk=complete?Math.min(Lmax,L+Lmax*h):null,upperFailure=complete?Math.min(1,failure+h):null;
   const status=!complete?"incomplete":lower>=c.requiredCoverage&&upperRisk<=c.riskLimit&&upperFailure<=c.failureLimit?"simulation_bound":coverage>=c.requiredCoverage&&L<=c.riskLimit&&failure<=c.failureLimit?"empirical":"not_certified";

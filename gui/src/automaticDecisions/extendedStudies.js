@@ -1,3 +1,4 @@
+import {buildQueueResults,occupationLedger,delayStats} from "./queueResults.js";
 import {DYN_P2_DEFAULTS,validateDynamicsP2,dynamicsP2Plan,evaluateDynamicsP2,scientificProtocol} from "./dynamicsP2.js";
 import {buildDynamics,DYNAMICS_DEFAULTS,validateDynamicsMetrics} from "./dynamicsResults.js";
 import {OPT_P2_DEFAULTS,validateOptP2,evaluateJoint,summarizeJoint} from "./optimizationP2.js";
@@ -250,6 +251,7 @@ export function evaluateUnit(mode,raw,unit,total=1){
 function stats(a,alpha){const m=mean(a),s=a.length>1?Math.sqrt(sum(a.map(v=>(v-m)**2))/(a.length-1)):null,h=s===null?null:studentCritical(alpha,a.length-1)*s/Math.sqrt(a.length);return {mean:m,sd:s,lo:h===null?null:m-h,hi:h===null?null:m+h};}
 export function summarizeStudy(mode,c,records){
  const result=summarizeLegacyStudy(mode,c,records);
+ if(mode==="queue")return {...result,queue:buildQueueResults(c,records,studyPlan(mode,c))};
  if(mode!=="dynamics")return result;
  const plan=studyPlan(mode,c),dynamics=buildDynamics(c,records,plan);
  return {...result,dynamics,...(c.experiment==="scenarioP2"?{dynamicsP2:scientificProtocol(records,plan,.05,dynamics)}:{})};
@@ -327,7 +329,7 @@ export function erlang(lambda,mu,s){
  if(!real(lambda,0,1e9)||!real(mu,1e-12,1e9)||!integer(s,1,100))fail();
  const a=lambda/mu,rho=a/s;if(rho>=1)return {rho,stable:false,waitProb:null,Wq:null,Lq:null};
  let B=1;for(let i=1;i<=s;i++)B=a*B/(i+a*B);
- const C=B/(1-rho+rho*B),Wq=C/(s*mu-lambda);return {rho,stable:true,waitProb:C,Wq,Lq:lambda*Wq};
+ const C=B/(1-rho+rho*B),Wq=C/(s*mu-lambda),W=Wq+1/mu;let p0=1,term=1;for(let i=1;i<s;i++){term*=a/i;p0+=term;}term*=a/s;p0=1/(p0+term/(1-rho));return {rho,stable:true,waitProb:C,Wq,Lq:lambda*Wq,W,L:lambda*W,P0:p0};
 }
 export function simulateQueue(lambda,mu,s,N,warmup,deadline,seed){
  const r=random(seed),exponential=rate=>-Math.log1p(-r())/rate,free=seq(s).map(()=>0),data=[],trace=[];
@@ -337,11 +339,11 @@ export function simulateQueue(lambda,mu,s,N,warmup,deadline,seed){
  if(!(duration>0))throw Error("Недостаточный горизонт СМО");
  const Wq=mean(selected.map(v=>v.wait)),Lq=sum(data.map(v=>Math.max(0,Math.min(end,v.start)-Math.max(start,v.t))))/duration;
  for(let i=0;i<selected.length;i+=Math.max(1,Math.floor(selected.length/100))){const a=selected[i];trace.push({t:a.t-start,wait:a.wait,queue:data.filter(v=>v.t<=a.t&&v.start>a.t).length});}
- return {Wq,Lq,deadlineMiss:mean(selected.map(v=>+(v.wait>deadline))),waitFraction:mean(selected.map(v=>+(v.wait>0))),observedRate:(selected.length-1)/duration,trace};
+ return {Wq,Lq,deadlineMiss:mean(selected.map(v=>+(v.wait>deadline))),waitFraction:mean(selected.map(v=>+(v.wait>0))),observedRate:(selected.length-1)/duration,trace,waitStats:delayStats(selected.map(v=>v.wait)),serviceStats:delayStats(selected.map(v=>v.finish-v.start)),sojournStats:delayStats(selected.map(v=>v.finish-v.t)),windowLedger:occupationLedger(data,start,end),systemLedger:occupationLedger(data,start,end,"finish")};
 }
 function queueStudy(c,rep){
  const base=baseFor(c),model=c.gammaSource==="manual"?null:exactExt({...base,seed:seedFor(c.seed,0)}),gamma=model?(c.gammaSource==="lower"?model.tight:model.coverage):c.gamma,lambda=c.arrival*(1-gamma),a=erlang(lambda,c.service,c.operators),seed=seedFor(c.seed,30000+rep),sim=simulateQueue(lambda,c.service,c.operators,c.arrivals,c.warmup,c.deadline,seed);
- return {gamma,lambda,seed,rho:a.rho,stable:a.stable,exactWq:a.Wq,exactLq:a.Lq,exactWaitProb:a.waitProb,exactDeadlineMiss:a.stable?(a.waitProb*Math.exp(-(c.operators*c.service-lambda)*c.deadline)):null,Wq:sim.Wq,Lq:sim.Lq,deadlineMiss:sim.deadlineMiss,waitFraction:sim.waitFraction,observedRate:sim.observedRate,littleResidual:sim.Lq-sim.observedRate*sim.Wq,trace:sim.trace,model:model?{config:model.config,counts:model.counts,coverage:model.coverage,tight:model.tight}:null};
+ return {gamma,lambda,seed,rho:a.rho,stable:a.stable,exactWq:a.Wq,exactLq:a.Lq,exactW:a.W??null,exactL:a.L??null,exactP0:a.P0??null,exactWaitProb:a.waitProb,exactDeadlineMiss:a.stable?(a.waitProb*Math.exp(-(c.operators*c.service-lambda)*c.deadline)):null,Wq:sim.Wq,Lq:sim.Lq,deadlineMiss:sim.deadlineMiss,waitFraction:sim.waitFraction,observedRate:sim.observedRate,littleResidual:sim.windowLedger?.residual??(lambda===0?0:null),legacyLittleResidual:sim.Lq-sim.observedRate*sim.Wq,windowLedger:sim.windowLedger??null,systemLedger:sim.systemLedger??null,waitStats:sim.waitStats??null,serviceStats:sim.serviceStats??null,sojournStats:sim.sojournStats??null,trace:sim.trace,model:model?{config:model.config,counts:model.counts,coverage:model.coverage,tight:model.tight}:null};
 }
 function counted(c,counts,x,full,sign){for(let g=0;g<c.groups.length;g++)counts[x][g][full[g]]+=sign;}
 function clone(a){return JSON.parse(JSON.stringify(a));}
