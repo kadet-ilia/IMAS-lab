@@ -23,13 +23,49 @@ export function validateAudit(report,code){
  if(report.metadata.vulnerabilities.total!==total||code!==(total?1:0))throw Error("Audit total / exit code mismatch");
  return {...actual,total,advisories:Object.values(report.vulnerabilities).reduce((n,v)=>n+v.via.filter(isObject).length,0),packages:Object.keys(report.vulnerabilities).sort()};
 }
+// Lockfile v3 describes package locations. Follow Node's ancestor lookup,
+// not the cached dev flag, which npm can normalize without changing a graph.
+// Optional dependencies and optional peers are included when present; missing
+// required dependencies, unsupported links and malformed paths fail closed.
+export function productionGraph(lock){
+ const p=lock?.packages;
+ if(lock?.lockfileVersion!==3||!isObject(p)||!isObject(p[""]))throw Error("Unsupported lockfile graph");
+ const graph={},seen=new Set(),pending=[""];
+ const resolve=(from,name)=>{
+  if(!/^(?:@[a-z0-9._~-]+\/)?[a-z0-9._~-]+$/i.test(name)||name.split("/").some(v=>v==="."||v===".."))throw Error("Invalid dependency name: "+name);
+  let loc=from;
+  for(;;){
+   const key=(loc?loc+"/":"")+"node_modules/"+name;
+   if(Object.hasOwn(p,key))return key;
+   if(!loc)return null;
+   const i=loc.lastIndexOf("/node_modules/");loc=i<0?"":loc.slice(0,i);
+  }
+ };
+ while(pending.length){
+  const k=pending.pop();if(seen.has(k))continue;seen.add(k);
+  const v=p[k];if(!isObject(v)||v.link||k&&typeof v.version!=="string")throw Error("Unsupported production lock entry: "+k);
+  if(k)graph[k]=v;
+  const deps=v.dependencies??{},optional=v.optionalDependencies??{},peers=v.peerDependencies??{};
+  if(![deps,optional,peers].every(isObject))throw Error("Malformed dependency map: "+k);
+  for(const name of new Set([...Object.keys(deps),...Object.keys(optional),...Object.keys(peers)])){
+   // Peer lookup starts at the containing node_modules, not the package's
+   // own nested node_modules. Root peers use root lookup.
+   const isPeer=Object.hasOwn(peers,name)&&!Object.hasOwn(deps,name)&&!Object.hasOwn(optional,name);
+   const i=k.lastIndexOf("/node_modules/");
+   const from=isPeer?(i<0?"":k.slice(0,i)):k;
+   const next=resolve(from,name);
+   if(next)pending.push(next);
+   else if(!Object.hasOwn(optional,name)&&!(isPeer&&v.peerDependenciesMeta?.[name]?.optional===true))throw Error("Unresolved production dependency: "+k+" -> "+name);
+  }
+ }
+ return graph;
+}
 export function checkCandidate(before,after,manifestBefore,manifestAfter){
  assert.deepEqual(manifestAfter,manifestBefore,"Direct manifest changed");
  assert.equal(before.lockfileVersion,after.lockfileVersion,"Lockfile format changed");
  assert.deepEqual(after.packages[""],before.packages[""],"Root dependency contract changed");
  const a=before.packages,b=after.packages;
- const prod=x=>Object.fromEntries(Object.entries(x).filter(([k,v])=>k&&v.dev!==true));
- assert.deepEqual(prod(b),prod(a),"Production dependency graph changed");
+ assert.deepEqual(productionGraph(after),productionGraph(before),"Production dependency graph changed");
  const changed=[...new Set([...Object.keys(a),...Object.keys(b)])].filter(k=>k&&JSON.stringify(a[k])!==JSON.stringify(b[k]));
  for(const k of changed){
   if(a[k]&&b[k])assert.equal(a[k].version.split(".")[0],b[k].version.split(".")[0],"Major version changed: "+k);
@@ -62,10 +98,26 @@ function main(){
   if(git(["status","--porcelain=v1","--untracked-files=no"]).stdout.trim())throw Error("Tracked checkout must be clean");
   if(mode==="candidate"){
    if(git(["symbolic-ref","-q","HEAD"],true).status!==1)throw Error("Candidate updates require detached HEAD in an isolated checkout");
-   const update=npm(["update","--package-lock-only","--ignore-scripts","--no-audit","--no-fund",...TARGETS]);
+   const update=npm(["update","--package-lock-only","--ignore-scripts","--prefer-online","--no-audit","--no-fund",...TARGETS]);
    fs.writeFileSync(path.join(out,"npm-update.log"),update.stdout+"\n"+update.stderr);
    if(update.status!==0)throw Error("Targeted npm update failed");
-   result.candidateChanges=checkCandidate(JSON.parse(original),JSON.parse(fs.readFileSync(lock)),JSON.parse(originalManifest),JSON.parse(fs.readFileSync(manifest)));
+   const inspect=()=>{
+    // Preserve rejected candidates for diagnosis, never mark them eligible.
+    fs.copyFileSync(lock,path.join(out,"package-lock.unreviewed.json"));
+    return checkCandidate(JSON.parse(original),JSON.parse(fs.readFileSync(lock)),JSON.parse(originalManifest),JSON.parse(fs.readFileSync(manifest)));
+   };
+   result.candidateChanges=inspect();
+   // npm update sometimes changes only cached dev flags. If none of the six
+   // target versions changed, try npm's compatible advisory resolver once.
+   // No --force, no lifecycle scripts; the same production gate applies.
+   if(!result.candidateChanges.some(v=>TARGETS.some(n=>v.path.endsWith("node_modules/"+n))&&v.before!==v.after)){
+    const fix=npm(["audit","fix","--package-lock-only","--ignore-scripts","--prefer-online","--no-fund","--audit-level=low"]);
+    fs.writeFileSync(path.join(out,"npm-compatible-fix.log"),fix.stdout+"\n"+fix.stderr);
+    result.compatibleFixExitCode=fix.status;
+    result.candidateChanges=inspect();
+    if(![0,1].includes(fix.status))throw Error("Compatible audit fix failed");
+   }
+   result.productionPackages=Object.keys(productionGraph(JSON.parse(fs.readFileSync(lock)))).length;
    const paths=git(["diff","--name-only","HEAD"]).stdout.trim().split(/\r?\n/).filter(Boolean);
    if(paths.some(p=>p!=="gui/package-lock.json"))throw Error("Candidate modified unexpected tracked files: "+paths.join(", "));
    fs.writeFileSync(path.join(out,"dependency-candidate.patch"),git(["diff","--binary","HEAD","--","gui/package-lock.json"]).stdout);
