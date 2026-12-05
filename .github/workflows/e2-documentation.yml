@@ -1,0 +1,33 @@
+name: E2 documentation integrity
+on:
+  push:
+    branches: [IMAS_Lab_test]
+    paths:
+      - 'research/automatic-decisions/**'
+      - 'README.md'
+      - 'gui/src/automaticDecisions/researchNavigation.js'
+      - 'gui/src/automaticDecisions/researchCatalog.js'
+      - '.github/workflows/e2-documentation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  documentation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Verify inventory, preserved blobs and links
+        shell: bash
+        run: |
+          set -o pipefail
+          python research/automatic-decisions/reorganization/verify_documentation.py | tee e2-documentation-report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2-documentation-report
+          path: e2-documentation-report.json
