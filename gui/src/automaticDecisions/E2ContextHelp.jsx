@@ -23,7 +23,7 @@ export function useE2ContextHelp(mainRef,studyId){
    const described=control||node;
    if(!described.hasAttribute("aria-description")){described.setAttribute("aria-description",info.text);controlDescriptions.add(described);}
    else if(controlDescriptions.has(described)&&described.getAttribute("aria-description")!==info.text)described.setAttribute("aria-description",info.text);
-   if(!control&&node.matches("th,dt,.kpi-label,.panel-header h2,.recharts-legend-item-text")&&!node.hasAttribute("tabindex")&&!node.querySelector("a,button,input,select")){node.tabIndex=0;focusable.add(node);}
+   if(!control&&node.matches("th,dt,.kpi-label,.panel-header h2,.recharts-legend-item-text,.e2a-legend > span,.e2a-bound > span:first-child")&&!node.hasAttribute("tabindex")&&!node.querySelector("a,button,input,select")){node.tabIndex=0;focusable.add(node);}
   }
   function scan(){
    timer=null;
@@ -42,7 +42,7 @@ export function useE2ContextHelp(mainRef,studyId){
      const parent=control.parentElement;if(parent&&parent.querySelectorAll("input,select,textarea").length===1)annotate(parent,name,"parameter","",control);
      else if(!control.hasAttribute("aria-description")){control.setAttribute("aria-description",e2Help(name,{kind:"parameter"}).text);controlDescriptions.add(control);}
     }
-    for(const node of root.querySelectorAll(".kpi-label,dt,th,.panel-header h2,.recharts-legend-item-text")){
+    for(const node of root.querySelectorAll(".kpi-label,dt,th,.panel-header h2,.recharts-legend-item-text,.e2a-legend > span,.e2a-bound > span:first-child")){
      const name=clean(node);if(!name||/^[-−+]?\d+(?:[.,]\d+)?%?$/.test(name))continue;
      const note=node.closest(".kpi")?.querySelector(".kpi-note")?.textContent||node.closest(".panel-header")?.querySelector("p")?.textContent||"";
      annotate(node,name,"indicator",note);
