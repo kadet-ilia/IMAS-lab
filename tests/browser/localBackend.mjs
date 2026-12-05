@@ -74,6 +74,7 @@ const browser = await playwright.launch({ executablePath, args: launchArgs, head
 import assert from "node:assert/strict";
 import os from "node:os";
 import {runLocal,exportArchive} from "../../gui/scripts/e2-local.mjs";
+import {openBatchArchive} from "../../gui/src/automaticDecisions/batchArchive.js";
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),"e2-local-browser-")),page=await browser.newPage({viewport:{width:1491,height:1023}});
 const errors=[];page.on("pageerror",e=>errors.push(e.message));
 const button=name=>page.getByRole("button",{name,exact:true});
@@ -88,8 +89,10 @@ try{
  const config=JSON.parse(fs.readFileSync(await file.path(),"utf8"));
  const a=await runLocal(config,dir,{workers:2});assert.equal(a.total,104);
  const archive=path.join(dir,"archive.json");exportArchive(dir,archive);
- await page.getByLabel("Импорт архива серии",{exact:true}).setInputFiles(archive);
- await page.getByRole("status").filter({hasText:"Архив загружен"}).waitFor({timeout:60000});
+ const checked=await openBatchArchive(fs.readFileSync(archive,"utf8"));assert.equal(checked.records.length,104);assert.equal(checked.complete,true);
+ assert.equal(await page.locator('input[type="file"]').count(),0);
+ await page.locator(".topbar").getByRole("button",{name:"Запустить",exact:true}).click();
+ await page.getByRole("status").filter({hasText:"Экспериментальная серия завершена"}).waitFor({timeout:180000});
  const panel=page.locator(".r27-summary-panel");
  await panel.getByRole("group",{name:"Страницы таблицы"}).waitFor();
  assert.equal(await panel.locator("tbody tr").count(),100);
@@ -99,5 +102,5 @@ try{
  assert.equal(await panel.locator("tbody tr").count(),100);
  const [download]=await Promise.all([page.waitForEvent("download"),button("Скачать JSON").click()]);
  assert.equal(JSON.parse(fs.readFileSync(await download.path(),"utf8")).records.length,104);
- assert.deepEqual(errors,[]);console.log("E2.33_BROWSER_ACCEPTANCE "+JSON.stringify({records:104,pagination:true,localArchive:true}));
+ assert.deepEqual(errors,[]);console.log("E2.33_BROWSER_ACCEPTANCE "+JSON.stringify({records:104,pagination:true,localArchiveVerified:true,internalBrowserSeries:true}));
 }finally{await browser.close();fs.rmSync(dir,{recursive:true,force:true});}

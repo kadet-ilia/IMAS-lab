@@ -72,7 +72,6 @@ const launchEnv = usingSystemBrowser
 
 const browser = await playwright.launch({ executablePath, args: launchArgs, headless: true, env: launchEnv });
 import assert from "node:assert/strict";
-import {makeBatchArchive} from "../../gui/src/automaticDecisions/batchArchive.js";
 const page=await browser.newPage({viewport:{width:1491,height:1023}});
 const errors=[];page.on("pageerror",e=>errors.push(e.message));
 const button=name=>page.getByRole("button",{name,exact:true});
@@ -80,9 +79,6 @@ const status=text=>page.getByRole("status").filter({hasText:text}).waitFor({time
 const download=async name=>{
  const [file]=await Promise.all([page.waitForEvent("download"),button(name).click()]);
  return JSON.parse(fs.readFileSync(await file.path(),"utf8"));
-};
-const upload=async a=>{
- await page.getByLabel("Импорт архива серии",{exact:true}).setInputFiles({name:"archive.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(a))});
 };
 const clear=async()=>{
  await button("Удалить контрольную точку серии").click();
@@ -93,38 +89,29 @@ try{
  await page.goto("http://127.0.0.1:4173",{waitUntil:"domcontentloaded"});
  await page.getByRole("combobox",{name:"Выбор эксперимента"}).selectOption("study-uncertainty");
  await page.getByRole("group",{name:"Режим эксперимента"}).getByRole("button",{name:"Серии экспериментов",exact:true}).click();
- await page.getByRole("heading",{name:"Переносимые архивы серий",exact:true}).waitFor();
+ await page.getByRole("heading",{name:"Внутренние серии и экспорт",exact:true}).waitFor();
  await page.getByRole("combobox",{name:"План конфигураций"}).selectOption("lhs");
  for(const [name,value] of [["Число различных конфигураций","4"],["Параллельных потоков","2"],["M — объём калибровки на закон","100"],["R — калибровок на точку","2"]])await page.getByRole("spinbutton",{name,exact:true}).fill(value);
  await page.getByRole("textbox",{name:"Размеры групп (через запятую)"}).fill("2,2,2");
  await run();
  const baseline=await download("Скачать JSON"),archive=await download("Сохранить архив серии");
  assert.equal(baseline.records.length,8);assert.equal(archive.manifest.complete,true);
- // Full import into an empty checkpoint, including restoration after resetting settings.
- await clear();await button("Восстановить параметры по умолчанию").click();
- await upload(archive);await status("Архив загружен");
- assert.deepEqual((await download("Скачать JSON")).records,baseline.records);
- // A corrupted archive cannot change displayed or persisted results.
- const broken=structuredClone(archive);broken.items[0].payload+=" ";
- await upload(broken);await page.locator(".error-banner").getByText("Повреждена запись 0",{exact:false}).waitFor();
- assert.deepEqual((await download("Скачать JSON")).records,baseline.records);
- // A valid but conflicting archive is also rejected, without overwriting.
- const different=structuredClone(baseline.records);different[0].summary[0].loss+=.123;
- await upload(await makeBatchArchive(archive.manifest.config,different,archive.manifest.draft));
- await page.locator(".error-banner").getByText("Конфликт сохранённых расчётов",{exact:false}).waitFor();
- assert.deepEqual((await download("Скачать JSON")).records,baseline.records);
- // Import a partial prefix and resume, then verify every retained record.
- await clear();
- const partial=await makeBatchArchive(archive.manifest.config,baseline.records.slice(0,3),archive.manifest.draft);
- await upload(partial);await status("Архив загружен");
- assert.deepEqual((await download("Скачать JSON")).records,baseline.records.slice(0,3));
- await run();
- const resumed=await download("Скачать JSON");
- assert.equal(resumed.records.length,8);
- assert.deepEqual(resumed.records.slice(0,3),baseline.records.slice(0,3));
- // Timing is not deterministic; mathematical records and unit identities must be.
- const stable=a=>a.map(({ms,...v})=>v);
- assert.deepEqual(stable(resumed.records),stable(baseline.records));
+ assert.equal(await page.locator('input[type="file"]').count(),0);
+ const modes=page.getByRole("group",{name:"Режим эксперимента"});
+ await modes.getByRole("button",{name:"Анализ закономерностей",exact:true}).click();
+ await page.getByRole("combobox",{name:"Внутренняя завершённая серия"}).locator("option").filter({hasText:"8 ед."}).waitFor({state:"attached"});
+ await page.getByRole("button",{name:"Открыть внутреннюю серию",exact:true}).click();await status("Внутренняя серия готова к анализу");
+ await page.reload({waitUntil:"domcontentloaded"});
+ await page.getByRole("combobox",{name:"Выбор эксперимента"}).selectOption("study-uncertainty");
+ await page.getByRole("group",{name:"Режим эксперимента"}).getByRole("button",{name:"Анализ закономерностей",exact:true}).click();
+ await page.getByRole("combobox",{name:"Внутренняя завершённая серия"}).locator("option").filter({hasText:"8 ед."}).waitFor({state:"attached"});
+ const selected=await page.getByRole("combobox",{name:"Внутренняя завершённая серия"}).inputValue();
+ await page.getByRole("button",{name:"Открыть внутреннюю серию",exact:true}).click();await status("Внутренняя серия готова к анализу");
+ await page.evaluate(key=>new Promise((resolve,reject)=>{const req=indexedDB.open("imas-e2-research-v1");req.onerror=()=>reject(req.error);req.onsuccess=()=>{const db=req.result,t=db.transaction("records-v2","readwrite"),store=t.objectStore("records-v2"),get=store.get([key,0]);get.onsuccess=()=>{const item=get.result;item.payload+=" ";store.put(item,[key,0]);};t.oncomplete=()=>{db.close();resolve();};t.onerror=()=>{db.close();reject(t.error);};};}),selected);
+ await page.getByRole("button",{name:"Обновить список серий",exact:true}).click();
+ await page.getByRole("button",{name:"Открыть внутреннюю серию",exact:true}).click();
+ await page.getByRole("alert").filter({hasText:"Нарушена целостность контрольной точки"}).waitFor();
+ assert.equal(await page.locator('input[type="file"]').count(),0);
  assert.deepEqual(errors,[]);
- console.log("E2.31_BROWSER_ACCEPTANCE "+JSON.stringify({records:8,prefix:3,fullImport:true,corruptionRejected:true,conflictRejected:true,resumed:true}));
+ console.log("E2.31_BROWSER_ACCEPTANCE "+JSON.stringify({records:8,internalSeries:true,reload:true,corruptionRejected:true}));
 }finally{await browser.close();}

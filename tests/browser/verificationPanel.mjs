@@ -72,21 +72,24 @@ const launchEnv = usingSystemBrowser
 
 const browser = await playwright.launch({ executablePath, args: launchArgs, headless: true, env: launchEnv });
 import assert from "node:assert/strict";
-import {createHash} from "node:crypto";
-import {REQUIRED_CHECKS} from "../../gui/src/automaticDecisions/verificationReport.js";
 const page=await browser.newPage({viewport:{width:1491,height:1023}});
 const errors=[];page.on("pageerror",e=>errors.push(e.message));
-const p={schema:"imas-e2-verification-v1",commit:"a".repeat(40),scientificAcceptance:false,operationalAcceptance:false,checks:REQUIRED_CHECKS.map(id=>({id,status:"not_run",command:"fixture only",exitCode:null,logSha256:null,metrics:null}))};
-const payload=JSON.stringify(p),sha256=createHash("sha256").update(payload).digest("hex");
-const upload=async v=>page.getByLabel("Отчёт итоговой верификации",{exact:true}).setInputFiles({name:"fixture.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(v))});
 try{
  await page.goto("http://127.0.0.1:4173",{waitUntil:"domcontentloaded"});
  await page.getByRole("combobox",{name:"Выбор эксперимента"}).selectOption("study-uncertainty");
  await page.getByRole("group",{name:"Режим эксперимента"}).getByRole("button",{name:"Верификация",exact:true}).click();
  await page.getByRole("heading",{name:"Матрица верификации E2.20–E2.35",exact:true}).waitFor();
- await upload({payload,sha256});await page.getByRole("status").filter({hasText:"Целостность протокола проверена"}).waitFor();
- await page.getByText("0 / 9",{exact:true}).waitFor();
- assert.equal(await page.locator("main .r27-table tbody tr").count(),25);
- await upload({payload:payload+" ",sha256});await page.getByRole("alert").filter({hasText:"Нарушена целостность"}).waitFor();
- assert.deepEqual(errors,[]);console.log("E2.35_BROWSER_ACCEPTANCE complete registry, partial report, corrupt report rejected");
+ assert.equal(await page.locator('input[type="file"]').count(),0);
+ await page.getByRole("button",{name:"Выполнить локальную проверку",exact:true}).click();
+ await page.getByRole("status").filter({hasText:"Локальные проверки завершены"}).waitFor({timeout:60000});
+ await page.getByText("3 / 4",{exact:true}).waitFor();
+ await page.getByRole("heading",{name:"Локальный протокол",exact:true}).waitFor();
+ await page.getByText("not_run",{exact:true}).waitFor();
+ await page.getByText("Не выполнялся",{exact:true}).waitFor();
+ await page.route("**/e2-fixtures.json",r=>r.fulfill({contentType:"application/json",body:"{}"}));
+ await page.getByRole("button",{name:"Выполнить локальную проверку",exact:true}).click();
+ await page.getByRole("status").filter({hasText:"Локальные проверки завершены"}).waitFor({timeout:60000});
+ await page.getByText("failed",{exact:true}).waitFor();
+ await page.getByText("2 / 4",{exact:true}).waitFor();
+ assert.deepEqual(errors,[]);console.log("E2.35_BROWSER_ACCEPTANCE historical registry, runtime checks, bad fixture rejected");
 }finally{await browser.close();}
