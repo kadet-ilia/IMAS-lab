@@ -1,0 +1,2112 @@
+{
+  "schema": "queue-p2a-2",
+  "sourceCommit": "ad649bdfa8fcea36bad1621e68ae925c431fa32b",
+  "execution": "direct execution of exact repository queueP2.js and runStats exports in JavaScript runtime; no Node module integration or browser asserted",
+  "config": {
+    "operators": 3,
+    "service": 4,
+    "q2Capacity": 8,
+    "q2Horizon": 200,
+    "q2Warmup": 40,
+    "q2Switch": 2,
+    "q2Reps": 24,
+    "alpha": 0.05,
+    "seed": 20261205
+  },
+  "completed": 648,
+  "arrivals": 1098519,
+  "maxResidual": {
+    "calendarResidual": 0,
+    "queueResidual": 3.2684965844964606e-14,
+    "systemResidual": 4.263256414560601e-14,
+    "occupationResidual": 6.88338275267597e-14,
+    "probabilityResidual": 2.220446049250313e-16
+  },
+  "referenceChecks": [
+    {
+      "load": 0.6,
+      "metric": "blocking",
+      "estimate": 0.0017462176712637588,
+      "low": 0.0007340524985278607,
+      "high": 0.002758382843999657,
+      "exact": 0.0023918893464069967,
+      "inside": true
+    },
+    {
+      "load": 0.6,
+      "metric": "throughput",
+      "estimate": 7.149999999999999,
+      "low": 7.065200298117728,
+      "high": 7.234799701882269,
+      "exact": 7.182778396705869,
+      "inside": true
+    },
+    {
+      "load": 0.6,
+      "metric": "L",
+      "estimate": 2.2408370177483596,
+      "low": 2.173907151043326,
+      "high": 2.307766884453393,
+      "exact": 2.2920482770072708,
+      "inside": true
+    },
+    {
+      "load": 0.6,
+      "metric": "Lq",
+      "estimate": 0.46287975831592787,
+      "low": 0.4224897031119393,
+      "high": 0.5032698135199164,
+      "exact": 0.4963536778308024,
+      "inside": true
+    },
+    {
+      "load": 0.6,
+      "metric": "utilization",
+      "estimate": 0.5926524198108104,
+      "low": 0.5829639227555149,
+      "high": 0.6023409168661059,
+      "exact": 0.598564866392156,
+      "inside": true
+    },
+    {
+      "load": 0.6,
+      "metric": "W",
+      "estimate": 0.3132418230255929,
+      "low": 0.30481327946595677,
+      "high": 0.321670366585229,
+      "exact": 0.3191032982527261,
+      "inside": true
+    },
+    {
+      "load": 0.6,
+      "metric": "Wq",
+      "estimate": 0.06470601614208411,
+      "low": 0.05924222069388665,
+      "high": 0.07016981159028159,
+      "exact": 0.06910329825272596,
+      "inside": true
+    },
+    {
+      "load": 0.9,
+      "metric": "blocking",
+      "estimate": 0.047855026935191114,
+      "low": 0.041844239831618835,
+      "high": 0.05386581403876339,
+      "exact": 0.05146184981024382,
+      "inside": true
+    },
+    {
+      "load": 0.9,
+      "metric": "throughput",
+      "estimate": 10.247135416666667,
+      "low": 10.155649957400652,
+      "high": 10.338620875932683,
+      "exact": 10.244212022049368,
+      "inside": true
+    },
+    {
+      "load": 0.9,
+      "metric": "L",
+      "estimate": 4.957300607366095,
+      "low": 4.805073054973238,
+      "high": 5.109528159758953,
+      "exact": 4.983627722928529,
+      "inside": true
+    },
+    {
+      "load": 0.9,
+      "metric": "Lq",
+      "estimate": 2.3936451408712007,
+      "low": 2.2647596347745695,
+      "high": 2.522530646967832,
+      "exact": 2.4225747174161874,
+      "inside": true
+    },
+    {
+      "load": 0.9,
+      "metric": "utilization",
+      "estimate": 0.8545518221649648,
+      "low": 0.8454850399386377,
+      "high": 0.863618604391292,
+      "exact": 0.8536843351707804,
+      "inside": true
+    },
+    {
+      "load": 0.9,
+      "metric": "W",
+      "estimate": 0.4836292831840203,
+      "low": 0.4692378076422613,
+      "high": 0.49802075872577933,
+      "exact": 0.48648228992155784,
+      "inside": true
+    },
+    {
+      "load": 0.9,
+      "metric": "Wq",
+      "estimate": 0.2333147097210979,
+      "low": 0.22100904795371049,
+      "high": 0.24562037148848534,
+      "exact": 0.2364822899215579,
+      "inside": true
+    },
+    {
+      "load": 1.15,
+      "metric": "blocking",
+      "estimate": 0.1669048410215234,
+      "low": 0.15784166542554007,
+      "high": 0.17596801661750672,
+      "exact": 0.16710842099672382,
+      "inside": true
+    },
+    {
+      "load": 1.15,
+      "metric": "throughput",
+      "estimate": 11.498177083333333,
+      "low": 11.398849998184584,
+      "high": 11.597504168482082,
+      "exact": 11.49390379024521,
+      "inside": true
+    },
+    {
+      "load": 1.15,
+      "metric": "L",
+      "estimate": 7.4218477315561024,
+      "low": 7.283540600970528,
+      "high": 7.560154862141677,
+      "exact": 7.373795146004716,
+      "inside": true
+    },
+    {
+      "load": 1.15,
+      "metric": "Lq",
+      "estimate": 4.5408177143007435,
+      "low": 4.4129615340661035,
+      "high": 4.668673894535384,
+      "exact": 4.500319198443415,
+      "inside": true
+    },
+    {
+      "load": 1.15,
+      "metric": "utilization",
+      "estimate": 0.9603433390851205,
+      "low": 0.9560744370216288,
+      "high": 0.9646122411486122,
+      "exact": 0.9578253158537673,
+      "inside": true
+    },
+    {
+      "load": 1.15,
+      "metric": "W",
+      "estimate": 0.6461168853465473,
+      "low": 0.6306597560589076,
+      "high": 0.6615740146341871,
+      "exact": 0.6415396614214572,
+      "inside": true
+    },
+    {
+      "load": 1.15,
+      "metric": "Wq",
+      "estimate": 0.3953453686306507,
+      "low": 0.38214952444611744,
+      "high": 0.4085412128151839,
+      "exact": 0.39153966142145735,
+      "inside": true
+    }
+  ],
+  "rows": [
+    {
+      "load": 0.6,
+      "arrival": "poisson",
+      "service": "exponential",
+      "block": 0.0017462176712637588,
+      "Lq": 0.46287975831592787,
+      "Wq": 0.06470601614208411,
+      "exactBlocking": 0.0023918893464069967,
+      "exactLq": 0.4963536778308024
+    },
+    {
+      "load": 0.6,
+      "arrival": "poisson",
+      "service": "deterministic",
+      "block": 0.00017362964861203055,
+      "Lq": 0.28455764220433977,
+      "Wq": 0.03976295855388156,
+      "exactBlocking": null,
+      "exactLq": null
+    },
+    {
+      "load": 0.6,
+      "arrival": "poisson",
+      "service": "hyperexponential",
+      "block": 0.006020444605269568,
+      "Lq": 0.619719958982466,
+      "Wq": 0.08704833552559042,
+      "exactBlocking": null,
+      "exactLq": null
+    },
+    {
+      "load": 0.6,
+      "arrival": "peak",
+      "service": "exponential",
+      "block": 0.031091968444756642,
+      "Lq": 1.1602008594445448,
+      "Wq": 0.16717924807661988,
+      "exactBlocking": null,
+      "exactLq": null
+    },
+    {
+      "load": 0.6,
+      "arrival": "peak",
+      "service": "deterministic",
+      "block": 0.011879004002434418,
+      "Lq": 0.9999171649138084,
+      "Wq": 0.141034578617262,
+      "exactBlocking": null,
+      "exactLq": null
+    },
+    {
+      "load": 0.6,
+      "arrival": "peak",
+      "service": "hyperexponential",
+      "block": 0.05179254541307566,
+      "Lq": 1.2267838123084225,
+      "Wq": 0.18092290486809223,
+      "exactBlocking": null,
+      "exactLq": null
+    },
+    {
+      "load": 0.6,
+      "arrival": "mmpp",
+      "service": "exponential",
+      "block": 0.011773126449025638,
+      "Lq": 0.8430556427511253,
+      "Wq": 0.11617730331516168,
+      "exactBlocking": null,
+      "exactLq": null
+    },
+    {
+      "load": 0.6,
+      "arrival": "mmpp",
+      "service": "deterministic",
+      "block": 0.005330784851726726,
+      "Lq": 0.7179452534390238,
+      "Wq": 0.09803732413566012,
+      "exactBlocking": null,
+      "exactLq": null
+    },
+    {
+      "load": 0.6,
+      "arrival": "mmpp",
+      "service": "hyperexponential",
+      "block": 0.023852751818991342,
+      "Lq": 0.9175231858657394,
+      "Wq": 0.12836788847026595,
+      "exactBlocking": null,
+      "exactLq": null
+    },
+    {
+      "load": 0.9,
+      "arrival": "poisson",
+      "service": "exponential",
+      "block": 0.047855026935191114,
+      "Lq": 2.3936451408712007,
+      "Wq": 0.2333147097210979,
+      "exactBlocking": 0.05146184981024382,
+      "exactLq": 2.4225747174161874
+    },
+    {
+      "load": 0.9,
+      "arrival": "poisson",
+      "service": "deterministic",
+      "block": 0.017982710730150352,
+      "Lq": 2.0573744324709047,
+      "Wq": 0.1941760154742741,
+      "exactBlocking": null,
+      "exactLq": null
+    },
+    {
+      "load": 0.9,
+      "arrival": "poisson",
+      "service": "hyperexponential",
+      "block": 0.07786465931106722,
+      "Lq": 2.5354227483921936,
+      "Wq": 0.25563682659392883,
+      "exactBlocking": null,
+      "exactLq": null
+    },
+    {
+      "load": 0.9,
+      "arrival": "peak",
+      "service": "exponential",
+      "block": 0.19570251641614186,
+      "Lq": 2.857458995931745,
+      "Wq": 0.32987103964985237,
+      "exactBlocking": null,
+      "exactLq": null
+    },
+    {
+      "load": 0.9,
+      "arrival": "peak",
+      "service": "deterministic",
+      "block": 0.1913054523015161,
+      "Lq": 3.199314728100672,
+      "Wq": 0.3674567524356625,
+      "exactBlocking": null,
+      "exactLq": null
+    },
+    {
+      "load": 0.9,
+      "arrival": "peak",
+      "service": "hyperexponential",
+      "block": 0.21207022133255837,
+      "Lq": 2.7106444623685113,
+      "Wq": 0.3196008899778011,
+      "exactBlocking": null,
+      "exactLq": null
+    },
+    {
+      "load": 0.9,
+      "arrival": "mmpp",
+      "service": "exponential",
+      "block": 0.10226543384199614,
+      "Lq": 2.562174662218858,
+      "Wq": 0.2651267656952921,
+      "exactBlocking": null,
+      "exactLq": null
+    },
+    {
+      "load": 0.9,
+      "arrival": "mmpp",
+      "service": "deterministic",
+      "block": 0.08247541371102388,
+      "Lq": 2.6498110363472787,
+      "Wq": 0.2680407387438551,
+      "exactBlocking": null,
+      "exactLq": null
+    },
+    {
+      "load": 0.9,
+      "arrival": "mmpp",
+      "service": "hyperexponential",
+      "block": 0.12694448489568733,
+      "Lq": 2.6184017811050055,
+      "Wq": 0.2787692259555769,
+      "exactBlocking": null,
+      "exactLq": null
+    },
+    {
+      "load": 1.15,
+      "arrival": "poisson",
+      "service": "exponential",
+      "block": 0.1669048410215234,
+      "Lq": 4.5408177143007435,
+      "Wq": 0.3953453686306507,
+      "exactBlocking": 0.16710842099672382,
+      "exactLq": 4.500319198443415
+    },
+    {
+      "load": 1.15,
+      "arrival": "poisson",
+      "service": "deterministic",
+      "block": 0.1399709115450336,
+      "Lq": 5.1796373361662065,
+      "Wq": 0.43606108871176513,
+      "exactBlocking": null,
+      "exactLq": null
+    },
+    {
+      "load": 1.15,
+      "arrival": "poisson",
+      "service": "hyperexponential",
+      "block": 0.195533024664491,
+      "Lq": 4.272867697194901,
+      "Wq": 0.3847044649422577,
+      "exactBlocking": null,
+      "exactLq": null
+    },
+    {
+      "load": 1.15,
+      "arrival": "peak",
+      "service": "exponential",
+      "block": 0.3163281036775795,
+      "Lq": 3.5671967705048,
+      "Wq": 0.3772032751037453,
+      "exactBlocking": null,
+      "exactLq": null
+    },
+    {
+      "load": 1.15,
+      "arrival": "peak",
+      "service": "deterministic",
+      "block": 0.31471752500978056,
+      "Lq": 3.677153469204091,
+      "Wq": 0.38772602910675763,
+      "exactBlocking": null,
+      "exactLq": null
+    },
+    {
+      "load": 1.15,
+      "arrival": "peak",
+      "service": "hyperexponential",
+      "block": 0.3260315756322309,
+      "Lq": 3.5164097603097377,
+      "Wq": 0.37703732367443504,
+      "exactBlocking": null,
+      "exactLq": null
+    },
+    {
+      "load": 1.15,
+      "arrival": "mmpp",
+      "service": "exponential",
+      "block": 0.21504988973526676,
+      "Lq": 3.94320888545917,
+      "Wq": 0.36502779975476213,
+      "exactBlocking": null,
+      "exactLq": null
+    },
+    {
+      "load": 1.15,
+      "arrival": "mmpp",
+      "service": "deterministic",
+      "block": 0.1992483894688836,
+      "Lq": 4.105764573726105,
+      "Wq": 0.3721400734677387,
+      "exactBlocking": null,
+      "exactLq": null
+    },
+    {
+      "load": 1.15,
+      "arrival": "mmpp",
+      "service": "hyperexponential",
+      "block": 0.23755922218309158,
+      "Lq": 3.830569846596456,
+      "Wq": 0.3655730913217528,
+      "exactBlocking": null,
+      "exactLq": null
+    }
+  ],
+  "contrasts": [
+    {
+      "key": "0.6|poisson|deterministic",
+      "baseline": "0.6|poisson|exponential",
+      "metric": "blocking",
+      "n": 24,
+      "mean": -0.0015725880226517283,
+      "sd": 0.0025000296584585914,
+      "low": -0.0026282579625812267,
+      "high": -0.0005169180827222298
+    },
+    {
+      "key": "0.6|poisson|deterministic",
+      "baseline": "0.6|poisson|exponential",
+      "metric": "Lq",
+      "n": 24,
+      "mean": -0.17832211611158802,
+      "sd": 0.08383187449182172,
+      "low": -0.21372121212212222,
+      "high": -0.14292302010105382
+    },
+    {
+      "key": "0.6|poisson|hyperexponential",
+      "baseline": "0.6|poisson|exponential",
+      "metric": "blocking",
+      "n": 24,
+      "mean": 0.00427422693400581,
+      "sd": 0.003471797818208019,
+      "low": 0.0028082152881860776,
+      "high": 0.0057402385798255426
+    },
+    {
+      "key": "0.6|poisson|hyperexponential",
+      "baseline": "0.6|poisson|exponential",
+      "metric": "Lq",
+      "n": 24,
+      "mean": 0.1568402006665384,
+      "sd": 0.10114108051943421,
+      "low": 0.11413206797095016,
+      "high": 0.19954833336212663
+    },
+    {
+      "key": "0.6|peak|deterministic",
+      "baseline": "0.6|peak|exponential",
+      "metric": "blocking",
+      "n": 24,
+      "mean": -0.019212964442322223,
+      "sd": 0.009865125566409021,
+      "low": -0.023378641628931673,
+      "high": -0.015047287255712773
+    },
+    {
+      "key": "0.6|peak|deterministic",
+      "baseline": "0.6|peak|exponential",
+      "metric": "Lq",
+      "n": 24,
+      "mean": -0.1602836945307363,
+      "sd": 0.18457290491525086,
+      "low": -0.2382219968965693,
+      "high": -0.08234539216490329
+    },
+    {
+      "key": "0.6|peak|hyperexponential",
+      "baseline": "0.6|peak|exponential",
+      "metric": "blocking",
+      "n": 24,
+      "mean": 0.020700576968319027,
+      "sd": 0.012658432919666687,
+      "low": 0.015355389532364674,
+      "high": 0.02604576440427338
+    },
+    {
+      "key": "0.6|peak|hyperexponential",
+      "baseline": "0.6|peak|exponential",
+      "metric": "Lq",
+      "n": 24,
+      "mean": 0.06658295286387773,
+      "sd": 0.14625040073938425,
+      "low": 0.00482682479522023,
+      "high": 0.12833908093253524
+    },
+    {
+      "key": "0.6|mmpp|deterministic",
+      "baseline": "0.6|mmpp|exponential",
+      "metric": "blocking",
+      "n": 24,
+      "mean": -0.00644234159729891,
+      "sd": 0.006947966097652071,
+      "low": -0.009376210372864895,
+      "high": -0.0035084728217329255
+    },
+    {
+      "key": "0.6|mmpp|deterministic",
+      "baseline": "0.6|mmpp|exponential",
+      "metric": "Lq",
+      "n": 24,
+      "mean": -0.12511038931210156,
+      "sd": 0.12536393323073464,
+      "low": -0.17804693565076066,
+      "high": -0.07217384297344245
+    },
+    {
+      "key": "0.6|mmpp|hyperexponential",
+      "baseline": "0.6|mmpp|exponential",
+      "metric": "blocking",
+      "n": 24,
+      "mean": 0.012079625369965702,
+      "sd": 0.006510160328236932,
+      "low": 0.00933062575734566,
+      "high": 0.014828624982585744
+    },
+    {
+      "key": "0.6|mmpp|hyperexponential",
+      "baseline": "0.6|mmpp|exponential",
+      "metric": "Lq",
+      "n": 24,
+      "mean": 0.07446754311461433,
+      "sd": 0.11308016520384792,
+      "low": 0.026717977102839296,
+      "high": 0.12221710912638936
+    },
+    {
+      "key": "0.9|poisson|deterministic",
+      "baseline": "0.9|poisson|exponential",
+      "metric": "blocking",
+      "n": 24,
+      "mean": -0.02987231620504076,
+      "sd": 0.011611620976090597,
+      "low": -0.03477547372432853,
+      "high": -0.024969158685752998
+    },
+    {
+      "key": "0.9|poisson|deterministic",
+      "baseline": "0.9|poisson|exponential",
+      "metric": "Lq",
+      "n": 24,
+      "mean": -0.3362707084002959,
+      "sd": 0.24689757468317974,
+      "low": -0.44052641070873644,
+      "high": -0.23201500609185532
+    },
+    {
+      "key": "0.9|poisson|hyperexponential",
+      "baseline": "0.9|poisson|exponential",
+      "metric": "blocking",
+      "n": 24,
+      "mean": 0.030009632375876116,
+      "sd": 0.014577139876399938,
+      "low": 0.02385424604851911,
+      "high": 0.036165018703233125
+    },
+    {
+      "key": "0.9|poisson|hyperexponential",
+      "baseline": "0.9|poisson|exponential",
+      "metric": "Lq",
+      "n": 24,
+      "mean": 0.1417776075209927,
+      "sd": 0.23842467848672722,
+      "low": 0.04109969549534932,
+      "high": 0.24245551954663608
+    },
+    {
+      "key": "0.9|peak|deterministic",
+      "baseline": "0.9|peak|exponential",
+      "metric": "blocking",
+      "n": 24,
+      "mean": -0.004397064114625734,
+      "sd": 0.014618781804720914,
+      "low": -0.010570034286166517,
+      "high": 0.0017759060569150472
+    },
+    {
+      "key": "0.9|peak|deterministic",
+      "baseline": "0.9|peak|exponential",
+      "metric": "Lq",
+      "n": 24,
+      "mean": 0.34185573216892723,
+      "sd": 0.12159992977385818,
+      "low": 0.2905085850959013,
+      "high": 0.3932028792419532
+    },
+    {
+      "key": "0.9|peak|hyperexponential",
+      "baseline": "0.9|peak|exponential",
+      "metric": "blocking",
+      "n": 24,
+      "mean": 0.01636770491641652,
+      "sd": 0.017323090413015683,
+      "low": 0.009052805369594028,
+      "high": 0.023682604463239013
+    },
+    {
+      "key": "0.9|peak|hyperexponential",
+      "baseline": "0.9|peak|exponential",
+      "metric": "Lq",
+      "n": 24,
+      "mean": -0.1468145335632339,
+      "sd": 0.11955973361761964,
+      "low": -0.19730018135507585,
+      "high": -0.09632888577139195
+    },
+    {
+      "key": "0.9|mmpp|deterministic",
+      "baseline": "0.9|mmpp|exponential",
+      "metric": "blocking",
+      "n": 24,
+      "mean": -0.019790020130972277,
+      "sd": 0.014198509856872071,
+      "low": -0.025785525023075857,
+      "high": -0.013794515238868696
+    },
+    {
+      "key": "0.9|mmpp|deterministic",
+      "baseline": "0.9|mmpp|exponential",
+      "metric": "Lq",
+      "n": 24,
+      "mean": 0.08763637412842062,
+      "sd": 0.11561149091732499,
+      "low": 0.03881792301168411,
+      "high": 0.13645482524515715
+    },
+    {
+      "key": "0.9|mmpp|hyperexponential",
+      "baseline": "0.9|mmpp|exponential",
+      "metric": "blocking",
+      "n": 24,
+      "mean": 0.024679051053691167,
+      "sd": 0.01539999463434819,
+      "low": 0.01817620363524074,
+      "high": 0.031181898472141593
+    },
+    {
+      "key": "0.9|mmpp|hyperexponential",
+      "baseline": "0.9|mmpp|exponential",
+      "metric": "Lq",
+      "n": 24,
+      "mean": 0.05622711888614771,
+      "sd": 0.18889096466493305,
+      "low": -0.023534540199128977,
+      "high": 0.1359887779714244
+    },
+    {
+      "key": "1.15|poisson|deterministic",
+      "baseline": "1.15|poisson|exponential",
+      "metric": "blocking",
+      "n": 24,
+      "mean": -0.026933929476489787,
+      "sd": 0.01583901324227322,
+      "low": -0.033622158194673235,
+      "high": -0.020245700758306343
+    },
+    {
+      "key": "1.15|poisson|deterministic",
+      "baseline": "1.15|poisson|exponential",
+      "metric": "Lq",
+      "n": 24,
+      "mean": 0.6388196218654628,
+      "sd": 0.3041812934220234,
+      "low": 0.5103751265499592,
+      "high": 0.7672641171809664
+    },
+    {
+      "key": "1.15|poisson|hyperexponential",
+      "baseline": "1.15|poisson|exponential",
+      "metric": "blocking",
+      "n": 24,
+      "mean": 0.028628183642967625,
+      "sd": 0.01300224016405097,
+      "low": 0.02313781914009389,
+      "high": 0.03411854814584136
+    },
+    {
+      "key": "1.15|poisson|hyperexponential",
+      "baseline": "1.15|poisson|exponential",
+      "metric": "Lq",
+      "n": 24,
+      "mean": -0.2679500171058434,
+      "sd": 0.18439431436905362,
+      "low": -0.3458129072978495,
+      "high": -0.19008712691383722
+    },
+    {
+      "key": "1.15|peak|deterministic",
+      "baseline": "1.15|peak|exponential",
+      "metric": "blocking",
+      "n": 24,
+      "mean": -0.0016105786677989588,
+      "sd": 0.010400509231278427,
+      "low": -0.006002328548954118,
+      "high": 0.0027811712133561997
+    },
+    {
+      "key": "1.15|peak|deterministic",
+      "baseline": "1.15|peak|exponential",
+      "metric": "Lq",
+      "n": 24,
+      "mean": 0.10995669869929038,
+      "sd": 0.1045533748073045,
+      "low": 0.06580768049512029,
+      "high": 0.15410571690346048
+    },
+    {
+      "key": "1.15|peak|hyperexponential",
+      "baseline": "1.15|peak|exponential",
+      "metric": "blocking",
+      "n": 24,
+      "mean": 0.009703471954651316,
+      "sd": 0.01959371957555413,
+      "low": 0.0014297698018241288,
+      "high": 0.017977174107478504
+    },
+    {
+      "key": "1.15|peak|hyperexponential",
+      "baseline": "1.15|peak|exponential",
+      "metric": "Lq",
+      "n": 24,
+      "mean": -0.05078701019506232,
+      "sd": 0.12825192153294498,
+      "low": -0.10494304704144253,
+      "high": 0.0033690266513178788
+    },
+    {
+      "key": "1.15|mmpp|deterministic",
+      "baseline": "1.15|mmpp|exponential",
+      "metric": "blocking",
+      "n": 24,
+      "mean": -0.015801500266383096,
+      "sd": 0.010863091254028956,
+      "low": -0.02038858140471646,
+      "high": -0.01121441912804973
+    },
+    {
+      "key": "1.15|mmpp|deterministic",
+      "baseline": "1.15|mmpp|exponential",
+      "metric": "Lq",
+      "n": 24,
+      "mean": 0.16255568826693384,
+      "sd": 0.14417502308155294,
+      "low": 0.10167591532468896,
+      "high": 0.22343546120917873
+    },
+    {
+      "key": "1.15|mmpp|hyperexponential",
+      "baseline": "1.15|mmpp|exponential",
+      "metric": "blocking",
+      "n": 24,
+      "mean": 0.02250933244782489,
+      "sd": 0.015892692899815507,
+      "low": 0.015798436798206705,
+      "high": 0.02922022809744308
+    },
+    {
+      "key": "1.15|mmpp|hyperexponential",
+      "baseline": "1.15|mmpp|exponential",
+      "metric": "Lq",
+      "n": 24,
+      "mean": -0.11263903886271376,
+      "sd": 0.17462145675151,
+      "low": -0.1863752132059116,
+      "high": -0.0389028645195159
+    }
+  ],
+  "allContrasts": [
+    {
+      "key": "0.6|poisson|deterministic",
+      "baseline": "0.6|poisson|exponential",
+      "metric": "blocking",
+      "n": 24,
+      "mean": -0.0015725880226517283,
+      "sd": 0.0025000296584585914,
+      "low": -0.0026282579625812267,
+      "high": -0.0005169180827222298
+    },
+    {
+      "key": "0.6|poisson|deterministic",
+      "baseline": "0.6|poisson|exponential",
+      "metric": "throughput",
+      "n": 24,
+      "mean": 0.01223958333333349,
+      "sd": 0.025569542764980007,
+      "low": 0.0014425123532340427,
+      "high": 0.023036654313432936
+    },
+    {
+      "key": "0.6|poisson|deterministic",
+      "baseline": "0.6|poisson|exponential",
+      "metric": "L",
+      "n": 24,
+      "mean": -0.16596793316845124,
+      "sd": 0.1325913762631976,
+      "low": -0.2219563610422391,
+      "high": -0.10997950529466338
+    },
+    {
+      "key": "0.6|poisson|deterministic",
+      "baseline": "0.6|poisson|exponential",
+      "metric": "Lq",
+      "n": 24,
+      "mean": -0.17832211611158802,
+      "sd": 0.08383187449182172,
+      "low": -0.21372121212212222,
+      "high": -0.14292302010105382
+    },
+    {
+      "key": "0.6|poisson|deterministic",
+      "baseline": "0.6|poisson|exponential",
+      "metric": "utilization",
+      "n": 24,
+      "mean": 0.0041180609810462,
+      "sd": 0.01899833802040351,
+      "low": -0.0039042335901011338,
+      "high": 0.012140355552193532
+    },
+    {
+      "key": "0.6|poisson|deterministic",
+      "baseline": "0.6|poisson|exponential",
+      "metric": "W",
+      "n": 24,
+      "mean": -0.02347886447171142,
+      "sd": 0.018423463985542936,
+      "low": -0.03125841102753222,
+      "high": -0.015699317915890618
+    },
+    {
+      "key": "0.6|poisson|deterministic",
+      "baseline": "0.6|poisson|exponential",
+      "metric": "Wq",
+      "n": 24,
+      "mean": -0.02494305758820257,
+      "sd": 0.011403028615758553,
+      "low": -0.02975813427862639,
+      "high": -0.02012798089777875
+    },
+    {
+      "key": "0.6|poisson|hyperexponential",
+      "baseline": "0.6|poisson|exponential",
+      "metric": "blocking",
+      "n": 24,
+      "mean": 0.00427422693400581,
+      "sd": 0.003471797818208019,
+      "low": 0.0028082152881860776,
+      "high": 0.0057402385798255426
+    },
+    {
+      "key": "0.6|poisson|hyperexponential",
+      "baseline": "0.6|poisson|exponential",
+      "metric": "throughput",
+      "n": 24,
+      "mean": -0.02994791666666652,
+      "sd": 0.025536310376499786,
+      "low": -0.04073095483982228,
+      "high": -0.019164878493510756
+    },
+    {
+      "key": "0.6|poisson|hyperexponential",
+      "baseline": "0.6|poisson|exponential",
+      "metric": "L",
+      "n": 24,
+      "mean": 0.14959387357070103,
+      "sd": 0.13620087735960912,
+      "low": 0.09208128705634186,
+      "high": 0.2071064600850602
+    },
+    {
+      "key": "0.6|poisson|hyperexponential",
+      "baseline": "0.6|poisson|exponential",
+      "metric": "Lq",
+      "n": 24,
+      "mean": 0.1568402006665384,
+      "sd": 0.10114108051943421,
+      "low": 0.11413206797095016,
+      "high": 0.19954833336212663
+    },
+    {
+      "key": "0.6|poisson|hyperexponential",
+      "baseline": "0.6|poisson|exponential",
+      "metric": "utilization",
+      "n": 24,
+      "mean": -0.0024154423652788435,
+      "sd": 0.0170008485940271,
+      "low": -0.009594271125683469,
+      "high": 0.004763386395125781
+    },
+    {
+      "key": "0.6|poisson|hyperexponential",
+      "baseline": "0.6|poisson|exponential",
+      "metric": "W",
+      "n": 24,
+      "mean": 0.022512398085880726,
+      "sd": 0.019211100968651303,
+      "low": 0.014400261601044075,
+      "high": 0.030624534570717378
+    },
+    {
+      "key": "0.6|poisson|hyperexponential",
+      "baseline": "0.6|poisson|exponential",
+      "metric": "Wq",
+      "n": 24,
+      "mean": 0.022342319383506292,
+      "sd": 0.014029088497872903,
+      "low": 0.01641835485704289,
+      "high": 0.028266283909969693
+    },
+    {
+      "key": "0.6|peak|deterministic",
+      "baseline": "0.6|peak|exponential",
+      "metric": "blocking",
+      "n": 24,
+      "mean": -0.019212964442322223,
+      "sd": 0.009865125566409021,
+      "low": -0.023378641628931673,
+      "high": -0.015047287255712773
+    },
+    {
+      "key": "0.6|peak|deterministic",
+      "baseline": "0.6|peak|exponential",
+      "metric": "throughput",
+      "n": 24,
+      "mean": 0.1385416666666667,
+      "sd": 0.07122917951579083,
+      "low": 0.10846422202266036,
+      "high": 0.16861911131067303
+    },
+    {
+      "key": "0.6|peak|deterministic",
+      "baseline": "0.6|peak|exponential",
+      "metric": "L",
+      "n": 24,
+      "mean": -0.12017647481441134,
+      "sd": 0.22403365601598507,
+      "low": -0.21477759100052884,
+      "high": -0.025575358628293826
+    },
+    {
+      "key": "0.6|peak|deterministic",
+      "baseline": "0.6|peak|exponential",
+      "metric": "Lq",
+      "n": 24,
+      "mean": -0.1602836945307363,
+      "sd": 0.18457290491525086,
+      "low": -0.2382219968965693,
+      "high": -0.08234539216490329
+    },
+    {
+      "key": "0.6|peak|deterministic",
+      "baseline": "0.6|peak|exponential",
+      "metric": "utilization",
+      "n": 24,
+      "mean": 0.013369073238774828,
+      "sd": 0.016417897417044323,
+      "low": 0.006436403171690134,
+      "high": 0.020301743305859522
+    },
+    {
+      "key": "0.6|peak|deterministic",
+      "baseline": "0.6|peak|exponential",
+      "metric": "W",
+      "n": 24,
+      "mean": -0.02516461091428755,
+      "sd": 0.034547436132407135,
+      "low": -0.0397527137806762,
+      "high": -0.010576508047898897
+    },
+    {
+      "key": "0.6|peak|deterministic",
+      "baseline": "0.6|peak|exponential",
+      "metric": "Wq",
+      "n": 24,
+      "mean": -0.026144669459357867,
+      "sd": 0.02742353542164963,
+      "low": -0.03772461287853984,
+      "high": -0.014564726040175887
+    },
+    {
+      "key": "0.6|peak|hyperexponential",
+      "baseline": "0.6|peak|exponential",
+      "metric": "blocking",
+      "n": 24,
+      "mean": 0.020700576968319027,
+      "sd": 0.012658432919666687,
+      "low": 0.015355389532364674,
+      "high": 0.02604576440427338
+    },
+    {
+      "key": "0.6|peak|hyperexponential",
+      "baseline": "0.6|peak|exponential",
+      "metric": "throughput",
+      "n": 24,
+      "mean": -0.14947916666666672,
+      "sd": 0.09328538251290887,
+      "low": -0.18887012901805753,
+      "high": -0.11008820431527591
+    },
+    {
+      "key": "0.6|peak|hyperexponential",
+      "baseline": "0.6|peak|exponential",
+      "metric": "L",
+      "n": 24,
+      "mean": 0.02996018112022782,
+      "sd": 0.17293338169777758,
+      "low": -0.04306318164309904,
+      "high": 0.10298354388355467
+    },
+    {
+      "key": "0.6|peak|hyperexponential",
+      "baseline": "0.6|peak|exponential",
+      "metric": "Lq",
+      "n": 24,
+      "mean": 0.06658295286387773,
+      "sd": 0.14625040073938425,
+      "low": 0.00482682479522023,
+      "high": 0.12833908093253524
+    },
+    {
+      "key": "0.6|peak|hyperexponential",
+      "baseline": "0.6|peak|exponential",
+      "metric": "utilization",
+      "n": 24,
+      "mean": -0.012207590581216949,
+      "sd": 0.015617712631011587,
+      "low": -0.01880237224679984,
+      "high": -0.0056128089156340585
+    },
+    {
+      "key": "0.6|peak|hyperexponential",
+      "baseline": "0.6|peak|exponential",
+      "metric": "W",
+      "n": 24,
+      "mean": 0.013910350324533636,
+      "sd": 0.027690031022947977,
+      "low": 0.002217875682187065,
+      "high": 0.025602824966880208
+    },
+    {
+      "key": "0.6|peak|hyperexponential",
+      "baseline": "0.6|peak|exponential",
+      "metric": "Wq",
+      "n": 24,
+      "mean": 0.013743656791472334,
+      "sd": 0.022340138575274324,
+      "low": 0.004310243604559479,
+      "high": 0.023177069978385187
+    },
+    {
+      "key": "0.6|mmpp|deterministic",
+      "baseline": "0.6|mmpp|exponential",
+      "metric": "blocking",
+      "n": 24,
+      "mean": -0.00644234159729891,
+      "sd": 0.006947966097652071,
+      "low": -0.009376210372864895,
+      "high": -0.0035084728217329255
+    },
+    {
+      "key": "0.6|mmpp|deterministic",
+      "baseline": "0.6|mmpp|exponential",
+      "metric": "throughput",
+      "n": 24,
+      "mean": 0.05156250000000007,
+      "sd": 0.051973616320959,
+      "low": 0.02961596659235475,
+      "high": 0.07350903340764539
+    },
+    {
+      "key": "0.6|mmpp|deterministic",
+      "baseline": "0.6|mmpp|exponential",
+      "metric": "L",
+      "n": 24,
+      "mean": -0.10596799769508242,
+      "sd": 0.16429120510377423,
+      "low": -0.17534208933277123,
+      "high": -0.036593906057393585
+    },
+    {
+      "key": "0.6|mmpp|deterministic",
+      "baseline": "0.6|mmpp|exponential",
+      "metric": "Lq",
+      "n": 24,
+      "mean": -0.12511038931210156,
+      "sd": 0.12536393323073464,
+      "low": -0.17804693565076066,
+      "high": -0.07217384297344245
+    },
+    {
+      "key": "0.6|mmpp|deterministic",
+      "baseline": "0.6|mmpp|exponential",
+      "metric": "utilization",
+      "n": 24,
+      "mean": 0.006380797205673462,
+      "sd": 0.01972604452927595,
+      "low": -0.0019487808746548466,
+      "high": 0.014710375286001772
+    },
+    {
+      "key": "0.6|mmpp|deterministic",
+      "baseline": "0.6|mmpp|exponential",
+      "metric": "W",
+      "n": 24,
+      "mean": -0.01719392582829084,
+      "sd": 0.023594873591807283,
+      "low": -0.027157167145461746,
+      "high": -0.007230684511119936
+    },
+    {
+      "key": "0.6|mmpp|deterministic",
+      "baseline": "0.6|mmpp|exponential",
+      "metric": "Wq",
+      "n": 24,
+      "mean": -0.018139979179501588,
+      "sd": 0.01746538022646231,
+      "low": -0.0255149624450534,
+      "high": -0.010764995913949778
+    },
+    {
+      "key": "0.6|mmpp|hyperexponential",
+      "baseline": "0.6|mmpp|exponential",
+      "metric": "blocking",
+      "n": 24,
+      "mean": 0.012079625369965702,
+      "sd": 0.006510160328236932,
+      "low": 0.00933062575734566,
+      "high": 0.014828624982585744
+    },
+    {
+      "key": "0.6|mmpp|hyperexponential",
+      "baseline": "0.6|mmpp|exponential",
+      "metric": "throughput",
+      "n": 24,
+      "mean": -0.08697916666666668,
+      "sd": 0.04669500465943787,
+      "low": -0.1066967378550938,
+      "high": -0.06726159547823955
+    },
+    {
+      "key": "0.6|mmpp|hyperexponential",
+      "baseline": "0.6|mmpp|exponential",
+      "metric": "L",
+      "n": 24,
+      "mean": 0.053736742134753955,
+      "sd": 0.1483390683760044,
+      "low": -0.008901352926184332,
+      "high": 0.11637483719569225
+    },
+    {
+      "key": "0.6|mmpp|hyperexponential",
+      "baseline": "0.6|mmpp|exponential",
+      "metric": "Lq",
+      "n": 24,
+      "mean": 0.07446754311461433,
+      "sd": 0.11308016520384792,
+      "low": 0.026717977102839296,
+      "high": 0.12221710912638936
+    },
+    {
+      "key": "0.6|mmpp|hyperexponential",
+      "baseline": "0.6|mmpp|exponential",
+      "metric": "utilization",
+      "n": 24,
+      "mean": -0.006910266993286331,
+      "sd": 0.015844412164288394,
+      "low": -0.013600775476295828,
+      "high": -0.0002197585102768334
+    },
+    {
+      "key": "0.6|mmpp|hyperexponential",
+      "baseline": "0.6|mmpp|exponential",
+      "metric": "W",
+      "n": 24,
+      "mean": 0.01262159241401513,
+      "sd": 0.021917704313396055,
+      "low": 0.0033665575716760546,
+      "high": 0.021876627256354204
+    },
+    {
+      "key": "0.6|mmpp|hyperexponential",
+      "baseline": "0.6|mmpp|exponential",
+      "metric": "Wq",
+      "n": 24,
+      "mean": 0.012190585155104273,
+      "sd": 0.016283255555429588,
+      "low": 0.005314769359920681,
+      "high": 0.019066400950287866
+    },
+    {
+      "key": "0.9|poisson|deterministic",
+      "baseline": "0.9|poisson|exponential",
+      "metric": "blocking",
+      "n": 24,
+      "mean": -0.02987231620504076,
+      "sd": 0.011611620976090597,
+      "low": -0.03477547372432853,
+      "high": -0.024969158685752998
+    },
+    {
+      "key": "0.9|poisson|deterministic",
+      "baseline": "0.9|poisson|exponential",
+      "metric": "throughput",
+      "n": 24,
+      "mean": 0.3307291666666666,
+      "sd": 0.1260811487449275,
+      "low": 0.2774897667773615,
+      "high": 0.38396856655597167
+    },
+    {
+      "key": "0.9|poisson|deterministic",
+      "baseline": "0.9|poisson|exponential",
+      "metric": "L",
+      "n": 24,
+      "mean": -0.255654628816449,
+      "sd": 0.27937960457372657,
+      "low": -0.3736262894245538,
+      "high": -0.13768296820834428
+    },
+    {
+      "key": "0.9|poisson|deterministic",
+      "baseline": "0.9|poisson|exponential",
+      "metric": "Lq",
+      "n": 24,
+      "mean": -0.3362707084002959,
+      "sd": 0.24689757468317974,
+      "low": -0.44052641070873644,
+      "high": -0.23201500609185532
+    },
+    {
+      "key": "0.9|poisson|deterministic",
+      "baseline": "0.9|poisson|exponential",
+      "metric": "utilization",
+      "n": 24,
+      "mean": 0.02687202652794894,
+      "sd": 0.01353202058475009,
+      "low": 0.021157955373034887,
+      "high": 0.03258609768286299
+    },
+    {
+      "key": "0.9|poisson|deterministic",
+      "baseline": "0.9|poisson|exponential",
+      "metric": "W",
+      "n": 24,
+      "mean": -0.039453267709746005,
+      "sd": 0.0308469575237361,
+      "low": -0.05247879550135146,
+      "high": -0.02642773991814055
+    },
+    {
+      "key": "0.9|poisson|deterministic",
+      "baseline": "0.9|poisson|exponential",
+      "metric": "Wq",
+      "n": 24,
+      "mean": -0.039138694246823785,
+      "sd": 0.025643124782947307,
+      "low": -0.04996683618811148,
+      "high": -0.028310552305536092
+    },
+    {
+      "key": "0.9|poisson|hyperexponential",
+      "baseline": "0.9|poisson|exponential",
+      "metric": "blocking",
+      "n": 24,
+      "mean": 0.030009632375876116,
+      "sd": 0.014577139876399938,
+      "low": 0.02385424604851911,
+      "high": 0.036165018703233125
+    },
+    {
+      "key": "0.9|poisson|hyperexponential",
+      "baseline": "0.9|poisson|exponential",
+      "metric": "throughput",
+      "n": 24,
+      "mean": -0.3247395833333335,
+      "sd": 0.16379582795767583,
+      "low": -0.3939044955477724,
+      "high": -0.25557467111889465
+    },
+    {
+      "key": "0.9|poisson|hyperexponential",
+      "baseline": "0.9|poisson|exponential",
+      "metric": "L",
+      "n": 24,
+      "mean": 0.07646292802799581,
+      "sd": 0.2618442349828847,
+      "low": -0.034104195397930456,
+      "high": 0.1870300514539221
+    },
+    {
+      "key": "0.9|poisson|hyperexponential",
+      "baseline": "0.9|poisson|exponential",
+      "metric": "Lq",
+      "n": 24,
+      "mean": 0.1417776075209927,
+      "sd": 0.23842467848672722,
+      "low": 0.04109969549534932,
+      "high": 0.24245551954663608
+    },
+    {
+      "key": "0.9|poisson|hyperexponential",
+      "baseline": "0.9|poisson|exponential",
+      "metric": "utilization",
+      "n": 24,
+      "mean": -0.02177155983099847,
+      "sd": 0.014110067480218029,
+      "low": -0.027729718782771424,
+      "high": -0.015813400879225517
+    },
+    {
+      "key": "0.9|poisson|hyperexponential",
+      "baseline": "0.9|poisson|exponential",
+      "metric": "W",
+      "n": 24,
+      "mean": 0.023893461806033356,
+      "sd": 0.03200589419948538,
+      "low": 0.010378557975735359,
+      "high": 0.037408365636331355
+    },
+    {
+      "key": "0.9|poisson|hyperexponential",
+      "baseline": "0.9|poisson|exponential",
+      "metric": "Wq",
+      "n": 24,
+      "mean": 0.022322116872830904,
+      "sd": 0.026628210138682287,
+      "low": 0.011078009866970601,
+      "high": 0.03356622387869121
+    },
+    {
+      "key": "0.9|peak|deterministic",
+      "baseline": "0.9|peak|exponential",
+      "metric": "blocking",
+      "n": 24,
+      "mean": -0.004397064114625734,
+      "sd": 0.014618781804720914,
+      "low": -0.010570034286166517,
+      "high": 0.0017759060569150472
+    },
+    {
+      "key": "0.9|peak|deterministic",
+      "baseline": "0.9|peak|exponential",
+      "metric": "throughput",
+      "n": 24,
+      "mean": 0.0539062499999999,
+      "sd": 0.15333489939437323,
+      "low": -0.010841399486909091,
+      "high": 0.11865389948690888
+    },
+    {
+      "key": "0.9|peak|deterministic",
+      "baseline": "0.9|peak|exponential",
+      "metric": "L",
+      "n": 24,
+      "mean": 0.35214563005596555,
+      "sd": 0.129731375694693,
+      "low": 0.2973648745064385,
+      "high": 0.4069263856054926
+    },
+    {
+      "key": "0.9|peak|deterministic",
+      "baseline": "0.9|peak|exponential",
+      "metric": "Lq",
+      "n": 24,
+      "mean": 0.34185573216892723,
+      "sd": 0.12159992977385818,
+      "low": 0.2905085850959013,
+      "high": 0.3932028792419532
+    },
+    {
+      "key": "0.9|peak|deterministic",
+      "baseline": "0.9|peak|exponential",
+      "metric": "utilization",
+      "n": 24,
+      "mean": 0.0034299659623451876,
+      "sd": 0.009343109066604675,
+      "low": -0.0005152829884926794,
+      "high": 0.007375214913183055
+    },
+    {
+      "key": "0.9|peak|deterministic",
+      "baseline": "0.9|peak|exponential",
+      "metric": "W",
+      "n": 24,
+      "mean": 0.03729362174679159,
+      "sd": 0.021426249306704944,
+      "low": 0.028246110153481305,
+      "high": 0.046341133340101884
+    },
+    {
+      "key": "0.9|peak|deterministic",
+      "baseline": "0.9|peak|exponential",
+      "metric": "Wq",
+      "n": 24,
+      "mean": 0.037585712785810216,
+      "sd": 0.017524986891105473,
+      "low": 0.030185559833222755,
+      "high": 0.044985865738397676
+    },
+    {
+      "key": "0.9|peak|hyperexponential",
+      "baseline": "0.9|peak|exponential",
+      "metric": "blocking",
+      "n": 24,
+      "mean": 0.01636770491641652,
+      "sd": 0.017323090413015683,
+      "low": 0.009052805369594028,
+      "high": 0.023682604463239013
+    },
+    {
+      "key": "0.9|peak|hyperexponential",
+      "baseline": "0.9|peak|exponential",
+      "metric": "throughput",
+      "n": 24,
+      "mean": -0.17552083333333335,
+      "sd": 0.18341488839849376,
+      "low": -0.2529701482095395,
+      "high": -0.0980715184571272
+    },
+    {
+      "key": "0.9|peak|hyperexponential",
+      "baseline": "0.9|peak|exponential",
+      "metric": "L",
+      "n": 24,
+      "mean": -0.17675915096450423,
+      "sd": 0.1279094667441704,
+      "low": -0.23077058183588287,
+      "high": -0.1227477200931256
+    },
+    {
+      "key": "0.9|peak|hyperexponential",
+      "baseline": "0.9|peak|exponential",
+      "metric": "Lq",
+      "n": 24,
+      "mean": -0.1468145335632339,
+      "sd": 0.11955973361761964,
+      "low": -0.19730018135507585,
+      "high": -0.09632888577139195
+    },
+    {
+      "key": "0.9|peak|hyperexponential",
+      "baseline": "0.9|peak|exponential",
+      "metric": "utilization",
+      "n": 24,
+      "mean": -0.0099815391337573,
+      "sd": 0.012830232295637841,
+      "low": -0.015399271083852823,
+      "high": -0.004563807183661776
+    },
+    {
+      "key": "0.9|peak|hyperexponential",
+      "baseline": "0.9|peak|exponential",
+      "metric": "W",
+      "n": 24,
+      "mean": -0.0086453033752208,
+      "sd": 0.0267129567545631,
+      "low": -0.01992519573850414,
+      "high": 0.0026345889880625365
+    },
+    {
+      "key": "0.9|peak|hyperexponential",
+      "baseline": "0.9|peak|exponential",
+      "metric": "Wq",
+      "n": 24,
+      "mean": -0.010270149672051239,
+      "sd": 0.02040881920127675,
+      "low": -0.018888038210832618,
+      "high": -0.001652261133269859
+    },
+    {
+      "key": "0.9|mmpp|deterministic",
+      "baseline": "0.9|mmpp|exponential",
+      "metric": "blocking",
+      "n": 24,
+      "mean": -0.019790020130972277,
+      "sd": 0.014198509856872071,
+      "low": -0.025785525023075857,
+      "high": -0.013794515238868696
+    },
+    {
+      "key": "0.9|mmpp|deterministic",
+      "baseline": "0.9|mmpp|exponential",
+      "metric": "throughput",
+      "n": 24,
+      "mean": 0.2119791666666666,
+      "sd": 0.15659111316104263,
+      "low": 0.1458565386950716,
+      "high": 0.2781017946382616
+    },
+    {
+      "key": "0.9|mmpp|deterministic",
+      "baseline": "0.9|mmpp|exponential",
+      "metric": "L",
+      "n": 24,
+      "mean": 0.1408512451403584,
+      "sd": 0.1316041966575743,
+      "low": 0.08527966665531361,
+      "high": 0.1964228236254032
+    },
+    {
+      "key": "0.9|mmpp|deterministic",
+      "baseline": "0.9|mmpp|exponential",
+      "metric": "Lq",
+      "n": 24,
+      "mean": 0.08763637412842062,
+      "sd": 0.11561149091732499,
+      "low": 0.03881792301168411,
+      "high": 0.13645482524515715
+    },
+    {
+      "key": "0.9|mmpp|deterministic",
+      "baseline": "0.9|mmpp|exponential",
+      "metric": "utilization",
+      "n": 24,
+      "mean": 0.017738290337312473,
+      "sd": 0.012791856613483341,
+      "low": 0.012336763016605135,
+      "high": 0.023139817658019812
+    },
+    {
+      "key": "0.9|mmpp|deterministic",
+      "baseline": "0.9|mmpp|exponential",
+      "metric": "W",
+      "n": 24,
+      "mean": 0.002845925108104025,
+      "sd": 0.01918551676347554,
+      "low": -0.005255408114359452,
+      "high": 0.010947258330567502
+    },
+    {
+      "key": "0.9|mmpp|deterministic",
+      "baseline": "0.9|mmpp|exponential",
+      "metric": "Wq",
+      "n": 24,
+      "mean": 0.0029139730485630197,
+      "sd": 0.014767980414414536,
+      "low": -0.0033219981705053104,
+      "high": 0.00914994426763135
+    },
+    {
+      "key": "0.9|mmpp|hyperexponential",
+      "baseline": "0.9|mmpp|exponential",
+      "metric": "blocking",
+      "n": 24,
+      "mean": 0.024679051053691167,
+      "sd": 0.01539999463434819,
+      "low": 0.01817620363524074,
+      "high": 0.031181898472141593
+    },
+    {
+      "key": "0.9|mmpp|hyperexponential",
+      "baseline": "0.9|mmpp|exponential",
+      "metric": "throughput",
+      "n": 24,
+      "mean": -0.2700520833333335,
+      "sd": 0.16702499128232962,
+      "low": -0.3405805516325677,
+      "high": -0.19952361503409938
+    },
+    {
+      "key": "0.9|mmpp|hyperexponential",
+      "baseline": "0.9|mmpp|exponential",
+      "metric": "L",
+      "n": 24,
+      "mean": 0.005526651931033855,
+      "sd": 0.2206710666081454,
+      "low": -0.08765456727659328,
+      "high": 0.09870787113866099
+    },
+    {
+      "key": "0.9|mmpp|hyperexponential",
+      "baseline": "0.9|mmpp|exponential",
+      "metric": "Lq",
+      "n": 24,
+      "mean": 0.05622711888614771,
+      "sd": 0.18889096466493305,
+      "low": -0.023534540199128977,
+      "high": 0.1359887779714244
+    },
+    {
+      "key": "0.9|mmpp|hyperexponential",
+      "baseline": "0.9|mmpp|exponential",
+      "metric": "utilization",
+      "n": 24,
+      "mean": -0.01690015565170255,
+      "sd": 0.012778348977239938,
+      "low": -0.022295979197859285,
+      "high": -0.011504332105545812
+    },
+    {
+      "key": "0.9|mmpp|hyperexponential",
+      "baseline": "0.9|mmpp|exponential",
+      "metric": "W",
+      "n": 24,
+      "mean": 0.015491226615095013,
+      "sd": 0.02858987440005169,
+      "low": 0.0034187814389433652,
+      "high": 0.027563671791246663
+    },
+    {
+      "key": "0.9|mmpp|hyperexponential",
+      "baseline": "0.9|mmpp|exponential",
+      "metric": "Wq",
+      "n": 24,
+      "mean": 0.013642460260284706,
+      "sd": 0.022666639805823768,
+      "low": 0.004071177695192734,
+      "high": 0.02321374282537668
+    },
+    {
+      "key": "1.15|poisson|deterministic",
+      "baseline": "1.15|poisson|exponential",
+      "metric": "blocking",
+      "n": 24,
+      "mean": -0.026933929476489787,
+      "sd": 0.01583901324227322,
+      "low": -0.033622158194673235,
+      "high": -0.020245700758306343
+    },
+    {
+      "key": "1.15|poisson|deterministic",
+      "baseline": "1.15|poisson|exponential",
+      "metric": "throughput",
+      "n": 24,
+      "mean": 0.37578124999999996,
+      "sd": 0.2235787881809376,
+      "low": 0.281372207655277,
+      "high": 0.4701902923447229
+    },
+    {
+      "key": "1.15|poisson|deterministic",
+      "baseline": "1.15|poisson|exponential",
+      "metric": "L",
+      "n": 24,
+      "mean": 0.7264831408792182,
+      "sd": 0.32448287982727786,
+      "low": 0.5894660374634881,
+      "high": 0.8635002442949482
+    },
+    {
+      "key": "1.15|poisson|deterministic",
+      "baseline": "1.15|poisson|exponential",
+      "metric": "Lq",
+      "n": 24,
+      "mean": 0.6388196218654628,
+      "sd": 0.3041812934220234,
+      "low": 0.5103751265499592,
+      "high": 0.7672641171809664
+    },
+    {
+      "key": "1.15|poisson|deterministic",
+      "baseline": "1.15|poisson|exponential",
+      "metric": "utilization",
+      "n": 24,
+      "mean": 0.029221173004584,
+      "sd": 0.008904197761825307,
+      "low": 0.025461260043334547,
+      "high": 0.03298108596583345
+    },
+    {
+      "key": "1.15|poisson|deterministic",
+      "baseline": "1.15|poisson|exponential",
+      "metric": "W",
+      "n": 24,
+      "mean": 0.039944203365217805,
+      "sd": 0.03754225030122447,
+      "low": 0.024091501383775187,
+      "high": 0.05579690534666042
+    },
+    {
+      "key": "1.15|poisson|deterministic",
+      "baseline": "1.15|poisson|exponential",
+      "metric": "Wq",
+      "n": 24,
+      "mean": 0.040715720081114425,
+      "sd": 0.03201887674307181,
+      "low": 0.02719533420344885,
+      "high": 0.05423610595878
+    },
+    {
+      "key": "1.15|poisson|hyperexponential",
+      "baseline": "1.15|poisson|exponential",
+      "metric": "blocking",
+      "n": 24,
+      "mean": 0.028628183642967625,
+      "sd": 0.01300224016405097,
+      "low": 0.02313781914009389,
+      "high": 0.03411854814584136
+    },
+    {
+      "key": "1.15|poisson|hyperexponential",
+      "baseline": "1.15|poisson|exponential",
+      "metric": "throughput",
+      "n": 24,
+      "mean": -0.39192708333333326,
+      "sd": 0.17723226101163717,
+      "low": -0.46676570362837455,
+      "high": -0.31708846303829197
+    },
+    {
+      "key": "1.15|poisson|hyperexponential",
+      "baseline": "1.15|poisson|exponential",
+      "metric": "L",
+      "n": 24,
+      "mean": -0.3515654511978852,
+      "sd": 0.21002925045242107,
+      "low": -0.4402530255466026,
+      "high": -0.26287787684916775
+    },
+    {
+      "key": "1.15|poisson|hyperexponential",
+      "baseline": "1.15|poisson|exponential",
+      "metric": "Lq",
+      "n": 24,
+      "mean": -0.2679500171058434,
+      "sd": 0.18439431436905362,
+      "low": -0.3458129072978495,
+      "high": -0.19008712691383722
+    },
+    {
+      "key": "1.15|poisson|hyperexponential",
+      "baseline": "1.15|poisson|exponential",
+      "metric": "utilization",
+      "n": 24,
+      "mean": -0.027871811364015175,
+      "sd": 0.012515534604997724,
+      "low": -0.033156658133708945,
+      "high": -0.022586964594321406
+    },
+    {
+      "key": "1.15|poisson|hyperexponential",
+      "baseline": "1.15|poisson|exponential",
+      "metric": "W",
+      "n": 24,
+      "mean": -0.009482023102354053,
+      "sd": 0.025721544541541717,
+      "low": -0.020343278803538374,
+      "high": 0.001379232598830266
+    },
+    {
+      "key": "1.15|poisson|hyperexponential",
+      "baseline": "1.15|poisson|exponential",
+      "metric": "Wq",
+      "n": 24,
+      "mean": -0.01064090368839308,
+      "sd": 0.02063485519977182,
+      "low": -0.019354238858435756,
+      "high": -0.001927568518350407
+    },
+    {
+      "key": "1.15|peak|deterministic",
+      "baseline": "1.15|peak|exponential",
+      "metric": "blocking",
+      "n": 24,
+      "mean": -0.0016105786677989588,
+      "sd": 0.010400509231278427,
+      "low": -0.006002328548954118,
+      "high": 0.0027811712133561997
+    },
+    {
+      "key": "1.15|peak|deterministic",
+      "baseline": "1.15|peak|exponential",
+      "metric": "throughput",
+      "n": 24,
+      "mean": 0.030208333333333243,
+      "sd": 0.14811619019236685,
+      "low": -0.03233564852461315,
+      "high": 0.09275231519127963
+    },
+    {
+      "key": "1.15|peak|deterministic",
+      "baseline": "1.15|peak|exponential",
+      "metric": "L",
+      "n": 24,
+      "mean": 0.11685710971117243,
+      "sd": 0.13084919852706722,
+      "low": 0.06160433897642076,
+      "high": 0.1721098804459241
+    },
+    {
+      "key": "1.15|peak|deterministic",
+      "baseline": "1.15|peak|exponential",
+      "metric": "Lq",
+      "n": 24,
+      "mean": 0.10995669869929038,
+      "sd": 0.1045533748073045,
+      "low": 0.06580768049512029,
+      "high": 0.15410571690346048
+    },
+    {
+      "key": "1.15|peak|deterministic",
+      "baseline": "1.15|peak|exponential",
+      "metric": "utilization",
+      "n": 24,
+      "mean": 0.0023001370039608024,
+      "sd": 0.01548816461782877,
+      "low": -0.004239941333270769,
+      "high": 0.008840215341192375
+    },
+    {
+      "key": "1.15|peak|deterministic",
+      "baseline": "1.15|peak|exponential",
+      "metric": "W",
+      "n": 24,
+      "mean": 0.010401795410625506,
+      "sd": 0.017241430964342677,
+      "low": 0.003121377624842786,
+      "high": 0.017682213196408225
+    },
+    {
+      "key": "1.15|peak|deterministic",
+      "baseline": "1.15|peak|exponential",
+      "metric": "Wq",
+      "n": 24,
+      "mean": 0.010522754003012188,
+      "sd": 0.013021525243735057,
+      "low": 0.005024246125181778,
+      "high": 0.0160212618808426
+    },
+    {
+      "key": "1.15|peak|hyperexponential",
+      "baseline": "1.15|peak|exponential",
+      "metric": "blocking",
+      "n": 24,
+      "mean": 0.009703471954651316,
+      "sd": 0.01959371957555413,
+      "low": 0.0014297698018241288,
+      "high": 0.017977174107478504
+    },
+    {
+      "key": "1.15|peak|hyperexponential",
+      "baseline": "1.15|peak|exponential",
+      "metric": "throughput",
+      "n": 24,
+      "mean": -0.12916666666666674,
+      "sd": 0.2695587342897353,
+      "low": -0.24299133745499923,
+      "high": -0.015341995878334236
+    },
+    {
+      "key": "1.15|peak|hyperexponential",
+      "baseline": "1.15|peak|exponential",
+      "metric": "L",
+      "n": 24,
+      "mean": -0.05727012888282912,
+      "sd": 0.13858873036994884,
+      "low": -0.11579101729291061,
+      "high": 0.0012507595272523708
+    },
+    {
+      "key": "1.15|peak|hyperexponential",
+      "baseline": "1.15|peak|exponential",
+      "metric": "Lq",
+      "n": 24,
+      "mean": -0.05078701019506232,
+      "sd": 0.12825192153294498,
+      "low": -0.10494304704144253,
+      "high": 0.0033690266513178788
+    },
+    {
+      "key": "1.15|peak|hyperexponential",
+      "baseline": "1.15|peak|exponential",
+      "metric": "utilization",
+      "n": 24,
+      "mean": -0.002161039562588854,
+      "sd": 0.010870201143856737,
+      "low": -0.006751122944092416,
+      "high": 0.0024290438189147083
+    },
+    {
+      "key": "1.15|peak|hyperexponential",
+      "baseline": "1.15|peak|exponential",
+      "metric": "W",
+      "n": 24,
+      "mean": 0.0026737570394808666,
+      "sd": 0.027059141816935698,
+      "low": -0.008752316455199407,
+      "high": 0.014099830534161141
+    },
+    {
+      "key": "1.15|peak|hyperexponential",
+      "baseline": "1.15|peak|exponential",
+      "metric": "Wq",
+      "n": 24,
+      "mean": -0.00016595142931020296,
+      "sd": 0.020678614497341694,
+      "low": -0.008897764530156876,
+      "high": 0.00856586167153647
+    },
+    {
+      "key": "1.15|mmpp|deterministic",
+      "baseline": "1.15|mmpp|exponential",
+      "metric": "blocking",
+      "n": 24,
+      "mean": -0.015801500266383096,
+      "sd": 0.010863091254028956,
+      "low": -0.02038858140471646,
+      "high": -0.01121441912804973
+    },
+    {
+      "key": "1.15|mmpp|deterministic",
+      "baseline": "1.15|mmpp|exponential",
+      "metric": "throughput",
+      "n": 24,
+      "mean": 0.21614583333333334,
+      "sd": 0.15301450834640712,
+      "low": 0.15153347312077997,
+      "high": 0.2807581935458867
+    },
+    {
+      "key": "1.15|mmpp|deterministic",
+      "baseline": "1.15|mmpp|exponential",
+      "metric": "L",
+      "n": 24,
+      "mean": 0.2242946634067039,
+      "sd": 0.16930854150900218,
+      "low": 0.1528019364145934,
+      "high": 0.2957873903988144
+    },
+    {
+      "key": "1.15|mmpp|deterministic",
+      "baseline": "1.15|mmpp|exponential",
+      "metric": "Lq",
+      "n": 24,
+      "mean": 0.16255568826693384,
+      "sd": 0.14417502308155294,
+      "low": 0.10167591532468896,
+      "high": 0.22343546120917873
+    },
+    {
+      "key": "1.15|mmpp|deterministic",
+      "baseline": "1.15|mmpp|exponential",
+      "metric": "utilization",
+      "n": 24,
+      "mean": 0.02057965837992183,
+      "sd": 0.012168232463497509,
+      "low": 0.015441464442771244,
+      "high": 0.025717852317072416
+    },
+    {
+      "key": "1.15|mmpp|deterministic",
+      "baseline": "1.15|mmpp|exponential",
+      "metric": "W",
+      "n": 24,
+      "mean": 0.007579901105649822,
+      "sd": 0.02142211416152546,
+      "low": -0.001465864368990051,
+      "high": 0.016625666580289696
+    },
+    {
+      "key": "1.15|mmpp|deterministic",
+      "baseline": "1.15|mmpp|exponential",
+      "metric": "Wq",
+      "n": 24,
+      "mean": 0.007112273712976539,
+      "sd": 0.016671506547108573,
+      "low": 0.00007251390229833562,
+      "high": 0.014152033523654742
+    },
+    {
+      "key": "1.15|mmpp|hyperexponential",
+      "baseline": "1.15|mmpp|exponential",
+      "metric": "blocking",
+      "n": 24,
+      "mean": 0.02250933244782489,
+      "sd": 0.015892692899815507,
+      "low": 0.015798436798206705,
+      "high": 0.02922022809744308
+    },
+    {
+      "key": "1.15|mmpp|hyperexponential",
+      "baseline": "1.15|mmpp|exponential",
+      "metric": "throughput",
+      "n": 24,
+      "mean": -0.30416666666666664,
+      "sd": 0.2240519479101192,
+      "low": -0.3987755068422642,
+      "high": -0.20955782649106908
+    },
+    {
+      "key": "1.15|mmpp|hyperexponential",
+      "baseline": "1.15|mmpp|exponential",
+      "metric": "L",
+      "n": 24,
+      "mean": -0.16031505547314784,
+      "sd": 0.20684462699010922,
+      "low": -0.2476578812714702,
+      "high": -0.07297222967482547
+    },
+    {
+      "key": "1.15|mmpp|hyperexponential",
+      "baseline": "1.15|mmpp|exponential",
+      "metric": "Lq",
+      "n": 24,
+      "mean": -0.11263903886271376,
+      "sd": 0.17462145675151,
+      "low": -0.1863752132059116,
+      "high": -0.0389028645195159
+    },
+    {
+      "key": "1.15|mmpp|hyperexponential",
+      "baseline": "1.15|mmpp|exponential",
+      "metric": "utilization",
+      "n": 24,
+      "mean": -0.01589200553681057,
+      "sd": 0.014420224011978058,
+      "low": -0.021981132105765203,
+      "high": -0.009802878967855935
+    },
+    {
+      "key": "1.15|mmpp|hyperexponential",
+      "baseline": "1.15|mmpp|exponential",
+      "metric": "W",
+      "n": 24,
+      "mean": 0.0033958214760077634,
+      "sd": 0.0269773140840899,
+      "low": -0.007995699197458721,
+      "high": 0.014787342149474247
+    },
+    {
+      "key": "1.15|mmpp|hyperexponential",
+      "baseline": "1.15|mmpp|exponential",
+      "metric": "Wq",
+      "n": 24,
+      "mean": 0.0005452915669907123,
+      "sd": 0.02101154940373134,
+      "low": -0.00832710761508089,
+      "high": 0.009417690749062315
+    }
+  ]
+}
