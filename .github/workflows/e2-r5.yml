@@ -73,6 +73,9 @@ jobs:
           trap 'kill $! 2>/dev/null || true' EXIT
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173 >/dev/null && break || sleep 1; done
           node ../tests/browser/reorganizationR5.mjs ${{ matrix.area }} ../r5-routes/routes.json 2>&1 | tee ../r5-routes/browser.log
+      - name: Seal route evidence for this run attempt
+        if: always()
+        run: python research/automatic-decisions/reorganization/r5_evidence.py r5-routes routes
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -118,15 +121,37 @@ jobs:
             fi
           done
           exit "$failed"
+      - name: Seal browser evidence for this run attempt
+        if: always()
+        run: python research/automatic-decisions/reorganization/r5_evidence.py r5-browser browser
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: r5-browser
           path: r5-browser/
           if-no-files-found: error
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Audit committed dependency graph (production and full)
+        working-directory: gui
+        run: npm run r5:security -- audit ../r5-security
+      - name: Seal dependency evidence for this run attempt
+        if: always()
+        run: python research/automatic-decisions/reorganization/r5_evidence.py r5-security security
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r5-security
+          path: r5-security/
+          if-no-files-found: error
   acceptance:
     if: always()
-    needs: [reference, routes, browser-regression]
+    needs: [reference, routes, browser-regression, security]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -135,11 +160,15 @@ jobs:
         with:
           pattern: r5-*
           path: r5-evidence
+      - name: Negative controls for acceptance aggregator
+        run: python tests/reference/test_r5_acceptance.py
       - name: Validate complete evidence for the current commit
+        if: always()
         env:
           R5_REFERENCE: ${{ needs.reference.result }}
           R5_ROUTES: ${{ needs.routes.result }}
           R5_BROWSER: ${{ needs.browser-regression.result }}
+          R5_SECURITY: ${{ needs.security.result }}
         run: python research/automatic-decisions/reorganization/verify_r5.py r5-evidence
       - uses: actions/upload-artifact@v4
         if: always()
