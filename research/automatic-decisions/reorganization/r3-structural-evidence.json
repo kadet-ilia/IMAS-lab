@@ -1,0 +1,58 @@
+{
+  "schema": "e2-r3-structural-audit-v1",
+  "baseline": "8137577436b1bfc20ba7ff4efa68fb7e66deb867",
+  "candidate": "722f92bf9a19a7c5392cf8f7d00b09317c5f6f64",
+  "scope": "Execution of repository navigation registry in isolated JS and comparison with frozen R0; not Node/browser/CI scientific acceptance",
+  "areas": [
+    {
+      "id": "A1",
+      "title": "Эффективность решений",
+      "routes": 5
+    },
+    {
+      "id": "A2",
+      "title": "Чувствительность",
+      "routes": 4
+    },
+    {
+      "id": "A3",
+      "title": "Робастность",
+      "routes": 5
+    },
+    {
+      "id": "A4",
+      "title": "Динамика и устойчивость",
+      "routes": 4
+    },
+    {
+      "id": "A5",
+      "title": "Оптимизация",
+      "routes": 4
+    },
+    {
+      "id": "A6",
+      "title": "Оперативность и СМО",
+      "routes": 4
+    }
+  ],
+  "routes": 26,
+  "sensitivityModes": 26,
+  "historyEntries": 50,
+  "historyMismatches": [],
+  "resolvedRoutes": true,
+  "services": [
+    "batch",
+    "verification"
+  ],
+  "changedSourcePaths": [
+    "gui/src/automaticDecisions/AutomaticDecisions.jsx",
+    "gui/src/automaticDecisions/ExtendedStudyPanel.jsx",
+    "gui/src/automaticDecisions/GeneralEvidence.jsx",
+    "gui/src/automaticDecisions/PatternStudyPanel.jsx",
+    "gui/src/automaticDecisions/VerificationPanel.jsx",
+    "gui/src/automaticDecisions/researchNavigation.js"
+  ],
+  "numericalModulesUnchanged": true,
+  "scientificAcceptance": false,
+  "operationalApproval": false
+}

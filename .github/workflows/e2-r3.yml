@@ -1,0 +1,65 @@
+name: E2 R3 six scientific areas acceptance
+on:
+  push:
+    branches: [IMAS_Lab_test]
+    paths:
+      - '.github/workflows/e2-r3.yml'
+      - 'gui/src/automaticDecisions/researchNavigation.js'
+      - 'gui/src/automaticDecisions/AutomaticDecisions.jsx'
+      - 'gui/src/automaticDecisions/ExtendedStudyPanel.jsx'
+      - 'gui/src/automaticDecisions/GeneralEvidence.jsx'
+      - 'gui/src/automaticDecisions/PatternStudyPanel.jsx'
+      - 'gui/src/automaticDecisions/VerificationPanel.jsx'
+      - 'gui/src/research2027.css'
+      - 'tests/js/automaticDecisions/reorganizationR3.test.mjs'
+      - 'tests/browser/**'
+      - 'research/automatic-decisions/reorganization/R3*'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  targeted:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Record environment and verify numerical source preservation
+        run: |
+          set -o pipefail
+          mkdir -p r3-evidence
+          git rev-parse HEAD > r3-evidence/commit.txt
+          node --version > r3-evidence/environment.txt
+          git diff --name-only 8137577436b1bfc20ba7ff4efa68fb7e66deb867 HEAD -- gui/src/automaticDecisions/ > r3-evidence/e2-source-diff.txt
+          while IFS= read -r p; do
+            case "$p" in
+              gui/src/automaticDecisions/AutomaticDecisions.jsx|gui/src/automaticDecisions/ExtendedStudyPanel.jsx|gui/src/automaticDecisions/GeneralEvidence.jsx|gui/src/automaticDecisions/PatternStudyPanel.jsx|gui/src/automaticDecisions/VerificationPanel.jsx|gui/src/automaticDecisions/researchNavigation.js) ;;
+              *) echo "Unexpected numerical or storage source change: $p"; exit 1 ;;
+            esac
+          done < r3-evidence/e2-source-diff.txt
+      - name: Structural contracts and historical ownership
+        run: |
+          set -o pipefail
+          node --test tests/js/automaticDecisions/reorganizationR1.test.mjs tests/js/automaticDecisions/reorganizationR2.test.mjs tests/js/automaticDecisions/reorganizationR3.test.mjs 2>&1 | tee r3-evidence/unit.log
+      - name: Build and verify navigation and migrated flows
+        working-directory: gui
+        run: |
+          set -o pipefail
+          npm ci
+          npm run build 2>&1 | tee ../r3-evidence/build.log
+          npm run preview > ../r3-evidence/preview.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173 >/dev/null && break || sleep 1; done
+          for test in reorganizationR3 batchArchive prospectivePattern verificationPanel theoryCompletion individualMissing externalDiagnostics; do
+            node "../tests/browser/$test.mjs" 2>&1 | tee "../r3-evidence/$test.log"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r3-six-area-evidence
+          path: r3-evidence/
+          if-no-files-found: error
