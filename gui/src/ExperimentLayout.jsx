@@ -2,6 +2,7 @@ import React, {useId,useRef,useState} from "react";
 import {ResearchPresentation,useResearchView,useResearchDisclosure} from "./automaticDecisions/ResearchPresentation.jsx";
 import {panelRole,panelInitiallyOpen} from "./automaticDecisions/presentationCatalog.js";
 import {availablePanelFormats,savePanelAsset} from "./figureExport.js";
+import {useE2ContextHelp} from "./automaticDecisions/E2ContextHelp.jsx";
 
 /**
  * Single structural shell for all six equally supported experiments.
@@ -9,9 +10,10 @@ import {availablePanelFormats,savePanelAsset} from "./figureExport.js";
  * Experimental differences belong inside the body, not in the page chrome.
  */
 export function ExperimentLayout({sidebar,navigation,authors,title,description=null,progress=null,error=null,studyId,children}){
+ const mainRef=useRef(null);useE2ContextHelp(mainRef,studyId);
  return <>
   {sidebar}
-  <main className="content r27-experiment-content imas-experiment-content" data-study={studyId}>
+  <main ref={mainRef} className="content r27-experiment-content imas-experiment-content" data-study={studyId}>
    {navigation}
    <header className="imas-experiment-heading">
     <div className="r27-kicker">{authors}</div>

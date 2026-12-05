@@ -791,9 +791,9 @@ if(!plotBox||!matrixBox||Math.abs(plotBox.width-matrixBox.width)>3||Math.abs(plo
 if((await page.locator(".r27-comparison-matrix").count())!==1)throw Error("UI-E2: duplicate comparison matrix");
 const analyticalOrder=await page.locator("main[data-study='uncertainty'] .e2-result-layout").evaluate(el=>{
  const nodes=[...el.children],study=el.querySelector(":scope > .r27-study-summary"),kpis=el.querySelector(":scope > .r27-research-kpis"),analytics=el.querySelector(":scope > .e2a-grid"),summary=el.querySelector(":scope > .r27-summary-panel"),topline=el.querySelector(".r27-study-topline");
- return Boolean(study&&kpis&&analytics&&summary&&topline&&nodes.indexOf(study)<nodes.indexOf(kpis)&&nodes.indexOf(kpis)<nodes.indexOf(analytics)&&nodes.indexOf(analytics)<nodes.indexOf(summary)&&(summary.compareDocumentPosition(topline)&Node.DOCUMENT_POSITION_FOLLOWING));
+ return Boolean(study&&kpis&&analytics&&summary&&topline&&nodes.indexOf(study)<nodes.indexOf(kpis)&&nodes.indexOf(kpis)<nodes.indexOf(analytics)&&nodes.indexOf(analytics)<nodes.indexOf(summary)&&(study.compareDocumentPosition(topline)&Node.DOCUMENT_POSITION_FOLLOWING)&&(topline.compareDocumentPosition(kpis)&Node.DOCUMENT_POSITION_FOLLOWING));
 });
-if(!analyticalOrder)throw Error("R4: key analytical charts and summary must precede topology diagnostics");
+if(!analyticalOrder)throw Error("E2: topology must follow context passport and precede KPI, analytical charts and summary");
 if((await page.locator(".r27-research-kpis > .kpi").count())!==6||await page.locator(".e2a-metrics > div").count()!==10)throw Error("R4: KPI accounting mismatch");
 for(const title of ["Структура решений","Декомпозиция ожидаемых потерь","Автоматизация — потери","Разброс по калибровкам"])await page.getByRole("heading",{name:title,exact:true}).waitFor();
 
