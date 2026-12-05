@@ -67,7 +67,7 @@ export function processHeterogeneousQueue(c,stream,policy,outages={},acquisition
  const due=v=>joint?v.originT+c.queueSla:Infinity,waitDue=v=>Math.min(v.t+c.deadline,due(v));
  const measured=v=>(v.originT??v.t)>=c.queueWarmup&&(v.originT??v.t)<c.queueHorizon,free=()=>servers.filter(s=>s.active&&!s.down&&!s.job);
  function integrate(t){
-  const a=servers.filter(s=>s.active),v=a.filter(s=>!s.down);telemetry.integrate(last,t,{queue:waiting.length,busy:v.filter(s=>s.job).length,active:a.length,available:v.length,down:a.length-v.length,pending:acquiring.length,capacity:sum(v.map(s=>s.o.rate))},servers.map(s=>({active:+s.active,available:+(s.active&&!s.down),busy:+(s.active&&!s.down&&!!s.job),down:+(s.active&&s.down)})));
+  const a=servers.filter(s=>s.active),v=a.filter(s=>!s.down);telemetry.integrate(last,t,{queue:waiting.length,busy:v.filter(s=>s.job).length,active:a.length,available:v.length,down:a.length-v.length,pending:acquiring.length,capacity:sum(v.map(s=>s.o.rate)),reserveActive:a.filter(s=>s.o.reserve).length,reserveAvailable:v.filter(s=>s.o.reserve).length,reservePending:servers.filter(s=>s.o.reserve&&!s.active&&s.readyAt!==null).length,reserveBusy:v.filter(s=>s.o.reserve&&s.job).length},servers.map(s=>({active:+s.active,available:+(s.active&&!s.down),busy:+(s.active&&!s.down&&!!s.job),down:+(s.active&&s.down)})));
   const dt=Math.max(0,Math.min(t,c.queueHorizon)-Math.max(last,c.queueWarmup));
   areaQ+=dt*waiting.length;
   for(const s of servers)if(s.active){s.hours+=dt;if(s.down)s.downHours+=dt;else {capacityHours+=dt*s.o.rate;if(s.job)s.busy+=dt;}acc.staffCost+=dt*s.o.hourly;}

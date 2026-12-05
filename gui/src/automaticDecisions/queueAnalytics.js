@@ -30,9 +30,9 @@ export function outcomeCounts(events){
 }
 export function aggregateTelemetry(series,alpha=.05){
  if(!series.length)return [];
- const first=series[0];if(!series.every(s=>s.schema==="queue-telemetry-1"&&s.start===first.start&&s.end===first.end&&s.rows.length===first.rows.length))return [];
+ const first=series[0];if(!series.every(s=>["queue-telemetry-1","queue-telemetry-2"].includes(s.schema)&&s.start===first.start&&s.end===first.end&&s.dt===first.dt&&s.rows.length===first.rows.length&&s.rows.every((r,i)=>r.from===first.rows[i].from&&r.to===first.rows[i].to)))return [];
  return first.rows.map((v,i)=>{
-  const rows=series.map(s=>s.rows[i]),stats=Object.fromEntries(["queue","busy","active","available","down","pending","capacity"].map(k=>[k,runStats(rows.map(r=>r[k]),alpha)]));
+  const rows=series.map(s=>s.rows[i]),stats=Object.fromEntries(["queue","busy","active","available","down","pending","capacity","reserveActive","reserveAvailable","reservePending","reserveBusy"].map(k=>[k,runStats(rows.map(r=>r[k]),alpha)]));
   for(const k of ["arrivals","escalations","completions","automatic"])stats[k]=runStats(rows.map(r=>r[k]/first.dt),alpha);
   return {i,t:(v.from+v.to)/2,from:v.from,to:v.to,stats,operators:v.operators.map(o=>{const values=rows.map(r=>r.operators.find(x=>x.name===o.name));return {name:o.name,...Object.fromEntries(["active","available","busy","down"].map(k=>[k,mean(values.map(x=>x?.[k]).filter(F))]))};})};
  });
@@ -68,6 +68,15 @@ export function selectQueue(c,result,records,key,rep="all"){
  const balance=Object.keys(OUTCOMES).map(k=>({kind:k,label:OUTCOMES[k],count:sum(countRows.map(v=>v.counts[k])),share:mean(countRows.map(v=>v.counts[k]/v.N)),runs:countRows.length}));
  const losses=Object.keys(LOSSES).map(k=>({kind:k,label:LOSSES[k],...runStats(items.map(v=>v.metrics.lossComponents?.[k]),alpha)})).filter(v=>v.n>0);
  const telemetry=aggregateTelemetry(items.map(v=>v.outcome?.telemetry).filter(Boolean),alpha);
+ // Automation by arrival cohort, not calendar decision counts divided by arrivals.
+ if(telemetry.length){
+  const perRun=items.filter(v=>v.outcome?.telemetry&&Array.isArray(v.outcome.events)).map(v=>{
+   const t=v.outcome.telemetry,rows=t.rows.map(()=>({n:0,a:0}));
+   for(const e of v.outcome.events)if(e.t>=t.start&&e.t<t.end){const i=Math.max(0,Math.min(rows.length-1,Math.floor((e.t-t.start)/t.dt)));rows[i].n++;rows[i].a+=+(e.outcome==="automatic");}
+   return rows.map(v=>ratio(v.a,v.n));
+  });
+  telemetry.forEach((v,i)=>{v.stats.cohortAutomation=runStats(perRun.map(a=>a[i]),alpha);});
+ }
  const grid=delayGrid(mode==="stationary"?{service:c.service,deadline:c.deadline}:c);
  const delays={};
  for(const k of ["wait","service","sojourn","allExit"]){
@@ -81,11 +90,11 @@ export function selectQueue(c,result,records,key,rep="all"){
   if(mode==="stationary"&&k==="wait"&&items[0]?.record.stable){const r=items[0].record;delays[k]=delays[k].map(v=>({...v,exact:r.exactWaitProb*Math.exp(-(c.operators*c.service-r.lambda)*v.t)}));}
   if(mode==="stationary"&&k==="service"&&items[0]?.record.stable)delays[k]=delays[k].map(v=>({...v,exact:Math.exp(-c.service*v.t)}));
  }
- const diagnostics=items.map(v=>({rep:v.rep,valid:v.metrics.valid,lossResidual:v.metrics.lossResidual??null,windowResidual:v.metrics.windowLedger?.residual??null,systemResidual:v.metrics.systemLedger?.residual??null,waitDelta:F(v.metrics.waitServed?.mean)&&F(v.metrics.exact?.Wq)?v.metrics.waitServed.mean-v.metrics.exact.Wq:null,LqDelta:F(v.metrics.Lq)&&F(v.metrics.exact?.Lq)?v.metrics.Lq-v.metrics.exact.Lq:null,telemetry:v.outcome?.telemetry?.schema??null}));
+ const diagnostics=items.map(v=>{const t=v.outcome?.telemetry,m=v.metrics;return {rep:v.rep,valid:v.metrics.valid,telemetryQueueResidual:t&&F(m.Lq)?mean(t.rows.map(r=>r.queue))-m.Lq:null,telemetryCapacityResidual:t&&F(m.availableCapacity)?mean(t.rows.map(r=>r.capacity))-m.availableCapacity:null,telemetryCompletionResidual:t&&F(m.calendarServedRate)?sum(t.rows.map(r=>r.completions))/(t.end-t.start)-m.calendarServedRate:null,waitObserved:m.waitServed?.mean??null,waitExact:m.exact?.Wq??null,LqObserved:m.Lq??null,LqExact:m.exact?.Lq??null,lossResidual:v.metrics.lossResidual??null,windowResidual:v.metrics.windowLedger?.residual??null,systemResidual:v.metrics.systemLedger?.residual??null,waitDelta:F(v.metrics.waitServed?.mean)&&F(v.metrics.exact?.Wq)?v.metrics.waitServed.mean-v.metrics.exact.Wq:null,LqDelta:F(v.metrics.Lq)&&F(v.metrics.exact?.Lq)?v.metrics.Lq-v.metrics.exact.Lq:null,telemetry:v.outcome?.telemetry?.schema??null};});
  const timeline=rep==="all"?[]:items.flatMap(v=>(v.outcome?.events??[]).filter(e=>F(e.t)&&F(e.finish)).map(e=>({id:e.id,from:e.t,handoff:e.handoff??e.t,start:e.outcome==="served"||e.phase==="service"?(e.handoff??e.t)+e.wait:null,finish:e.finish,outcome:e.outcome,operator:e.operator??null,phase:e.phase??null}))).sort((a,b)=>a.from-b.from||a.id-b.id);
  const operatorRows=items.flatMap(v=>(v.record.operatorStats??[]).filter(o=>o.policy===v.policy).map(o=>({...o,rep:v.rep})));
  const operators=[...new Set(operatorRows.map(o=>o.operator))].map(name=>{const a=operatorRows.filter(o=>o.operator===name);return {name,...Object.fromEntries(["availability","utilization","served","errorRate","activations","interruptions","activeHours","downHours"].map(k=>[k,runStats(a.map(o=>o[k]),alpha)]))};});
- return {key,rep,planned:c.queueReps,valid:items.length,available:matching.length,metrics,balance,balanceN:sum(countRows.map(v=>v.N)),balanceRuns:countRows.length,losses,telemetry,telemetryRuns:items.filter(v=>v.outcome?.telemetry).length,delays,diagnostics,timeline,operators,scope:"equal_weight_run_means_not_pooled_requests"};
+ return {key,rep,planned:c.queueReps,valid:items.length,available:matching.length,invalid:matching.length-items.length,metrics,balance,balanceN:sum(countRows.map(v=>v.N)),balanceRuns:countRows.length,losses,telemetry,telemetryRuns:items.filter(v=>v.outcome?.telemetry).length,delays,diagnostics,timeline,operators,scope:"equal_weight_run_means_not_pooled_requests"};
 }
 export function queueCsv(rows){
  const keys=[...new Set(rows.flatMap(Object.keys))],quote=v=>{let s=String(v??"");if(typeof v==="string"&&/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';};
