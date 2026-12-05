@@ -757,3 +757,10 @@ main[data-study="uncertainty"] .r27-unified-settings textarea{width:100%;box-siz
 }
 .workspace > .r27-unified-settings.sidebar .r27-data-checkbox > span{flex:1;min-width:0;}
 .workspace > .r27-unified-settings.sidebar .r27-data-checkbox:has(input:disabled){opacity:.6;cursor:not-allowed;}
+
+/* R3: two levels, six scientific directions and a separate service selector. */
+main[data-study="uncertainty"] .e2-study-navigation{display:flex;flex:1 1 100%;order:4;align-items:center;gap:8px 14px;flex-wrap:wrap;min-width:0;padding:4px 0 0;border-top:1px solid #dce4ec}
+main[data-study="uncertainty"] .e2-study-navigation label{min-width:0;gap:6px;flex-wrap:wrap;font-size:11px}
+main[data-study="uncertainty"] .e2-study-navigation select{min-width:0;width:auto;max-width:min(100%,520px);padding:5px 25px 5px 8px;font-size:11px}
+main[data-study="uncertainty"] .e2-study-navigation select:disabled{opacity:.62;cursor:not-allowed}
+@media(max-width:570px){main[data-study="uncertainty"] .e2-study-navigation label,main[data-study="uncertainty"] .e2-study-navigation select{width:100%;max-width:100%}}

@@ -15,6 +15,7 @@ import {AnalysisPanels,KpiDetails} from "./GeneralAnalytics.jsx";
 import {ObservationControls,ObservationMap,useObservation} from "./ObservationPanel.jsx";
 import {keyFor,load,save,remove} from "./storage.js";
 import {loadBundledFixture} from "./autonomousData.js";
+import {E2_AREAS,E2_SERVICES,DEFAULT_AREA,areaById,resolveNavigation} from "./researchNavigation.js";
 export const TITLE="Модель распределённой поддержки принятия решений интеллектуальными агентами по обеспечению кибербезопасности в условиях неопределённости и информационной зависимости агентов";
 const AUTHOR="Автор · ктн Ушаков И.А.";
 const SERIES={fixed:"Основное сравнение",matched:"Равная автоматизация",cost:"Стоимость эскалации",sensitivity:"Объём калибровки",validity:"Статистические гарантии",validation:"Независимая валидация",control:"Контроль реализации",all:"Все серии статьи"};
@@ -101,14 +102,14 @@ const passports=[
  ["Ширина","Σ P(o)·(p+−p−)","Средняя по тестовому закону"],
  ["Гарантируемая доля","max(0, γ̂−D, γ̂−d₁−R≥2)","При принятых допущениях, уровень 1−α"],
  ["Нарушение риска","Σ P(o)·1{допуск и истинный риск>c}","Все запросы"],["Ошибка среди автоматических","(miss+false)/coverage","Не определена при coverage=0"],["Условный пропуск","miss/π","При наличии угрозы; не включает решения оператора"],["Условное ложное реагирование","false/(1−π)","При отсутствии угрозы"],["Правильные автоматические","TP+TN","Все запросы"],["Эскалация","1−coverage","Все запросы"]];
-const GeneralDecisions=forwardRef(function GeneralDecisions({navigation,onRuntimeChange,onExportSvg},ref){
- const [c,setC]=useState(DEFAULTS),[records,setRecords]=useState(null),[running,setRunning]=useState(false),[progress,setProgress]=useState(null),[error,setError]=useState(""),[last,setLast]=useState(null),[elapsed,setElapsed]=useState(null),[loaded,setLoaded]=useState(null),[metric,setMetric]=useState("loss"),[requestedSeries,setShown]=useState("fixed"),[phase,setPhase]=useState("idle"),[scenario,setScenario]=useState(3),[method,setMethod]=useState(6),[methods,setMethods]=useState(METHODS),[rep,setRep]=useState(null),[point,setPoint]=useState(null);
+const GeneralDecisions=forwardRef(function GeneralDecisions({navigation,onRuntimeChange,onExportSvg,preset={}},ref){
+ const [c,setC]=useState(()=>({...DEFAULTS,...preset})),[records,setRecords]=useState(null),[running,setRunning]=useState(false),[progress,setProgress]=useState(null),[error,setError]=useState(""),[last,setLast]=useState(null),[elapsed,setElapsed]=useState(null),[loaded,setLoaded]=useState(null),[metric,setMetric]=useState("loss"),[requestedSeries,setShown]=useState(preset.series??"fixed"),[phase,setPhase]=useState("idle"),[scenario,setScenario]=useState(3),[method,setMethod]=useState(6),[methods,setMethods]=useState(METHODS),[rep,setRep]=useState(null),[point,setPoint]=useState(null);
  const worker=useRef(null),generation=useRef(0),lastKey=useRef(null),currentLoaded=useRef(null),busy=useRef(false);
  const stop=()=>{if(!busy.current)return;generation.current++;worker.current?.terminate();worker.current=null;busy.current=false;setRunning(false);setPhase("stopped");setError("");};
  useEffect(()=>()=>{generation.current++;worker.current?.terminate();busy.current=false;},[]);
  const change=(next)=>{generation.current++;worker.current?.terminate();worker.current=null;busy.current=false;setRunning(false);setPhase("idle");setC(next);setRecords(null);setError("");setProgress(null);setLast(null);setElapsed(null);};
  const update=(k,v)=>change(k==="mode"&&v==="article"?{...DEFAULTS,series:c.series}:k==="scenario"?{...c,scenario:v,scenarioParameters:null}:({...c,[k]:v}));
- const reset=()=>change(DEFAULTS);
+ const reset=()=>change({...DEFAULTS,...preset});
  const newSeed=()=>change({...c,mode:"custom",seed:Math.max(1,Math.floor(Math.random()*4294967295))});
  const ensureFixture=async()=>{if(currentLoaded.current)return currentLoaded.current;const data=await loadBundledFixture();currentLoaded.current=data;setLoaded(data);return data;};
  const clear=async()=>{if(busy.current)return;const id=generation.current;try{const hash=c.mode==="article"?(await ensureFixture()).hash:null,key=await keyFor(c,hash);if(generation.current!==id||busy.current)return;await remove(key);if(generation.current!==id||busy.current)return;setRecords(null);setProgress(null);setLast(null);setElapsed(null);setPhase("idle");setError("");}catch(e){if(generation.current===id)setError(e.message||String(e));}};
@@ -189,14 +190,33 @@ const GeneralDecisions=forwardRef(function GeneralDecisions({navigation,onRuntim
  </ExperimentLayout>;
 });
 
-const E2_MODES=[["general","Общее"],["mc","Монте-Карло"],["sensitivity","Чувствительность"],["stability","Устойчивость"],["robustness","Робастность"],["optimization","Оптимизация"],["dynamics","Динамика"],["queue","СМО"],["data","Данные"],["batch","Серии экспериментов"],["patterns","Анализ закономерностей"],["verification","Верификация"]];
 export const AutomaticDecisions=forwardRef(function AutomaticDecisions(props,ref){
- const [mode,setMode]=useState("general"),[mcExtended,setMcExtended]=useState(false),[busy,setBusy]=useState(false),actions=useRef(null);
+ const [areaId,setArea]=useState(DEFAULT_AREA),[routeId,setRoute]=useState("A1.1"),[serviceId,setService]=useState(""),[mcExtended,setMcExtended]=useState(false),[busy,setBusy]=useState(false),actions=useRef(null);
+ const {area,selected,active,service}=resolveNavigation(areaId,routeId,serviceId);
  const onRuntime=React.useCallback(value=>{setBusy(Boolean(value.running));props.onRuntimeChange?.(value);},[props.onRuntimeChange]);
  useImperativeHandle(ref,()=>({start:()=>actions.current?.start(),stop:()=>actions.current?.stop(),reset:()=>actions.current?.reset(),newSeed:()=>actions.current?.newSeed()}),[]);
+ const chooseArea=id=>{if(busy)return;setArea(id);setRoute(areaById(id).routes[0].id);setService("");setMcExtended(false);};
+ const chooseRoute=id=>{if(busy)return;setRoute(id);setService("");setMcExtended(false);};
+ const chooseService=id=>{if(busy)return;setService(id);setMcExtended(false);};
  const navigation=React.isValidElement(props.navigation)?React.cloneElement(props.navigation,{},React.Children.map(props.navigation.props.children,child=>{
   if(!React.isValidElement(child)||child.props.className!=="r27-mode-tabs")return child;
-  return React.cloneElement(child,{},E2_MODES.map(([id,name])=><button type="button" key={id} className={"r27-mode-tab"+(id===mode?" active":"")} aria-pressed={id===mode} disabled={busy} title={name} onClick={()=>setMode(id)}>{name}</button>));
+  return <React.Fragment key="e2-research-navigation">
+   {React.cloneElement(child,{"data-e2-primary":"true"},E2_AREAS.map(a=><button type="button" key={a.id} data-e2-area={a.id} className={"r27-mode-tab"+(a.id===areaId?" active":"")} aria-pressed={a.id===areaId} disabled={busy} title={a.id+" — "+a.title} onClick={()=>chooseArea(a.id)}>{a.title}</button>))}
+   <div className="e2-study-navigation" role="group" aria-label="Исследования и общие службы E2" data-e2-route={selected.id} data-e2-active={active.id} data-e2-runner={modeFor(active,mcExtended)}>
+    <label>Исследование <select aria-label="Исследование E2" value={selected.id} disabled={busy||service} onChange={e=>chooseRoute(e.target.value)}>{area.routes.map(r=><option key={r.id} value={r.id}>{r.id} — {r.title}</option>)}</select></label>
+    <label>Общие службы <select aria-label="Общие службы E2" value={serviceId} disabled={busy} onChange={e=>chooseService(e.target.value)}><option value="">Не выбраны</option>{E2_SERVICES.map(r=><option key={r.id} value={r.id}>{r.title}</option>)}</select></label>
+    {service?<button type="button" disabled={busy} onClick={()=>chooseService("")}>К исследованию</button>:null}
+   </div>
+  </React.Fragment>;
  })):props.navigation;
- return mode==="stability"?<StabilityPanel {...props} navigation={navigation} onRuntimeChange={onRuntime} title={TITLE} author={AUTHOR} ref={actions}/>:mode==="verification"?<VerificationPanel {...props} navigation={navigation} onRuntimeChange={onRuntime} title={TITLE} author={AUTHOR} ref={actions}/>:mode==="patterns"?<PatternStudyPanel {...props} navigation={navigation} onRuntimeChange={onRuntime} title={TITLE} author={AUTHOR} ref={actions}/>:mode==="mc"?(mcExtended?<ExtendedStudyPanel key="mcExtended" {...props} mode="mcExtended" onSwitchMC={()=>setMcExtended(false)} navigation={navigation} onRuntimeChange={onRuntime} title={TITLE} author={AUTHOR} ref={actions}/>:<MonteCarloPanel {...props} onSwitchMC={()=>setMcExtended(true)} navigation={navigation} onRuntimeChange={onRuntime} title={TITLE} author={AUTHOR} ref={actions}/>):mode==="general"?<GeneralDecisions {...props} navigation={navigation} onRuntimeChange={onRuntime} ref={actions}/>:<ExtendedStudyPanel key={mode} {...props} mode={mode} navigation={navigation} onRuntimeChange={onRuntime} title={TITLE} author={AUTHOR} ref={actions}/>;
+ const shared={...props,navigation,onRuntimeChange:onRuntime,title:TITLE,author:AUTHOR},mode=active.runner,key=active.id;
+ // Each selected preset remounts its native runner; hashed checkpoint identities remain native.
+ if(mode==="general")return <GeneralDecisions key={key} {...shared} preset={active.preset} ref={actions}/>;
+ if(mode==="stability")return <StabilityPanel key={key} {...shared} ref={actions}/>;
+ if(mode==="patterns")return <PatternStudyPanel key={key} {...shared} ref={actions}/>;
+ if(mode==="verification")return <VerificationPanel key={key} {...shared} ref={actions}/>;
+ if(mode==="mc"&&!mcExtended)return <MonteCarloPanel key={key} {...shared} onSwitchMC={()=>{if(!busy)setMcExtended(true);}} ref={actions}/>;
+ if(mode==="mc")return <ExtendedStudyPanel key={key+"-extended"} {...shared} mode="mcExtended" onSwitchMC={()=>{if(!busy)setMcExtended(false);}} ref={actions}/>;
+ return <ExtendedStudyPanel key={key} {...shared} mode={mode} preset={active.preset} allowedExperiments={active.allowedExperiments} dataRole={active.dataRole} onSwitchMC={mode==="mcExtended"?()=>chooseRoute("A1.3"):undefined} ref={actions}/>;
 });
+function modeFor(active,mcExtended){return active.runner==="mc"&&mcExtended?"mcExtended":active.runner;}
