@@ -1,4 +1,6 @@
 # E2.6 — аналитическая панель P1
+
+> **Контекст ревизии 05.12.2026.** Актуальные маршруты A5.1/A5.2/A5.4. В графике «Выигрыш независимого теста» после R5.1 показываются до 10 конечных оценок на странице, все доступные оценки — на общей шкале с нулевой линией; отсутствующие интервалы не замещаются нулём. Положительный выигрыш означает снижение потерь. Смена представления не меняет P0-выбор. [Актуальное руководство](E2_GUIDE.md). [Исходная редакция протокола](https://github.com/kadet-ilia/IMAS-lab/blob/ac63721365b378d12161a599b5c1be10d0cc439f/research/automatic-decisions/E2_OPTIMIZATION_P1.md).
 ## Постановка
 Read-only projection of P0. No recalibration or change of P0 choice when switching filters. Grid and heterogeneous modes aggregate all planned repeats; structure selects within each repeat. A partial series has preliminary candidates only. M10 never enters feasible selection. The separate multiclass mode remains diagnostic. No operational approval.
 ## Views
