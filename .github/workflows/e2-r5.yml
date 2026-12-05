@@ -1,0 +1,147 @@
+name: E2 R5 final reorganization regression
+on:
+  push:
+    branches: [IMAS_Lab_test]
+    paths:
+      - '.github/workflows/e2-r5.yml'
+      - 'gui/src/**'
+      - 'gui/scripts/**'
+      - 'gui/package*.json'
+      - 'tests/**'
+      - 'research/automatic-decisions/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: e2-r5-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  reference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      E2_PYTHON: python
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Verify frozen references and install dependencies
+        run: |
+          mkdir -p r5-reference
+          git rev-parse HEAD > r5-reference/commit.txt
+          git diff --exit-code e04e9db7adbaca8a093f1f060e007194ccfe5dc5 HEAD -- research/automatic-decisions/reference/ gui/public/e2-fixtures.json gui/public/e2-fixtures.sha256
+          python -m pip install -r research/automatic-decisions/reference/requirements.txt -r gui/scripts/e2-local-requirements.txt
+          npm ci --prefix gui
+      - name: Independent E2 references, publication regeneration and complete unit suite
+        run: |
+          set -o pipefail
+          python research/automatic-decisions/reference/run_e2_verification.py r5-reference/verification 2>&1 | tee r5-reference/verification.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r5-reference
+          path: r5-reference/
+          if-no-files-found: error
+  routes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        area: [A1, A2, A3, A4, A5, A6]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build and execute native route presets
+        working-directory: gui
+        run: |
+          set -o pipefail
+          mkdir -p ../r5-routes
+          npm ci
+          npm run build 2>&1 | tee ../r5-routes/build.log
+          npm run preview > ../r5-routes/preview.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173 >/dev/null && break || sleep 1; done
+          node ../tests/browser/reorganizationR5.mjs ${{ matrix.area }} ../r5-routes/routes.json 2>&1 | tee ../r5-routes/browser.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r5-routes-${{ matrix.area }}
+          path: r5-routes/
+          if-no-files-found: error
+  browser-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      E2_PYTHON: python
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install local backend dependencies
+        run: python -m pip install -r research/automatic-decisions/reference/requirements.txt -r gui/scripts/e2-local-requirements.txt
+      - name: Full browser regression (all standalone scenarios)
+        working-directory: gui
+        run: |
+          set -o pipefail
+          mkdir -p ../r5-browser
+          npm ci
+          npm run build 2>&1 | tee ../r5-browser/build.log
+          npm run preview > ../r5-browser/preview.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173 >/dev/null && break || sleep 1; done
+          failed=0
+          for script in ../tests/browser/*.mjs; do
+            name="$(basename "$script" .mjs)"
+            case "$name" in e2Navigation|reorganizationR5) continue;; esac
+            if node "$script" 2>&1 | tee "../r5-browser/$name.log"; then
+              printf '%s\tpassed\n' "$name" >> ../r5-browser/status.tsv
+            else
+              printf '%s\tfailed\n' "$name" >> ../r5-browser/status.tsv
+              failed=1
+            fi
+          done
+          exit "$failed"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r5-browser
+          path: r5-browser/
+          if-no-files-found: error
+  acceptance:
+    if: always()
+    needs: [reference, routes, browser-regression]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: r5-*
+          path: r5-evidence
+      - name: Validate complete evidence for the current commit
+        env:
+          R5_REFERENCE: ${{ needs.reference.result }}
+          R5_ROUTES: ${{ needs.routes.result }}
+          R5_BROWSER: ${{ needs.browser-regression.result }}
+        run: python research/automatic-decisions/reorganization/verify_r5.py r5-evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r5-acceptance
+          path: r5-evidence/acceptance.json
+          if-no-files-found: error
