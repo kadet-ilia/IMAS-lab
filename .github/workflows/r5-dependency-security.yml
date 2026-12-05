@@ -1,0 +1,72 @@
+name: R5.1 dependency audit and candidate
+on:
+  push:
+    branches: [IMAS_Lab_test]
+    paths:
+      - 'gui/package*.json'
+      - 'gui/scripts/r5-dependency-security.mjs'
+      - '.github/workflows/r5-dependency-security.yml'
+      - 'tests/js/r5DependencySecurity.test.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Audit committed lockfile
+        working-directory: gui
+        run: npm run r5:security -- audit ../r5-security
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r5-security
+          path: r5-security/
+          if-no-files-found: error
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Prepare bounded dependency patch on detached HEAD
+        working-directory: gui
+        run: |
+          git checkout --detach HEAD
+          npm run r5:security -- candidate ../r5-candidate
+      - name: Test candidate, never publish it automatically
+        env:
+          E2_PYTHON: python
+          PYTHON: python
+          OPENBLAS_NUM_THREADS: '1'
+          OMP_NUM_THREADS: '1'
+        run: |
+          set -o pipefail
+          python -m pip install -r research/automatic-decisions/reference/requirements.txt -r gui/scripts/e2-local-requirements.txt
+          npm ci --prefix gui
+          npm run build --prefix gui
+          npm test --prefix gui
+          node --test tests/js/cloudflareHosting.test.mjs
+          python research/automatic-decisions/reference/experiment.py
+          python research/automatic-decisions/reference/extra_checks.py
+          npm run e2:fixtures --prefix gui
+          npm run e2:parity --prefix gui
+          git diff --exit-code HEAD -- research/automatic-decisions/reference/ gui/public/e2-fixtures.json gui/public/e2-fixtures.sha256
+          printf 'candidate tested; browser and final acceptance still required\n' > r5-candidate/regression-status.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r5-dependency-candidate
+          path: r5-candidate/
+          if-no-files-found: error
