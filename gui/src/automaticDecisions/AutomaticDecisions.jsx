@@ -8,7 +8,7 @@ import {BarChart,Bar,LineChart,Line,CartesianGrid,XAxis,YAxis,Tooltip,Legend,Res
 import {ExperimentLayout,ExperimentPanel,ExperimentKpi,ExperimentParameterTooltip,ExperimentProgress} from "../ExperimentLayout.jsx";
 import {VERSION,DEFAULTS,METHODS,SCENARIOS,geometry,validate,units,theta,radius,laws,resolveScenario} from "./kernel.js";
 import {auditRecord,scopeEvidence,runEvidence,presentationResults,scientificConclusions} from "./generalAcceptance.js";
-import {EvidenceStatus,ScientificFindings,ResearchCatalogPanel} from "./GeneralEvidence.jsx";
+import {EvidenceStatus,ScientificFindings} from "./GeneralEvidence.jsx";
 import {methodLabel,methodShortLabel,resolveGeneralContext} from "./generalResults.js";
 import {heatScore} from "./generalAnalytics.js";
 import {AnalysisPanels,KpiDetails} from "./GeneralAnalytics.jsx";
@@ -186,18 +186,18 @@ const GeneralDecisions=forwardRef(function GeneralDecisions({navigation,onRuntim
  <ScientificFindings conclusions={conclusions} complete={evidence.complete}/>
  <ExperimentPanel title="Интерпретация и экспорт" subtitle="Первичные калибровки и вычисленные результаты"><div className="r27-result-tools"><button type="button" onClick={()=>download("imas_e2_"+shown+(evidence.complete?"":"_partial")+".csv",csv(rows.map(r=>({...r,result_status:evidence.status,complete:evidence.complete,completed_units:evidence.completed,planned_units:evidence.total}))),"text/csv;charset=utf-8")}>Скачать CSV</button><button type="button" onClick={()=>download("imas_e2_"+c.seed+(evidence.complete?"":"_partial")+".json",JSON.stringify(payload()),"application/json")}>Скачать JSON</button><button type="button" onClick={()=>download("imas_e2_primary"+(evidence.complete?"":"_partial")+".json",JSON.stringify({version:VERSION,config:c,runEvidence:evidence,complete:evidence.complete,records:records.map(r=>({unit:r.unit,counts:r.counts,validation:r.validation,appliedModel:r.appliedModel})),fixtureHash:loaded?.hash}),"application/json")}>Скачать исходные калибровки</button>{c.mode==="article"&&loaded?<button type="button" onClick={()=>download("e2-fixtures.json",JSON.stringify(loaded.fixture),"application/json")}>Скачать эталонный набор</button>:null}</div><p className="r27-note">Синтетические данные. При равной автоматизации тестовый закон используется только для аналитического сравнения. Валидационная серия настраивается на независимой выборке. Контроль LP в режиме статьи использует решения независимого Python LP; в пользовательском режиме он не выполняется.</p></ExperimentPanel>
  </>:null}
- <ResearchCatalogPanel/>
  </ExperimentLayout>;
 });
 
 export const AutomaticDecisions=forwardRef(function AutomaticDecisions(props,ref){
- const [areaId,setArea]=useState(DEFAULT_AREA),[routeId,setRoute]=useState("A1.1"),[serviceId,setService]=useState(""),[mcExtended,setMcExtended]=useState(false),[busy,setBusy]=useState(false),actions=useRef(null);
+ const [areaId,setArea]=useState(DEFAULT_AREA),[routeId,setRoute]=useState("A1.1"),[serviceId,setService]=useState(""),[patternKey,setPatternKey]=useState(null),[mcExtended,setMcExtended]=useState(false),[busy,setBusy]=useState(false),actions=useRef(null);
  const {area,selected,active,service}=resolveNavigation(areaId,routeId,serviceId);
  const onRuntime=React.useCallback(value=>{setBusy(Boolean(value.running));props.onRuntimeChange?.(value);},[props.onRuntimeChange]);
  useImperativeHandle(ref,()=>({start:()=>actions.current?.start(),stop:()=>actions.current?.stop(),reset:()=>actions.current?.reset(),newSeed:()=>actions.current?.newSeed()}),[]);
- const chooseArea=id=>{if(busy)return;setArea(id);setRoute(areaById(id).routes[0].id);setService("");setMcExtended(false);};
- const chooseRoute=id=>{if(busy)return;setRoute(id);setService("");setMcExtended(false);};
+ const chooseArea=id=>{if(busy)return;setPatternKey(null);setArea(id);setRoute(areaById(id).routes[0].id);setService("");setMcExtended(false);};
+ const chooseRoute=id=>{if(busy)return;setPatternKey(null);setRoute(id);setService("");setMcExtended(false);};
  const chooseService=id=>{if(busy)return;setService(id);setMcExtended(false);};
+ const openPatterns=key=>{if(busy||!key)return;setPatternKey(key);setArea("A2");setRoute("A2.4");setService("");setMcExtended(false);};
  const navigation=React.isValidElement(props.navigation)?React.cloneElement(props.navigation,{},React.Children.map(props.navigation.props.children,child=>{
   if(!React.isValidElement(child)||child.props.className!=="r27-mode-tabs")return child;
   return <React.Fragment key="e2-research-navigation">
@@ -213,10 +213,10 @@ export const AutomaticDecisions=forwardRef(function AutomaticDecisions(props,ref
  // Each selected preset remounts its native runner; hashed checkpoint identities remain native.
  if(mode==="general")return <GeneralDecisions key={key} {...shared} preset={active.preset} ref={actions}/>;
  if(mode==="stability")return <StabilityPanel key={key} {...shared} ref={actions}/>;
- if(mode==="patterns")return <PatternStudyPanel key={key} {...shared} ref={actions}/>;
+ if(mode==="patterns")return <PatternStudyPanel key={key} {...shared} preferredKey={patternKey} ref={actions}/>;
  if(mode==="verification")return <VerificationPanel key={key} {...shared} ref={actions}/>;
  if(mode==="mc"&&!mcExtended)return <MonteCarloPanel key={key} {...shared} onSwitchMC={()=>{if(!busy)setMcExtended(true);}} ref={actions}/>;
  if(mode==="mc")return <ExtendedStudyPanel key={key+"-extended"} {...shared} mode="mcExtended" onSwitchMC={()=>{if(!busy)setMcExtended(false);}} ref={actions}/>;
- return <ExtendedStudyPanel key={key} {...shared} mode={mode} preset={active.preset} allowedExperiments={active.allowedExperiments} dataRole={active.dataRole} onSwitchMC={mode==="mcExtended"?()=>chooseRoute("A1.3"):undefined} ref={actions}/>;
+ return <ExtendedStudyPanel key={key} {...shared} mode={mode} preset={active.preset} allowedExperiments={active.allowedExperiments} dataRole={active.dataRole} onOpenPatterns={openPatterns} onSwitchMC={mode==="mcExtended"?()=>chooseRoute("A1.3"):undefined} ref={actions}/>;
 });
 function modeFor(active,mcExtended){return active.runner==="mc"&&mcExtended?"mcExtended":active.runner;}

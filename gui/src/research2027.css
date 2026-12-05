@@ -764,3 +764,11 @@ main[data-study="uncertainty"] .e2-study-navigation label{min-width:0;gap:6px;fl
 main[data-study="uncertainty"] .e2-study-navigation select{min-width:0;width:auto;max-width:min(100%,520px);padding:5px 25px 5px 8px;font-size:11px}
 main[data-study="uncertainty"] .e2-study-navigation select:disabled{opacity:.62;cursor:not-allowed}
 @media(max-width:570px){main[data-study="uncertainty"] .e2-study-navigation label,main[data-study="uncertainty"] .e2-study-navigation select{width:100%;max-width:100%}}
+
+/* E2 sidebar controls share the native compact checkbox dimensions. */
+.workspace:has(> main[data-study="uncertainty"]) > aside.r27-unified-settings.sidebar input[type="checkbox"]{
+ appearance:auto;flex:0 0 14px;box-sizing:border-box;width:14px!important;height:14px!important;
+ min-width:14px!important;max-width:14px!important;min-height:14px!important;max-height:14px!important;
+ padding:0!important;accent-color:var(--blue,#286b9f);vertical-align:middle;
+}
+.workspace:has(> main[data-study="uncertainty"]) > aside.r27-unified-settings.sidebar label.field > span:has(> input[type="checkbox"]){display:flex;align-items:flex-start;gap:7px;line-height:1.4}

@@ -3,11 +3,11 @@ import React,{forwardRef,useState,useRef,useEffect,useImperativeHandle,useCallba
 import {ExperimentLayout,ExperimentPanel,ExperimentKpi,ExperimentProgress} from "../ExperimentLayout.jsx";
 import {listCompletedBatches,readCompletedBatch} from "./extendedStorage.js";
 import PatternPanel from "./PatternPanel.jsx";
-export const PatternStudyPanel=forwardRef(function PatternStudyPanel({navigation,onRuntimeChange,title,author},ref){
+export const PatternStudyPanel=forwardRef(function PatternStudyPanel({navigation,onRuntimeChange,title,author,preferredKey},ref){
  const [items,setItems]=useState([]),[selected,setSelected]=useState(""),[archive,setArchive]=useState(null),[error,setError]=useState(""),[loading,setLoading]=useState(false),[busy,setBusy]=useState(false),[loadedAt,setLoadedAt]=useState(null);
  const analysis=useRef(null),token=useRef(0);
  const onBusy=useCallback(v=>setBusy(v),[]);
- const refresh=async()=>{const id=++token.current;setLoading(true);setError("");try{const a=await listCompletedBatches();if(id!==token.current)return;setItems(a);setSelected(a[0]?.key??"");setArchive(null);}catch(e){if(id===token.current)setError(e.message||String(e));}finally{if(id===token.current)setLoading(false);}};
+ const refresh=async()=>{const id=++token.current;setLoading(true);setError("");try{const a=await listCompletedBatches();if(id!==token.current)return;setItems(a);setSelected(a.some(v=>v.key===preferredKey)?preferredKey:a[0]?.key??"");setArchive(null);}catch(e){if(id===token.current)setError(e.message||String(e));}finally{if(id===token.current)setLoading(false);}};
  useEffect(()=>{void refresh();return()=>{token.current++;};},[]);
  const reset=()=>{token.current++;analysis.current?.stop();setBusy(false);setLoadedAt(null);void refresh();};
  const stop=()=>{if(loading){token.current++;setLoading(false);}else analysis.current?.stop();};
