@@ -1,3 +1,4 @@
+import {selectE2Mode} from "./e2Navigation.mjs";
 import fs, { createReadStream, createWriteStream } from "node:fs";
 import { mkdir, chmod, rm } from "node:fs/promises";
 import path from "node:path";
@@ -77,7 +78,7 @@ const errors=[];page.on("pageerror",e=>errors.push(e.message));
 try{
  await page.goto("http://127.0.0.1:4173",{waitUntil:"domcontentloaded"});
  await page.getByRole("combobox",{name:"Выбор эксперимента"}).selectOption("study-uncertainty");
- await page.getByRole("group",{name:"Режим эксперимента"}).getByRole("button",{name:"Динамика",exact:true}).click();
+ await selectE2Mode(page,"Динамика");
  await page.getByRole("combobox",{name:"Вид динамического исследования"}).selectOption("robustVOI");
  for(const [name,value] of [["Размеры групп (через запятую)","1,1"],["u при X=0 (через запятую)","0,0"],["u при X=1 (через запятую)","1,1"],["Корреляции ρ (через запятую)","0,0"]])await page.getByRole("textbox",{name,exact:true}).fill(value);
  for(const [name,value] of [["Количество запросов","100"],["M — объём калибровки на закон","5000"],["Повторы калибровки","1"],["Максимум индивидуальных запросов","2"],["Дедлайн (такты)","2"],["Бюджет ресурсных единиц","2"]])await page.getByRole("spinbutton",{name,exact:true}).fill(value);

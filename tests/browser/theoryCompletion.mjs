@@ -1,3 +1,4 @@
+import {selectE2Mode,selectE2Analysis} from "./e2Navigation.mjs";
 import fs, { createReadStream, createWriteStream } from "node:fs";
 import { mkdir, chmod, rm } from "node:fs/promises";
 import path from "node:path";
@@ -77,9 +78,9 @@ const errors=[];page.on("pageerror",e=>errors.push(e.message));
 try{
  await page.goto("http://127.0.0.1:4173",{waitUntil:"domcontentloaded"});
  await page.getByRole("combobox",{name:"Выбор эксперимента"}).selectOption("study-uncertainty");
- await page.getByRole("group",{name:"Режим эксперимента"}).getByRole("button",{name:"Чувствительность",exact:true}).click();
+ await selectE2Mode(page,"Чувствительность");
  for(const [kind,headings] of [["jointSafe",["Совместный закон и сквозной допуск","Одновременные границы кандидатов"]],["jointInteraction",["Точная поверхность произвольного совместного закона","Рациональная классификация открытых ячеек"]]]){
-  await page.getByRole("combobox",{name:"Вид анализа",exact:true}).selectOption(kind);
+  await selectE2Analysis(page,kind);
   await page.locator(".topbar").getByRole("button",{name:"Запустить",exact:true}).click();
   await page.getByRole("status").filter({hasText:"Экспериментальная серия завершена"}).waitFor({timeout:120000});
   for(const name of headings)await page.getByRole("heading",{name,exact:true}).waitFor();

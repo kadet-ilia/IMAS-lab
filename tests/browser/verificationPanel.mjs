@@ -1,3 +1,4 @@
+import {selectE2Mode} from "./e2Navigation.mjs";
 import fs, { createReadStream, createWriteStream } from "node:fs";
 import { mkdir, chmod, rm } from "node:fs/promises";
 import path from "node:path";
@@ -77,7 +78,7 @@ const errors=[];page.on("pageerror",e=>errors.push(e.message));
 try{
  await page.goto("http://127.0.0.1:4173",{waitUntil:"domcontentloaded"});
  await page.getByRole("combobox",{name:"Выбор эксперимента"}).selectOption("study-uncertainty");
- await page.getByRole("group",{name:"Режим эксперимента"}).getByRole("button",{name:"Верификация",exact:true}).click();
+ await selectE2Mode(page,"Верификация");
  await page.getByRole("heading",{name:"Матрица верификации E2.20–E2.35",exact:true}).waitFor();
  assert.equal(await page.locator('input[type="file"]').count(),0);
  await page.getByRole("button",{name:"Выполнить локальную проверку",exact:true}).click();

@@ -1,3 +1,4 @@
+import {selectE2Mode} from "./e2Navigation.mjs";
 import fs, { createReadStream, createWriteStream } from "node:fs";
 import { mkdir, chmod, rm } from "node:fs/promises";
 import path from "node:path";
@@ -77,7 +78,7 @@ const errors=[];page.on("pageerror",e=>errors.push(e.message));
 try{
  await page.goto("http://127.0.0.1:4173",{waitUntil:"domcontentloaded"});
  await page.getByRole("combobox",{name:"Выбор эксперимента"}).selectOption("study-uncertainty");
- await page.getByRole("group",{name:"Режим эксперимента"}).getByRole("button",{name:"Оптимизация",exact:true}).click();
+ await selectE2Mode(page,"Оптимизация");
  await page.getByRole("combobox",{name:"Вид оптимизации / расширения"}).selectOption("structure");
  await page.getByRole("combobox",{name:"Поиск разбиения"}).selectOption("nsga2");
  for(const [name,value] of [["Размер популяции","12"],["Число поколений","2"],["Бюджет уникальных разбиений","24"],["Размер каждого блока данных","100"],["Объём независимого теста структуры","200"],["Вес изменения структуры","0.1"]])await page.getByRole("spinbutton",{name,exact:true}).fill(value);
