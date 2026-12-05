@@ -1,6 +1,6 @@
 // P1: display model. No optimization or new certificate is inferred from a chart.
 import {erlang} from "./extendedStudies.js";
-import {runStats} from "./queueResults.js";
+import {runStats,queueQuantile} from "./queueResults.js";
 import {delayGrid,survival} from "./queueTelemetry.js";
 export const QUEUE_ANALYTICS_SCHEMA="queue-p1-1";
 const F=Number.isFinite, sum=a=>a.reduce((s,v)=>s+v,0),mean=a=>a.length?sum(a)/a.length:null;
@@ -43,6 +43,12 @@ function commonSurvival(curves,alpha){
  if(!curves.every(a=>a.length===grid.length&&a.every((v,i)=>v.t===grid[i])))return [];
  return grid.map((t,i)=>({t,...runStats(curves.map(a=>a[i].tail),alpha),events:sum(curves.map(a=>a[i].n))}));
 }
+export function queueRunDistribution(q,metric){
+ return q.groups.map(g=>{
+  const all=q.runs.filter(r=>r.key===g.key),xs=all.filter(r=>r.metrics.valid&&r.metrics.N!==0&&all.filter(v=>v.rep===r.rep).length===1).map(r=>value(r.metrics,metric)).filter(F);
+  return {key:g.key,n:xs.length,min:xs.length?Math.min(...xs):null,q1:queueQuantile(xs,.25),median:queueQuantile(xs,.5),q3:queueQuantile(xs,.75),max:xs.length?Math.max(...xs):null};
+ });
+}
 export function designFront(rows){
  const valid=rows.filter(v=>v.complete&&v.admissibility==="empirical_pass"&&[v.cost,v.loss,v.failed,v.coverage,v.fn,v.fp,v.sla].every(F));
  const weak=(a,b)=>a.cost<=b.cost&&a.loss<=b.loss&&a.failed<=b.failed&&a.coverage>=b.coverage&&a.fn<=b.fn&&a.fp<=b.fp&&a.sla>=b.sla;
@@ -56,7 +62,8 @@ export function buildQueueAnalytics(c,result,records){
  const groups=q.groups.map(g=>({key:g.key,policy:g.policy,reps:g.reps,validReps:g.validReps,complete:g.complete,metrics:g.metrics,admissibility:g.admissibility,simultaneous:g.simultaneous??null,legacyStatus:g.legacyStatus??null}));
  const designs=["joint","heterogeneousDesign"].includes(mode)?groups.map(g=>{const row=result.rows.find(v=>queueKey(mode,v,v.policy)===g.key),m=k=>g.metrics[k]?.mean??null;return {key:g.key,roster:row?.roster??null,operators:row?.operators??null,price:row?.price??null,gain:row?.gain??null,on:row?.on??null,infoMode:row?.infoMode??null,cost:row?.cost??null,loss:m("loss"),failed:m("failureAll"),coverage:m("coverage"),fn:m("endFN"),fp:m("endFP"),sla:m("slaSuccess"),complete:g.complete,admissibility:g.admissibility.status,simultaneous:g.simultaneous?.status??null,legacyStatus:g.legacyStatus,legacyPareto:row?.pareto??false};}):[];
  const front=designFront(designs);designs.forEach(d=>d.pareto=front.includes(d.key));
- return {schema:QUEUE_ANALYTICS_SCHEMA,mode,complete:q.complete,expected:q.expected,completed:q.completed,groups,designs,contrasts:q.contrasts,analytic:mode==="stationary"?analyticProfile(c,records[0]?.lambda):null,intervalScope:q.intervalScope,scope:"synthetic_model_not_operational_approval"};
+ groups.forEach(g=>{const d=designs.find(v=>v.key===g.key);g.display=d?mode==="joint"?`s=${d.operators}; c=${d.price}; gain=${d.gain}`:`Кандидат ${d.key}: ${d.roster??""}; gain=${d.gain}; Q_on=${d.on}; ${d.infoMode??""}`:g.key;});
+ return {schema:QUEUE_ANALYTICS_SCHEMA,mode,complete:q.complete,expected:q.expected,completed:q.completed,groups,designs,contrasts:q.contrasts,distributions:Object.fromEntries(Object.keys(QLABELS).map(k=>[k,queueRunDistribution(q,k)])),analytic:mode==="stationary"?analyticProfile(c,records[0]?.lambda):null,intervalScope:q.intervalScope,scope:"synthetic_model_not_operational_approval"};
 }
 export function selectQueue(c,result,records,key,rep="all"){
  const mode=c.queueExperiment,q=result.queue,alpha=c.alpha??.05;
