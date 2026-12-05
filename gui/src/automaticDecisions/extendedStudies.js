@@ -301,17 +301,9 @@ function summarizeLegacyStudy(mode,c,records){
  if(mode==="dynamics"&&c.experiment==="weighted"&&c.adaptiveWindowMode==="detectors")return detectorSummary(c,records);
  if(mode==="dynamics"&&c.experiment==="weighted"){const groups=new Map();for(const r of records)for(const row of r.summary){const key=JSON.stringify([row.policy,row.shift]);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(row);}const rows=[...groups.values()].map(a=>{const v=a[0],mean=k=>sum(a.map(r=>r[k]))/a.length,detected=a.filter(r=>r.alarmDelay!==null);return {policy:v.policy,shift:v.shift,reps:a.length,coverage:mean("coverage"),loss:mean("loss"),miss:mean("miss"),false:mean("false"),falseAlarm:mean("preAlarm"),detectionRate:v.shift>0?detected.length/a.length:null,alarmDelay:detected.length?sum(detected.map(r=>r.alarmDelay))/detected.length:null};});return {rows,aux:(records.find(r=>r.unit.shift>0)||records[0]).trace};}
  if(mode==="mcExtended")return {rows:records.flatMap(r=>r.summary),aux:records.flatMap(r=>r.trace.map(v=>({...v,rep:r.unit.rep})))};
- if(mode==="sensitivity"&&c.experiment==="morris"){
-  const rows=[];for(const metric of ["coverage","loss","tight"])for(const factor of ["prior","c","rhoScale","drop"]){const effects=[];for(let i=0;i<c.sobolN;i++){const tr=records.filter(r=>r.unit.i===i).sort((a,b)=>a.unit.step-b.unit.step);if(tr.length!==5)continue;const j=tr.findIndex(r=>r.unit.tag===factor);effects.push((tr[j][metric]-tr[j-1][metric])/tr[j].unit.delta);}if(effects.length){const m=mean(effects);rows.push({metric,factor,N:effects.length,mu:m,muStar:mean(effects.map(Math.abs)),sigma:effects.length>1?Math.sqrt(sum(effects.map(v=>(v-m)**2))/(effects.length-1)):null});}}return {rows,aux:[],globalComparison:globalSensitivity(c,records)};
- }
- if(mode==="sensitivity"&&c.experiment==="sobol"){
-  const names=["prior","c","rhoScale","drop"],lookup=new Map(records.map(r=>[r.unit.i+":"+r.unit.tag,r]));
-  const complete=seq(c.sobolN).filter(i=>["A","B",...names].every(k=>lookup.has(i+":"+k))),rows=[];
-  if(complete.length<2)return {rows,aux:[]};
-  for(const metric of ["coverage","loss","tight"]){
-   const a=complete.map(i=>lookup.get(i+":A")[metric]),b=complete.map(i=>lookup.get(i+":B")[metric]),all=[...a,...b],m=mean(all),v=mean(all.map(x=>(x-m)**2));
-   for(const factor of names){const ab=complete.map(i=>lookup.get(i+":"+factor)[metric]);rows.push({factor,metric,N:complete.length,variance:v,first:v>1e-20?1-mean(ab.map((x,i)=>(b[i]-x)**2))/(2*v):null,total:v>1e-20?mean(ab.map((x,i)=>(a[i]-x)**2))/(2*v):null});}
-  }return {rows,aux:[],globalComparison:globalSensitivity(c,records)};
+ if(mode==="sensitivity"&&["morris","sobol"].includes(c.experiment)){
+  const globalComparison=globalSensitivity(c,records),rows=globalComparison.filter(r=>r.method===6&&["coverage","loss","tight"].includes(r.metric)).map(({method,...r})=>r);
+  return {rows,aux:[],globalComparison};
  }
  if(mode==="optimization"&&["grid","heterogeneous"].includes(c.experiment))return summarizeOptimization(c,records,studyPlan(mode,c),stats);
  if(mode==="sensitivity"&&c.experiment==="scale")return {rows:records.map(({unit,modelConfig,counts,hist,...r})=>({B:unit.B,n:unit.n,...r})),aux:[]};

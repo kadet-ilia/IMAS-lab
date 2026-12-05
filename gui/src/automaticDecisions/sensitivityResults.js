@@ -1,5 +1,6 @@
 // E2 sensitivity P0: additive result schema, no change to frozen article data.
 import {studentCritical} from "./statistics.js";
+import {certificateScope,uniqueRepeatIds} from "./sensitivityScientific.js";
 import {METHOD_CATALOG} from "./methodCatalog.js";
 import {conditionalRatio as ratio,binaryConditionalMetrics,correctAutomation} from "./metricCatalog.js";
 export const SENSITIVITY_SCHEMA="sensitivity-p0-1";
@@ -41,7 +42,7 @@ function groupPoints(records){
  for(const r of records){const k=pointKey(r.unit);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r);}
  return groups;
 }
-const byRep=a=>new Map(a.map(r=>[r.unit.rep,r]));
+const byRep=a=>{const m=new Map(),duplicates=new Set();for(const r of a){const i=r.unit.rep;if(m.has(i))duplicates.add(i);m.set(i,r);}for(const i of duplicates)m.delete(i);return m;};
 const methodAt=(r,id)=>r?.comparison?.find(v=>v.method===id);
 export function pairedContrast(samples,alpha){
  const s=sensitivityStats(samples,alpha);
@@ -57,12 +58,12 @@ export function sensitivityComparison(c,records,planned){
   const u=a[0].unit,point={x:u.x,y:u.y??null,family:u.family??null},reps=byRep(a);
   for(const id of ids){
    const vals=a.map(r=>methodAt(r,id)).filter(Boolean);if(!vals.length)continue;
-   const s=vals[0],row=metricStats({...point,method:id,ordinal:s.ordinal,scope:s.scope,modelFamily:s.family,reps:vals.length,plannedReps:expected.get(key)??null,complete:vals.length===expected.get(key),certificateScope:s.certificateScope},vals,c.alpha,[...SENSITIVITY_METRICS,"nominalLower","nominalTight","nominalUpperRisk"]);
+   const s=vals[0],row=metricStats({...point,method:id,ordinal:s.ordinal,scope:s.scope,modelFamily:s.family,reps:vals.length,plannedReps:expected.get(key)??null,complete:vals.length===expected.get(key)&&uniqueRepeatIds(a,expected.get(key)),certificateScope:certificateScope(vals)},vals,c.alpha,[...SENSITIVITY_METRICS,"nominalLower","nominalTight","nominalUpperRisk"]);
    comparison.push(row);
    for(const metric of SENSITIVITY_METRICS){
     // Within-point alternative minus M6, same primary counts and test law.
     if(id!==6){
-     const ds=a.map(r=>{const x=methodAt(r,id)?.[metric],y=methodAt(r,6)?.[metric];return finite(x)&&finite(y)?x-y:null;});
+     const ds=[...reps.values()].map(r=>{const x=methodAt(r,id)?.[metric],y=methodAt(r,6)?.[metric];return finite(x)&&finite(y)?x-y:null;});
      const v=pairedContrast(ds,c.alpha);
      if(v.n)contrasts.push({...point,method:id,metric,kind:"method_minus_M6",...v,plannedN:expected.get(key),complete:v.n===expected.get(key)});
     }
@@ -82,20 +83,31 @@ export function sensitivityComparison(c,records,planned){
  return {comparison,contrasts,baseline:planned[0]?{x:planned[0].x,y:planned[0].y??null,family:planned[0].family??null}:null};
 }
 export function globalSensitivity(c,records){
- const names=["prior","c","rhoScale","drop"],lookup=new Map(records.map(r=>[r.unit.i+":"+r.unit.tag,r])),rows=[];
+ const names=["prior","c","rhoScale","drop"],rows=[],sobol=c.experiment==="sobol",tags=["A","B",...names];
+ const groups=new Map();
+ for(const r of records){const i=r.unit.i;if(!groups.has(i))groups.set(i,[]);groups.get(i).push(r);}
+ const blocks=Array.from({length:c.sobolN},(_,i)=>groups.get(i)??[]).filter(a=>{
+  if(sobol)return a.length===tags.length&&tags.every(t=>a.filter(r=>r.unit.tag===t).length===1);
+  const t=a.slice().sort((x,y)=>x.unit.step-y.unit.step);
+  return t.length===5&&t.every((r,i)=>r.unit.step===i)&&names.every(k=>t.slice(1).filter(r=>r.unit.tag===k&&finite(r.unit.delta)&&r.unit.delta!==0).length===1);
+ });
  const ids=[...new Set(records.flatMap(r=>(r.comparison||[]).map(v=>v.method)))].sort((a,b)=>a-b);
  for(const id of ids)for(const metric of GLOBAL_METRICS){
   const get=r=>methodAt(r,id)?.[metric];
-  if(c.experiment==="sobol"){
-   const blocks=Array.from({length:c.sobolN},(_,i)=>i).filter(i=>["A","B",...names].every(k=>finite(get(lookup.get(i+":"+k)))));
-   if(blocks.length<2)continue;
-   const a=blocks.map(i=>get(lookup.get(i+":A"))),b=blocks.map(i=>get(lookup.get(i+":B"))),all=[...a,...b],m=mean(all),v=mean(all.map(x=>(x-m)**2));
-   for(const factor of names){const ab=blocks.map(i=>get(lookup.get(i+":"+factor)));rows.push({method:id,metric,factor,N:blocks.length,plannedN:c.sobolN,complete:blocks.length===c.sobolN,variance:v,first:v>1e-20?1-mean(ab.map((x,i)=>(b[i]-x)**2))/(2*v):null,total:v>1e-20?mean(ab.map((x,i)=>(a[i]-x)**2))/(2*v):null,scope:"fixed_calibration_seed"});}
-  }else{
-   for(const factor of names){const effects=[];
-    for(let i=0;i<c.sobolN;i++){const tr=records.filter(r=>r.unit.i===i).sort((a,b)=>a.unit.step-b.unit.step);if(tr.length!==5||!tr.every(r=>finite(get(r))))continue;const j=tr.findIndex(r=>r.unit.tag===factor);if(j>0&&tr[j].unit.delta)effects.push((get(tr[j])-get(tr[j-1]))/tr[j].unit.delta);}
-    if(effects.length){const s=sensitivityStats(effects,c.alpha);rows.push({method:id,metric,factor,N:s.n,plannedN:c.sobolN,complete:s.n===c.sobolN,mu:s.mean,muStar:mean(effects.map(Math.abs)),sigma:s.sd,scope:"fixed_calibration_seed"});}
-   }
+  if(!records.some(r=>finite(get(r))))continue; // entirely unavailable metric; no fabricated result
+  const valid=blocks.filter(a=>a.every(r=>finite(get(r))));
+  // Deleting blocks on which an output is undefined changes the input law.
+  const usable=valid.length===blocks.length&&valid.length>=2;
+  const complete=usable&&valid.length===c.sobolN&&records.length===c.sobolN*(sobol?6:5);
+  const status=valid.length!==blocks.length?"undefined_metric_on_design":!usable?"insufficient_blocks":complete?"exploratory_complete":"exploratory_partial";
+  const common={method:id,metric,N:valid.length,plannedN:c.sobolN,structuralN:blocks.length,complete,scope:"fixed_calibration_seed",status};
+  if(sobol){
+   const a=usable?valid.map(t=>get(t.find(r=>r.unit.tag==="A"))):[],b=usable?valid.map(t=>get(t.find(r=>r.unit.tag==="B"))):[],all=[...a,...b],m=usable?mean(all):null,v=usable?mean(all.map(x=>(x-m)**2)):null;
+   for(const factor of names){const ab=usable?valid.map(t=>get(t.find(r=>r.unit.tag===factor))):[];rows.push({...common,factor,variance:v,first:finite(v)&&v>1e-20?1-mean(ab.map((x,i)=>(b[i]-x)**2))/(2*v):null,total:finite(v)&&v>1e-20?mean(ab.map((x,i)=>(a[i]-x)**2))/(2*v):null,status:usable&&v<=1e-20?"zero_variance":status});}
+  }else for(const factor of names){
+   const effects=usable?valid.map(t=>{const tr=t.slice().sort((a,b)=>a.unit.step-b.unit.step),j=tr.findIndex((r,i)=>i>0&&r.unit.tag===factor);return (get(tr[j])-get(tr[j-1]))/tr[j].unit.delta;}):[];
+   const s=sensitivityStats(effects,c.alpha);
+   rows.push({...common,factor,mu:s.mean,muStar:effects.length?mean(effects.map(Math.abs)):null,sigma:s.sd});
   }
  }
  return rows;
