@@ -21,13 +21,13 @@ export function pointDistributions(rows,axis,metric,alpha){
  return [...new Set(rows.map(r=>r[axis]).filter(finite))].sort((a,b)=>a-b).flatMap(point=>methodDistributions(rows.filter(r=>r[axis]===point),metric,alpha).map(r=>({...r,point})));
 }
 export function decisionBreakdown(row){
- if(!row||!DECISIONS.every(([k])=>finite(row[k])&&row[k]>=-1e-10))return null;
+ if(!row||!finite(row.coverage)||row.coverage<0||row.coverage>1||!DECISIONS.every(([k])=>finite(row[k])&&row[k]>=-1e-10))return null;
  const parts=DECISIONS.map(([key,label,color])=>({key,label,color,value:Math.max(0,row[key])}));
  if(Math.abs(parts.reduce((s,p)=>s+p.value,0)-1)>1e-8||Math.abs(parts.slice(0,4).reduce((s,p)=>s+p.value,0)-row.coverage)>1e-8)return null;
  return parts;
 }
 export function lossBreakdown(row,c,cost=c.c){
- if(!decisionBreakdown(row))return null;
+ if(!decisionBreakdown(row)||!finite(row.loss)||![c.b,c.f,c.d,cost].every(v=>finite(v)&&v>=0))return null;
  const parts=[["miss","Пропуск угрозы",c.b,"#bf4850"],["false","Ложное реагирование",c.f,"#d68a36"],["true_positive","Верное реагирование",c.d,"#159477"],["escalation","Передача оператору",cost,"#8795a7"]].map(([key,label,price,color])=>({key,label,color,value:row[key]*price}));
  return Math.abs(parts.reduce((s,p)=>s+p.value,0)-row.loss)<=1e-8*Math.max(1,row.loss)?parts:null;
 }

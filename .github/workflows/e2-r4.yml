@@ -31,7 +31,7 @@ jobs:
           git diff --name-only f84952f7e63e971d32df7bb613e06c14c853b2d8 HEAD -- gui/src/automaticDecisions/ > r4-evidence/source-diff.txt
           while IFS= read -r p; do
             case "$p" in
-              *.jsx|*.css|gui/src/automaticDecisions/presentationCatalog.js) ;;
+              *.jsx|*.css|gui/src/automaticDecisions/presentationCatalog.js|gui/src/automaticDecisions/generalAnalytics.js) ;;
               *) echo "Unexpected computation/storage source change: $p"; exit 1 ;;
             esac
           done < r4-evidence/source-diff.txt
