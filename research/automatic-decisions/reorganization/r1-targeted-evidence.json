@@ -1,0 +1,47 @@
+{
+  "schema": "imas-e2-r1-targeted-check-v1",
+  "baseline": "e04e9db7adbaca8a093f1f060e007194ccfe5dc5",
+  "candidate": "bdfb3b780a0adf388ba0bca395c2491262096a16",
+  "environment": "V8 isolate; exact fetched JS module bodies, static import/export adaptation and custom synchronous assert/test adapter; not Node ESM",
+  "testFiles": [
+    "tests/js/automaticDecisions/reorganizationR1.test.mjs",
+    "tests/js/automaticDecisions/generalResults.test.mjs"
+  ],
+  "testsPassed": 14,
+  "testsFailed": 0,
+  "directComparisons": {
+    "cases": 480,
+    "mismatches": 0,
+    "areas": [
+      "general",
+      "sensitivity",
+      "robustness"
+    ],
+    "prior": [
+      0,
+      0.001,
+      0.35,
+      0.999,
+      1
+    ],
+    "coverage": [
+      0,
+      0.1,
+      0.7,
+      1
+    ],
+    "error": [
+      0,
+      0.1,
+      0.5,
+      1
+    ],
+    "partial": [
+      false,
+      true
+    ]
+  },
+  "fullRegression": "pending",
+  "scientificAcceptance": false,
+  "operationalApproval": false
+}

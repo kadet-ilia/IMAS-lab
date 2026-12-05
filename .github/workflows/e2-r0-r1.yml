@@ -42,7 +42,11 @@ jobs:
           evidence="$GITHUB_WORKSPACE/r0-evidence"
           cd "$RUNNER_TEMP/imas-r0"
           python -m pip install -r research/automatic-decisions/reference/requirements.txt -r gui/scripts/e2-local-requirements.txt
+          # CSV reference outputs are generated, never checked into Git.
+          python research/automatic-decisions/reference/experiment.py 2>&1 | tee "$evidence/reference.log"
+          python research/automatic-decisions/reference/extra_checks.py 2>&1 | tee "$evidence/reference-extra.log"
           cd gui
+          node scripts/prepare-e2.mjs 2>&1 | tee "$evidence/fixture.log"
           npm ci
           npm test 2>&1 | tee "$evidence/test.log"
           npm run e2:parity 2>&1 | tee "$evidence/parity.log"
@@ -85,7 +89,11 @@ jobs:
           node --version > "$evidence/environment.txt"
           python --version >> "$evidence/environment.txt"
           python -m pip install -r research/automatic-decisions/reference/requirements.txt -r gui/scripts/e2-local-requirements.txt
+          # CSV reference outputs are generated, never checked into Git.
+          python research/automatic-decisions/reference/experiment.py 2>&1 | tee "$evidence/reference.log"
+          python research/automatic-decisions/reference/extra_checks.py 2>&1 | tee "$evidence/reference-extra.log"
           cd gui
+          node scripts/prepare-e2.mjs 2>&1 | tee "$evidence/fixture.log"
           npm ci
           npm test 2>&1 | tee "$evidence/test.log"
           npm run e2:parity 2>&1 | tee "$evidence/parity.log"
