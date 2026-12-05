@@ -195,6 +195,10 @@ async function runRoute(r){
    assert.ok(x.symbolic);assert.ok(Array.isArray(x.rules));assert.ok(x.rules.every(v=>v.p===null));
   }else{
    assert.equal(x.complete,true);assert.ok(x.tables?.rows?.length,r.id+" empty result");
+   assert.equal(x.seriesProtocol.complete,true);assert.equal(x.seriesProtocol.phase,"complete");assert.equal(x.seriesProtocol.completed,x.seriesProtocol.planned);assert.equal(x.seriesProtocol.scientificAcceptance,false);assert.equal(x.seriesProtocol.operationalApproval,false);
+   assert.equal(x.seriesProtocol.completed,r.runner==="data"?1:x.records.length);
+   await view.getByTestId("p2-series-protocol").waitFor({state:"attached"});
+   assert.equal(await view.getByTestId("p2-series-protocol").getAttribute("data-completed"),String(x.seriesProtocol.completed));
    for(const [k,v] of Object.entries(r.preset))assert.deepEqual(x.config[k],v,r.id+" preset "+k);
    if(r.runner==="data"){assert.equal(x.dataResult.synthetic,true);assert.equal(x.dataResult.certified,false);if(r.id==="A3.3")assert.ok(x.dataResult.partial?.identified);else assert.ok(x.dataResult.grouping);}
    else assert.ok(x.records?.length,r.id+" no records");
