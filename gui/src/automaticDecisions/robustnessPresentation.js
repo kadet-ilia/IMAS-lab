@@ -5,7 +5,7 @@ export const VIEW_METRICS=["loss","coverage","fn","fp","violation"];
 const labels={loss:"R",coverage:"γ",fn:"FN",fp:"FP",violation:"Pviol"};
 export const formatMetric=(v,k,digits=4)=>finite(v)?(k==="loss"?v:100*v).toLocaleString("ru-RU",{maximumFractionDigits:digits})+(k==="loss"?"":" %"):"—";
 export const formatNumber=v=>finite(v)?v.toLocaleString("ru-RU",{maximumFractionDigits:4}):"—";
-export const displayStatus=(p,field="status")=>!p||p.status==="missing"?"missing":p.method===10||p.policyScope==="oracle_recomputed"||p.id==="M10"?"oracle_excluded":p[field]??"unknown";
+export const displayStatus=(p,field="status")=>!p||p.status==="missing"?"missing":p.status==="not_planned"?"not_planned":p.method===10||p.policyScope==="oracle_recomputed"||p.id==="M10"?"oracle_excluded":p[field]??"unknown";
 export function scientificConclusion({point,criteria=[],criterionSummary,radius,statistical=false}){
  const status=displayStatus(point,statistical?"simultaneousStatus":"status"),summary=criterionSummary??{},names=a=>(a??[]).map(k=>labels[k]??k).join(", ");
  const evidenceScope=statistical?"Одновременные границы среднего по независимым калибровкам":"Наблюдаемые повторы; для MC учитываются границы оценивания";
