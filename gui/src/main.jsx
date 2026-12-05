@@ -538,7 +538,7 @@ function SingleRun({ data, config, trajectoryStatistics, onRunBands, running,onE
       <TopologyPlayback replay={trustReplay} compact onExportSvg={onExportSvg} />
       <Panel title="Сводная таблица результатов расчёта доверия" subtitle="Результаты одного прогона для всех методов агрегирования">
         <div className="table-wrap trust-summary-table"><table><thead><tr><th>Метод</th><th>RMSE</th><th>MAE</th><th>Смещение со знаком</th><th>Правильность (все такты)</th><th>Покрытие</th><th>Точность при выдаче</th></tr></thead>
-        <tbody>{data.metrics.map(item=><tr key={item.method}><td>{METHODS[item.method]||item.method}</td><td>{metricNumber(item.rmse,4)}</td><td>{metricNumber(item.mae,4)}</td><td>{metricNumber(item.bias,4)}</td><td>{metricPercent(item.probability_correct)}</td><td>{metricPercent(item.decision_coverage)}</td><td>{metricPercent(item.accuracy_accepted)}</td></tr>)}</tbody></table></div>
+        <tbody>{data.metrics.map(item=><tr key={item.method} data-method={item.method}><td>{METHODS[item.method]||item.method}</td><td>{metricNumber(item.rmse,4)}</td><td>{metricNumber(item.mae,4)}</td><td>{metricNumber(item.bias,4)}</td><td>{metricPercent(item.probability_correct)}</td><td>{metricPercent(item.decision_coverage)}</td><td>{metricPercent(item.accuracy_accepted)}</td></tr>)}</tbody></table></div>
       </Panel>
     </div>
     {data.partial ? <div className="partial-banner">Отображены частичные результаты: выполнено {data.summary.completed_steps} из {config.n_steps} шагов.</div> : null}

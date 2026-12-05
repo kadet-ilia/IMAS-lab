@@ -95,7 +95,10 @@ try{
  await page.getByRole("status").filter({hasText:"Экспериментальная серия завершена"}).waitFor({timeout:60000});
  await page.getByTestId("queue-analytics").waitFor();
  await page.getByRole("combobox",{name:"Политика M15",exact:true}).selectOption({index:1});
- await page.getByTestId("queue-legacy").locator("summary").click();
+ const legacy=page.getByTestId("queue-legacy");
+ const outer=legacy.locator(":scope > summary");assert.equal(await outer.count(),1);
+ if(!await legacy.evaluate(e=>e.open))await outer.click();
+ await legacy.getByRole("heading",{name:"E2.48 — совместный робастный допуск M15",exact:true}).waitFor();
  for(const name of ["E2.48 — совместный робастный допуск M15","Совместный выбор штата и политики","Сквозные ошибки и законы"])await page.getByRole("heading",{name,exact:true}).waitFor();
  const [file]=await Promise.all([page.waitForEvent("download"),page.locator("main.content").getByRole("button",{name:"Скачать JSON",exact:true}).click()]);
  const payload=JSON.parse(fs.readFileSync(await file.path(),"utf8"));assert.equal(payload.queueAnalyticsSchema,"queue-p1-1");assert.equal(payload.queueAnalytics.scope,"finite_cohort_robust_bounds_not_CI");const records=payload.records;assert.equal(records.length,1);const r=records[0];assert.equal(r.designs.length,2);assert.ok(r.policies.length>=14&&r.lowerBound<=r.upperBound+1e-8);assert.ok(r.selected===null||r.summary.find(v=>v.selected).feasible);assert.deepEqual(errors,[]);console.log("E2.48_BROWSER_ACCEPTANCE joint M15 and policy export");

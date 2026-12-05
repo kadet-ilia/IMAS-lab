@@ -84,11 +84,18 @@ try{
  for(const [name,value] of [["Размер популяции","12"],["Число поколений","2"],["Бюджет уникальных разбиений","24"],["Размер каждого блока данных","100"],["Объём независимого теста структуры","200"],["Вес изменения структуры","0.1"]])await page.getByRole("spinbutton",{name,exact:true}).fill(value);
  await page.locator(".topbar").getByRole("button",{name:"Запустить",exact:true}).click();
  await page.getByRole("status").filter({hasText:"Экспериментальная серия завершена"}).waitFor({timeout:60000});
- await page.getByRole("heading",{name:"Сравнение с точным фронтом",exact:true}).waitFor();
+ await page.getByRole("navigation",{name:"Вкладки оптимизации"}).getByRole("button",{name:"Верификация и данные",exact:true}).click();
+ await page.getByRole("heading",{name:"Полнота и качество поиска",exact:true}).waitFor();
+ await page.getByRole("heading",{name:"Точный фронт и найденное приближение",exact:true}).waitFor();
+ await page.getByRole("img",{name:"Точный эталонный и приближённый фронты",exact:true}).waitFor();
  await page.getByRole("heading",{name:"Диагностика предпосылок на независимом тесте",exact:true}).waitFor();
+ const diagnostics=page.getByTestId("structure-test-diagnostics");
+ const displayed=await diagnostics.locator("tbody tr").evaluateAll(rows=>rows.map(r=>({policy:r.cells[0].textContent,x:Number(r.cells[1].textContent),N:Number(r.cells[2].textContent),jointTV:r.cells[3].getAttribute("data-raw-tv"),groups:JSON.parse(r.cells[4].getAttribute("data-raw-groups"))})));
  const [file]=await Promise.all([page.waitForEvent("download"),page.locator("main.content").getByRole("button",{name:"Скачать JSON",exact:true}).click()]);
  const r=JSON.parse(fs.readFileSync(await file.path(),"utf8")).records[0];
  assert.equal(r.benchmark.dimensions,5);assert.ok(r.benchmark.found<=24&&r.benchmark.universe===196);
- assert.equal(r.diagnostics.length,6);assert.deepEqual(errors,[]);
+ assert.equal(r.diagnostics.length,6);
+ assert.deepEqual(displayed,r.diagnostics.map(v=>({policy:v.policy,x:v.x,N:v.N,jointTV:v.jointTV===null?null:String(v.jointTV),groups:v.exchangeability})));
+ assert.deepEqual(errors,[]);
  console.log("E2.24_BROWSER_ACCEPTANCE "+JSON.stringify({universe:r.benchmark.universe,found:r.benchmark.found,diagnostics:r.diagnostics.length}));
 }finally{await browser.close();}

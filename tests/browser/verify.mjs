@@ -154,9 +154,15 @@ if(titleGeometry.text!==standardHeading||
 const trustSummary=page.locator(".trust-summary-table tbody tr");
 if((await trustSummary.count())!==4)throw Error("One-run results must contain four shared trust methods");
 const trustNames=await trustSummary.locator("td:first-child").allTextContents();
-if(!trustNames.some(x=>x.includes("без доверительной фильтрации"))||
-   !trustNames.some(x=>x.includes("комбинированный метод")))
- throw Error("One-run table conflates robust trimming with combined method");
+const expectedTrust=[
+ ["arithmetic_mean","M1 — Арифметическое среднее"],
+ ["trust_weighted_mean","M2 — Среднее с учётом доверия"],
+ ["trimmed_unweighted","M3 — Покоординатное усечённое среднее без доверительных весов (робастный метод)"],
+ ["proposed_robust","M4 — Доверительно-усечённое среднее (комбинированный метод)"]
+];
+const actualTrust=await trustSummary.evaluateAll(rows=>rows.map(r=>[r.dataset.method,r.cells[0].textContent.trim()]));
+if(JSON.stringify(actualTrust)!==JSON.stringify(expectedTrust))
+ throw Error("One-run table method identity or definition mismatch: "+JSON.stringify(actualTrust));
 
 // UP-02: editing is transactional. Replacing N or T must never mutate f, trim,
 // attack start, or other fields, including during intermediate typing.
