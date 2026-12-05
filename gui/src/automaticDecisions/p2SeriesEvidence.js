@@ -26,3 +26,24 @@ export function seriesProtocol({mode,planned=null,completed=0,running=false,comp
  {id:"external",status:"unknown",statement:"Научная и эксплуатационная приёмка не установлены",detail:"Требуются независимая предметная валидация, экспертиза и испытания на целевой аппаратуре."}
  ]};
 }
+
+// Fixed-work classic MC: display only a planned look actually saved to storage.
+// No interval is recomputed or extrapolated from an incomplete sample.
+export function mcCheckpointPreview(checkpoint,plannedLooks,total){
+ const n=checkpoint?.n,looks=plannedLooks;
+ if(!integer(total)||total===0||!integer(n)||n>total||!Array.isArray(looks)||!looks.length||looks.at(-1)!==total||looks.some((v,i)=>!integer(v)||v===0||i>0&&v<=looks[i-1]))throw Error("Некорректный план MC");
+ const done=looks.filter(v=>v<=n),rows=checkpoint.checkpoints;
+ if(!Array.isArray(rows)||rows.length!==done.length*8)throw Error("Неполный набор контрольных оценок MC");
+ const keys=new Set(done.flatMap(k=>[6,7].flatMap(m=>["coverage","loss","miss","false"].map(metric=>k+":"+m+":"+metric))));
+ for(const r of rows){
+  if(!record(r)||!keys.delete(r.n+":"+r.method+":"+r.metric)||!Number.isFinite(r.estimate)||!Number.isFinite(r.lower)||!Number.isFinite(r.upper)||r.lower>r.upper||r.estimate<r.lower-1e-10||r.estimate>r.upper+1e-10)throw Error("Некорректная контрольная оценка MC");
+ }
+ if(keys.size)throw Error("Пропуск контрольной оценки MC");
+ const look=done.at(-1)??null;
+ return {completed:n,planned:total,look,rows:look===null?[]:rows.filter(r=>r.n===look).map(r=>({method:r.method,metric:r.metric,estimate:r.estimate})),complete:false};
+}
+export function requireMCCompletion(result,plannedLooks,total){
+ const preview=mcCheckpointPreview(result,plannedLooks,total);
+ if(preview.completed!==total||preview.look!==total||JSON.stringify(result.plannedLooks)!==JSON.stringify(plannedLooks))throw Error("Неполная имитационная серия");
+ return true;
+}
