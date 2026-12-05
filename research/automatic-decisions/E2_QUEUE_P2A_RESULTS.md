@@ -2,7 +2,7 @@
 Source commit ad649bdfa8fcea36bad1621e68ae925c431fa32b. Executed directly from the repository JavaScript source in an isolated JS runtime (not the full Node/React integration). The earlier pilot was superseded because its peak mean was matched over the full horizon rather than the measured window. The present plan matches expected input intensity over the measurement window. Raw full records are reproducible via the campaign script; this snapshot stores summary results, not the full raw event journal.
 
 ## Results
-- 648 completed independent scenario realizations (24 per cell); 1098519 measured arrivals counted across scenarios, not independent samples for inference. Common random numbers are shared across service-law alternatives.
+- 648 completed scenario realizations (24 independent replicates per cell); 1098519 measured arrivals counted across scenarios, not independent samples for inference. Common random numbers are shared across service-law alternatives.
 - 21/21 pointwise 95% Student intervals contain the finite stationary analytic reference. This is diagnostic, not proof of equivalence or simultaneous confidence.
 - Maximum absolute accounting residuals: {"calendarResidual":0,"queueResidual":3.2684965844964606e-14,"systemResidual":4.263256414560601e-14,"occupationResidual":6.88338275267597e-14,"probabilityResidual":2.220446049250313e-16}.
 - The comparison of input laws is exploratory. The finite system remains bounded under offered load above unity by rejecting requests. Smaller queue length may result from higher loss of arrivals; assess jointly with blocking.
@@ -37,4 +37,4 @@ Source commit ad649bdfa8fcea36bad1621e68ae925c431fa32b. Executed directly from t
 | 1.15 | mmpp | deterministic | 0.19925 | 4.10576 | 0.37214 |
 | 1.15 | mmpp | hyperexponential | 0.23756 | 3.83057 | 0.36557 |
 
-The pointwise intervals and pair contrasts are in E2_QUEUE_P2A_RESULTS.json. Independent Python verifier and full CI acceptance have not yet been executed in this session. No operational claims.
+The pointwise intervals and pair contrasts are in E2_QUEUE_P2A_RESULTS.json. An independent local Python rational-arithmetic calculation reproduced blocking, Lq and throughput for all three stationary load cases (exact balance λ(1−pK)=μE[B]); absolute differences for blocking/Lq below 1e-12. The complete file-based Python verifier of all raw records and full CI acceptance have not yet been executed in this session. No operational claims.

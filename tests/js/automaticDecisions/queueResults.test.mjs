@@ -1,3 +1,5 @@
+import {processHeterogeneousQueue,QUEUE_POLICIES} from "../../../gui/src/automaticDecisions/heterogeneousQueue.js";
+import {processQueue} from "../../../gui/src/automaticDecisions/closedLoopQueue.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {occupationLedger,eventQueueMetrics,runStats,buildQueueResults,queueAdmissibility,queueSimultaneousBounds} from "../../../gui/src/automaticDecisions/queueResults.js";
@@ -76,3 +78,21 @@ test("integration: stationary, closed, joint, heterogeneous and design summaries
 });
 
 test("drain cost is separate and checked",()=>{const r=eventQueueMetrics(c,{N:4,loss:3,staffDrainCost:1,lossIncludingDrain:4},events,"acquisitionQueue");assert.equal(r.valid,true);close(r.lossIncludingDrain,4);assert.equal(eventQueueMetrics(c,{N:4,loss:3,staffDrainCost:1,lossIncludingDrain:3},events,"acquisitionQueue").valid,false);});
+
+const drainCfg={queueExperiment:"heterogeneous",queueHorizon:1,queueWarmup:0,queueJointMode:false,operatorSpec:[{name:"A",rate:1,fn:0,fp:0,cost:.1,hourly:2,reserve:false}],operators:1,service:1,queuePriority:false,priorityThreshold:.5,reserveOn:2,reserveOff:0,feedbackGain:1,queueCapacity:2,c:0,safetyRisk:0,b:6,f:2,d:.6,deadline:2,queueWaitCost:1,failureCost:1,queueOperatorLoss:.2,alpha:.05,queueReps:2};
+test("actual heterogeneous deterministic trace: staff cost and drain",()=>{
+ const r=processHeterogeneousQueue(drainCfg,[{id:0,t:.9,lo:.4,hi:.6,x:1,work:1,error:.5}],QUEUE_POLICIES[0]);
+ close(r.summary.staffCost,2);close(r.summary.staffDrainCost,1.8);close(r.summary.lossIncludingDrain,r.summary.loss+1.8);close(r.summary.drainEnd,1.9);close(r.events[0].service,1);
+ const x=eventQueueMetrics(drainCfg,r.summary,r.events,"heterogeneous");assert.ok(x.valid);close(x.lossIncludingDrain,r.summary.loss+1.8);close(r.telemetry.rows.reduce((s,v)=>s+v.busy,0)/48,.1);
+});
+test("actual closed kernel preserves operator, service and unknown decision",()=>{
+ const r=processQueue({...drainCfg,queueExperiment:"closed"},[{id:0,t:.9,lo:.4,hi:.6,x:1,service:1}],false);
+ assert.equal(r.events[0].operator,"Оператор 1");close(r.events[0].service,1);
+ const x=eventQueueMetrics(drainCfg,r,r.events,"closed");assert.ok(x.valid);assert.equal(x.endFN,null);close(x.calendarServedRate,0);close(x.servedRate,1);
+});
+test("unexpected and duplicate units excluded; event at right edge rejected",()=>{
+ const unit={kind:"closedQueue",rep:0},es=[{id:0,t:.2,finish:.2,wait:0,x:0,action:0,outcome:"automatic"}],r={unit,summary:[{N:1,policy:"P",loss:0}],outcomes:[{policy:"P",events:es}]};
+ const a=buildQueueResults({...drainCfg,queueExperiment:"closed"},[r,{...r,unit:{...unit,rep:3}}],[unit,{...unit,rep:1}]);
+ assert.equal(a.complete,false);assert.equal(a.groups[0].complete,false);assert.equal(a.groups[0].metrics.coverage.n,1);
+ assert.equal(eventQueueMetrics(drainCfg,{N:1},[{id:1,t:1,finish:1.1,x:1,action:1,wait:0,outcome:"automatic"}],"heterogeneous").valid,false);
+});
