@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {occupationLedger,eventQueueMetrics,runStats,buildQueueResults,queueAdmissibility} from "../../../gui/src/automaticDecisions/queueResults.js";
-import {erlang,simulateQueue} from "../../../gui/src/automaticDecisions/extendedStudies.js";
+import {occupationLedger,eventQueueMetrics,runStats,buildQueueResults,queueAdmissibility,queueSimultaneousBounds} from "../../../gui/src/automaticDecisions/queueResults.js";
+import {erlang,simulateQueue,EXTRA_DEFAULTS,studyPlan,evaluateUnit,summarizeStudy} from "../../../gui/src/automaticDecisions/extendedStudies.js";
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-9,`${a} != ${b}`);
 test("finite window ledger: left and right censoring",()=>{
  const r=occupationLedger([{t:0,start:3},{t:2,start:6},{t:4,start:4}],1,4);
@@ -49,4 +49,28 @@ test("admissibility fails closed for missing SLA and violations",()=>{
 test("calendar throughput is separate from completed cohort rate",()=>{
  const r=eventQueueMetrics(c,{N:4,calendarServed:1,calendarEscalated:2,loss:3,lossComponents:{decision:1,processing:2}},events,"acquisitionQueue");
  close(r.calendarServedRate,.5);close(r.servedRate,1);close(r.calendarOperatorRate,1);close(r.operatorRate,1.5);close(r.lossResidual,0);
+});
+
+test("simultaneous bounds account for fixed family and absent model outputs",()=>{
+ const c={alpha:.05,requiredCoverage:0,riskLimit:10,failureLimit:1,queueEndFNMax:1,queueEndFPMax:1,queueSLAMin:0};
+ const metrics={coverage:.9,loss:1,failureAll:.1,endFN:.01,endFP:.02,slaSuccess:.95,unsafe:0};
+ const runs=Array.from({length:4},()=>({metrics}));
+ const g={complete:true,admissibility:{gates:[{metric:"unsafe",status:"pass"}]}};
+ const a=queueSimultaneousBounds(c,g,runs,2,10);assert.equal(a.family,12);assert.equal(a.status,"simulation_bound");
+ const b=queueSimultaneousBounds(c,g,runs,8,10);assert.ok(b.h>a.h);
+ const d=queueSimultaneousBounds(c,g,runs.map(()=>({metrics:{...metrics,endFN:null}})),2,10);assert.equal(d.status,"unresolved");
+});
+test("queue ledger rejects invalid input and inconsistent loss",()=>{
+ assert.throws(()=>occupationLedger([{t:1,start:Infinity}],0,2));
+ assert.throws(()=>simulateQueue(1,0,1,100,10,.5,1));
+ const r=eventQueueMetrics(c,{N:4,loss:3,lossComponents:{decision:1}},events,"acquisitionQueue");assert.equal(r.valid,false);
+});
+test("integration: stationary, closed, joint, heterogeneous and design summaries",()=>{
+ const base={...EXTRA_DEFAULTS,groups:[2,2],u:[[.15,.2],[.85,.8]],rho:[.2,.3],m:100,queueHorizon:1,queueWarmup:0,queueReps:2,arrival:30,peakMultiplier:1,deadline:.2,queueCapacity:4,b:6,f:2,d:.6,c:0,safetyRisk:0,queueWaitCost:1,failureCost:2,feedbackGain:1,reserveOn:2,reserveOff:0,operatorSpec:[{name:"A",rate:4,fp:.1,fn:.2,cost:.3,hourly:1,reserve:false}],operatorMin:1,operatorMax:1,priceMin:0,priceMax:0,priceLevels:1,gainMin:0,gainMax:0,gainLevels:1,reserveOnMin:2,reserveOnMax:2,reserveOnLevels:1,queueDesignRoles:"fixed",queueDesignMaxStaff:1,gammaSource:"manual",gamma:.9,arrivals:200,warmup:20};
+ for(const queueExperiment of ["stationary","closed","joint","heterogeneous","heterogeneousDesign"]){
+  const cfg={...base,queueExperiment},p=studyPlan("queue",cfg),records=p.map(u=>evaluateUnit("queue",cfg,u,p.length)),r=summarizeStudy("queue",cfg,records).queue;
+  assert.equal(r.complete,true,queueExperiment);assert.ok(r.groups.length>0,queueExperiment);
+  assert.ok(r.runs.every(v=>v.metrics.valid),queueExperiment);
+  if(queueExperiment!=="stationary")assert.ok(r.runs.every(v=>Math.abs(v.metrics.lossResidual)<1e-8),queueExperiment);
+ }
 });

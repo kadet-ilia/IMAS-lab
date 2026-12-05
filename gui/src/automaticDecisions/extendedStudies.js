@@ -328,11 +328,12 @@ function summarizeLegacyStudy(mode,c,records){
 }
 export function erlang(lambda,mu,s){
  if(!real(lambda,0,1e9)||!real(mu,1e-12,1e9)||!integer(s,1,100))fail();
- const a=lambda/mu,rho=a/s;if(rho>=1)return {rho,stable:false,waitProb:null,Wq:null,Lq:null};
+ const a=lambda/mu,rho=a/s;if(rho>=1)return {rho,stable:false,waitProb:null,Wq:null,Lq:null,W:null,L:null,P0:null};
  let B=1;for(let i=1;i<=s;i++)B=a*B/(i+a*B);
  const C=B/(1-rho+rho*B),Wq=C/(s*mu-lambda),W=Wq+1/mu;let p0=1,term=1;for(let i=1;i<s;i++){term*=a/i;p0+=term;}term*=a/s;p0=1/(p0+term/(1-rho));return {rho,stable:true,waitProb:C,Wq,Lq:lambda*Wq,W,L:lambda*W,P0:p0};
 }
 export function simulateQueue(lambda,mu,s,N,warmup,deadline,seed){
+ if(!real(lambda,0,1e9)||!real(mu,1e-12,1e9)||!integer(s,1,100)||!integer(N,2,100000)||!integer(warmup,0,N-2)||!real(deadline,0,1e9))fail();
  const r=random(seed),exponential=rate=>-Math.log1p(-r())/rate,free=seq(s).map(()=>0),data=[],trace=[];
  if(lambda===0)return {Wq:0,Lq:0,deadlineMiss:0,waitFraction:0,observedRate:0,trace:[]};
  let t=0;for(let i=0;i<N;i++){t+=exponential(lambda);let j=0;for(let k=1;k<s;k++)if(free[k]<free[j])j=k;const start=Math.max(t,free[j]),finish=start+exponential(mu);free[j]=finish;data.push({t,start,finish,wait:start-t});}

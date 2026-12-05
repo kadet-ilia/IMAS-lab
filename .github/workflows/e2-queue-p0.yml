@@ -1,0 +1,27 @@
+name: E2 queue P0 mathematical acceptance
+on:
+  push:
+    branches: [IMAS_Lab_test]
+    paths:
+      - 'gui/src/automaticDecisions/queueResults.js'
+      - 'gui/src/automaticDecisions/extendedStudies.js'
+      - 'gui/src/automaticDecisions/closedLoopQueue.js'
+      - 'gui/src/automaticDecisions/heterogeneousQueue.js'
+      - 'gui/src/automaticDecisions/heterogeneousDesign.js'
+      - 'gui/src/automaticDecisions/robustJointQueue.js'
+      - 'gui/src/automaticDecisions/ExtendedStudyPanel.jsx'
+      - 'tests/js/automaticDecisions/queueResults.test.mjs'
+      - '.github/workflows/e2-queue-p0.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  numerical:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/js/automaticDecisions/queueResults.test.mjs tests/js/automaticDecisions/extendedStudies.test.mjs tests/js/automaticDecisions/heterogeneousQueue.test.mjs tests/js/automaticDecisions/jointDeadlineQueue.test.mjs tests/js/automaticDecisions/e2RobustJointQueue.test.mjs
