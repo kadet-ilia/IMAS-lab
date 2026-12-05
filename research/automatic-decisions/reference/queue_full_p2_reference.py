@@ -169,6 +169,37 @@ def audit_coupled(v):
         bookings+=len(p["bookings"])
     return len(v["policies"]),N*len(v["policies"]),bookings
 
+def verify_grid(full,name):
+    z=json.loads((full/(name+".json")).read_text());audit={"pilot":Counter(),"confirm":Counter()};groups=defaultdict(list);blocks=defaultdict(list);seen=set()
+    with gzip.open(full/(name+".jsonl.gz"),"rt",encoding="utf-8") as f:
+        for line in f:
+            v=json.loads(line);u=v["unit"];key=json.dumps(u,sort_keys=True);assert key not in seen;seen.add(key)
+            assert u["root"]==z["protocol"]["root"]
+            p,n,b=audit_coupled(v);audit[u["phase"]].update(policies=p,events=n,bookings=b)
+            cell=f'{u["load"]}|{str(u["outage"]).lower()}|{u["quality"]}|{u["sla"]}'
+            for q in v["policies"]:groups[(u["phase"],cell,q["id"])].append(q["metrics"])
+            if u["phase"]=="confirm":blocks[u["rep"]].append({q["id"]:q["metrics"] for q in v["policies"]})
+    for phase in ("pilot","confirm"):
+        for k,v in z["audit"][phase].items():assert audit[phase][k]==v
+        section=z["pilot"] if phase=="pilot" else z["confirmation"]
+        for g in section["groups"]:
+            a=groups[(phase,g["cell"],g["id"])]
+            for k,s in g["stats"].items():close(s["mean"],avg(v.get(k) for v in a))
+        for row in section["rows"]:
+            a=[g for g in section["groups"] if g["id"]==row["id"]];assert len(a)==16
+            assert row["empiricalCells"]==sum(g["empirical"] for g in a) and row["certifiedCells"]==sum(g["certified"] for g in a)
+            for k,v in row["worst"].items():
+                vals=[g["stats"][k]["mean"] for g in a];close(v,(min if k in ("coverage","slaSuccess") else max)(vals))
+    eligible=sorted((r for r in z["pilot"]["rows"] if r["complete"] and r["worst"]["lossIncludingDrain"] is not None),key=lambda r:(r["empiricalCells"]!=16,r["worst"]["lossIncludingDrain"],r["id"]))
+    assert z["selected"]==(eligible[0]["id"] if eligible else None)
+    for h in z["effects"]:
+        k=h["metric"];ds=[]
+        for a in blocks.values():
+            vals=[v[z["selected"]][k]-v[z["baseline"]][k] for v in a if v[z["selected"]][k] is not None and v[z["baseline"]][k] is not None]
+            if len(vals)==16:ds.append(statistics.mean(vals))
+        close(h["mean"],avg(ds))
+    return dict(policies=sum(a["policies"] for a in audit.values()),events=sum(a["events"] for a in audit.values()),bookings=sum(a["bookings"] for a in audit.values()),selected=z["selected"])
+
 def verify(p2a,full):
     aconfig=json.loads((p2a/"config.json").read_text());ar=json.loads((p2a/"records.json").read_text());an=replay_p2a(aconfig,ar)
     confirm=json.loads((full/"p2a-confirm.json").read_text());cr=json.loads((full/"p2a-confirm-records.json").read_text());cn=replay_p2a(confirm["config"],cr)
@@ -200,6 +231,7 @@ def verify(p2a,full):
         ds=[statistics.mean(z[h["a"]][h["metric"]]-z[h["b"]][h["metric"]] for z in a) for a in blocks.values() if len(a)==16];close(statistics.mean(ds),h["mean"])
     for g in summary["networks"]:
         for k,z in g["stats"].items():close(z["mean"],avg(v[k] for v in networks[g["cell"]]))
-    print(json.dumps(dict(p2aRuns=len(ar),p2aArrivals=an,confirmationRuns=len(cr),confirmationArrivals=cn,networkReferenceCases=len(refs),**audit,status="passed")))
+    grid=verify_grid(full,"reserve");hysteresis=verify_grid(full,"reserve-hysteresis")
+    print(json.dumps(dict(reserve=grid,hysteresis=hysteresis,p2aRuns=len(ar),p2aArrivals=an,confirmationRuns=len(cr),confirmationArrivals=cn,networkReferenceCases=len(refs),**audit,status="passed")))
 
 if __name__=="__main__":verify(Path(sys.argv[1]),Path(sys.argv[2]))

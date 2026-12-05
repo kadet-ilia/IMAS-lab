@@ -14,4 +14,5 @@ for(const u of plan){const r=evaluateFullP2(c,u,{audit:true});if(r.fixture){cons
 gzip.end();await done;
 const summary=summarizeFullP2(c,records,plan);if(!summary.complete)throw Error("Incomplete full P2");save("summary.json",summary);save("audit.json",audit);
 const a=p2aConfirm();save("p2a-confirm-records.json",a.records);save("p2a-confirm.json",{...a,records:undefined});
-const r=runReserveP2();save("reserve.json",r);const h=runReserveHysteresisP2();save("reserve-hysteresis.json",h);console.log(JSON.stringify({schema:summary.schema,units:summary.completed,audit,confirm:a.tests,reserve:r.selected,hysteresis:h.selected}));
+async function grid(name,run){const raw=path.join(out,name+".jsonl"),fd=fs.openSync(raw,"w");let z;try{z=run(v=>fs.writeSync(fd,JSON.stringify(v)+"\n"));}finally{fs.closeSync(fd);}await pipeline(fs.createReadStream(raw),createGzip({level:6}),fs.createWriteStream(raw+".gz"));fs.unlinkSync(raw);save(name+".json",z);return z;}
+const r=await grid("reserve",runReserveP2),h=await grid("reserve-hysteresis",runReserveHysteresisP2);console.log(JSON.stringify({schema:summary.schema,units:summary.completed,audit,confirm:a.tests,reserve:r.selected,hysteresis:h.selected}));
