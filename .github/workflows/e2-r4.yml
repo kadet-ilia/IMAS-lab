@@ -1,0 +1,57 @@
+name: E2 R4 analytical presentation acceptance
+on:
+  push:
+    branches: [IMAS_Lab_test]
+    paths:
+      - '.github/workflows/e2-r4.yml'
+      - 'gui/src/ExperimentLayout.jsx'
+      - 'gui/src/automaticDecisions/**'
+      - 'tests/js/automaticDecisions/reorganizationR4.test.mjs'
+      - 'tests/browser/**'
+      - 'research/automatic-decisions/reorganization/R4*'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  targeted:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify unchanged computation sources
+        run: |
+          set -o pipefail
+          mkdir -p r4-evidence
+          git rev-parse HEAD > r4-evidence/commit.txt
+          git diff --name-only f84952f7e63e971d32df7bb613e06c14c853b2d8 HEAD -- gui/src/automaticDecisions/ > r4-evidence/source-diff.txt
+          while IFS= read -r p; do
+            case "$p" in
+              *.jsx|*.css|gui/src/automaticDecisions/presentationCatalog.js) ;;
+              *) echo "Unexpected computation/storage source change: $p"; exit 1 ;;
+            esac
+          done < r4-evidence/source-diff.txt
+      - name: Presentation and previous structural contracts
+        run: |
+          set -o pipefail
+          node --test tests/js/automaticDecisions/reorganizationR{1,2,3,4}.test.mjs 2>&1 | tee r4-evidence/unit.log
+      - name: Build and verify real compact and detailed research flows
+        working-directory: gui
+        run: |
+          set -o pipefail
+          npm ci
+          npm run build 2>&1 | tee ../r4-evidence/build.log
+          npm run preview > ../r4-evidence/preview.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173 >/dev/null && break || sleep 1; done
+          node ../tests/browser/reorganizationR4.mjs 2>&1 | tee ../r4-evidence/browser.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r4-presentation-evidence
+          path: r4-evidence/
+          if-no-files-found: error

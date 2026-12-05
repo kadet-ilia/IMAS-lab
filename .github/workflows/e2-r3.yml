@@ -34,7 +34,7 @@ jobs:
           mkdir -p r3-evidence
           git rev-parse HEAD > r3-evidence/commit.txt
           node --version > r3-evidence/environment.txt
-          git diff --name-only 8137577436b1bfc20ba7ff4efa68fb7e66deb867 HEAD -- gui/src/automaticDecisions/ > r3-evidence/e2-source-diff.txt
+          git diff --name-only 8137577436b1bfc20ba7ff4efa68fb7e66deb867 f84952f7e63e971d32df7bb613e06c14c853b2d8 -- gui/src/automaticDecisions/ > r3-evidence/e2-source-diff.txt
           while IFS= read -r p; do
             case "$p" in
               gui/src/automaticDecisions/AutomaticDecisions.jsx|gui/src/automaticDecisions/ExtendedStudyPanel.jsx|gui/src/automaticDecisions/GeneralEvidence.jsx|gui/src/automaticDecisions/PatternStudyPanel.jsx|gui/src/automaticDecisions/VerificationPanel.jsx|gui/src/automaticDecisions/researchNavigation.js) ;;
