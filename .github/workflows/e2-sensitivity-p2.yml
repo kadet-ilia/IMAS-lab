@@ -5,6 +5,8 @@ on:
     paths:
       - 'gui/src/automaticDecisions/**'
       - 'tests/js/automaticDecisions/sensitivityP2.test.mjs'
+      - 'tests/js/automaticDecisions/sensitivityScientificP0.test.mjs'
+      - 'tests/js/automaticDecisions/sensitivityDashboardP1.test.mjs'
       - 'tests/reference/run-sensitivity-p2.mjs'
       - 'tests/reference/check-sensitivity-p2.py'
       - '.github/workflows/e2-sensitivity-p2.yml'
@@ -22,7 +24,7 @@ jobs:
         with:
           python-version: '3.13'
       - name: P0–P2 numerical regressions
-        run: node --test tests/js/automaticDecisions/sensitivityP0.test.mjs tests/js/automaticDecisions/sensitivityP1.test.mjs tests/js/automaticDecisions/sensitivityP2.test.mjs
+        run: node --test tests/js/automaticDecisions/sensitivityP0.test.mjs tests/js/automaticDecisions/sensitivityP1.test.mjs tests/js/automaticDecisions/sensitivityP2.test.mjs tests/js/automaticDecisions/sensitivityScientificP0.test.mjs tests/js/automaticDecisions/sensitivityDashboardP1.test.mjs
       - name: Predeclared analytic benchmarks and expanded synthetic campaigns
         run: node tests/reference/run-sensitivity-p2.mjs e2-sensitivity-p2.json
       - name: Independent Python parity

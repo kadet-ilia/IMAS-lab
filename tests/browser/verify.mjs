@@ -934,7 +934,12 @@ for(const name of ["Чувствительность","Робастность","
   await page.getByTestId("sensitivity-analytics").waitFor();
   await page.getByRole("heading",{name:"Абсолютная и относительная чувствительность",exact:true}).waitFor();
   await page.getByRole("heading",{name:"Карта взаимодействия факторов",exact:true}).waitFor();
-  await page.getByRole("heading",{name:"Карта условной допустимости",exact:true}).waitFor();
+  await page.getByRole("heading",{name:"Допустимость по всем запланированным повторам",exact:true}).waitFor();
+  await page.getByTestId("sensitivity-local-p1").waitFor();
+  await page.getByRole("heading",{name:"Запасы до ограничений и рациональный выбор",exact:true}).waitFor();
+  await page.getByRole("heading",{name:"Разложение ожидаемых потерь",exact:true}).waitFor();
+  await page.getByRole("heading",{name:"Знаки парных взаимодействий и контрпримеры",exact:true}).waitFor();
+  await page.getByTestId("sensitivity-switching-summary").waitFor();
   await page.getByRole("heading",{name:"Переключение политики M6",exact:true}).waitFor();
   await page.getByRole("heading",{name:"Сравнение при равной автоматизации",exact:true}).waitFor();
  }
@@ -1388,7 +1393,7 @@ for(const experiment of ["globalP2","dependentP2","factorialP2","scenarioP2"]){
   await page.getByRole("heading",{name:"Сходимость глобальных оценок",exact:true}).waitFor();
   if(p.tables.rows.some(v=>v.diagnostic==="diagnostic_pass"))throw Error("P2 insufficient sample must not pass diagnostics");
  }else{
-  await page.getByRole("heading",{name:"Области рационального выбора метода",exact:true}).waitFor();
+  await page.getByRole("heading",{name:"Карта рационального выбора метода P2",exact:true}).waitFor();
   if(p.tables.p2.domains.some(v=>v.methods.includes(10)))throw Error("P2 oracle used in rational selection");
  }
  extensionEvidence["Чувствительность P2 "+experiment]={blocks:p.records.length,rows:p.tables.rows.length,complete:true};

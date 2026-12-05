@@ -54,7 +54,7 @@ export function buildSensitivityAnalytics(c,records,planned){
    if(v.length)matched.push({...loc,method:id,n:v.length,plannedN:n,complete:v.length===n&&uniqueRepeatIds(a,n),coverage:avg(v.map(t=>t.row.coverage)),loss:avg(v.map(t=>t.row.loss)),fn:avg(v.map(t=>t.row.fn)),fp:avg(v.map(t=>t.row.fp)),...pairedContrast(v.map(t=>t.row.loss-t.m6.loss),c.alpha),scope:"synthetic_test_mass_diagnostic"});
   }
   const sw=a.map(r=>r.analytical?.switching).filter(Boolean);
-  if(sw.length)switching.push({...loc,n:sw.length,plannedN:n,complete:sw.length===n,mass:avg(sw.map(v=>v.mass)),matrix:Array.from({length:3},(_,i)=>Array.from({length:3},(_,j)=>avg(sw.map(v=>v.matrix[i][j])))),reference:"planned_baseline_law"});
+  if(sw.length)switching.push({...loc,n:sw.length,plannedN:n,complete:sw.length===n&&uniqueRepeatIds(a,n),mass:avg(sw.map(v=>v.mass)),matrix:Array.from({length:3},(_,i)=>Array.from({length:3},(_,j)=>avg(sw.map(v=>v.matrix[i][j])))),reference:"planned_baseline_law"});
   if(c.experiment==="tornado"&&u.axis!=="base"){
    for(const id of ids)for(const metric of PRIMARY)effects.push({...finiteSensitivity(base,a,id,metric,u.axis,c[u.axis],u.x,c.alpha,n),...loc,kind:"endpoint"});
   }
