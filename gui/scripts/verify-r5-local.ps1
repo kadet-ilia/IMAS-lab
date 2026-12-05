@@ -32,6 +32,8 @@ $commit = $null
 $completed = $false
 $failure = $null
 $identity = $null
+$dirtyAtStart = @()
+$dirtyAtEnd = @()
 function Invoke-Step([string]$Name,[string]$Exe,[string[]]$Arguments) {
     Invoke-R5Step -Name $Name -Exe $Exe -Arguments $Arguments -Report $report -Steps $steps
 }
@@ -39,8 +41,13 @@ Push-Location $root
 try {
     $commit = (git rev-parse HEAD).Trim()
     if ($LASTEXITCODE -ne 0 -or $commit -notmatch '^[0-9a-f]{40}$') { throw "Cannot identify git commit" }
-    $dirty = git status --porcelain --untracked-files=no
-    if ($LASTEXITCODE -ne 0 -or $dirty) { throw "Tracked checkout must be clean before verification" }
+    $dirtyAtStart = @(git status --porcelain=v1 --untracked-files=no)
+    if ($LASTEXITCODE -ne 0) { throw "Cannot inspect git status" }
+    if ($dirtyAtStart.Count -gt 0) {
+        $dirtyAtStart | Set-Content -LiteralPath (Join-Path $report "dirty-start.txt") -Encoding UTF8
+        $dirtyAtStart | Out-Host
+        throw "Tracked checkout must be clean before verification. Use verify-r5-isolated.ps1 to preserve existing changes."
+    }
     $env:GITHUB_SHA = $commit
     [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
     $OutputEncoding = [Console]::OutputEncoding
@@ -118,6 +125,14 @@ try {
         }
         if ($browserFailures.Count -gt 0) { throw ("Browser regression failed: " + ($browserFailures -join ", ")) }
     }
+    Set-Location $root
+    $dirtyAtEnd = @(git status --porcelain=v1 --untracked-files=no)
+    if ($LASTEXITCODE -ne 0) { throw "Cannot inspect final git status" }
+    if ($dirtyAtEnd.Count -gt 0) {
+        $dirtyAtEnd | Set-Content -LiteralPath (Join-Path $report "dirty-end.txt") -Encoding UTF8
+        $dirtyAtEnd | Out-Host
+        throw "Verification modified tracked files; inspect dirty-end.txt. No changes were reverted."
+    }
     $completed = $true
     Write-Host "Local checks completed; report: $report"
 } catch {
@@ -128,7 +143,7 @@ try {
     foreach ($key in $oldEnv.Keys) { [Environment]::SetEnvironmentVariable($key,$oldEnv[$key],"Process") }
     [Console]::OutputEncoding = $oldConsoleEncoding
     $OutputEncoding = $oldOutputEncoding
-    [ordered]@{ schema="imas-r5-local-v1"; commit=$commit; completed=$completed; failure=$failure; python=$identity; browserRequested=(-not $SkipBrowser); browserOnly=[bool]$BrowserOnly; numericalSuiteRequested=(-not $BrowserOnly); steps=@($steps.ToArray()); programmaticAcceptance=$false; scientificAcceptance=$false; operationalApproval=$false; scope="Local evidence only; R5 CI aggregator remains authoritative." } | ConvertTo-Json -Depth 6 | Set-Content (Join-Path $report "local-evidence.json") -Encoding UTF8
+    [ordered]@{ schema="imas-r5-local-v1"; commit=$commit; completed=$completed; failure=$failure; dirtyAtStart=$dirtyAtStart; dirtyAtEnd=$dirtyAtEnd; python=$identity; browserRequested=(-not $SkipBrowser); browserOnly=[bool]$BrowserOnly; numericalSuiteRequested=(-not $BrowserOnly); steps=@($steps.ToArray()); programmaticAcceptance=$false; scientificAcceptance=$false; operationalApproval=$false; scope="Local evidence only; R5 CI aggregator remains authoritative." } | ConvertTo-Json -Depth 6 | Set-Content (Join-Path $report "local-evidence.json") -Encoding UTF8
     Write-Host "Evidence directory: $report"
     Pop-Location
 }
