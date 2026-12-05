@@ -1,3 +1,4 @@
+import {selectE2Mode} from "./e2Navigation.mjs";
 import fs, { createReadStream, createWriteStream } from "node:fs";
 import { mkdir, chmod, rm } from "node:fs/promises";
 import path from "node:path";
@@ -80,13 +81,13 @@ const download=async name=>{const [file]=await Promise.all([page.waitForEvent("d
 try{
  await page.goto("http://127.0.0.1:4173",{waitUntil:"domcontentloaded"});
  await page.getByRole("combobox",{name:"Выбор эксперимента"}).selectOption("study-uncertainty");
- const modes=page.getByRole("group",{name:"Режим эксперимента"});
- await modes.getByRole("button",{name:"Серии экспериментов",exact:true}).click();
+
+ await selectE2Mode(page,"Серии экспериментов");
  await page.getByRole("combobox",{name:"План конфигураций"}).selectOption("lhs");
  for(const [name,value] of [["Число различных конфигураций","40"],["Параллельных потоков","2"],["M — объём калибровки на закон","100"],["R — калибровок на точку","1"]])await page.getByRole("spinbutton",{name,exact:true}).fill(value);
  await page.getByRole("textbox",{name:"Размеры групп (через запятую)"}).fill("2,2,2");
  await page.locator(".topbar").getByRole("button",{name:"Запустить",exact:true}).click();await status("Экспериментальная серия завершена");
- await modes.getByRole("button",{name:"Анализ закономерностей",exact:true}).click();
+ await selectE2Mode(page,"Анализ закономерностей");
  await page.getByRole("combobox",{name:"Внутренняя завершённая серия"}).locator("option").filter({hasText:"40 ед."}).waitFor({state:"attached"});
  assert.equal(await page.locator('input[type="file"]').count(),0);
  await page.getByRole("button",{name:"Открыть внутреннюю серию",exact:true}).click();await status("Внутренняя серия готова к анализу");

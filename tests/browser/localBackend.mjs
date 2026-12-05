@@ -1,3 +1,4 @@
+import {selectE2Mode} from "./e2Navigation.mjs";
 import fs, { createReadStream, createWriteStream } from "node:fs";
 import { mkdir, chmod, rm } from "node:fs/promises";
 import path from "node:path";
@@ -81,7 +82,7 @@ const button=name=>page.getByRole("button",{name,exact:true});
 try{
  await page.goto("http://127.0.0.1:4173",{waitUntil:"domcontentloaded"});
  await page.getByRole("combobox",{name:"Выбор эксперимента"}).selectOption("study-uncertainty");
- await page.getByRole("group",{name:"Режим эксперимента"}).getByRole("button",{name:"Серии экспериментов",exact:true}).click();
+ await selectE2Mode(page,"Серии экспериментов");
  await page.getByRole("combobox",{name:"План конфигураций"}).selectOption("lhs");
  for(const [name,value] of [["Число различных конфигураций","104"],["M — объём калибровки на закон","100"],["R — калибровок на точку","1"]])await page.getByRole("spinbutton",{name,exact:true}).fill(value);
  await page.getByRole("textbox",{name:"Размеры групп (через запятую)"}).fill("2,2,2");

@@ -1,3 +1,4 @@
+import {selectE2Mode} from "./e2Navigation.mjs";
 import fs, { createReadStream, createWriteStream } from "node:fs";
 import { mkdir, chmod, rm } from "node:fs/promises";
 import path from "node:path";
@@ -77,7 +78,7 @@ const errors=[];page.on("pageerror",e=>errors.push(e.message));
 try{
  await page.goto("http://127.0.0.1:4173",{waitUntil:"domcontentloaded"});
  await page.getByRole("combobox",{name:"Выбор эксперимента"}).selectOption("study-uncertainty");
- await page.getByRole("group",{name:"Режим эксперимента"}).getByRole("button",{name:"СМО",exact:true}).click();
+ await selectE2Mode(page,"СМО");
  await page.getByRole("combobox",{name:"Вид исследования СМО"}).selectOption("acquisitionQueue");
  await page.getByRole("checkbox",{name:"Сквозной дедлайн и общие ресурсы источников"}).check();
  await page.getByRole("textbox",{name:"Индивидуальные источники JSON"}).fill(JSON.stringify([{name:"S",u0:.1,u1:.9,availability:.95,delay:1,cost:.02,radius:.03,capacity:2,initialTokens:2,refill:10,units:1,slots:1,cooldown:.01}]));

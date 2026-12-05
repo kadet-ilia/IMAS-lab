@@ -1,3 +1,4 @@
+import {selectE2Mode} from "./e2Navigation.mjs";
 import fs, { createReadStream, createWriteStream } from "node:fs";
 import { mkdir, chmod, rm } from "node:fs/promises";
 import path from "node:path";
@@ -82,7 +83,7 @@ const exported=async(name)=>{const [f]=await Promise.all([page.waitForEvent("dow
 try{
  await page.goto("http://127.0.0.1:4173",{waitUntil:"domcontentloaded"});
  await select("Выбор эксперимента","study-uncertainty");
- await page.getByRole("group",{name:"Режим эксперимента"}).getByRole("button",{name:"СМО",exact:true}).click();
+ await selectE2Mode(page,"СМО");
  await select("Источник автоматизации","manual");
  for(const [k,v] of [["Число запросов к операторам",200],["Исключить первых запросов",20],["Доля автоматизации",.9],["Повторностей",2]])await number(k,v);
  await start();await tab("Аналитический эталон");await page.getByRole("img",{name:"Карта стационарности M/M/s"}).waitFor();await tab("Распределения");

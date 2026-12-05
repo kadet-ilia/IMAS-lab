@@ -1,3 +1,4 @@
+import {selectE2Mode} from "./e2Navigation.mjs";
 import fs, { createReadStream, createWriteStream } from "node:fs";
 import { mkdir, chmod, rm } from "node:fs/promises";
 import path from "node:path";
@@ -84,7 +85,7 @@ const run=async()=>{
 try{
  await page.goto("http://127.0.0.1:4173",{waitUntil:"domcontentloaded"});
  await page.getByRole("combobox",{name:"Выбор эксперимента"}).selectOption("study-uncertainty");
- await page.getByRole("group",{name:"Режим эксперимента"}).getByRole("button",{name:"Чувствительность",exact:true}).click();
+ await selectE2Mode(page,"Чувствительность");
  await page.getByRole("combobox",{name:"Вид анализа"}).selectOption("interactionRegions");
  await button("Контрпример: положительный контраст").click();
  const fixed=await run();

@@ -1,3 +1,4 @@
+import {selectE2Mode} from "./e2Navigation.mjs";
 import fs, { createReadStream, createWriteStream } from "node:fs";
 import { mkdir, chmod, rm } from "node:fs/promises";
 import path from "node:path";
@@ -77,7 +78,7 @@ const errors=[];page.on("pageerror",e=>errors.push(e.message));
 try{
  await page.goto("http://127.0.0.1:4173",{waitUntil:"domcontentloaded"});
  await page.getByRole("combobox",{name:"Выбор эксперимента"}).selectOption("study-uncertainty");
- await page.getByRole("group",{name:"Режим эксперимента"}).getByRole("button",{name:"СМО",exact:true}).click();
+ await selectE2Mode(page,"СМО");
  await page.getByRole("combobox",{name:"Вид исследования СМО"}).selectOption("scientificP2");
  for(const [name,value] of [["Число операторов P2",2],["Средняя производительность P2 (1/ч)",4],["Мест ожидания P2",4],["Горизонт P2 (ч)",10],["Разогрев P2 (ч)",2],["Повторов на сценарий P2",2]])await page.getByRole("spinbutton",{name,exact:true}).fill(String(value));
  await page.locator(".topbar").getByRole("button",{name:"Запустить",exact:true}).click();
