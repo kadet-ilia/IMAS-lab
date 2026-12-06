@@ -1,7 +1,7 @@
 name: E2 queue P2 scientific acceptance
 on:
   push:
-    branches: [IMAS_Lab_test]
+    branches: [IMAS_Lab_test, research/e2-queue-p2-extension]
     paths:
       - 'gui/src/automaticDecisions/queueP2*.js'
       - 'gui/src/automaticDecisions/queueFullP2.js'

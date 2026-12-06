@@ -99,7 +99,7 @@ try{
  await page.locator(".topbar").getByRole("button",{name:"Запустить",exact:true}).click();
  await page.getByRole("status").filter({hasText:"Экспериментальная серия завершена"}).waitFor({timeout:180000});
  await page.getByTestId("queue-capacity-grid").waitFor();await page.getByRole("combobox",{name:"Источник данных P2d"}).selectOption("archive");
- await page.getByTestId("queue-capacity-kpis").waitFor();await page.getByRole("combobox",{name:"Источник данных P2d"}).selectOption("current");
+ await page.getByTestId("queue-capacity-kpis").waitFor();await page.getByTestId("queue-selected-evidence").waitFor();await page.getByRole("combobox",{name:"Источник данных P2d"}).selectOption("current");
  const [f3]=await Promise.all([page.waitForEvent("download"),page.locator("main.content").getByRole("button",{name:"Скачать JSON",exact:true}).click()]);const cap=JSON.parse(fs.readFileSync(await f3.path(),"utf8"));assert.equal(cap.queueCapacityP2Schema,"queue-p2-capacity-1");assert.equal(cap.records.length,72);assert.equal(cap.tables.queueCapacityP2.complete,true);assert.deepEqual(errors,[]);
  console.log("E2_QUEUE_P2_BROWSER_ACCEPTANCE");
 }finally{await browser.close();}

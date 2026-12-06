@@ -1,7 +1,7 @@
 name: E2 queue P1 analytics acceptance
 on:
   push:
-    branches: [IMAS_Lab_test]
+    branches: [IMAS_Lab_test, research/e2-queue-p2-extension]
     paths:
       - 'gui/src/automaticDecisions/queue*.js'
       - 'gui/src/automaticDecisions/QueueAnalyticsPanel.jsx'

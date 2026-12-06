@@ -1,0 +1,53 @@
+name: E2 queue P2e independent confirmation
+on:
+  push:
+    branches: [research/e2-queue-p2-extension, IMAS_Lab_test]
+    paths:
+      - 'gui/src/automaticDecisions/queueSelected*.js'
+      - 'gui/scripts/e2-queue-selected-*'
+      - 'research/automatic-decisions/selected-p2/**'
+      - 'research/automatic-decisions/E2_QUEUE_P2_SELECTED_RESULTS.json'
+      - 'research/automatic-decisions/reference/queue_selected_p2_reference.py'
+      - '.github/workflows/e2-queue-p2-selected.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python research/automatic-decisions/reference/queue_selected_p2_reference.py
+      - run: node --test tests/js/automaticDecisions/queueSelectedConfirm.test.mjs tests/js/automaticDecisions/queueCapacityPresentation.test.mjs
+  replay:
+    needs: archive
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        cell: [0,1,2,3,4,5,6,7,8,9,10,11]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: node gui/scripts/e2-queue-selected-confirm.mjs selected-replay 2048 ${{ matrix.cell }}
+      - run: python research/automatic-decisions/reference/queue_selected_p2_reference.py selected-replay ${{ matrix.cell }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: selected-cell-${{ matrix.cell }}
+          path: |
+            selected-replay/records.json
+            selected-replay/audit.json
