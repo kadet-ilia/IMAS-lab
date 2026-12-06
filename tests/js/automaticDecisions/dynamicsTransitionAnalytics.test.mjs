@@ -30,3 +30,23 @@ test("selected pair and recovery scope, incomplete policy blocked",()=>{
  const bad=structuredClone(r);bad[1].summary.pop();bad[1].events.forEach(e=>{e.actions.pop();e.totalLosses.pop();});
  const q=buildDynamics(c,bad,plan),b=buildDynamicsAnalytics(c,q,bad,true);assert.equal(b.policies[1].valid,false);
 });
+
+test("archive detector matrix uses exact source data and leaves undefined delay empty",async()=>{
+ const {DETECTOR_PILOT_DATA}=await import("../../../gui/src/automaticDecisions/detectorPilotData.js");
+ const {detectorPilotMatrix}=await import("../../../gui/src/automaticDecisions/dynamicsTransitionAnalytics.js");
+ const fs=await import("node:fs");
+ const source=JSON.parse(fs.readFileSync(new URL("../../../research/automatic-decisions/E2_DETECTOR_PILOT_RESULTS.json",import.meta.url),"utf8"));
+ assert.deepEqual(DETECTOR_PILOT_DATA,source);
+ const a=detectorPilotMatrix(source,"short","delay");assert.equal(a.rows.find(r=>r.method==="BOCPD").cells.find(v=>v.stress==="variance").value,null);
+});
+test("withdrawal losses and missing recovery records retain explicit scopes",()=>{
+ const cfg={...c,experiment:"weighted",adaptiveWindowMode:"detectors"};
+ const r=record(0,2);r.unit={kind:"weighted",rep:0,shift:1};r.summary[1].policy="D";
+ r.detectors=[{name:"D",alarm:2,fitAt:null,gateAt:null,phase:"collect"}];
+ r.events=r.events.map((e,i)=>({...e,phases:[i<2?"nominal":"collect"],actions:[e.x,i<2?e.x:2]}));
+ r.summary[1]={...r.summary[1],coverage:.5};
+ const d=buildDynamics(cfg,[r],[r.unit]),a=buildDynamicsAnalytics(cfg,d,[r],true),s=selectDynamics(a,cfg,[r],d,1,a.policies[1].key,"all");
+ const z=transitionAnalytics(cfg,d,[r],s);assert.equal(z.withdrawalCosts.length,2);
+ assert.equal(z.withdrawalCosts.find(v=>v.phase==="withdrawn").n,2);
+ const q=transitionAnalytics(cfg,d,[r],{...s,recovery:[]});assert.equal(q.bounds.n,1);assert.equal(q.counts.unavailable,1);
+});

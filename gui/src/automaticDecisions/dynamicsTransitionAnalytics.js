@@ -53,15 +53,31 @@ export function transitionAnalytics(c,d,records,selection){
  const rows=d.rows??[],checks=d.ledgerChecks??[],series=d.requestSeries??[],key0=selection.p?.key,shift=selection.shift;
  const chosen=records.filter(r=>(r.unit?.shift??(c.experiment==="adaptive"?c.shift:null))===shift&&(selection.rep==="all"||(r.unit?.rep??0)===selection.rep));
  const valid=(k,rep)=>verifiedLedger(checks.find(x=>x.key===k&&x.rep===rep),c.experiment==="scenarioP2");
- const episodes=[],pairs=[],timeline=[],controls=[];
+ const episodes=[],pairs=[],timeline=[],withdrawalCosts=[],allRecoveries=[];
  for(const r of chosen){
   const rep=r.unit?.rep??0,j=(r.summary??[]).findIndex(p=>key(p.policy,shift)===key0);
+  const change=r.unit?.shift??(c.experiment==="adaptive"?c.shift:null),changes=Array.isArray(r.changePoints)?r.changePoints.filter(t=>integer(t)&&t>=0&&t<c.steps):change>0?[r.switchAt,r.secondAt].filter(t=>integer(t)&&t>=0&&t<c.steps):[];
+  const uniqueChanges=[...new Set(changes)].sort((a,b)=>a-b);
+  for(const [i,t] of uniqueChanges.entries()){
+   const e=(selection.recovery??[]).find(v=>v.rep===rep&&v.changeAt===t);
+   allRecoveries.push(e&&j>=0&&valid(key0,rep)?e:{rep,changeAt:t,horizon:uniqueChanges[i+1]??c.steps,status:"unavailable",confirmedAt:null,fiveCriteriaStatus:"unavailable"});
+  }
   if(j<0||!valid(key0,rep))continue;
   const control=key(r.summary[0].policy,shift),points=series.find(v=>v.key===key0&&v.rep===rep)?.points??[],base=series.find(v=>v.key===control&&v.rep===rep)?.points??[];
   const pair=valid(control,rep)?pairedTrajectory(points,base):[];
   pairs.push({rep,control:r.summary[0].policy,points:pair});
   const ev=eventTimes(c,r,j);
   timeline.push({rep,...ev});
+  if(ev.applicable&&valid(control,rep)&&Array.isArray(r.events)&&r.events.length===c.steps){
+   const accum={withdrawn:{n:0,loss:0,control:0},other:{n:0,loss:0,control:0}};let known=true;
+   for(const e of r.events){
+    const phase=c.experiment==="scenarioP2"?e.phase:e.phases?.[j-1];
+    const phases=c.experiment==="scenarioP2"?["nominal","train","validate","admitted","exhausted"]:["nominal","collect","gate","admitted","rejected"];
+    if(!phases.includes(phase)||!finite(e.totalLosses?.[j])||!finite(e.totalLosses?.[0])){known=false;break;}
+    const z=accum[["train","validate","exhausted","collect","gate","rejected"].includes(phase)?"withdrawn":"other"];z.n++;z.loss+=e.totalLosses[j];z.control+=e.totalLosses[0];
+   }
+   if(known)for(const [phase,z] of Object.entries(accum))withdrawalCosts.push({rep,phase,...z,excess:z.loss-z.control,scope:"paired_descriptive_by_observed_phase_not_causal_attribution"});
+  }
   const recoveries=(selection.recovery??[]).filter(e=>e.rep===rep);
   for(const e of recoveries){
    const a=points.filter(p=>p.start>=e.changeAt&&p.end<=e.horizon);
@@ -79,11 +95,11 @@ export function transitionAnalytics(c,d,records,selection){
  }
  // The denominator includes unavailable recovery records, even if the associated
  // ledger was invalid; omitted evidence may not increase a lower bound.
- const bounds=recoveryBounds(selection.recovery??[]);
+ const bounds=recoveryBounds(allRecoveries);
  const compatible=pairs.length>0&&pairs.length===chosen.length&&pairs.every(p=>p.points.length&&sameGrid(p.points,pairs[0].points));
  const aggregate=compatible?pairs[0].points.map((p,i)=>({...p,excessLoss:mean(pairs.map(v=>v.points[i].excessLoss)),cumulativeExcess:mean(pairs.map(v=>v.points[i].cumulativeExcess))})):[];
- const count=status=>(selection.recovery??[]).filter(e=>e.status===status).length;
- return {schema:TRANSITION_SCHEMA,episodes,bounds,pairs,aggregate,timeline,counts:{observed:count("observed"),firstObserved:count("first_observed"),censored:count("right_censored"),unavailable:count("unavailable")},scope:"synthetic_descriptive_no_operational_approval",operationalApproval:false};
+ const count=status=>allRecoveries.filter(e=>e.status===status).length;
+ return {schema:TRANSITION_SCHEMA,episodes,recoveryEpisodes:allRecoveries,bounds,pairs,aggregate,timeline,withdrawalCosts,counts:{observed:count("observed"),firstObserved:count("first_observed"),censored:count("right_censored"),unavailable:count("unavailable")},scope:"synthetic_descriptive_no_operational_approval",operationalApproval:false};
 }
 export function delayBoundary(maxDelay=20){
  if(!integer(maxDelay)||maxDelay<0||maxDelay>20)throw Error("invalid delay horizon");
@@ -100,4 +116,26 @@ export function certificateProfile(certificate,target){
 export function searchProfile(history){
  const rows=(history??[]).map((r,i)=>({index:i+1,stage:r.stage??null,nodes:finite(r.nodes)?r.nodes:null,lower:finite(r.lower)?r.lower:null,upper:finite(r.upper)?r.upper:null,gap:finite(r.lower)&&finite(r.upper)&&r.upper>=r.lower-1e-10?Math.max(0,r.upper-r.lower):null}));
  return rows;
+}
+
+export function detectorPilotMatrix(data,cohort="balanced",metric="detection"){
+ const a=data?.[cohort]??[],types=["step","gradual","variance","recurrent"],methods=["CUSUM","Page-Hinkley","ADWIN","BOCPD","MMD"];
+ const measures={detection:r=>r.detected/r.N,falseAlarm:r=>r.nullAlarms/r.N,delay:r=>r.meanDelay,excess:r=>r.meanDeltaLoss,admission:r=>r.admitted/r.N};
+ if(!measures[metric])throw Error("unknown detector metric");
+ return {types,methods,metric,cohort,rows:methods.map(method=>({method,cells:types.map(stress=>{
+  const r=a.find(v=>v.stress===stress&&v.method===method),v=r&&integer(r.N)&&r.N>0?measures[metric](r):null;
+  return {stress,value:finite(v)?v:null,n:r?.N??null,detected:r?.detected??null,early:r?.early??null,delayN:r?.detected??null};
+ })})),scope:"archived_pilot_heterogeneous_configurations_descriptive_only_detection_may_follow_return"};
+}
+export function liveDetectorSummary(c,d,records,shift){
+ if(c.experiment!=="weighted"||c.adaptiveWindowMode!=="detectors")return [];
+ const group=records.filter(r=>r.unit?.shift===shift),n=group.length;
+ const methods=[...new Set(group.flatMap(r=>(r.detectors??[]).map(v=>v.name)))];
+ return methods.map(method=>{
+  const usable=group.map(r=>({r,z:r.detectors?.find(v=>v.name===method),valid:verifiedLedger(d.ledgerChecks.find(v=>v.key===key(method,shift)&&v.rep===(r.unit?.rep??0)))}));
+  if(!n||usable.some(v=>!v.z||!v.valid))return {method,n,detected:null,missed:null,early:null,conditionalDelay:null,delayN:null};
+  const shifted=shift>0,early=usable.filter(({r,z})=>integer(z.alarm)&&(!shifted||z.alarm<r.switchAt)).length;
+  const found=shifted?usable.filter(({r,z})=>integer(r.switchAt)&&integer(z.alarm)&&z.alarm>=r.switchAt&&z.alarm<(integer(r.secondAt)?r.secondAt:c.steps)):[];
+  return {method,n,early,detected:shifted?found.length:null,missed:shifted?n-found.length:null,delayN:shifted?found.length:null,conditionalDelay:shifted?mean(found.map(({r,z})=>z.alarm-r.switchAt)):null,scope:"first_alarm_within_first_changed_episode"};
+ });
 }
