@@ -1,7 +1,7 @@
 // ROB-P2: independent, fixed-plan research. No change to decision rules.
 import {BASE,exactExt,calibration,lawsExt,spaceSize,seedFor,loss,groupGeometry,transform,select} from "./extendedModel.js";
 import {random} from "./kernel.js";
-import {ROBUST_DEFAULTS,criteria,tvBounds,marginThresholds,metricsFor} from "./robustnessResults.js";
+import {ROBUST_DEFAULTS,criteria,tvBounds,marginThresholds,metricsFor,validateRobustCriteria} from "./robustnessResults.js";
 import {RP2_DEFAULTS,RP2_METRICS,exactLinearBounds,robustP2Plan,evaluateRobustP2,summarizeRobustP2} from "./robustnessP2.js";
 import {boundedKLInterval,requiredRepeats} from "./robustnessPower.js";
 import {auditGate,robustMonitorStudy} from "./robustnessMonitorP2.js";
@@ -20,6 +20,13 @@ export const RESEARCH_PROTOCOL=Object.freeze({pilot:{seed:20261206,N:128},confir
 export function powerPlan(K,alpha,beta,delta){
  assert(Number.isInteger(K)&&K>0&&alpha>0&&alpha<1&&beta>0&&beta<1&&delta>0&&delta<1,"power inputs");
  return {...requiredRepeats(K,alpha,delta/2,.01),sufficientN:Math.ceil((Math.sqrt(Math.log(2*K/alpha))+Math.sqrt(Math.log(K/beta)))**2/(2*delta**2)),K,alpha,beta,delta,scope:"conditional_simultaneous_power_if_all_true_margins_at_least_delta"};
+}
+// Precision benchmark and attainable true-margin targets are different.
+// In particular Pviol <= .01 cannot have a positive margin of .05.
+export function criterionPowerPlan(c,K,alpha,beta=.2,target=.05){
+ const perMetric=RP2_METRICS.map(metric=>{const scale=metric==="loss"?Lmax(c):1,limit=c[limits[metric]]/scale,room=metric==="coverage"?1-limit:limit;
+  const delta=Math.min(target,room/2);return {metric,scale,normalizedLimit:limit,normalizedTargetMargin:delta>0?delta:null,planning:delta>0?powerPlan(K,alpha,beta,delta):null};});
+ return {precisionBenchmark:powerPlan(K,alpha,beta,target),perMetric,allCriteriaSufficientN:perMetric.every(v=>v.planning)?Math.max(...perMetric.map(v=>v.planning.sufficientN)):null,scope:"conditional_power_only_if_true_metric_specific_margins_hold"};
 }
 function meanBounds(c,k,m,n,K,alpha){
  const range=k==="loss"?Lmax(c):1,mu=clip(m/range),a=alpha/2,h=Math.sqrt(Math.log(2*K/a)/(2*n)),kl=boundedKLInterval(mu,n,K,a).map(v=>v*range),hoeffding=[Math.max(0,mu-h)*range,Math.min(1,mu+h)*range],low=Math.max(kl[0],hoeffding[0]),high=Math.min(kl[1],hoeffding[1]),limit=c[limits[k]];
@@ -47,7 +54,7 @@ export function factorialResearch(c=RESEARCH_BASE,N=RESEARCH_PROTOCOL.confirmati
  }
  const cells=nodes.flatMap((values,i)=>ids.map((method,j)=>{const bounds=RP2_METRICS.map((k,m)=>meanBounds(c,k,acc[i][j][m]/N,N,K,alpha));return {case:i,values,method,complete:true,n:N,status:overall(bounds),observed:observed[i][j],bounds};}));
  const interactions=ids.flatMap((method,j)=>RP2_METRICS.map((metric,m)=>{const scale=metric==="loss"?Lmax(c):1,effect=contrasts[j][m]/N,h=8*scale*Math.sqrt(Math.log(2*J/alpha)/(2*N));return {method,metric,effect,low:Math.max(-4*scale,effect-h),high:Math.min(4*scale,effect+h),n:N,scope:"simultaneous_paired_third_order_hoeffding"};}));
- return {schema:ROB_RESEARCH_SCHEMA,seed:c.seed,N,units:8*N,K,J,alphaTotal:2*alpha,alphaMeans:alpha,alphaInteractions:alpha,factors:F,methods:ids,cells,interactions,regions:ids.map(method=>({method,...admissibleRegion(cells.filter(v=>v.method===method),2,3,"status")})),power:powerPlan(K,alpha/2,.2,.05),scope:"mean_over_iid_calibrations_fixed_plan"};
+ return {schema:ROB_RESEARCH_SCHEMA,seed:c.seed,N,units:8*N,K,J,alphaTotal:2*alpha,alphaMeans:alpha,alphaInteractions:alpha,factors:F,methods:ids,cells,interactions,regions:ids.map(method=>({method,...admissibleRegion(cells.filter(v=>v.method===method),2,3,"status")})),power:criterionPowerPlan(c,K,alpha/2,.2,.05),scope:"mean_over_iid_calibrations_fixed_plan"};
 }
 // Maximal anchored boxes on the finite grid, not continuous domains.
 export function admissibleRegion(cells,levels,dimensions,field="status"){
@@ -98,7 +105,9 @@ export function uncertainPriorBounds(c,law,lo,hi,epsilon=[0,0]){
  const nominal=lawMetrics(c,law),jointTV=Math.min(1,Math.max(...[lo,hi].map(p=>Math.abs(p-c.prior)+mix(epsilon,p))));
  const violation=tvBounds(c,nominal,jointTV).violation;
  const bounds={loss:Math.max(mix(worstLoss,lo),mix(worstLoss,hi)),coverage:Math.min(mix(minCov,lo),mix(minCov,hi)),fn,fp,violation};
- return {lo,hi,conditionalTV:epsilon,jointTVUpper:jointTV,bounds,status:criteria(c,bounds).status==="admissible"?"admissible":"unknown",scope:"fixed_actions_exact_linear_extrema_conservative_nonlinear_prior_interval"};
+ const test=criteria(c,bounds),linearFailures=test.failed.filter(k=>k!=="violation"),nominalWitnesses=[...new Set([lo,hi,...(c.prior>=lo&&c.prior<=hi?[c.prior]:[])])].flatMap(prior=>{const a=criteria(c,lawMetrics(c,law,prior));return a.failed.map(metric=>({prior,metric}));});
+ const status=linearFailures.length||nominalWitnesses.length?"violated":test.status==="admissible"?"admissible":"unknown";
+ return {lo,hi,conditionalTV:epsilon,jointTVUpper:jointTV,bounds,status,linearFailures,nominalWitnesses,uncertified:test.failed,scope:"fixed_actions_exact_linear_extrema_conservative_nonlinear_prior_interval"};
 }
 export function priorResearch(c=RESEARCH_BASE,reps=12){
  const rows=[],witnesses=[];
@@ -160,13 +169,15 @@ export function monitorResearch(c=RESEARCH_BASE,reps=4,auditSizes=RESEARCH_PROTO
 // verified claims. Input records must be disjoint by ID; policy frozen before
 // holdout; no inference on the prevalence from stratified audits.
 export function externalAudit(c,manifest){
+ assert(finite(c.prior)&&c.prior>0&&c.prior<1&&finite(c.alpha)&&c.alpha>0&&c.alpha<1&&[c.b,c.f,c.d,c.c].every(v=>finite(v)&&v>=0)&&c.b>0&&c.f>0&&c.d<c.f&&c.d<c.b,"external config requires explicit prior, losses and alpha");
+ validateRobustCriteria(c);
  assert(manifest?.schema==="robustness-external-audit-1"&&typeof manifest.source==="string"&&manifest.source.trim()&&typeof manifest.policySha256==="string"&&/^[a-f0-9]{64}$/.test(manifest.policySha256),"external manifest");
  const {actions,trainingIds,records}=manifest;
  assert(Array.isArray(actions)&&actions.length>0&&actions.every(v=>[0,1,2].includes(v))&&Array.isArray(trainingIds)&&trainingIds.length>0&&Array.isArray(records)&&records.length>0,"external action/record ledger");
  assert(trainingIds.every(v=>typeof v==="string"&&v.length)&&new Set(trainingIds).size===trainingIds.length,"training IDs");
  const seen=new Set(trainingIds),counts=[seq(actions.length).map(()=>0),seq(actions.length).map(()=>0)];
  for(const r of records){assert(typeof r.id==="string"&&r.id.length&&!seen.has(r.id)&&[0,1].includes(r.label)&&Number.isInteger(r.observation)&&r.observation>=0&&r.observation<actions.length,"duplicate/leaked/invalid holdout row");seen.add(r.id);counts[r.label][r.observation]++;}
- assert(counts.every(r=>sum(r)>0)&&manifest.sampling==="iid_class_conditional"&&manifest.priorProvenance&&manifest.frozenBeforeHoldout===true,"missing external assumptions");
+ assert(counts.every(r=>sum(r)>0)&&manifest.sampling==="iid_class_conditional"&&typeof manifest.priorProvenance==="string"&&manifest.priorProvenance.trim()&&manifest.frozenBeforeHoldout===true,"missing external assumptions");
  const gate=auditGate(c,counts,actions,c.alpha);
  return {source:manifest.source,n:counts.map(sum),gate,scope:"conditional_on_declared_iid_frozen_policy_known_prior",scientificAcceptance:false,operationalApproval:false,externalEvidenceStatus:"requires_independent_provenance_review"};
 }

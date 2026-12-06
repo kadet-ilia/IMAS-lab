@@ -1,0 +1,143 @@
+{
+  "schema": "robustness-research-p2-methodology-refinement-1",
+  "source": "c0b178ae02f21a0ff389bf45a5fa1bd22412eb54",
+  "scope": "isolated_v8_actual_refined_source_and_independent_SciPy_LP",
+  "power": {
+    "K": 120,
+    "alpha": 0.0125,
+    "beta": 0.2,
+    "benchmark": {
+      "delta": 0.05,
+      "sufficientN": 6430
+    },
+    "allCriteriaSufficientN": 642911,
+    "perMetric": [
+      {
+        "metric": "loss",
+        "delta": 0.05,
+        "sufficientN": 6430
+      },
+      {
+        "metric": "coverage",
+        "delta": 0.05,
+        "sufficientN": 6430
+      },
+      {
+        "metric": "fn",
+        "delta": 0.05,
+        "sufficientN": 6430
+      },
+      {
+        "metric": "fp",
+        "delta": 0.05,
+        "sufficientN": 6430
+      },
+      {
+        "metric": "violation",
+        "delta": 0.005,
+        "sufficientN": 642911
+      }
+    ]
+  },
+  "prior": {
+    "seed": 20261209,
+    "reps": 12,
+    "summary": [
+      {
+        "width": 0,
+        "epsilon": 0,
+        "admissible": 12,
+        "violated": 0,
+        "unknown": 0
+      },
+      {
+        "width": 0,
+        "epsilon": 0.01,
+        "admissible": 0,
+        "violated": 0,
+        "unknown": 12
+      },
+      {
+        "width": 0,
+        "epsilon": 0.05,
+        "admissible": 0,
+        "violated": 0,
+        "unknown": 12
+      },
+      {
+        "width": 0.05,
+        "epsilon": 0,
+        "admissible": 0,
+        "violated": 0,
+        "unknown": 12
+      },
+      {
+        "width": 0.05,
+        "epsilon": 0.01,
+        "admissible": 0,
+        "violated": 0,
+        "unknown": 12
+      },
+      {
+        "width": 0.05,
+        "epsilon": 0.05,
+        "admissible": 0,
+        "violated": 8,
+        "unknown": 4
+      },
+      {
+        "width": 0.15,
+        "epsilon": 0,
+        "admissible": 0,
+        "violated": 12,
+        "unknown": 0
+      },
+      {
+        "width": 0.15,
+        "epsilon": 0.01,
+        "admissible": 0,
+        "violated": 12,
+        "unknown": 0
+      },
+      {
+        "width": 0.15,
+        "epsilon": 0.05,
+        "admissible": 0,
+        "violated": 12,
+        "unknown": 0
+      }
+    ]
+  },
+  "lp": {
+    "fullObservationLPs": 12,
+    "observations": 36,
+    "maxObjectiveAndLiftError": 3.3306690738754696e-16,
+    "maxWitnessTV": 0.050000000000000065,
+    "transfer": "manually copied from committed evidence, 14 decimal places"
+  },
+  "monitorControls": {
+    "relaxed": {
+      "threshold": 0.2,
+      "events": [
+        "admit",
+        "hold",
+        "revoke",
+        "hold",
+        "admit",
+        "hold"
+      ]
+    },
+    "strict": {
+      "threshold": 0.01,
+      "events": [
+        "hold",
+        "hold",
+        "hold",
+        "hold",
+        "hold",
+        "hold"
+      ]
+    }
+  },
+  "testGroupsPassed": 7
+}

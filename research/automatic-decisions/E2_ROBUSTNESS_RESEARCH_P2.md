@@ -25,3 +25,8 @@ Commands:
 - python tests/reference/check-robustness-research-p2.py e2-robustness-research-p2.json
 
 No operational approval or blanket scientific acceptance is returned. Existing browser acceptance remains required.
+
+## Developer evidence from the fixed plan
+Actual isolated JavaScript execution of the committed source: pilot 128 x 8, confirmation 2048 x 8, grid 81 units / 432 method-mode cells, graph 288 paired units, prior 108 parameter-policy combinations, strict monitor 48 epochs. See evidence/robustness-research-p2-development.json and evidence/robustness-research-p2-confirmation.json. The 72 graph development units were a subset of the fixed 288-unit plan and are not an additional independent sample. Separate pilot and confirmation seeds. Independent SciPy full-observation LP: three M6 policies, 36 observations, four linear objectives each, TV=.05; objective/lift errors max 3.33e-16 after manual transfer of values to 14 decimal places; witness TV <= .050000000000001. Full script is part of CI; no claim of independent verification of nonlinear violation.
+
+The .05 margin benchmark is not attainable for every criterion: Pviol threshold is .01. The per-metric plan uses min(.05, half of attainable normalized interior room), hence Pviol margin .005. This is a conservative conditional sufficient sample size, not a necessary sample size or a guarantee of actual margins. Exact linear prior-TV extremum beyond the threshold, or an explicit prior-only witness, refutes universal admissibility in the specified region; failure of the conservative nonlinear bound alone remains unknown. Evidence below supersedes the older preliminary prior classification and power benchmark without altering the factorial numerical results.

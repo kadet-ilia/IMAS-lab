@@ -1,11 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {RESEARCH_BASE,powerPlan,admissibleRegion,lawMetrics,uncertainPriorBounds,compressedLaw,priorResearch,factorialResearch,graphJointUnit,externalAudit,monitorResearch} from "../../../gui/src/automaticDecisions/robustnessResearchP2.js";
+import {RESEARCH_BASE,powerPlan,criterionPowerPlan,admissibleRegion,lawMetrics,uncertainPriorBounds,compressedLaw,priorResearch,factorialResearch,graphJointUnit,externalAudit,monitorResearch} from "../../../gui/src/automaticDecisions/robustnessResearchP2.js";
 const c={...RESEARCH_BASE,prior:.35};
 const near=(x,y)=>assert.ok(Math.abs(x-y)<1e-8,JSON.stringify([x,y]));
 test("power grows with family size and precision; no adaptive stop",()=>{
  assert.ok(powerPlan(120,.0125,.2,.025).sufficientN>powerPlan(120,.0125,.2,.05).sufficientN);
  assert.ok(powerPlan(120,.0125,.2,.05).sufficientN>powerPlan(20,.0125,.2,.05).sufficientN);
+ const plan=criterionPowerPlan(c,120,.0125);
+ assert.equal(plan.perMetric.find(v=>v.metric==="violation").normalizedTargetMargin,.005);
+ assert.ok(plan.allCriteriaSufficientN>plan.precisionBenchmark.sufficientN);
 });
 test("anchored grid does not bridge unknown, missing or violated nodes",()=>{
  const a=[0,1,2,3].map(caseId=>({case:caseId,values:[caseId%2,Math.floor(caseId/2)],complete:true,status:caseId===1?"unknown":"admissible"}));
@@ -20,6 +23,7 @@ test("fixed action prior shift exact linear endpoints; nonlinear bound conservat
  for(const p of [.2,.3,.4,.5,.6]){const a=lawMetrics(c,law,p);assert.ok(a.loss<=r.bounds.loss+1e-9&&a.coverage>=r.bounds.coverage-1e-9&&a.violation<=r.bounds.violation+1e-9);}
  assert.equal(compressedLaw(c,law).attainable.length,3);
  const e=uncertainPriorBounds(c,law,.35,.35,[0,0]);near(e.bounds.loss,v.loss);near(e.bounds.violation,v.violation);
+ assert.equal(uncertainPriorBounds({...c,robustFNMax:.001},law,.35,.35,[0,0]).status,"violated");
 });
 test("factorial predeclared family excludes oracle and complete means",()=>{
  const r=factorialResearch(c,2);assert.equal(r.units,16);assert.equal(r.K,120);assert.equal(r.J,15);assert.equal(r.cells.length,24);
@@ -37,5 +41,6 @@ test("prior evidence and monitoring integration",()=>{
 test("external holdout rejects leakage and never claims operational approval",()=>{
  const m={schema:"robustness-external-audit-1",source:"synthetic negative control",policySha256:"a".repeat(64),actions:[0,1],trainingIds:["train"],sampling:"iid_class_conditional",priorProvenance:"declared test prior",frozenBeforeHoldout:true,records:[{id:"test0",label:0,observation:0},{id:"test1",label:1,observation:1}]};
  const r=externalAudit(c,m);assert.equal(r.operationalApproval,false);assert.equal(r.scientificAcceptance,false);
+ assert.throws(()=>externalAudit({...c,prior:undefined},m),/explicit prior/);
  assert.throws(()=>externalAudit(c,{...m,records:[...m.records,{id:"train",label:0,observation:0}]}),/leaked/);
 });
