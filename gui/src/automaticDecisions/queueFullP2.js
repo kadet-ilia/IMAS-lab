@@ -22,7 +22,7 @@ export const P2_POLICIES=[
  {id:"info-deadline",base:3,priority:true,on:1,acquisition:"deadline"}
 ];
 const F=Number.isFinite,sum=a=>a.reduce((s,v)=>s+v,0),ratio=(a,b)=>b>0?a/b:null,mean=a=>a.length?sum(a)/a.length:null;
-export const P2_FIELDS=["coverage","failureAll","endFN","endFP","slaSuccess","lossIncludingDrain","timelyCorrectThreat","timelyCorrectBenign","arrivalEndFN","arrivalEndFP","Wq","Lq","staffCost","staffDrainCost","queries","interruptions","reserveHours","reserveActivations","operatorRate","availableCapacity"];
+export const P2_FIELDS=["coverage","failureAll","endFN","endFP","slaSuccess","lossIncludingDrain","timelyCorrect","timelyCorrectThreat","timelyCorrectBenign","arrivalEndFN","arrivalEndFP","Wq","Lq","staffCost","staffDrainCost","queries","interruptions","reserveHours","reserveActivations","operatorRate","availableCapacity"];
 export const NETWORK_FIELDS=["reject1","lost2","auto","served","loss","success","L1","L2","throughput"];
 export const P2_HYPOTHESES=[
  {id:"priority",a:"fixed-priority",b:"fixed-fcfs",metric:"timelyCorrectThreat"},

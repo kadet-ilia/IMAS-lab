@@ -5,6 +5,11 @@ on:
     paths:
       - 'gui/src/automaticDecisions/queue*.js'
       - 'gui/src/automaticDecisions/QueueAnalyticsPanel.jsx'
+      - 'gui/src/automaticDecisions/QueueResearchArchive.jsx'
+      - 'gui/src/automaticDecisions/QueueFullP2Panel.jsx'
+      - 'gui/src/automaticDecisions/QueueP2Panel.jsx'
+      - 'research/automatic-decisions/E2_JOINT_DEADLINE_ACCEPTANCE.md'
+      - 'research/automatic-decisions/E2_QUEUE_P2_HYSTERESIS.md'
       - 'gui/src/automaticDecisions/queueAnalytics.css'
       - 'gui/src/automaticDecisions/extendedStudies.js'
       - 'gui/src/automaticDecisions/closedLoopQueue.js'
@@ -14,6 +19,8 @@ on:
       - 'gui/src/automaticDecisions/ExtendedStudyPanel.jsx'
       - 'gui/src/automaticDecisions/extendedStorage.js'
       - 'tests/js/automaticDecisions/queueAnalytics.test.mjs'
+      - 'tests/js/automaticDecisions/queueP1Presentation.test.mjs'
+      - 'tests/browser/queueP2.mjs'
       - 'tests/browser/queueAnalytics.mjs'
       - 'tests/browser/jointDeadlineQueue.mjs'
       - 'tests/browser/robustJointQueue.mjs'
@@ -30,7 +37,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test tests/js/automaticDecisions/queueAnalytics.test.mjs tests/js/automaticDecisions/queueResults.test.mjs tests/js/automaticDecisions/extendedStudies.test.mjs tests/js/automaticDecisions/heterogeneousQueue.test.mjs tests/js/automaticDecisions/jointDeadlineQueue.test.mjs tests/js/automaticDecisions/e2RobustJointQueue.test.mjs
+      - run: node --test tests/js/automaticDecisions/queueAnalytics.test.mjs tests/js/automaticDecisions/queueP1Presentation.test.mjs tests/js/automaticDecisions/queueFullP2.test.mjs tests/js/automaticDecisions/queueResults.test.mjs tests/js/automaticDecisions/extendedStudies.test.mjs tests/js/automaticDecisions/heterogeneousQueue.test.mjs tests/js/automaticDecisions/jointDeadlineQueue.test.mjs tests/js/automaticDecisions/e2RobustJointQueue.test.mjs
   browser:
     needs: numerical
     runs-on: ubuntu-latest
@@ -50,3 +57,4 @@ jobs:
           node ../tests/browser/queueAnalytics.mjs
           node ../tests/browser/jointDeadlineQueue.mjs
           node ../tests/browser/robustJointQueue.mjs
+          node ../tests/browser/queueP2.mjs

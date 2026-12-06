@@ -2,6 +2,7 @@
 import {erlang} from "./extendedStudies.js";
 import {runStats,queueQuantile} from "./queueResults.js";
 import {delayGrid,survival} from "./queueTelemetry.js";
+import {classOutcomeBalance,cohortDecisionCurves} from "./queueP1Presentation.js";
 export const QUEUE_ANALYTICS_SCHEMA="queue-p1-1";
 const F=Number.isFinite, sum=a=>a.reduce((s,v)=>s+v,0),mean=a=>a.length?sum(a)/a.length:null;
 const ratio=(a,b)=>F(a)&&F(b)&&b>0?a/b:null;
@@ -71,8 +72,7 @@ export function selectQueue(c,result,records,key,rep="all"){
  const valid=matching.filter(r=>r.planned!==false&&r.metrics.valid&&r.metrics.N!==0&&matching.filter(v=>v.rep===r.rep).length===1);
  const items=valid.flatMap(v=>{const r=records.find(r=>r.unit.rep===v.rep&&(mode==="stationary"||mode==="joint"&&queueKey(mode,r.unit)===key||mode==="heterogeneousDesign"&&queueKey(mode,r.unit)===key||!["stationary","joint","heterogeneousDesign"].includes(mode)&&r.outcomes?.some(o=>o.policy===v.policy)));return r?[{...v,record:r,outcome:r.outcomes?.find(o=>o.policy===v.policy)}]:[];});
  const metrics=Object.fromEntries(Object.keys(QLABELS).map(k=>[k,runStats(items.map(v=>value(v.metrics,k)),alpha)]));
- const countRows=items.filter(v=>Array.isArray(v.outcome?.events)).map(v=>outcomeCounts(v.outcome.events)).filter(v=>v.valid&&v.N>0);
- const balance=Object.keys(OUTCOMES).map(k=>({kind:k,label:OUTCOMES[k],count:sum(countRows.map(v=>v.counts[k])),share:mean(countRows.map(v=>v.counts[k]/v.N)),runs:countRows.length}));
+ const eventRuns=items.filter(v=>Array.isArray(v.outcome?.events)).map(v=>v.outcome.events),balancesByClass=classOutcomeBalance(eventRuns,outcomeCounts,OUTCOMES),balance=balancesByClass.all.rows;
  const losses=Object.keys(LOSSES).map(k=>({kind:k,label:LOSSES[k],...runStats(items.map(v=>v.metrics.lossComponents?.[k]),alpha)})).filter(v=>v.n>0);
  const telemetry=aggregateTelemetry(items.map(v=>v.outcome?.telemetry).filter(Boolean),alpha);
  // Automation by arrival cohort, not calendar decision counts divided by arrivals.
@@ -85,6 +85,7 @@ export function selectQueue(c,result,records,key,rep="all"){
   telemetry.forEach((v,i)=>{v.stats.cohortAutomation=runStats(perRun.map(a=>a[i]),alpha);});
  }
  const grid=delayGrid(mode==="stationary"?{service:c.service,deadline:c.deadline}:c);
+ const cohortDecisions=cohortDecisionCurves(items.filter(v=>F(v.metrics.slaSuccess)&&Array.isArray(v.outcome?.events)).map(v=>v.outcome.events),grid,alpha);
  const delays={};
  for(const k of ["wait","service","sojourn","allExit"]){
   const curves=items.flatMap(v=>{
@@ -101,11 +102,11 @@ export function selectQueue(c,result,records,key,rep="all"){
  const timeline=rep==="all"?[]:items.flatMap(v=>(v.outcome?.events??[]).filter(e=>F(e.t)&&F(e.finish)).map(e=>({id:e.id,from:e.t,handoff:e.handoff??e.t,start:e.outcome==="served"||e.phase==="service"?(e.handoff??e.t)+e.wait:null,finish:e.finish,outcome:e.outcome,operator:e.operator??null,phase:e.phase??null}))).sort((a,b)=>a.from-b.from||a.id-b.id);
  const operatorRows=items.flatMap(v=>(v.record.operatorStats??[]).filter(o=>o.policy===v.policy).map(o=>({...o,rep:v.rep})));
  const operators=[...new Set(operatorRows.map(o=>o.operator))].map(name=>{const a=operatorRows.filter(o=>o.operator===name);return {name,...Object.fromEntries(["availability","utilization","served","errorRate","activations","interruptions","activeHours","downHours"].map(k=>[k,runStats(a.map(o=>o[k]),alpha)]))};});
- return {key,rep,planned:c.queueReps,valid:items.length,available:matching.length,invalid:matching.length-items.length,metrics,balance,balanceN:sum(countRows.map(v=>v.N)),balanceRuns:countRows.length,losses,telemetry,telemetryRuns:items.filter(v=>v.outcome?.telemetry).length,delays,diagnostics,timeline,operators,scope:"equal_weight_run_means_not_pooled_requests"};
+ return {key,rep,planned:c.queueReps,valid:items.length,available:matching.length,invalid:matching.length-items.length,metrics,balance,balanceN:balancesByClass.all.N,balanceRuns:balancesByClass.all.runs,balancesByClass,cohortDecisions,losses,telemetry,telemetryRuns:items.filter(v=>v.outcome?.telemetry).length,delays,diagnostics,timeline,operators,scope:"equal_weight_run_means_not_pooled_requests"};
 }
 export function queueCsv(rows){
  const keys=[...new Set(rows.flatMap(Object.keys))],quote=v=>{let s=String(v??"");if(typeof v==="string"&&/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';};
  return "\ufeff"+keys.map(quote).join(";")+"\n"+rows.map(r=>keys.map(k=>quote(r[k])).join(";")).join("\n");
 }
 export function metricExport(a){return (a.groups??[]).flatMap(g=>Object.entries(g.metrics).map(([metric,v])=>({key:g.key,policy:g.policy,complete:g.complete,metric,...v})));}
-export function selectionExport(s){return {metrics:Object.entries(s.metrics).map(([metric,v])=>({key:s.key,rep:s.rep,metric,...v})),balance:s.balance,losses:s.losses,telemetry:s.telemetry.flatMap(v=>Object.entries(v.stats).map(([metric,x])=>({key:s.key,rep:s.rep,t:v.t,from:v.from,to:v.to,metric,...x}))),heatmap:s.telemetry.flatMap(v=>v.operators.map(o=>({t:v.t,...o}))),delays:Object.entries(s.delays).flatMap(([metric,rows])=>rows.map(v=>({metric,...v}))),diagnostics:s.diagnostics,timeline:s.timeline};}
+export function selectionExport(s){return {metrics:Object.entries(s.metrics).map(([metric,v])=>({key:s.key,rep:s.rep,metric,...v})),balance:s.balance,balancesByClass:Object.entries(s.balancesByClass??{}).flatMap(([classKey,v])=>v.rows.map(r=>({classKey,...r}))),cohortDecisions:(s.cohortDecisions??[]).flatMap(v=>["decision","correct"].map(metric=>({t:v.t,metric,cohortN:v.cohortN,...v[metric]}))),losses:s.losses,telemetry:s.telemetry.flatMap(v=>Object.entries(v.stats).map(([metric,x])=>({key:s.key,rep:s.rep,t:v.t,from:v.from,to:v.to,metric,...x}))),heatmap:s.telemetry.flatMap(v=>v.operators.map(o=>({t:v.t,...o}))),delays:Object.entries(s.delays).flatMap(([metric,rows])=>rows.map(v=>({metric,...v}))),diagnostics:s.diagnostics,timeline:s.timeline};}
