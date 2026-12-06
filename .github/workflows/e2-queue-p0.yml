@@ -3,14 +3,14 @@ on:
   push:
     branches: [IMAS_Lab_test]
     paths:
-      - 'gui/src/automaticDecisions/queueResults.js'
+      - 'gui/src/automaticDecisions/queue*.js'
       - 'gui/src/automaticDecisions/extendedStudies.js'
       - 'gui/src/automaticDecisions/closedLoopQueue.js'
       - 'gui/src/automaticDecisions/heterogeneousQueue.js'
       - 'gui/src/automaticDecisions/heterogeneousDesign.js'
       - 'gui/src/automaticDecisions/robustJointQueue.js'
       - 'gui/src/automaticDecisions/ExtendedStudyPanel.jsx'
-      - 'tests/js/automaticDecisions/queueResults.test.mjs'
+      - 'tests/js/automaticDecisions/queue*.test.mjs'
       - '.github/workflows/e2-queue-p0.yml'
   workflow_dispatch:
 permissions:
@@ -24,4 +24,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test tests/js/automaticDecisions/queueResults.test.mjs tests/js/automaticDecisions/extendedStudies.test.mjs tests/js/automaticDecisions/heterogeneousQueue.test.mjs tests/js/automaticDecisions/jointDeadlineQueue.test.mjs tests/js/automaticDecisions/e2RobustJointQueue.test.mjs
+      - run: node --test tests/js/automaticDecisions/queueResults.test.mjs tests/js/automaticDecisions/extendedStudies.test.mjs tests/js/automaticDecisions/heterogeneousQueue.test.mjs tests/js/automaticDecisions/jointDeadlineQueue.test.mjs tests/js/automaticDecisions/e2RobustJointQueue.test.mjs tests/js/automaticDecisions/queueP0Acceptance.test.mjs tests/js/automaticDecisions/queueP2.test.mjs tests/js/automaticDecisions/queueFullP2.test.mjs

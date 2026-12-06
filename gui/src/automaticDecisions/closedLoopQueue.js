@@ -1,4 +1,5 @@
 import {makeQueueTelemetry} from "./queueTelemetry.js";
+import {plannedQueueRecords} from "./queueResults.js";
 // E2.15–E2.16: finite-horizon nonstationary FCFS/priority queue with feedback.
 // Decisions use observable information only; true state is used to calculate loss.
 import {validateExt,lawsExt,calibration,tables,point,select,loss,sampler,seedFor} from "./extendedModel.js";
@@ -73,16 +74,16 @@ export function jointPlan(c){
  return units;
 }
 export function jointSummary(c,records){
- const map=new Map();for(const r of records){const {operators,price,gain}=r.unit,k=JSON.stringify([operators,price,gain]);if(!map.has(k))map.set(k,[]);map.get(k).push(r.summary[0]);}
+ const plan=jointPlan(c),accepted=plannedQueueRecords(records,plan),map=new Map();for(const r of accepted.valid){if(r.summary?.length!==1||r.summary[0].rep!==r.unit.rep)continue;const {operators,price,gain}=r.unit,k=JSON.stringify([operators,price,gain]);if(!map.has(k))map.set(k,[]);map.get(k).push(r.summary[0]);}
  const rows=[];
  for(const a of map.values()){
-  const v=a[0],valid=a.filter(r=>r.N>0),mean=k=>valid.length?sum(valid.map(r=>r[k]))/valid.length:null;
+  const v=a[0],valid=a.filter(r=>r.N>0&&["coverage","loss","failed","unsafe"].every(k=>Number.isFinite(r[k]))&&r.coverage>=0&&r.coverage<=1&&r.failed>=0&&r.failed<=1&&r.loss>=0&&r.unsafe>=0),mean=k=>valid.length?sum(valid.map(r=>r[k]))/valid.length:null;
   // Bounds for averages of independent run-level bounded quantities; no request-iid assertion.
   // Empty measured streams are excluded from empirical averages; fail closed for certification.
-  const K=jointPlan(c).length/c.queueReps,complete=a.length===c.queueReps&&new Set(a.map(r=>r.rep)).size===c.queueReps&&valid.length===a.length,h=Math.sqrt(Math.log(3*K/c.alpha)/(2*a.length));
+  const K=plan.length/c.queueReps,complete=a.length===c.queueReps&&new Set(a.map(r=>r.rep)).size===c.queueReps&&valid.length===a.length,h=Math.sqrt(Math.log(3*K/c.alpha)/(2*a.length));
   const Lmax=Math.max(c.b,c.f,c.d,c.queueOperatorLoss+c.queueWaitCost*c.deadline,c.failureCost+c.b+c.queueWaitCost*c.deadline);
-  const coverage=mean("coverage"),L=mean("loss"),failure=mean("failed"),lower=complete?Math.max(0,coverage-h):null,upperRisk=complete?Math.min(Lmax,L+Lmax*h):null,upperFailure=complete?Math.min(1,failure+h):null;
-  const status=!complete?"incomplete":a.some(r=>r.unsafe>0)?"not_certified":lower>=c.requiredCoverage&&upperRisk<=c.riskLimit&&upperFailure<=c.failureLimit?"simulation_bound":coverage>=c.requiredCoverage&&L<=c.riskLimit&&failure<=c.failureLimit?"empirical":"not_certified";
+  const coverage=mean("coverage"),L=mean("loss"),failure=mean("failed"),bounded=complete&&accepted.complete&&valid.every(r=>r.loss<=Lmax+1e-9),lower=bounded?Math.max(0,coverage-h):null,upperRisk=bounded?Math.min(Lmax,L+Lmax*h):null,upperFailure=bounded?Math.min(1,failure+h):null;
+  const status=!complete?"incomplete":a.some(r=>r.unsafe>0)?"not_certified":bounded&&lower>=c.requiredCoverage&&upperRisk<=c.riskLimit&&upperFailure<=c.failureLimit?"simulation_bound":coverage>=c.requiredCoverage&&L<=c.riskLimit&&failure<=c.failureLimit?"empirical":"not_certified";
   rows.push({operators:v.operators,price:v.price,gain:v.gain,cost:v.operators*c.operatorCost,reps:a.length,validReps:valid.length,coverage,loss:L,failed:failure,lower,upperRisk,upperFailure,status,pareto:false,unsafe:sum(a.map(r=>r.unsafe))});
  }
  const candidates=rows.filter(r=>["simulation_bound","empirical"].includes(r.status));
