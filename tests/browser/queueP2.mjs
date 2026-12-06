@@ -83,7 +83,7 @@ try{
  for(const [name,value] of [["Число операторов P2",2],["Средняя производительность P2 (1/ч)",4],["Мест ожидания P2",4],["Горизонт P2 (ч)",10],["Разогрев P2 (ч)",2],["Повторов на сценарий P2",2]])await page.getByRole("spinbutton",{name,exact:true}).fill(String(value));
  await page.locator(".topbar").getByRole("button",{name:"Запустить",exact:true}).click();
  await page.getByRole("status").filter({hasText:"Экспериментальная серия завершена"}).waitFor({timeout:60000});
- await page.getByTestId("queue-p2").waitFor();
+ await page.getByTestId("queue-p2").waitFor();await page.getByTestId("queue-p2a-load-comparison").waitFor();
  await page.getByRole("combobox",{name:"Сценарий СМО P2"}).selectOption("0.9|poisson|exponential");
  await page.getByRole("combobox",{name:"Показатель СМО P2"}).selectOption("blocking");
  const [file]=await Promise.all([page.waitForEvent("download"),page.locator("main.content").getByRole("button",{name:"Скачать JSON",exact:true}).click()]);
@@ -91,8 +91,8 @@ try{
  await page.getByRole("combobox",{name:"Вид исследования СМО"}).selectOption("scientificFullP2");
  for(const name of ["Пилотных повторов P2","Подтверждающих повторов P2"])await page.getByRole("spinbutton",{name,exact:true}).fill("2");
  await page.locator(".topbar").getByRole("button",{name:"Запустить",exact:true}).click();
- await page.getByRole("status").filter({hasText:"Экспериментальная серия завершена"}).waitFor({timeout:120000});await page.getByTestId("queue-full-p2").waitFor();
- await page.getByRole("combobox",{name:"Политика P2"}).selectOption("info-feedback");await page.getByRole("combobox",{name:"Показатель связанной СМО"}).selectOption("endFN");
+ await page.getByRole("status").filter({hasText:"Экспериментальная серия завершена"}).waitFor({timeout:120000});await page.getByTestId("queue-full-p2").waitFor();await page.getByTestId("queue-p2-primary-kpis").waitFor();await page.getByTestId("queue-p2-conclusion").waitFor();await page.getByTestId("queue-p2-evidence-map").waitFor();await page.getByRole("combobox",{name:"Ограничение карты P2"}).selectOption("endFN");
+ await page.getByRole("combobox",{name:"Политика P2"}).selectOption("info-feedback");await page.getByRole("combobox",{name:"Показатель связанной СМО"}).selectOption("endFN");await page.getByRole("button",{name:"Дедлайн и резерв (архив)",exact:true}).click();await page.getByTestId("queue-deadline-archive").waitFor();await page.getByTestId("queue-reserve-archive").waitFor();await page.getByRole("button",{name:"Сводка и допустимость",exact:true}).click();
  const [f2]=await Promise.all([page.waitForEvent("download"),page.locator("main.content").getByRole("button",{name:"Скачать JSON",exact:true}).click()]);const b=JSON.parse(fs.readFileSync(await f2.path(),"utf8"));assert.equal(b.queueFullP2Schema,"queue-p2bc-1");assert.equal(b.records.length,72);assert.equal(b.tables.queueFullP2.complete,true);assert.equal(b.tables.queueFullP2.groups.length,288);assert.deepEqual(errors,[]);
  console.log("E2_QUEUE_P2_BROWSER_ACCEPTANCE");
 }finally{await browser.close();}

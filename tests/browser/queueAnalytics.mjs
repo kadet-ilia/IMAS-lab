@@ -86,7 +86,7 @@ try{
  await selectE2Mode(page,"СМО");
  await select("Источник автоматизации","manual");
  for(const [k,v] of [["Число запросов к операторам",200],["Исключить первых запросов",20],["Доля автоматизации",.9],["Повторностей",2]])await number(k,v);
- await start();await tab("Аналитический эталон");await page.getByRole("img",{name:"Карта стационарности M/M/s"}).waitFor();await tab("Распределения");
+ await start();await page.getByTestId("queue-primary-kpis").waitFor();await page.getByTestId("queue-scientific-conclusion").waitFor();await tab("Аналитический эталон");await page.getByRole("img",{name:"Карта стационарности M/M/s"}).waitFor();await tab("Распределения");
  const station=await exported("Скачать JSON");assert.equal(station.queueAnalyticsSchema,"queue-p1-1");assert.equal(station.records.length,2);
  for(const mode of ["closed","joint","heterogeneous","heterogeneousDesign"]){
   await select("Вид исследования СМО",mode);
@@ -94,11 +94,11 @@ try{
   if(mode==="joint"){for(const [k,v] of [["Минимум операторов",1],["Максимум операторов",1],["Уровни базового порога",1],["Уровни коэффициента связи",1]])await number(k,v);}
   if(mode==="heterogeneous"||mode==="heterogeneousDesign")await page.getByRole("textbox",{name:"Состав операторов JSON"}).fill(JSON.stringify([{name:"A",rate:4,fp:.1,fn:.2,cost:.3,hourly:1,reserve:false},{name:"B",rate:5,fp:.05,fn:.1,cost:.4,hourly:1,reserve:true}]));
   if(mode==="heterogeneousDesign"){await select("Назначение ролей","fixed");for(const [k,v] of [["Максимум выбранных операторов",1],["Число уровней коэффициента",1],["Уровни порога включения",1]])await number(k,v);}
-  await start();await tab("Сводка");await page.getByRole("img",{name:"Диаграмма потоков исходов СМО"}).waitFor();
-  await tab("Динамика и ресурсы");await page.getByRole("img",{name:"Тепловая карта операторов"}).waitFor();
+  await start();await tab("Сводка");await page.getByTestId("queue-primary-kpis").waitFor();await page.getByRole("img",{name:"Диаграмма потоков исходов СМО"}).waitFor();await select("Класс исходов СМО","threat");await select("Класс исходов СМО","benign");await select("Класс исходов СМО","all");
+  await tab("Динамика и ресурсы");await page.getByTestId("queue-synchronized-dynamics").waitFor();const detail=page.getByRole("button",{name:"Диагностика занятости операторов и жизненного цикла заявок"});if(await detail.getAttribute("aria-expanded")==="false")await detail.click();await page.getByRole("img",{name:"Тепловая карта операторов"}).waitFor();
   await select("Повтор СМО","0");await page.getByRole("img",{name:"Диаграмма времени заявок"}).waitFor();
-  await tab("Сравнение и допустимость");if(mode==="joint"||mode==="heterogeneousDesign")await tab("Проектирование");
-  await tab("Верификация и экспорт");const out=await exported("Аналитика и выбранные данные JSON");assert.equal(out.schema,"queue-p1-1");assert.equal(out.selection.rep,"0");assert.equal(out.selection.telemetry.length,48);
+  await tab("Сравнение и допустимость");if(mode==="joint"||mode==="heterogeneousDesign"){await tab("Проектирование");await page.getByTestId("queue-project-admissibility").waitFor();}await tab("Результаты E2");await page.getByTestId("queue-deadline-archive").waitFor();await page.getByTestId("queue-reserve-archive").waitFor();
+  await tab("Верификация и экспорт");const out=await exported("Аналитика и выбранные данные JSON");assert.equal(out.schema,"queue-p1-1");assert.equal(out.selection.rep,"0");assert.equal(out.selection.telemetry.length,48);assert.ok(out.selection.balancesByClass);assert.ok(Array.isArray(out.selection.cohortDecisions));
   const raw=await exported("Скачать JSON");assert.equal(raw.queueAnalytics.mode,mode);assert.ok(raw.records.every(r=>r.outcomes.every(o=>o.telemetry.schema==="queue-telemetry-2")));
  }
  assert.deepEqual(errors,[]);console.log("E2_QUEUE_P1_BROWSER_ACCEPTANCE stationary closed joint heterogeneous heterogeneousDesign");
