@@ -24,7 +24,7 @@ export function descriptive(values){
  const q=p=>{const x=(n-1)*p,i=Math.floor(x);return a[i]+(a[Math.min(i+1,n-1)]-a[i])*(x-i);};
  return {n,mean:a.reduce((s,v)=>s+v,0)/n,min:a[0],q1:q(.25),median:q(.5),q3:q(.75),max:a[n-1]};
 }
-const frequencies=values=>[...new Set(values.filter(v=>v!=null))].map(value=>({value,count:values.filter(v=>v===value).length})).sort((a,b)=>b.count-a.count||String(a.value).localeCompare(String(b.value)));
+const frequencies=values=>{const counts=new Map();for(const value of values)if(value!=null)counts.set(value,(counts.get(value)??0)+1);return [...counts].map(([value,count])=>({value,count})).sort((a,b)=>b.count-a.count||String(a.value).localeCompare(String(b.value)));};
 export function uniqueRepeats(records,planned){
  const counts=new Map();
  for(const r of records){const i=r?.unit?.rep;if(Number.isInteger(i)&&i>=0&&i<planned)counts.set(i,(counts.get(i)??0)+1);}
@@ -72,7 +72,7 @@ export function structureSeries(records,planned){
   const best=r?.optimization?.bestId,selected=best==null?null:(r.candidates??[]).find(v=>v.id===best),normalize=v=>({...v,id:v.partition,method:v.method??6});
   return {unit:r.unit,selected:selected?.partition?normalize(selected):null,test:r.summary?.find(v=>v.selected)??null,gain:r.gain,front:(r.candidates??[]).filter(v=>v.status==="feasible"&&v.pareto===true&&typeof v.partition==="string").map(normalize)};
  };
- return seriesAnalytics(records.filter(r=>r?.unit).map(adapt),planned);
+ return seriesAnalytics(records.map(r=>r?.unit?adapt(r):{unit:null}),planned);
 }
 // Static grid/heterogeneous selection is over repeated calibration estimates,
 // not a separate selection on each repeat. Show distribution of one fixed
@@ -86,4 +86,9 @@ export function fixedCandidateSeries(records,planned,id){
  const method=Number(String(id??"").split(":").at(-1)),valid=uniqueRepeats(matching,planned),policies=valid.map(r=>(r.policies??[r]).filter(v=>v.method===method)).filter(a=>a.length===1).map(a=>a[0]);
  const keys=["upperRisk","tight","fnUpper","fpUpper","cost","robustRadius","testLoss","testCoverage","testFN","testFP"];
  return {planned,completed:policies.length,complete:policies.length===planned&&matching.length===planned,admitted:policies.filter(v=>v.status==="feasible").length,testEvaluated:policies.filter(v=>v.testStatus!=null).length,testConfirmed:policies.filter(v=>v.testStatus==="feasible").length,distributions:Object.fromEntries(keys.map(k=>[k,descriptive(policies.map(v=>v[k]))])),scope:"fixed_design_method_calibration_repetitions"};
+}
+
+export function designComparisonRows(baseline,selected){
+ const a=designPassport(baseline),b=designPassport(selected);
+ return [["agents","Физические агенты","count"],["groups","Информационные группы","count"],["method","Метод","method"],["staff","Операторы","count"],["upperRisk","Верхняя граница потерь","risk"],["tight","Нижняя автоматизация","rate"],["fnUpper","Верхняя FN","rate"],["fpUpper","Верхняя FP","rate"],["cost","Проектные затраты","cost"],["robustRadius","Достаточный TV","rate"]].map(([key,label,unit])=>{const baseline=num(a?.[key]),selected=num(b?.[key]);return {key,label,unit,baseline,selected,delta:unit!=="method"&&baseline!==null&&selected!==null?selected-baseline:null};});
 }
