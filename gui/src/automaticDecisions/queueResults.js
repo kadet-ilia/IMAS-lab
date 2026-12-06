@@ -155,7 +155,8 @@ export function buildQueueResults(c,records,plan,legacyRows=[]){
    runs.push({key,policy:row.policy,rep:r.unit.rep,planned:plannedRecords.has(r),lossCap:queueLossCap(c,mode,r.unit),metrics:eventQueueMetrics(c,row,o?.events,mode)});
   }
  }
- const analysisComplete=complete&&Number.isInteger(plannedGroups)&&plannedGroups>0&&runs.length===plannedGroups*c.queueReps&&new Set(runs.map(r=>r.key)).size===plannedGroups&&runs.every(r=>r.planned&&r.metrics.valid&&r.metrics.N!==0);
+ const runKeys=new Set(runs.map(r=>r.key));
+ const analysisComplete=complete&&Number.isInteger(plannedGroups)&&plannedGroups>0&&runs.length===plannedGroups*c.queueReps&&runKeys.size===plannedGroups&&runs.every(r=>r.planned&&r.metrics.valid&&r.metrics.N!==0)&&[...runKeys].every(key=>{const a=runs.filter(r=>r.key===key);return a.length===c.queueReps&&new Set(a.map(r=>r.rep)).size===c.queueReps&&a.every(r=>Number.isInteger(r.rep)&&r.rep>=0&&r.rep<c.queueReps);});
  const groups=[];
  for(const key of new Set(runs.map(r=>r.key))){
   const all=runs.filter(r=>r.key===key),unique=new Set(all.map(r=>r.rep)),valid=all.filter(r=>r.planned&&r.metrics.valid&&r.metrics.N!==0&&all.filter(v=>v.rep===r.rep).length===1);
