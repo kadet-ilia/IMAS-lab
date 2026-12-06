@@ -86,7 +86,10 @@ try{
  await page.locator(".topbar").getByRole("button",{name:"Запустить",exact:true}).click();
  await page.getByRole("status").filter({hasText:"Экспериментальная серия завершена"}).waitFor({timeout:60000});
  await page.getByTestId("queue-analytics").waitFor();
+ await page.getByTestId("queue-cohort-correctness").waitFor();
  await page.getByRole("group",{name:"Аналитические вкладки СМО"}).getByRole("button",{name:"Динамика и ресурсы",exact:true}).click();
+ await page.getByTestId("queue-synchronized-dynamics").waitFor();
+ const detail=page.getByRole("button",{name:"Диагностика занятости операторов и жизненного цикла заявок"});if(await detail.getAttribute("aria-expanded")==="false")await detail.click();
  await page.getByRole("img",{name:"Тепловая карта операторов"}).waitFor();
  await page.getByTestId("queue-legacy").locator("summary").click();
  for(const name of ["Сквозной дедлайн и причины потерь","Общие ресурсы источников","Точный малый эталон совместного распределения"])await page.getByRole("heading",{name,exact:true}).waitFor();

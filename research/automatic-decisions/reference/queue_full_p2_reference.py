@@ -150,6 +150,7 @@ def audit_coupled(v):
         for x,field in ((1,"arrivalEndFN"),(0,"arrivalEndFP")):
             num=sum(e["xArrival"]==x and e["action"]!=x for e in decisions)+(sum(e["xArrival"]==1 for e in failed) if x else 0)
             close(m[field],ratio(num,sum(e["xArrival"]==x for e in es)))
+        if "timelyCorrect" in m:close(m["timelyCorrect"],ratio(sum(e["action"]==e["x"] and e["finish"]<=e["slaDeadline"]+1e-10 for e in decisions),N))
         for x,k in ((1,"timelyCorrectThreat"),(0,"timelyCorrectBenign")):close(m[k],ratio(sum(e["x"]==x and e["action"]==x for e in decisions),sum(e["x"]==x for e in es)))
         close(m["Wq"],avg(e["wait"] for e in served));close(m["queries"],ratio(sum(e.get("queries",0) for e in es),N))
         decision=sum(c["b"]*e["x"] if e["action"]==0 else c["d"] if e["x"] else c["f"] for e in decisions)+sum(c["b"]*e["x"] for e in failed)
