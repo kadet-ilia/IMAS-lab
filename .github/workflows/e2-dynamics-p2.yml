@@ -7,10 +7,13 @@ on:
       - 'gui/src/automaticDecisions/Dynamics*.jsx'
       - 'gui/src/automaticDecisions/extendedStudies.js'
       - 'gui/scripts/e2-dynamics-p2-*.mjs'
-      - 'gui/scripts/e2-a4-analytics-smoke.mjs'
+      - 'gui/scripts/e2-a4-*.mjs'
+      - 'gui/src/automaticDecisions/dynamicsTrackingPanel.jsx'
+      - 'gui/src/automaticDecisions/adaptiveNext.js'
+      - 'gui/src/automaticDecisions/optimalStopping.js'
       - 'gui/src/automaticDecisions/detectorPilotData.js'
       - 'gui/src/automaticDecisions/StabilityP2.jsx'
-      - 'research/automatic-decisions/reference/dynamics_a4_reference.py'
+      - 'research/automatic-decisions/reference/dynamics_a4*.py'
       - 'research/automatic-decisions/reference/dynamics_p2_*'
       - 'tests/js/automaticDecisions/dynamics*.test.mjs'
       - '.github/workflows/e2-dynamics-p2.yml'
@@ -45,7 +48,7 @@ jobs:
         with:
           python-version: '3.13'
       - name: P0/P1/P2 modular regression
-        run: node --test tests/js/automaticDecisions/dynamicsP0.test.mjs tests/js/automaticDecisions/dynamicsP0Ledger.test.mjs tests/js/automaticDecisions/dynamicsAnalytics.test.mjs tests/js/automaticDecisions/dynamicsP2.test.mjs tests/js/automaticDecisions/dynamicsP0Integrity.test.mjs tests/js/automaticDecisions/dynamicsTransitionAnalytics.test.mjs
+        run: node --test tests/js/automaticDecisions/dynamicsP0.test.mjs tests/js/automaticDecisions/dynamicsP0Ledger.test.mjs tests/js/automaticDecisions/dynamicsAnalytics.test.mjs tests/js/automaticDecisions/dynamicsP2.test.mjs tests/js/automaticDecisions/dynamicsP0Integrity.test.mjs tests/js/automaticDecisions/dynamicsTransitionAnalytics.test.mjs tests/js/automaticDecisions/dynamicsA4Expansion.test.mjs
       - name: Independent frozen fixture
         run: python research/automatic-decisions/reference/dynamics_p2_reference.py
       - name: Full-event smoke (not confirmation)
@@ -56,6 +59,10 @@ jobs:
         run: |
           node gui/scripts/e2-a4-analytics-smoke.mjs a4-analytics-smoke.json
           python research/automatic-decisions/reference/dynamics_a4_reference.py a4-analytics-smoke.json
+      - name: A4 prospective expansion pilot (not confirmation)
+        run: |
+          node gui/scripts/e2-a4-expansion.mjs a4-expansion.json
+          python research/automatic-decisions/reference/dynamics_a4_expansion_reference.py a4-expansion.json
       - name: Frozen confirmation shard
         if: github.event_name == 'workflow_dispatch' && inputs.confirmation
         env:
@@ -72,6 +79,7 @@ jobs:
           path: |
             dynamics-smoke.jsonl
             a4-analytics-smoke.json
+            a4-expansion.json
             dynamics-confirm.jsonl
             dynamics-reference.json
           if-no-files-found: warn

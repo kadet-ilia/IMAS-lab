@@ -95,7 +95,7 @@ export function auditAdaptiveP2(r){
    for(const [j,name] of ADAPT_POLICIES.slice(4).entries())if(r.transitions.some(v=>v.policy===name&&v.phase==="validate"&&v.t===t))frozen[j]=short;
   }
   const models=[fixed,long,short,adaptive,...e.phases.map((p,j)=>p==="nominal"?adaptive:p==="admitted"?frozen[j]:null)];
-  const oracle=scenarioLaw(c,e.level);for(let j=0;j<6;j++){
+  const oracle=scenarioLaw(c,e.level);check(near(e.posterior,truePosterior(c,oracle,e.obs)),"oracle_recompute",t);for(let j=0;j<6;j++){
    const T=models[j],estimate=T?Math.max(...T.hat.flatMap((row,x)=>row.map((b,g)=>sum(b.map((p,i)=>Math.abs(p-oracle.laws[x][g][i])))/2))):null;
    check(e.actions[j]===(T?researchDecision(c,T,e.obs):2)&&near(e.lawError[j],estimate),"causal_policy_replay",t);
    const a=e.actions[j],expected=loss(c,a,e.x),charge=j>=4?e.charges[j-4]:0;
@@ -124,6 +124,7 @@ export function auditAdaptiveP2(r){
    const times=seq(c.dynGateN).map(i=>g.fitAt+1+i),m=g.metrics,aa=g.gateActions;
    check(fit?.t===g.fitAt&&JSON.stringify(g.times)===JSON.stringify(times)&&g.at===times.at(-1)+D&&times.every(t=>ev[t]?.reveal<=g.at)&&aa?.length===times.length&&aa.every(a=>[0,1,2].includes(a)),"fresh_gate",g.at);
    if(aa?.length===times.length&&times.every(t=>ev[t])){
+    check(!!frozen[j]&&times.every((t,i)=>aa[i]===researchDecision(c,frozen[j],ev[t].obs)),"gate_frozen_policy_replay",g.at);
     const n=times.length,n1=sum(times.map(t=>ev[t].x)),n0=n-n1,miss=times.filter((t,i)=>ev[t].x===1&&aa[i]===0).length,fp=times.filter((t,i)=>ev[t].x===0&&aa[i]===1).length;
     const L=mean(times.map((t,i)=>loss(c,aa[i],ev[t].x))),C=mean(aa.map(a=>+(a!==2))),level=c.alpha/(4*c.dynGateAttempts),h=n=>Math.sqrt(Math.log(1/level)/(2*n));
     const b={loss:L+Math.max(c.b,c.f,c.d,c.c)*h(n),coverage:Math.max(0,C-h(n)),fn:n1?Math.min(1,miss/n1+h(n1)):null,fp:n0?Math.min(1,fp/n0+h(n0)):null};

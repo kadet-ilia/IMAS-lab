@@ -881,6 +881,14 @@ await page.getByRole("img",{name:"Область устойчивости по �
 await page.getByRole("combobox",{name:"Анализируемый результат"}).selectOption("certificate");
 await page.getByRole("combobox",{name:"Вид зависимости"}).selectOption("gap");
 await page.getByRole("spinbutton",{name:"Целевая достаточная автоматизация"}).fill("0.5");
+await page.getByRole("combobox",{name:"Анализируемый результат"}).selectOption("tracking");
+await page.getByRole("combobox",{name:"Задача слежения P2"}).selectOption("switch");
+await page.getByRole("heading",{name:"Контрпример: две устойчивые матрицы, неустойчивое чередование",exact:true}).waitFor();
+await page.getByRole("combobox",{name:"Задача слежения P2"}).selectOption("tracking");
+await page.getByRole("spinbutton",{name:"Горизонт",exact:true}).fill("20");
+await page.getByRole("spinbutton",{name:"Повторы",exact:true}).fill("2");
+await page.getByRole("button",{name:"Рассчитать слежение P2",exact:true}).click();
+await page.getByText("Лучший k на сетке",{exact:true}).waitFor();
 await page.locator(".sidebar").getByRole("combobox",{name:"Вид исследования устойчивости"}).selectOption("basic");
 await page.locator(".sidebar").getByRole("spinbutton",{name:"Коэффициент адаптации k"}).fill("2.2");
 await page.locator(".topbar").getByRole("button",{name:"Запустить",exact:true}).click();
