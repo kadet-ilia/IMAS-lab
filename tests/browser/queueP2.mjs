@@ -94,5 +94,12 @@ try{
  await page.getByRole("status").filter({hasText:"Экспериментальная серия завершена"}).waitFor({timeout:120000});await page.getByTestId("queue-full-p2").waitFor();await page.getByTestId("queue-p2-primary-kpis").waitFor();await page.getByTestId("queue-p2-conclusion").waitFor();await page.getByTestId("queue-p2-evidence-map").waitFor();await page.getByRole("combobox",{name:"Ограничение карты P2"}).selectOption("endFN");
  await page.getByRole("combobox",{name:"Политика P2"}).selectOption("info-feedback");await page.getByRole("combobox",{name:"Показатель связанной СМО"}).selectOption("endFN");await page.getByRole("button",{name:"Дедлайн и резерв (архив)",exact:true}).click();await page.getByTestId("queue-deadline-archive").waitFor();await page.getByTestId("queue-reserve-archive").waitFor();await page.getByRole("button",{name:"Сводка и допустимость",exact:true}).click();
  const [f2]=await Promise.all([page.waitForEvent("download"),page.locator("main.content").getByRole("button",{name:"Скачать JSON",exact:true}).click()]);const b=JSON.parse(fs.readFileSync(await f2.path(),"utf8"));assert.equal(b.queueFullP2Schema,"queue-p2bc-1");assert.equal(b.records.length,72);assert.equal(b.tables.queueFullP2.complete,true);assert.equal(b.tables.queueFullP2.groups.length,288);assert.deepEqual(errors,[]);
+ await page.getByRole("combobox",{name:"Вид исследования СМО"}).selectOption("scientificCapacityP2");
+ for(const name of ["Пилотных повторов P2","Подтверждающих повторов P2"])await page.getByRole("spinbutton",{name,exact:true}).fill("2");
+ await page.locator(".topbar").getByRole("button",{name:"Запустить",exact:true}).click();
+ await page.getByRole("status").filter({hasText:"Экспериментальная серия завершена"}).waitFor({timeout:180000});
+ await page.getByTestId("queue-capacity-grid").waitFor();await page.getByRole("combobox",{name:"Источник данных P2d"}).selectOption("archive");
+ await page.getByTestId("queue-capacity-kpis").waitFor();await page.getByRole("combobox",{name:"Источник данных P2d"}).selectOption("current");
+ const [f3]=await Promise.all([page.waitForEvent("download"),page.locator("main.content").getByRole("button",{name:"Скачать JSON",exact:true}).click()]);const cap=JSON.parse(fs.readFileSync(await f3.path(),"utf8"));assert.equal(cap.queueCapacityP2Schema,"queue-p2-capacity-1");assert.equal(cap.records.length,72);assert.equal(cap.tables.queueCapacityP2.complete,true);assert.deepEqual(errors,[]);
  console.log("E2_QUEUE_P2_BROWSER_ACCEPTANCE");
 }finally{await browser.close();}
