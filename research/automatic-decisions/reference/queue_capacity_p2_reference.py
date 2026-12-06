@@ -23,6 +23,8 @@ def main(folder):
     low={"coverage","slaSuccess"}
     key=lambda u:(u["phase"],u["load"],u["sla"],u["stress"],u["rep"])
     expected={(phase,l,d,s,r) for phase in ("pilot","confirm") for l in loads for d in deadlines for s in stresses for r in range(protocol[phase])}
+    assert protocol["root"]==(202612101 if (protocol["pilot"],protocol["confirm"])==(12,64) else 202612091)
+    assert all(r["unit"]["root"]==protocol["root"] for r in records)
     lookup={key(r["unit"]):r for r in records}
     assert len(records)==len(lookup)==len(expected) and set(lookup)==expected and summary["complete"]
     seen=set(); totals=Counter(); samples=defaultdict(list)
@@ -74,7 +76,17 @@ def main(folder):
             assert gate["empirical"]==(margin>=0 if known else None)
             assert gate["certified"]==((bound>=limits[k] if k in low else bound<=limits[k]) if bound is not None else None)
         assert not (g["status"]=="simulation_bound" and not all(v["certified"] is True for v in g["gates"]))
-    print(json.dumps({"independent_arithmetic":True,**totals,"groups":len(summary["groups"])}))
+    # Independently reconstruct pilot selection; no confirm values are used here.
+    for d in summary["decisions"]:
+        eligible=[]
+        for pid in candidates:
+            a=[g for g in summary["groups"] if g["phase"]=="pilot" and g["load"]==d["load"] and g["sla"]==d["sla"] and g["policy"]==pid]
+            assert len(a)==2
+            if all(g["complete"] and g["status"]=="empirical_pass" for g in a):
+                eligible.append((max(g["stats"]["lossIncludingDrain"]["mean"] for g in a),pid))
+        assert d["pilotEligible"]==len(eligible)
+        assert d["selected"]==(min(eligible)[1] if eligible else None)
+    print(json.dumps({"independent_arithmetic":True,**totals,"groups":len(summary["groups"]),"pilot_selection":True}))
 
 if __name__=="__main__":
     main(sys.argv[1])

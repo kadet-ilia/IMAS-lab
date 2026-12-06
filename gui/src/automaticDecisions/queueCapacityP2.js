@@ -5,7 +5,7 @@ import {validateHeterogeneousQueue} from "./heterogeneousQueue.js";
 import {validateQueueAcquisition} from "./queueAcquisition.js";
 import {queueLossCap,runStats,plannedQueueRecords} from "./queueResults.js";
 import {auditCoupledRecord} from "./queueP2Audit.js";
-export const CAPACITY_PROTOCOL={schema:"queue-p2-capacity-1",root:202612091,pilot:12,confirm:64,alpha:.05,gateAlpha:.025,effectAlpha:.025,loads:[.6,1,1.4],deadlines:[.1,.25,.6],stress:["nominal","compound"],referenceCapacity:12};
+export const CAPACITY_PROTOCOL={schema:"queue-p2-capacity-1",root:202612101,diagnosticRoot:202612091,pilot:12,confirm:64,alpha:.05,gateAlpha:.025,effectAlpha:.025,loads:[.6,1,1.4],deadlines:[.1,.25,.6],stress:["nominal","compound"],referenceCapacity:12};
 const F=Number.isFinite,mean=a=>a.length?a.reduce((s,v)=>s+v,0)/a.length:null,sum=a=>a.reduce((s,v)=>s+v,0);
 export const CAPACITY_ROSTERS=[
  {id:"A",names:["A"],reserve:false},
@@ -17,11 +17,12 @@ export const CAPACITY_CANDIDATES=CAPACITY_ROSTERS.flatMap(r=>[.35,.65,.95,"deadl
 export const CAPACITY_BASELINE="AB/fixed-0.65";
 export const CAPACITY_FIELDS=[...Object.keys(P2_LIMITS),"timelyCorrect","timelyCorrectThreat","timelyCorrectBenign","staffCost","staffDrainCost","reserveHours","queries","availableCapacity","operatorRate","Lq","Wq"];
 const cells=()=>CAPACITY_PROTOCOL.loads.flatMap(load=>CAPACITY_PROTOCOL.deadlines.flatMap(sla=>CAPACITY_PROTOCOL.stress.map(stress=>({load,sla,stress}))));
-const cellKey=u=>[u.load,u.sla,u.stress].join("|"),designKey=u=>[u.load,u.sla].join("|");
+const cellKey=u=>[u.load,u.sla,u.stress].join("|");
 function checkReps(pilot,confirm){if(!Number.isInteger(pilot)||pilot<2||pilot>32||!Number.isInteger(confirm)||confirm<2||confirm>256)throw Error("Capacity protocol: invalid replications");}
 export function capacityPlan(pilot=12,confirm=64){
  checkReps(pilot,confirm);
- return ["pilot","confirm"].flatMap(phase=>cells().flatMap(c=>Array.from({length:phase==="pilot"?pilot:confirm},(_,rep)=>({kind:"queueCapacityP2",phase,...c,rep,root:CAPACITY_PROTOCOL.root}))));
+ const root=pilot===CAPACITY_PROTOCOL.pilot&&confirm===CAPACITY_PROTOCOL.confirm?CAPACITY_PROTOCOL.root:CAPACITY_PROTOCOL.diagnosticRoot;
+ return ["pilot","confirm"].flatMap(phase=>cells().flatMap(c=>Array.from({length:phase==="pilot"?pilot:confirm},(_,rep)=>({kind:"queueCapacityP2",phase,...c,rep,root}))));
 }
 export function capacityUnit(u){
  return {kind:"queueFullP2",phase:u.phase,load:u.load,outage:u.stress==="compound",quality:u.stress==="compound"?"weak":"strong",sla:u.sla,rep:u.rep,root:u.root};
@@ -32,7 +33,7 @@ export function capacityConfig(u,p,base=coupledConfig(capacityUnit(u))){
  return {...base,operatorSpec,operators:operatorSpec.filter(o=>!o.reserve).length,c:p.price??base.c};
 }
 export function capacityLossCap(u,p){
- const c=capacityConfig(u,p);return queueLossCap(c,"acquisitionQueue")+c.queueSla*sum(c.operatorSpec.map(o=>o.hourly));
+ const c=capacityConfig({...u,phase:u.phase??"pilot",rep:u.rep??0,root:u.root??CAPACITY_PROTOCOL.root},p);return queueLossCap(c,"acquisitionQueue")+c.queueSla*sum(c.operatorSpec.map(o=>o.hourly));
 }
 export function evaluateCapacityUnit(u,{raw=false}={}){
  const f=coupledFixture(capacityUnit(u)),N=f.stream.filter(v=>v.t>=f.c.queueWarmup&&v.t<f.c.queueHorizon).length;
@@ -63,7 +64,7 @@ export function capacityPlanningN(normalizedMargin,family,alpha){
 function validRecord(r){
  return Number.isInteger(r.N)&&r.N>=0&&r.policies?.length===CAPACITY_CANDIDATES.length&&new Set(r.policies.map(p=>p.id)).size===CAPACITY_CANDIDATES.length&&CAPACITY_CANDIDATES.every(p=>r.policies.some(v=>v.id===p.id&&v.metrics&&v.metrics.N===r.N&&F(v.metrics.lossCap)&&Math.abs(v.metrics.lossCap-capacityLossCap(r.unit,p))<1e-8));
 }
-const lowMetric=k=>["coverage","slaSuccess","timelyCorrect","timelyCorrectThreat","timelyCorrectBenign"].includes(k);
+const lowMetric=k=>["coverage","slaSuccess","timelyCorrect","timelyCorrectThreat","timelyCorrectBenign","availableCapacity"].includes(k);
 function candidateDomain(groups,p,phase,load,sla){
  const a=groups.filter(g=>g.phase===phase&&g.policy===p.id&&g.load===load&&g.sla===sla),complete=a.length===CAPACITY_PROTOCOL.stress.length&&a.every(g=>g.complete);
  const worst=Object.fromEntries(CAPACITY_FIELDS.map(k=>{const x=a.map(g=>g.stats[k]);return [k,complete&&x.every((v,i)=>F(v.mean)&&v.n===a[i].n)?(lowMetric(k)?Math.min:Math.max)(...x.map(v=>v.mean)):null];}));
@@ -72,6 +73,7 @@ function candidateDomain(groups,p,phase,load,sla){
 }
 export function summarizeCapacity(records,pilot=12,confirm=64){
  const plan=capacityPlan(pilot,confirm),accepted=plannedQueueRecords(records,plan),valid=accepted.valid.filter(validRecord),executionComplete=accepted.complete&&valid.length===plan.length;
+ const pilotExpected=plan.filter(u=>u.phase==="pilot").length,pilotComplete=valid.filter(r=>r.unit.phase==="pilot").length===pilotExpected&&records.filter(r=>r.unit.phase==="pilot").length===pilotExpected;
  const family=cells().length*CAPACITY_CANDIDATES.length*Object.keys(P2_LIMITS).length,h=Math.sqrt(Math.log(family/CAPACITY_PROTOCOL.gateAlpha)/(2*confirm)),groups=[];
  const by=new Map();for(const r of valid){const k=r.unit.phase+"|"+cellKey(r.unit);if(!by.has(k))by.set(k,[]);by.get(k).push(r);}
  for(const phase of ["pilot","confirm"])for(const cell of cells())for(const p of CAPACITY_CANDIDATES){
@@ -86,7 +88,7 @@ export function summarizeCapacity(records,pilot=12,confirm=64){
  for(const load of CAPACITY_PROTOCOL.loads)for(const sla of CAPACITY_PROTOCOL.deadlines){
   const a=CAPACITY_CANDIDATES.map(p=>candidateDomain(groups,p,"pilot",load,sla)),b=CAPACITY_CANDIDATES.map(p=>candidateDomain(groups,p,"confirm",load,sla));domains.push(...a,...b);
   const eligible=a.filter(g=>g.complete&&g.status==="empirical_pass"&&F(g.worst.lossIncludingDrain)).sort((x,y)=>x.worst.lossIncludingDrain-y.worst.lossIncludingDrain||x.policy.localeCompare(y.policy));
-  const selected=executionComplete?eligible[0]?.policy??null:null,chosen=b.find(g=>g.policy===selected)??null,baseline=b.find(g=>g.policy===CAPACITY_BASELINE);
+  const selected=pilotComplete?eligible[0]?.policy??null:null,chosen=b.find(g=>g.policy===selected)??null,baseline=b.find(g=>g.policy===CAPACITY_BASELINE);
   decisions.push({load,lambda:load*CAPACITY_PROTOCOL.referenceCapacity,sla,selected,pilotEligible:eligible.length,confirmation:chosen,baseline});
  }
  // Paired block average over all 18 cells; fixed baseline versus deadline with same AB roster.
@@ -97,5 +99,5 @@ export function summarizeCapacity(records,pilot=12,confirm=64){
   const stats=runStats(ds,CAPACITY_PROTOCOL.effectAlpha/6),half=executionComplete&&stats.n===confirm?Math.sqrt(2*Math.log(6/CAPACITY_PROTOCOL.effectAlpha)/confirm):null;
   contrasts.push({...p,metric,...stats,hoeffdingLower:F(half)?Math.max(-1,stats.mean-half):null,strictPositive:F(half)&&stats.mean-half>0,scope:"paired_equal_cell_block; six_one_sided_tests"});
  }
- return {schema:CAPACITY_PROTOCOL.schema,protocol:{...CAPACITY_PROTOCOL,pilot,confirm,frozen:pilot===12&&confirm===64,gateFamily:family,h},complete:executionComplete,expected:plan.length,completed:valid.length,groups,domains,decisions,contrasts,operationalApproval:false,scope:"finite_compound_stress_domain_only"};
+ return {schema:CAPACITY_PROTOCOL.schema,protocol:{...CAPACITY_PROTOCOL,root:plan[0].root,pilot,confirm,frozen:pilot===12&&confirm===64,gateFamily:family,h},pilotComplete,complete:executionComplete,expected:plan.length,completed:valid.length,groups,domains,decisions,contrasts,operationalApproval:false,scope:"finite_compound_stress_domain_only"};
 }
