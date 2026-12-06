@@ -1,0 +1,3 @@
+import test from "node:test";import assert from "node:assert/strict";
+import {EXTRA_DEFAULTS,studyPlan,evaluateUnit,summarizeStudy} from "../../../gui/src/automaticDecisions/extendedStudies.js";
+for(const [mode,key,units] of [["scientificStressP2","queueStressP2",96],["scientificIngressP2","queueIngressP2",72]])test("route "+mode,()=>{const c={...EXTRA_DEFAULTS,queueExperiment:mode,q2ConfirmReps:2},p=studyPlan("queue",c);assert.equal(p.length,units);const r=evaluateUnit("queue",c,p[0],p.length),s=summarizeStudy("queue",c,[r]);assert.equal(s[key].completed,1);assert.equal(s[key].complete,false);assert.equal(s.queue,undefined);});
