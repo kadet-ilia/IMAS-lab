@@ -1,0 +1,1547 @@
+{
+  "schema": "queue-p2-selected-confirm-1",
+  "sourceCommit": "4e2715accc51edd882a2ad9ff2c03f1043c7baf3",
+  "archiveCommit": "fa7396fdbdd59d7c411258a8836d62de6c028b89",
+  "protocol": {
+    "root": 202612151,
+    "reps": 2048,
+    "alpha": 0.025,
+    "family": 72,
+    "frozen": true,
+    "h": 0.04409890332751983,
+    "selected": [
+      {
+        "load": 0.6,
+        "sla": 0.25,
+        "policy": "ABR-permanent/deadline"
+      },
+      {
+        "load": 0.6,
+        "sla": 0.6,
+        "policy": "ABR-reserve/fixed-0.95"
+      },
+      {
+        "load": 1,
+        "sla": 0.25,
+        "policy": "ABR-permanent/deadline"
+      },
+      {
+        "load": 1,
+        "sla": 0.6,
+        "policy": "ABR-reserve/deadline"
+      },
+      {
+        "load": 1.4,
+        "sla": 0.25,
+        "policy": "ABR-permanent/deadline"
+      },
+      {
+        "load": 1.4,
+        "sla": 0.6,
+        "policy": "ABR-permanent/deadline"
+      }
+    ],
+    "stress": [
+      "nominal",
+      "compound"
+    ],
+    "limits": {
+      "coverage": 0.25,
+      "failureAll": 0.15,
+      "endFN": 0.25,
+      "endFP": 0.2,
+      "slaSuccess": 0.85,
+      "lossIncludingDrain": 2.5
+    }
+  },
+  "complete": true,
+  "completed": 24576,
+  "expected": 24576,
+  "groups": [
+    {
+      "load": 0.6,
+      "sla": 0.25,
+      "stress": "nominal",
+      "policy": "ABR-permanent/deadline",
+      "n": 2048,
+      "status": "simulation_bound",
+      "gates": [
+        {
+          "metric": "coverage",
+          "limit": 0.25,
+          "direction": "min",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.9487375299497895,
+          "bound": 0.9046386266222697,
+          "margin": 0.6987375299497895,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.9487375299497895,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "failureAll",
+          "limit": 0.15,
+          "direction": "max",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.007801479572619744,
+          "bound": 0.051900382900139576,
+          "margin": 0.14219852042738024,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.007801479572619744,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "endFN",
+          "limit": 0.25,
+          "direction": "max",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.011216383673360333,
+          "bound": 0.05531528700088016,
+          "margin": 0.23878361632663966,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.011216383673360333,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "endFP",
+          "limit": 0.2,
+          "direction": "max",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.004811198459767386,
+          "bound": 0.04891010178728722,
+          "margin": 0.19518880154023263,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.004811198459767386,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "slaSuccess",
+          "limit": 0.85,
+          "direction": "min",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.9921985204273814,
+          "bound": 0.9480996170998616,
+          "margin": 0.14219852042738146,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.9921985204273814,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "lossIncludingDrain",
+          "limit": 2.5,
+          "direction": "max",
+          "cap": 20.575,
+          "n": 2048,
+          "observed": 0.5864676320212548,
+          "bound": 1.4938025679849753,
+          "margin": 1.9135323679787453,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.5864676320212548,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        }
+      ],
+      "timelyCorrect": {
+        "mean": 0.9874417650498428,
+        "n": 2048
+      }
+    },
+    {
+      "load": 0.6,
+      "sla": 0.25,
+      "stress": "compound",
+      "policy": "ABR-permanent/deadline",
+      "n": 2048,
+      "status": "simulation_bound",
+      "gates": [
+        {
+          "metric": "coverage",
+          "limit": 0.25,
+          "direction": "min",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.5281526635338342,
+          "bound": 0.48405376020631435,
+          "margin": 0.27815266353383417,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.5281526635338342,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "failureAll",
+          "limit": 0.15,
+          "direction": "max",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.09540810615135342,
+          "bound": 0.13950700947887326,
+          "margin": 0.05459189384864657,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.09540810615135342,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "endFN",
+          "limit": 0.25,
+          "direction": "max",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.16382626481563806,
+          "bound": 0.2079251681431579,
+          "margin": 0.08617373518436194,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.16382626481563806,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "endFP",
+          "limit": 0.2,
+          "direction": "max",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.05880027019841571,
+          "bound": 0.10289917352593554,
+          "margin": 0.1411997298015843,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.05880027019841571,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "slaSuccess",
+          "limit": 0.85,
+          "direction": "min",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.9045918938486528,
+          "bound": 0.8604929905211329,
+          "margin": 0.05459189384865282,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.9045918938486528,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "lossIncludingDrain",
+          "limit": 2.5,
+          "direction": "max",
+          "cap": 20.575,
+          "n": 2048,
+          "observed": 1.1784268089018008,
+          "bound": 2.0857617448655215,
+          "margin": 1.3215731910981992,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 1.1784268089018008,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        }
+      ],
+      "timelyCorrect": {
+        "mean": 0.8423167432167761,
+        "n": 2048
+      }
+    },
+    {
+      "load": 0.6,
+      "sla": 0.6,
+      "stress": "nominal",
+      "policy": "ABR-reserve/fixed-0.95",
+      "n": 2048,
+      "status": "simulation_bound",
+      "gates": [
+        {
+          "metric": "coverage",
+          "limit": 0.25,
+          "direction": "min",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.9416720789082985,
+          "bound": 0.8975731755807786,
+          "margin": 0.6916720789082985,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.9416720789082985,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "failureAll",
+          "limit": 0.15,
+          "direction": "max",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.005288162534186791,
+          "bound": 0.049387065861706624,
+          "margin": 0.1447118374658132,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.005288162534186791,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "endFN",
+          "limit": 0.25,
+          "direction": "max",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.013254257959369005,
+          "bound": 0.05735316128688884,
+          "margin": 0.236745742040631,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.013254257959369005,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "endFP",
+          "limit": 0.2,
+          "direction": "max",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.0022211806443923035,
+          "bound": 0.04632008397191214,
+          "margin": 0.1977788193556077,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.0022211806443923035,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "slaSuccess",
+          "limit": 0.85,
+          "direction": "min",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.9947118374658143,
+          "bound": 0.9506129341382944,
+          "margin": 0.14471183746581429,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.9947118374658143,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "lossIncludingDrain",
+          "limit": 2.5,
+          "direction": "max",
+          "cap": 21.38,
+          "n": 2048,
+          "observed": 0.46646799498505764,
+          "bound": 1.4093025481274317,
+          "margin": 2.0335320050149424,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.46646799498505764,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        }
+      ],
+      "timelyCorrect": {
+        "mean": 0.9914768002014839,
+        "n": 2048
+      }
+    },
+    {
+      "load": 0.6,
+      "sla": 0.6,
+      "stress": "compound",
+      "policy": "ABR-reserve/fixed-0.95",
+      "n": 2048,
+      "status": "simulation_bound",
+      "gates": [
+        {
+          "metric": "coverage",
+          "limit": 0.25,
+          "direction": "min",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.504729930486837,
+          "bound": 0.4606310271593172,
+          "margin": 0.254729930486837,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.504729930486837,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "failureAll",
+          "limit": 0.15,
+          "direction": "max",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.047656583676844194,
+          "bound": 0.09175548700436403,
+          "margin": 0.1023434163231558,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.047656583676844194,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "endFN",
+          "limit": 0.25,
+          "direction": "max",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.15124725187303156,
+          "bound": 0.1953461552005514,
+          "margin": 0.09875274812696844,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.15124725187303156,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "endFP",
+          "limit": 0.2,
+          "direction": "max",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.03064164705340878,
+          "bound": 0.07474055038092861,
+          "margin": 0.16935835294659124,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.03064164705340878,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "slaSuccess",
+          "limit": 0.85,
+          "direction": "min",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.9523434163231623,
+          "bound": 0.9082445129956425,
+          "margin": 0.10234341632316235,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.9523434163231623,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "lossIncludingDrain",
+          "limit": 2.5,
+          "direction": "max",
+          "cap": 21.38,
+          "n": 2048,
+          "observed": 0.9147185088525516,
+          "bound": 1.8575530619949254,
+          "margin": 1.5852814911474484,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.9147185088525516,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        }
+      ],
+      "timelyCorrect": {
+        "mean": 0.9039686873800677,
+        "n": 2048
+      }
+    },
+    {
+      "load": 1,
+      "sla": 0.25,
+      "stress": "nominal",
+      "policy": "ABR-permanent/deadline",
+      "n": 2048,
+      "status": "simulation_bound",
+      "gates": [
+        {
+          "metric": "coverage",
+          "limit": 0.25,
+          "direction": "min",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.9486787732160762,
+          "bound": 0.9045798698885563,
+          "margin": 0.6986787732160762,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.9486787732160762,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "failureAll",
+          "limit": 0.15,
+          "direction": "max",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.007798673298050974,
+          "bound": 0.051897576625570804,
+          "margin": 0.14220132670194902,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.007798673298050974,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "endFN",
+          "limit": 0.25,
+          "direction": "max",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.011995075489442618,
+          "bound": 0.05609397881696245,
+          "margin": 0.23800492451055738,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.011995075489442618,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "endFP",
+          "limit": 0.2,
+          "direction": "max",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.0047196247194811,
+          "bound": 0.04881852804700093,
+          "margin": 0.19528037528051892,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.0047196247194811,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "slaSuccess",
+          "limit": 0.85,
+          "direction": "min",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.9922013267019517,
+          "bound": 0.9481024233744318,
+          "margin": 0.14220132670195174,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.9922013267019517,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "lossIncludingDrain",
+          "limit": 2.5,
+          "direction": "max",
+          "cap": 20.575,
+          "n": 2048,
+          "observed": 0.44373750270759177,
+          "bound": 1.3510724386713122,
+          "margin": 2.0562624972924084,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.44373750270759177,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        }
+      ],
+      "timelyCorrect": {
+        "mean": 0.9874321620027164,
+        "n": 2048
+      }
+    },
+    {
+      "load": 1,
+      "sla": 0.25,
+      "stress": "compound",
+      "policy": "ABR-permanent/deadline",
+      "n": 2048,
+      "status": "simulation_bound",
+      "gates": [
+        {
+          "metric": "coverage",
+          "limit": 0.25,
+          "direction": "min",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.5413685580160177,
+          "bound": 0.4972696546884979,
+          "margin": 0.2913685580160177,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.5413685580160177,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "failureAll",
+          "limit": 0.15,
+          "direction": "max",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.09774935838312457,
+          "bound": 0.1418482617106444,
+          "margin": 0.052250641616875426,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.09774935838312457,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "endFN",
+          "limit": 0.25,
+          "direction": "max",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.17263803316604,
+          "bound": 0.21673693649355985,
+          "margin": 0.07736196683395999,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.17263803316604,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "endFP",
+          "limit": 0.2,
+          "direction": "max",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.058647070016159826,
+          "bound": 0.10274597334367966,
+          "margin": 0.1413529299838402,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.058647070016159826,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "slaSuccess",
+          "limit": 0.85,
+          "direction": "min",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.9022506416168811,
+          "bound": 0.8581517382893612,
+          "margin": 0.05225064161688109,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.9022506416168811,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "lossIncludingDrain",
+          "limit": 2.5,
+          "direction": "max",
+          "cap": 20.575,
+          "n": 2048,
+          "observed": 1.0493716933254278,
+          "bound": 1.9567066292891484,
+          "margin": 1.4506283066745722,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 1.0493716933254278,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        }
+      ],
+      "timelyCorrect": {
+        "mean": 0.8390856999484483,
+        "n": 2048
+      }
+    },
+    {
+      "load": 1,
+      "sla": 0.6,
+      "stress": "nominal",
+      "policy": "ABR-reserve/deadline",
+      "n": 2048,
+      "status": "simulation_bound",
+      "gates": [
+        {
+          "metric": "coverage",
+          "limit": 0.25,
+          "direction": "min",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.930351990691877,
+          "bound": 0.8862530873643572,
+          "margin": 0.680351990691877,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.930351990691877,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "failureAll",
+          "limit": 0.15,
+          "direction": "max",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.0012945579680801531,
+          "bound": 0.045393461295599985,
+          "margin": 0.14870544203191985,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.0012945579680801531,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "endFN",
+          "limit": 0.25,
+          "direction": "max",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.009302919900915526,
+          "bound": 0.053401823228435355,
+          "margin": 0.24069708009908447,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.009302919900915526,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "endFP",
+          "limit": 0.2,
+          "direction": "max",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.006563765033286617,
+          "bound": 0.05066266836080645,
+          "margin": 0.1934362349667134,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.006563765033286617,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "slaSuccess",
+          "limit": 0.85,
+          "direction": "min",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.9987054420319205,
+          "bound": 0.9546065387044006,
+          "margin": 0.1487054420319205,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.9987054420319205,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "lossIncludingDrain",
+          "limit": 2.5,
+          "direction": "max",
+          "cap": 21.38,
+          "n": 2048,
+          "observed": 0.36541301096046375,
+          "bound": 1.3082475641028377,
+          "margin": 2.134586989039536,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.36541301096046375,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        }
+      ],
+      "timelyCorrect": {
+        "mean": 0.9916498546255474,
+        "n": 2048
+      }
+    },
+    {
+      "load": 1,
+      "sla": 0.6,
+      "stress": "compound",
+      "policy": "ABR-reserve/deadline",
+      "n": 2048,
+      "status": "simulation_bound",
+      "gates": [
+        {
+          "metric": "coverage",
+          "limit": 0.25,
+          "direction": "min",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.4530152937037546,
+          "bound": 0.4089163903762348,
+          "margin": 0.2030152937037546,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.4530152937037546,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "failureAll",
+          "limit": 0.15,
+          "direction": "max",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.04453082361101989,
+          "bound": 0.08862972693853972,
+          "margin": 0.1054691763889801,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.04453082361101989,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "endFN",
+          "limit": 0.25,
+          "direction": "max",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.10123889715430397,
+          "bound": 0.1453378004818238,
+          "margin": 0.14876110284569605,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.10123889715430397,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "endFP",
+          "limit": 0.2,
+          "direction": "max",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.0686679551989962,
+          "bound": 0.11276685852651602,
+          "margin": 0.1313320448010038,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.0686679551989962,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "slaSuccess",
+          "limit": 0.85,
+          "direction": "min",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.9554691763889863,
+          "bound": 0.9113702730614665,
+          "margin": 0.10546917638898634,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.9554691763889863,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "lossIncludingDrain",
+          "limit": 2.5,
+          "direction": "max",
+          "cap": 21.38,
+          "n": 2048,
+          "observed": 0.7968985198310937,
+          "bound": 1.7397330729734677,
+          "margin": 1.7031014801689062,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.7968985198310937,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        }
+      ],
+      "timelyCorrect": {
+        "mean": 0.888741917370157,
+        "n": 2048
+      }
+    },
+    {
+      "load": 1.4,
+      "sla": 0.25,
+      "stress": "nominal",
+      "policy": "ABR-permanent/deadline",
+      "n": 2048,
+      "status": "simulation_bound",
+      "gates": [
+        {
+          "metric": "coverage",
+          "limit": 0.25,
+          "direction": "min",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.9489470939597776,
+          "bound": 0.9048481906322577,
+          "margin": 0.6989470939597776,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.9489470939597776,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "failureAll",
+          "limit": 0.15,
+          "direction": "max",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.007581164311799211,
+          "bound": 0.051680067639319045,
+          "margin": 0.1424188356882008,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.007581164311799211,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "endFN",
+          "limit": 0.25,
+          "direction": "max",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.011959878428799614,
+          "bound": 0.05605878175631945,
+          "margin": 0.23804012157120039,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.011959878428799614,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "endFP",
+          "limit": 0.2,
+          "direction": "max",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.005022316367625074,
+          "bound": 0.04912121969514491,
+          "margin": 0.19497768363237494,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.005022316367625074,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "slaSuccess",
+          "limit": 0.85,
+          "direction": "min",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.9924188356881976,
+          "bound": 0.9483199323606777,
+          "margin": 0.14241883568819758,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.9924188356881976,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "lossIncludingDrain",
+          "limit": 2.5,
+          "direction": "max",
+          "cap": 20.575,
+          "n": 2048,
+          "observed": 0.382314698963086,
+          "bound": 1.2896496349268065,
+          "margin": 2.117685301036914,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.382314698963086,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        }
+      ],
+      "timelyCorrect": {
+        "mean": 0.9874704143977415,
+        "n": 2048
+      }
+    },
+    {
+      "load": 1.4,
+      "sla": 0.25,
+      "stress": "compound",
+      "policy": "ABR-permanent/deadline",
+      "n": 2048,
+      "status": "simulation_bound",
+      "gates": [
+        {
+          "metric": "coverage",
+          "limit": 0.25,
+          "direction": "min",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.5515924784898782,
+          "bound": 0.5074935751623584,
+          "margin": 0.30159247848987825,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.5515924784898782,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "failureAll",
+          "limit": 0.15,
+          "direction": "max",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.10395777449695286,
+          "bound": 0.14805667782447268,
+          "margin": 0.04604222550304714,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.10395777449695286,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "endFN",
+          "limit": 0.25,
+          "direction": "max",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.18438499997786953,
+          "bound": 0.22848390330538937,
+          "margin": 0.06561500002213047,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.18438499997786953,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "endFP",
+          "limit": 0.2,
+          "direction": "max",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.05780662983088383,
+          "bound": 0.10190553315840367,
+          "margin": 0.14219337016911618,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.05780662983088383,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "slaSuccess",
+          "limit": 0.85,
+          "direction": "min",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.896042225503047,
+          "bound": 0.8519433221755272,
+          "margin": 0.04604222550304704,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.896042225503047,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "lossIncludingDrain",
+          "limit": 2.5,
+          "direction": "max",
+          "cap": 20.575,
+          "n": 2048,
+          "observed": 1.016494896933788,
+          "bound": 1.9238298328975083,
+          "margin": 1.483505103066212,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 1.016494896933788,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        }
+      ],
+      "timelyCorrect": {
+        "mean": 0.8320855402258694,
+        "n": 2048
+      }
+    },
+    {
+      "load": 1.4,
+      "sla": 0.6,
+      "stress": "nominal",
+      "policy": "ABR-permanent/deadline",
+      "n": 2048,
+      "status": "simulation_bound",
+      "gates": [
+        {
+          "metric": "coverage",
+          "limit": 0.25,
+          "direction": "min",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.9278247172614285,
+          "bound": 0.8837258139339086,
+          "margin": 0.6778247172614285,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.9278247172614285,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "failureAll",
+          "limit": 0.15,
+          "direction": "max",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.0008445208551028077,
+          "bound": 0.04494342418262264,
+          "margin": 0.14915547914489719,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.0008445208551028077,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "endFN",
+          "limit": 0.25,
+          "direction": "max",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.006788212109294779,
+          "bound": 0.05088711543681461,
+          "margin": 0.24321178789070522,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.006788212109294779,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "endFP",
+          "limit": 0.2,
+          "direction": "max",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.005382481720038686,
+          "bound": 0.049481385047558515,
+          "margin": 0.19461751827996132,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.005382481720038686,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "slaSuccess",
+          "limit": 0.85,
+          "direction": "min",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.9991554791448968,
+          "bound": 0.9550565758173769,
+          "margin": 0.1491554791448968,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.9991554791448968,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "lossIncludingDrain",
+          "limit": 2.5,
+          "direction": "max",
+          "cap": 21.38,
+          "n": 2048,
+          "observed": 0.3729673003787062,
+          "bound": 1.31580185352108,
+          "margin": 2.127032699621294,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.3729673003787062,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        }
+      ],
+      "timelyCorrect": {
+        "mean": 0.9935895181565069,
+        "n": 2048
+      }
+    },
+    {
+      "load": 1.4,
+      "sla": 0.6,
+      "stress": "compound",
+      "policy": "ABR-permanent/deadline",
+      "n": 2048,
+      "status": "simulation_bound",
+      "gates": [
+        {
+          "metric": "coverage",
+          "limit": 0.25,
+          "direction": "min",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.45324108536144686,
+          "bound": 0.40914218203392705,
+          "margin": 0.20324108536144686,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.45324108536144686,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "failureAll",
+          "limit": 0.15,
+          "direction": "max",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.044965342926743715,
+          "bound": 0.08906424625426354,
+          "margin": 0.10503465707325628,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.044965342926743715,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "endFN",
+          "limit": 0.25,
+          "direction": "max",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.10294678561022674,
+          "bound": 0.14704568893774658,
+          "margin": 0.14705321438977326,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.10294678561022674,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "endFP",
+          "limit": 0.2,
+          "direction": "max",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.06270765071609906,
+          "bound": 0.10680655404361888,
+          "margin": 0.13729234928390094,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.06270765071609906,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "slaSuccess",
+          "limit": 0.85,
+          "direction": "min",
+          "cap": 1,
+          "n": 2048,
+          "observed": 0.9550346570732579,
+          "bound": 0.910935753745738,
+          "margin": 0.10503465707325788,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.9550346570732579,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        },
+        {
+          "metric": "lossIncludingDrain",
+          "limit": 2.5,
+          "direction": "max",
+          "cap": 21.38,
+          "n": 2048,
+          "observed": 0.7992383561034321,
+          "bound": 1.742072909245806,
+          "margin": 1.700761643896568,
+          "empirical": true,
+          "certified": true,
+          "observedDefined": {
+            "mean": 0.7992383561034321,
+            "n": 2048
+          },
+          "emptyPessimistic": 0
+        }
+      ],
+      "timelyCorrect": {
+        "mean": 0.8923321276424253,
+        "n": 2048
+      }
+    }
+  ],
+  "decisions": [
+    {
+      "load": 0.6,
+      "sla": 0.25,
+      "policy": "ABR-permanent/deadline",
+      "status": "simulation_bound",
+      "gatesPassed": 12,
+      "totalGates": 12,
+      "lowerSLA": 0.8604929905211329,
+      "upperFN": 0.2079251681431579,
+      "upperLoss": 2.0857617448655215,
+      "minTimelyCorrect": 0.8423167432167761,
+      "failed": []
+    },
+    {
+      "load": 0.6,
+      "sla": 0.6,
+      "policy": "ABR-reserve/fixed-0.95",
+      "status": "simulation_bound",
+      "gatesPassed": 12,
+      "totalGates": 12,
+      "lowerSLA": 0.9082445129956425,
+      "upperFN": 0.1953461552005514,
+      "upperLoss": 1.8575530619949254,
+      "minTimelyCorrect": 0.9039686873800677,
+      "failed": []
+    },
+    {
+      "load": 1,
+      "sla": 0.25,
+      "policy": "ABR-permanent/deadline",
+      "status": "simulation_bound",
+      "gatesPassed": 12,
+      "totalGates": 12,
+      "lowerSLA": 0.8581517382893612,
+      "upperFN": 0.21673693649355985,
+      "upperLoss": 1.9567066292891484,
+      "minTimelyCorrect": 0.8390856999484483,
+      "failed": []
+    },
+    {
+      "load": 1,
+      "sla": 0.6,
+      "policy": "ABR-reserve/deadline",
+      "status": "simulation_bound",
+      "gatesPassed": 12,
+      "totalGates": 12,
+      "lowerSLA": 0.9113702730614665,
+      "upperFN": 0.1453378004818238,
+      "upperLoss": 1.7397330729734677,
+      "minTimelyCorrect": 0.888741917370157,
+      "failed": []
+    },
+    {
+      "load": 1.4,
+      "sla": 0.25,
+      "policy": "ABR-permanent/deadline",
+      "status": "simulation_bound",
+      "gatesPassed": 12,
+      "totalGates": 12,
+      "lowerSLA": 0.8519433221755272,
+      "upperFN": 0.22848390330538937,
+      "upperLoss": 1.9238298328975083,
+      "minTimelyCorrect": 0.8320855402258694,
+      "failed": []
+    },
+    {
+      "load": 1.4,
+      "sla": 0.6,
+      "policy": "ABR-permanent/deadline",
+      "status": "simulation_bound",
+      "gatesPassed": 12,
+      "totalGates": 12,
+      "lowerSLA": 0.910935753745738,
+      "upperFN": 0.14704568893774658,
+      "upperLoss": 1.742072909245806,
+      "minTimelyCorrect": 0.8923321276424253,
+      "failed": []
+    }
+  ],
+  "audit": {
+    "policies": 24576,
+    "events": 1466976,
+    "bookings": 221846,
+    "independentArithmeticChecks": 72,
+    "emptyCohorts": 0,
+    "emptyThreatClasses": 0,
+    "emptyBenignClasses": 0,
+    "uniqueBlockSeeds": 2048,
+    "knownEarlierSeedOverlap": 0
+  },
+  "operationalApproval": false,
+  "scope": "independent_compact_archive_reduction; conservative_empty_class; finite_model_only"
+}
