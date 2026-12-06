@@ -1,4 +1,4 @@
-import {AUDIT_SCHEMA,auditP2,parameterManifest,verifiedLedger} from "./dynamicsP0Audit.js";
+import {AUDIT_SCHEMA,auditP2,auditLegacy,parameterManifest,verifiedLedger} from "./dynamicsP0Audit.js";
 // E2 dynamics P0: additive result contract; native results remain unchanged.
 export const DYNAMICS_SCHEMA="e2-dynamics-p0-2";
 const finite=Number.isFinite;
@@ -41,8 +41,8 @@ export function normalizeDynamicRow(r,row,c){
 export function recoveryTime(blocks,changeAt,window,limits,horizon){
  if(!Number.isInteger(changeAt)||changeAt<0||!Number.isInteger(window)||window<1||!Number.isInteger(horizon)||horizon<changeAt||!Object.keys(limits).length||!Object.values(limits).every(v=>v&&finite(v.value)&&["min","max"].includes(v.direction)))throw Error("invalid recovery definition");
  let start=null,last=null,unknown=false;
+ for(let i=0;i<blocks.length;i++){const b=blocks[i];if(!Number.isInteger(b.start)||!Number.isInteger(b.end)||b.end<=b.start||i>0&&b.start<blocks[i-1].end||b.end>horizon)throw Error("invalid chronological blocks");}
  for(const b of blocks){
-  if(!Number.isInteger(b.start)||!Number.isInteger(b.end)||b.end<=b.start||last!==null&&b.start<last||b.end>horizon)throw Error("invalid chronological blocks");
   if(b.start<changeAt){if(b.end>changeAt)unknown=true;last=b.end;continue;}
   if(last!==b.start){start=null;if(b.start>changeAt)unknown=true;}
   const known=Object.keys(limits).every(k=>finite(b[k]));unknown||=!known;
@@ -110,9 +110,9 @@ export function buildDynamics(c,records,plan){
  const verifiedPolicies=policies.map(p=>{
   const rr=rows.filter(v=>v.key===p.key),valid=rr.length>0&&new Set(rr.map(v=>v.rep)).size===rr.length&&rr.every(isVerified);
   const contrasts=paired.filter(v=>v.key===p.key),controlOK=contrasts.length===rr.length&&contrasts.every(v=>{const ctrl=rows.find(z=>z.key===key(v.control,v.shift)&&z.rep===v.rep);return ctrl&&isVerified(ctrl);});
-  return {...p,verified:valid,...(!valid?Object.fromEntries(metrics.map(k=>[k,null])):{}),pairedGain:valid&&controlOK?p.pairedGain:null};
+  return {...p,verified:sampleMode(c)?valid:null,verificationScope:sampleMode(c)?"observed_ledger_only":"native_model_expectation_not_ledger_replay",...(!valid?Object.fromEntries(metrics.map(k=>[k,null])):{}),pairedGain:valid&&controlOK?p.pairedGain:null};
  });
- return {auditSchema:AUDIT_SCHEMA,parameterManifest:parameterManifest(c),aggregationScope:"policies_and_rows_native_descriptive_unverified_use_verifiedPolicies_or_analytics",verifiedPolicies,schema:DYNAMICS_SCHEMA,complete,planned:planned.length,completed:units.size,traceKind:kind,timeUnit:c.experiment==="pomdp"?"not_time_series":c.experiment==="robustVOI"?"model_stages_not_requests":"requests",rows,policies,paired,traces,events,bounds,requestSeries,recoveries,ledgerChecks,policySeries:aggregateRequestSeries(requestSeries),operationalApproval:false,scope:"synthetic_or_model_conditional"};
+ return {auditSchema:AUDIT_SCHEMA,parameterManifest:parameterManifest(c),aggregationScope:"policies_and_rows_native_descriptive_unverified_use_verifiedPolicies_or_analytics",verifiedPolicies,schema:DYNAMICS_SCHEMA,complete,planned:planned.length,completed:units.size,traceKind:kind,timeUnit:c.experiment==="pomdp"?"not_time_series":"requests",traceScope:c.experiment==="robustVOI"?"monte_carlo_convergence_requests_not_temporal_dynamics":c.experiment==="pomdp"?"model_expectation_no_request_trace":"chronological_requests",rows,policies,paired,traces,events,bounds,requestSeries,recoveries,ledgerChecks,policySeries:aggregateRequestSeries(requestSeries),operationalApproval:false,scope:"synthetic_or_model_conditional"};
 }
 
 export const DYNAMICS_DEFAULTS={dynBlockSize:50,dynRecoveryWindow:100,dynRiskMax:.8,dynCoverageMin:.3,dynFNMax:.1,dynFPMax:.1};
@@ -139,7 +139,7 @@ export function analyzeRequests(raw,r,rows){
  for(const a of [...(r.attempts??[]).filter(v=>!v.initial),...(r.partialGates??[])])for(const t of [...(a.trainTimes??[]).flat(),...(a.valTimes??[]).flat()])labelUse.push({time:t,at:a.at});
  for(const a of r.gates??[])for(const t of a.times??[])labelUse.push({time:t,at:a.at,fitAt:a.fitAt});
  const labelUseErrors=labelUse.filter(({time,at,fitAt})=>finite(fitAt)&&time<=fitAt||!Number.isInteger(time)||!Number.isInteger(at)||(c.experiment!=="scenarioP2"&&!ev[time]?.audited)||!Number.isInteger(ev[time]?.reveal)||ev[time].reveal>at).length;
- const p2Audit=c.experiment==="scenarioP2"?auditP2(c,r):null;
+ const p2Audit=c.experiment==="scenarioP2"?auditP2(c,r):null,legacyAudit=p2Audit?null:auditLegacy(c,r);
  const limits={loss:{direction:"max",value:c.dynRiskMax},coverage:{direction:"min",value:c.dynCoverageMin},fn:{direction:"max",value:c.dynFNMax},fp:{direction:"max",value:c.dynFPMax},...(c.experiment==="scenarioP2"?{violation:{direction:"max",value:c.dynViolationMax??.01}}:{})};
  rows.forEach((row,j)=>{
   let cumulative=0,allCosts=true;
@@ -156,7 +156,7 @@ export function analyzeRequests(raw,r,rows){
   const cohortOK=row.class0===n0&&row.class1===n1&&(!r.classCounts||r.classCounts[0]===n0&&r.classCounts[1]===n1);
   const classificationOK=close(mean("coverage"),row.coverage)&&close(mean("miss"),row.miss)&&close(mean("false"),row.false)&&violationOK&&conditionalOK&&cohortOK;
   const status=lossOK&&classificationOK?"reconciled":!allCosts?"missing_costs":"mismatch";
-  checks.push({key:row.key,policy:row.policy,rep:row.rep,shift,status,lossOK,classificationOK,timingChecks:timing.length,timingErrors,releasedChecks:releasedChecks.length,releaseErrors,labelUseChecks:labelUse.length,labelUseErrors,conditionalOK,cohortOK,p2Audit,causalityStatus:p2Audit?p2Audit.status:timingErrors||releaseErrors||labelUseErrors?"failed":timing.length||releasedChecks.length||labelUse.length?"partial":"unavailable",causalityScope:"logged_reveal_schedule_released_count_and_admission_gate_labels_only"});
+  checks.push({key:row.key,policy:row.policy,rep:row.rep,shift,status,lossOK,classificationOK,timingChecks:timing.length,timingErrors,releasedChecks:releasedChecks.length,releaseErrors,labelUseChecks:labelUse.length,labelUseErrors,conditionalOK,cohortOK,p2Audit,legacyAudit,causalityStatus:p2Audit?p2Audit.status:timingErrors||releaseErrors||labelUseErrors||legacyAudit?.status==="failed"?"failed":timing.length||releasedChecks.length||labelUse.length||legacyAudit?.checks?"partial":"unavailable",causalityScope:"logged_reveal_schedule_released_count_and_admission_gate_labels_only"});
   if(!lossOK)for(const p of points){p.loss=null;p.cumulativeLoss=null;}
   if(!classificationOK)for(const p of points)for(const k of ["coverage","miss","false","fn","fp","violation"])p[k]=null;
   series.push({key:row.key,policy:row.policy,rep:row.rep,shift,points,status});

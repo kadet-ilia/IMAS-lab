@@ -24,7 +24,7 @@ const metrics=[...MAIN,"cumulativeLoss","miss","false","violation","delay","uppe
 export function buildDynamicsAnalytics(c,d,records,complete){
  if(!d)return null;
  const checks=d.ledgerChecks??[],series=d.requestSeries??[],rows=d.rows??[],paired=d.paired??[];
- const invalid=r=>{if(!empirical(c))return false;const v=checks.find(x=>x.key===r.key&&x.rep===r.rep);return !verifiedLedger(v);};
+ const invalid=r=>{if(!empirical(c))return false;const v=checks.find(x=>x.key===r.key&&x.rep===r.rep);return !verifiedLedger(v,c.experiment==="scenarioP2");};
  const policies=(d.policies??[]).map(p=>{
   const a=rows.filter(r=>r.key===p.key),distinct=uniq(a.map(r=>r.rep)).length===a.length,valid=distinct&&a.every(r=>!invalid(r));
   const stats=Object.fromEntries(metrics.map(k=>[k,distribution(a.map(r=>valid?r[k]:null),{interval:empirical(c)})]));
@@ -47,7 +47,7 @@ export function selectDynamics(a,c,records,d,shift,policy,rep="all"){
  const raw=record?.summary?.find(v=>v.policy===p?.policy);
  const series=(d.requestSeries??[]).find(v=>v.key===p?.key&&v.rep===selectedRep);
  const check=a.checks.find(v=>v.key===p?.key&&v.rep===selectedRep);
- const valid=selectedRep==="all"?p?.valid:!empirical(c)||verifiedLedger(check);
+ const valid=selectedRep==="all"?p?.valid:!empirical(c)||verifiedLedger(check,c.experiment==="scenarioP2");
  const stats=selectedRep==="all"?p?.stats:Object.fromEntries(metrics.map(k=>[k,distribution([valid?row?.[k]:null],{interval:false})]));
  const points=selectedRep==="all"?a.trajectories.find(v=>v.key===p?.key)?.points??[]:valid?(series?.points??[]).map(v=>({start:v.start,end:v.end,n:v.n,stats:Object.fromEntries([...MAIN,"cumulativeLoss","violation"].map(k=>[k,distribution([v[k]],{interval:false})]))})):[];
  const eligibleRep=x=>x.key===p?.key&&(selectedRep==="all"||x.rep===selectedRep);

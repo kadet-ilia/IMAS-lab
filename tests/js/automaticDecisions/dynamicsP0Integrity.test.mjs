@@ -8,7 +8,7 @@ const plan=dynamicsP2Plan(c),fresh=()=>plan.map(u=>evaluateDynamicsP2(c,u));
 test("P2 exact FIFO fingerprint and causal replay, independent of policy acceptance",()=>{
  const r=fresh(),d=buildDynamics(c,r,plan);
  assert.equal(auditP2(c,r[0]).status,"verified");
- assert.ok(d.ledgerChecks.every(verifiedLedger));
+ assert.ok(d.ledgerChecks.every(v=>verifiedLedger(v)));
  assert.equal(scientificProtocol(r,plan,.05,d).integrity,true);
  assert.equal(d.verifiedPolicies.every(p=>p.verified),true);
  assert.notDeepEqual(windowFingerprint([-2,-1]),windowFingerprint([-1,-2]));
@@ -38,4 +38,22 @@ test("P2 parameter activity is conditional and legacy is unreviewed",()=>{
  assert.ok(parameterManifest({...c,dynScenario:"periodic"}).active.includes("dynPeriod"));
  assert.ok(parameterManifest(c).analysisOnly.includes("dynViolationMax"));
  assert.equal(parameterManifest({experiment:"adaptive"}).status,"partial");
+});
+
+test("real withdrawal, fresh gate and re-admission plus failed-gate exhaustion",()=>{
+ const base={...c,steps:2400,delay:5,updateEvery:20,changeAt:.2,shift:1,prior:.5,drop:0,alpha:.4,alarmAlpha:.5,groups:[4],u:[[.02],[.99]],rho:[0],dynWindow:120,dynGateN:30,dynRiskMax:10,dynCoverageMin:0,dynFNMax:1,dynFPMax:1,c:1};
+ for(const limit of [10,0]){
+  const cfg={...base,dynRiskMax:limit},r=evaluateDynamicsP2(cfg,dynamicsP2Plan(cfg)[1]);
+  assert.ok(r.alarms.length>0&&r.gates.length>0);
+  assert.equal(auditP2(cfg,r).status,"verified");
+  assert.equal(r.transitions.at(-1).phase,limit===10?"admitted":"exhausted");
+  const bad=structuredClone(r);bad.gates[0].times[0]=bad.gates[0].fitAt;
+  assert.equal(auditP2(cfg,bad).status,"failed");
+  const revoked=structuredClone(r);revoked.events[revoked.transitions[0].t].actions[3]=0;
+  assert.equal(auditP2(cfg,revoked).status,"failed");
+ }
+});
+test("exact VOI expectation does not turn its Monte Carlo convergence trace into a transient process",()=>{
+ const cfg={experiment:"robustVOI",prior:.3,steps:100},r={unit:{kind:"robustVOI",rep:0},summary:[{policy:"A",coverage:1,loss:.5,miss:0,false:0}],trace:[{t:100,activeLoss:.5}]};
+ const d=buildDynamics(cfg,[r],[r.unit]);assert.equal(d.traceScope,"monte_carlo_convergence_requests_not_temporal_dynamics");assert.equal(d.rows[0].cumulativeLoss,null);assert.equal(d.verifiedPolicies[0].verified,null);
 });

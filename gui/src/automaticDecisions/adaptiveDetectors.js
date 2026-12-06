@@ -154,7 +154,7 @@ export function detectorStudy(raw,unit){
  const domain=250000+unit.rep*512,seed=seedFor(c.seed,domain),testSeed=seedFor(c.seed,domain+1),nullSeeds=seq(c.detectorNullRuns).map(i=>seedFor(c.seed,domain+2+i)),nullSeed=nullSeeds[0],q=lawsExt(c).nominal,reference=referenceRows(c,q,seed),fixed=fixedModel(c,reference),bank=makeBank(c,reference);
  if(new Set([seed,testSeed,...nullSeeds]).size!==nullSeeds.length+2)throw Error("Коллизия зерна; измените исходное зерно");
  const nullRuns=nullSeeds.map(s=>nullMaxima(c,q,reference,s)),thresholds=DETECTORS.map((name,k)=>({name,...calibratedThreshold(nullRuns.map(a=>a[k]),c.alarmAlpha)}));
- const next=detectorStream(c,q,shift,testSeed),start=Math.floor(c.steps*c.changeAt),pending=[],events=[],trace=[],states=DETECTORS.map(()=>({alarm:null,feature:null,history:[[],[]],model:null,gate:[],gateAt:null,fitAt:null,status:"nominal",updates:[],gateLower:null})),acc=seq(6).map(accumulator);
+ const next=detectorStream(c,q,shift,testSeed),start=Math.floor(c.steps*c.changeAt),pending=[],events=[],trace=[],states=DETECTORS.map(()=>({alarm:null,feature:null,history:[[],[]],model:null,gate:[],gateTimes:[],fitTimes:null,gateAt:null,fitAt:null,status:"nominal",updates:[],gateLower:null})),acc=seq(6).map(accumulator);
  const Lmax=Math.max(c.b,c.f,c.d,c.c),delay=Math.max(1,c.delay);
  let released=0,block=seq(6).map(accumulator),N=0,maxima=DETECTORS.map(()=>0);
  for(let t=0;t<c.steps;t++){
@@ -166,7 +166,7 @@ export function detectorStudy(raw,unit){
     if(s.alarm===null||v.time<=s.alarm)return;
     if(s.status==="collect"){s.history[v.x].push(v);if(s.history[v.x].length>c.window)s.history[v.x].shift();}
     else if(s.status==="gate"&&v.time>s.fitAt){
-     const a=select(c,...point(c,s.model,v.ix));s.gate.push(c.c-loss(c,a,v.x));
+     const a=select(c,...point(c,s.model,v.ix));s.gate.push(c.c-loss(c,a,v.x));s.gateTimes.push(v.time);
      if(s.gate.length===c.detectorGateN){
       // A single frozen holdout, lower bound on mean improvement over escalation.
       // D=c-L belongs to [c-Lmax,c], with range Lmax. Gate budget alpha/2.
@@ -180,7 +180,7 @@ export function detectorStudy(raw,unit){
    if(s.status!=="collect")return;
    const z=effectiveCalibration(c,s.history,t);
    s.updates.push({t,selected:z.selected,feasible:z.feasible,radii:z.model.radii,driftBias:z.model.driftBias});
-   if(z.feasible){s.model=z.model;s.fitAt=t;s.status="gate";}
+   if(z.feasible){s.model=z.model;s.fitAt=t;s.fitTimes=s.history.map(h=>h.map(v=>v.time));s.status="gate";}
   });
   const v=next(t),a0=select(c,...point(c,fixed,v.ix)),actions=[a0,...states.map(s=>s.alarm===null?a0:s.status==="admitted"?select(c,...point(c,s.model,v.ix)):2)];
   actions.forEach((a,i)=>{const revoked=i>0&&states[i-1].alarm!==null&&states[i-1].status!=="admitted";add(acc[i],c,a,v.x,revoked);add(block[i],c,a,v.x,revoked);});
@@ -195,7 +195,7 @@ export function detectorStudy(raw,unit){
   const s=i?states[i-1]:null,alarm=s?.alarm??null,detected=shift>0&&alarm!==null&&alarm>=start;
   return {policy,rep:unit.rep,shift,...Object.fromEntries(Object.entries(acc[i]).map(([k,v])=>[k,v/c.steps])),preAlarm:+(alarm!==null&&(shift===0||alarm<start)),firstAlarm:alarm,alarmDelay:detected?alarm-start:null,detected:+detected,fitAt:s?.fitAt??null,gateAt:s?.gateAt??null,recoveryAccepted:+(s?.status==="admitted"),phase:s?.status??"nominal",gateLower:s?.gateLower??null,threshold:i?thresholds[i-1].threshold:null,calibratedLevel:i?thresholds[i-1].level:null,updates:s?.updates.length??0};
  });
- return {unit,summary,trace,events,seed,nullSeed,nullSeeds,testSeed,reference,nullRuns,thresholds,maxima,switchAt:start,secondAt:unit.shift>0&&c.detectorStress==="recurrent"?start+Math.floor((c.steps-start)/2):null,released,detectors:states.map((s,k)=>({name:DETECTORS[k],alarm:s.alarm,feature:s.feature,phase:s.status,fitAt:s.fitAt,gateAt:s.gateAt,gate:s.gate,gateLower:s.gateLower,updates:s.updates})),warning:"Конечный сравнительный стенд: общий синтетический поток; пороги по независимым нулевым максимумам. ADWIN — ограниченный двоичный скан окна, BOCPD — категориальная модель с принудительным перезапуском на предельной длине. Гарантия ранга только для синтетического обменного нуля; уровень на каждый детектор отдельно. После сигнала новая калибровка по раскрытым аудитам, выбор минимального достаточного эффективного объёма, независимый фиксированный допуск. Условные границы дрейфа требуют внешнего TV-ограничения и независимости; при скачке или продолжающемся дрейфе полевой сертификат не заявляется. Повторный сдвиг после допуска не отслеживается этим сравнительным протоколом; для повторного отзыва используется E2.23."};
+ return {unit,summary,trace,events,seed,nullSeed,nullSeeds,testSeed,reference,nullRuns,thresholds,maxima,switchAt:start,secondAt:unit.shift>0&&c.detectorStress==="recurrent"?start+Math.floor((c.steps-start)/2):null,released,detectors:states.map((s,k)=>({name:DETECTORS[k],alarm:s.alarm,feature:s.feature,phase:s.status,fitAt:s.fitAt,gateAt:s.gateAt,gate:s.gate,gateTimes:s.gateTimes,fitTimes:s.fitTimes,gateLower:s.gateLower,updates:s.updates})),warning:"Конечный сравнительный стенд: общий синтетический поток; пороги по независимым нулевым максимумам. ADWIN — ограниченный двоичный скан окна, BOCPD — категориальная модель с принудительным перезапуском на предельной длине. Гарантия ранга только для синтетического обменного нуля; уровень на каждый детектор отдельно. После сигнала новая калибровка по раскрытым аудитам, выбор минимального достаточного эффективного объёма, независимый фиксированный допуск. Условные границы дрейфа требуют внешнего TV-ограничения и независимости; при скачке или продолжающемся дрейфе полевой сертификат не заявляется. Повторный сдвиг после допуска не отслеживается этим сравнительным протоколом; для повторного отзыва используется E2.23."};
 }
 // Exact one-sided binomial bounds (inversion of binomial tails).
 // Here n <= 30 by the experiment design; recurrence is well conditioned.
