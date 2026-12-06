@@ -7,8 +7,9 @@ import {optimizationPolicyEvaluator,seedFor,tables} from "./extendedModel.js";
 import {random} from "./kernel.js";
 import {annuity} from "./structureEconomics.js";
 import {rankPopulation} from "./partitionEvolution.js";
+import {structureBounds,finiteObjectiveGap} from "./optimizationP0.js";
 export const RESEARCH_SCHEMA="optimization-research-p2-1";
-export const RESEARCH_DEFAULTS={optResearch:false,optResearchWork:16,optResearchNear:.05,optResearchHorizon:1000,optResearchDiscount:1,optResearchLossValue:1,optResearchAgentRun:.001,optResearchGroupRun:.002,optResearchStaffRun:.01,optResearchSwitchFixed:1,optResearchSwitchAgent:1,optResearchSwitchPair:.1,optResearchSwitchStaff:1,optResearchBaselineStaff:1};
+export const RESEARCH_DEFAULTS={optResearch:false,optResearchWork:16,optResearchLibrary:96,optResearchNear:.05,optResearchHorizon:1000,optResearchDiscount:1,optResearchLossValue:1,optResearchAgentRun:.001,optResearchGroupRun:.002,optResearchStaffRun:.01,optResearchSwitchFixed:1,optResearchSwitchAgent:1,optResearchSwitchPair:.1,optResearchSwitchStaff:1,optResearchBaselineStaff:1};
 const seq=n=>Array.from({length:n},(_,i)=>i),sum=a=>a.reduce((s,v)=>s+v,0),finite=Number.isFinite,real=(v,a,b)=>finite(v)&&v>=a&&v<=b,int=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b;
 const label=p=>p.map(g=>g.map(i=>i+1).join(",")).join(" | "),key=p=>p.map(g=>g.join(",")).join("|"),canonical=p=>p.map(g=>g.slice().sort((a,b)=>a-b)).filter(g=>g.length).sort((a,b)=>a[0]-b[0]),sortRisk=(a,b)=>a.upperRisk-b.upperRisk||a.cost-b.cost||a.id.localeCompare(b.id);
 export function subsetLibrary(N,minN,maxSize){
@@ -23,15 +24,32 @@ export function subsetLibrary(N,minN,maxSize){
  }
  return out;
 }
+// For larger systems use a prespecified bounded library, not a purported
+// exhaustive reference. The random generator never sees any data blocks.
+export function researchLibrary(c){
+ const N=sum(c.groups);
+ if(N<=6)return {full:true,rows:subsetLibrary(N,c.optP2MinAgents,c.structMax)};
+ const rng=random(seedFor(c.seed,699999)),archive=new Map(),add=p=>{p=canonical(p);const id=key(p),ids=p.flat().sort((a,b)=>a-b);if(p.length&&p.every(g=>g.length<=c.structMax)&&ids.length>=c.optP2MinAgents&&new Set(ids).size===ids.length&&!archive.has(id)&&archive.size<c.optResearchLibrary)archive.set(id,{id,p,agents:ids.length,groups:p.length,prefix:ids.every((v,i)=>v===i)});};
+ add(originalPartition(c.groups));
+ for(let n=c.optP2MinAgents;n<=N;n++){
+  add(seq(n).map(i=>[i]));
+  add(originalPartition(c.groups).map(g=>g.filter(i=>i<n)));
+ }
+ for(let t=0;t<c.optResearchLibrary*100&&archive.size<c.optResearchLibrary;t++){
+  const n=c.optP2MinAgents+(t%(N-c.optP2MinAgents+1)),ids=seq(N);
+  if(t%3!==0)for(let i=N-1;i>0;i--){const j=Math.floor(rng()*(i+1));[ids[i],ids[j]]=[ids[j],ids[i]];}
+  const p=[];for(const id of ids.slice(0,n)){const pool=p.filter(g=>g.length<c.structMax),j=Math.floor(rng()*(pool.length+1));if(j===pool.length)p.push([id]);else pool[j].push(id);}add(p);
+ }
+ return {full:false,rows:[...archive.values()]};
+}
 export function validateResearch(raw){
  const c=validateOptP2({...RESEARCH_DEFAULTS,...raw}),N=sum(c.groups);
  if(typeof c.optResearch!=="boolean")throw Error("OPT-P2: флаг расширенного исследования");
  if(!c.optResearch)return c;
- if(N>6)throw Error("OPT-P2: независимый точный эталон произвольных подмножеств пока ограничен N ≤ 6");
- if(!int(c.optResearchWork,1,128)||!real(c.optResearchNear,0,1)||!int(c.optResearchHorizon,1,20000)||!real(c.optResearchDiscount,.9,1)||!real(c.optResearchLossValue,1e-8,1e6)||!int(c.optResearchBaselineStaff,1,20))throw Error("OPT-P2: неверные параметры протокола");
+ if(!int(c.optResearchLibrary,32,256)||!int(c.optResearchWork,1,128)||!real(c.optResearchNear,0,1)||!int(c.optResearchHorizon,1,20000)||!real(c.optResearchDiscount,.9,1)||!real(c.optResearchLossValue,1e-8,1e6)||!int(c.optResearchBaselineStaff,1,20))throw Error("OPT-P2: неверные параметры протокола");
  for(const k of ["optResearchAgentRun","optResearchGroupRun","optResearchStaffRun","optResearchSwitchFixed","optResearchSwitchAgent","optResearchSwitchPair","optResearchSwitchStaff"])if(!real(c[k],0,1e6))throw Error("OPT-P2: "+k);
  if(c.optP2Queue&&!int(c.optResearchBaselineStaff,c.optP2StaffMin,c.optP2StaffMax))throw Error("OPT-P2: базовый штат вне планового диапазона");
- const P=subsetLibrary(N,c.optP2MinAgents,c.structMax).length,K=P*c.optMethods.length,S=c.optP2Queue?c.optP2StaffMax-c.optP2StaffMin+1:1;
+ const P=researchLibrary(c).rows.length,K=P*c.optMethods.length,S=c.optP2Queue?c.optP2StaffMax-c.optP2StaffMin+1:1;
  if(c.optResearchWork>P||K*S>6000||3*K*c.structBlock*N*c.structReps>6e7||3*c.optResearchWork*c.structBlock*N*c.structReps>1e7)throw Error("OPT-P2: превышен бюджет или число оцениваемых проектов меньше квоты");
  return c;
 }
@@ -124,9 +142,9 @@ function actionFromSpec(spec){
 export function researchOptimization(raw,unit={rep:0}){
  const c=validateResearch({...raw,optResearch:true}),N=sum(c.groups),rep=unit.rep??0;
  if(!int(rep,0,c.structReps-1))throw Error("OPT-P2: invalid repeat");
- const library=subsetLibrary(N,c.optP2MinAgents,c.structMax),P=library.length,staff=c.optP2Queue?seq(c.optP2StaffMax-c.optP2StaffMin+1).map(i=>c.optP2StaffMin+i):[0],B={rules:3*P*c.optMethods.length,alphaValidation:c.alpha/(2*c.structReps),alphaTest:c.alpha/(2*c.structReps*16),testSlots:16},seeds=seq(7).map(i=>seedFor(c.seed,700000+rep*64+i)),n=c.structBlock;
+ const universe=researchLibrary(c),library=universe.rows,P=library.length,staff=c.optP2Queue?seq(c.optP2StaffMax-c.optP2StaffMin+1).map(i=>c.optP2StaffMin+i):[0],B={rules:3*P*c.optMethods.length,alphaValidation:c.alpha/(2*c.structReps),alphaTest:c.alpha/(2*c.structReps*16),testSlots:16},seeds=seq(7).map(i=>seedFor(c.seed,700000+rep*64+i)),n=c.structBlock;
  const D=splitSource(c,seeds[0],n),cal=[splitSource(c,seeds[1],n),splitSource(c,seeds[2],n),splitSource(c,seeds[3],n,true)],V=splitSource(c,seeds[4],n),T=splitSource(c,seeds[5],c.structTest),S=splitSource(c,seeds[6],c.structTest,true),cut=Math.floor(n/2);
- const common={schema:RESEARCH_SCHEMA,unit,planned:B,seeds,partitions:P,ruleEvaluations:0,operationalApproval:false,scientificAcceptance:false};
+ const common={schema:RESEARCH_SCHEMA,unit,planned:B,seeds,partitions:P,fullUniverse:universe.full,referenceScope:universe.full?"all_physical_subsets_and_partitions":"prespecified_bounded_physical_library",ruleEvaluations:0,operationalApproval:false,scientificAcceptance:false};
  if(cal.some(a=>!validClasses(a))||!validClasses(D.slice(0,cut))||!validClasses(D.slice(cut)))return {...common,status:"insufficient_calibration_or_discovery",runs:[],recalibration:[],near:[]};
  const work=equalWorkArchives(c,library,D.slice(0,cut),D.slice(cut),seedFor(c.seed,710000+rep)),qcov=new Map(staff.map(s=>[s,c.optP2Queue?queueCoverage(c,s):null])),actions=[new Map(),new Map(),new Map()],models=[new Map(),new Map(),new Map()],all=[];
  for(let k=0;k<cal.length;k++){
@@ -149,9 +167,9 @@ export function researchOptimization(raw,unit={rep:0}){
   // Every comparison is fixed from discovery/calibration/validation only.
   if(++testCalls>B.testSlots)throw Error("OPT-P2: test budget exceeded");
   const act=actions[k].get(selected.ruleId),test=score(c,act,T),stress=score(c,act,S),rule={id:selected.ruleId,agents:selected.agents,partition:selected.partition,method:selected.method,projectCost:c.agentCost*selected.agents+c.groupCost*selected.p.length,validation:strip(test)},testBounds=rowAt(c,rule,selected.staff,c.optTV,1,B.alphaTest/2,qcov.get(selected.staff)),gain=paired(c,baseTest.losses,test.losses,B.alphaTest/2),e=economics(c,base,selected,baselineP,selected.p,N);
-  return {name,status:selected.status,selected,test:strip(test),testBounds,stress:strip(stress),gain,economics:{...e,...economicEvidence(c,e,gain)},gap:best&&k===0?Math.max(0,selected.upperRisk-best.upperRisk):null,frozen:policySpec(c,selected.p,selected.method,models[k].get(selected.partitionKey))};
+  return {name,status:selected.status,selected,test:strip(test),testBounds,stress:strip(stress),gain,economics:{...e,...economicEvidence(c,e,gain)},gap:best&&k===0?finiteObjectiveGap(selected.upperRisk,best.upperRisk):null,frozen:policySpec(c,selected.p,selected.method,models[k].get(selected.partitionKey))};
  }
- const runs=[evaluate("exact_subsets",best),evaluate("exact_prefix",nominal.filter(v=>v.prefix&&v.status==="feasible").sort(sortRisk)[0]??null)];
+ const runs=[evaluate(universe.full?"exact_subsets":"library_subsets",best),evaluate(universe.full?"exact_prefix":"library_prefix",nominal.filter(v=>v.prefix&&v.status==="feasible").sort(sortRisk)[0]??null)];
  for(const w of work.runs){
   const ids=new Set(w.ids),rows=nominal.filter(v=>ids.has(v.partitionKey)),chosen=rows.filter(v=>v.status==="feasible").sort(sortRisk)[0]??null,F=p2Front(rows),Fids=new Set(F.map(v=>v.id));
   runs.push({...evaluate(w.algorithm,chosen),work:{...w,validationRules:w.ids.length*c.optMethods.length,projects:rows.length},frontRecall:front.length?front.filter(v=>Fids.has(v.id)).length/front.length:null});
@@ -168,19 +186,19 @@ export function researchOptimization(raw,unit={rep:0}){
  }
  const methodPreference=c.optMethods.map(method=>{const a=nominal.filter(v=>v.method===method&&v.status==="feasible").sort(sortRisk);return {method,count:a.length,best:a[0]?.id??null,upperRisk:a[0]?.upperRisk??null};});
  const staffProfile=staff.map(s=>{const a=economicRows.filter(v=>v.staff===s),v=a[0];return {staff:s,admitted:a.length,project:v?.id??null,upperLifecycle:v?.valuation.upperLifecycle??null,upperRisk:v?.upperRisk??null,queueWait:v?.queueWait??null};});
- return {...common,status:"complete",ruleEvaluations:B.rules,projectEvaluations:all.reduce((s,a)=>s+a.length,0),nominalRows:nominal,front,near:nearFront(nominal,front,c,c.optResearchNear),baseline:{row:base,test:strip(baseTest),stress:strip(baseStress),frozen:policySpec(c,baselineP,6,models[0].get(base.partitionKey))},runs,recalibration,methodPreference,staffProfile,testCalls,stressTV:compoundTV(c),scope:"exact_physical_subsets_common_validation_universe_discovery_work_control"};
+ return {...common,status:"complete",ruleEvaluations:B.rules,projectEvaluations:all.reduce((s,a)=>s+a.length,0),nominalRows:nominal,front,near:nearFront(nominal,front,c,c.optResearchNear),baseline:{row:base,test:strip(baseTest),stress:strip(baseStress),frozen:policySpec(c,baselineP,6,models[0].get(base.partitionKey))},runs,recalibration,methodPreference,staffProfile,testCalls,stressTV:compoundTV(c),scope:"physical_subsets_common_validation_universe_discovery_work_control"};
 }
 // A separate labelled external holdout only. Provenance is a declared contract,
 // not proven by a file name. No refit, no threshold tuning, no field certification.
 export function externalHoldout(c,spec,data,{alpha=.05,epsilon=0}={}){
- if(spec?.schema!=="optimization-frozen-rule-1"||!int(spec.physicalN,2,6)||spec.method===10||!Array.isArray(spec.p)||spec.p.flat().some(i=>!int(i,0,spec.physicalN-1))||new Set(spec.p.flat()).size!==spec.p.flat().length)throw Error("OPT-P2: invalid frozen policy");
+ if(spec?.schema!=="optimization-frozen-rule-1"||!int(spec.physicalN,2,12)||![3,4,6,7,8,9,11].includes(spec.method)||!Array.isArray(spec.p)||!spec.p.length||spec.p.some(g=>!Array.isArray(g)||!g.length)||spec.p.flat().length<2||spec.p.flat().some(i=>!int(i,0,spec.physicalN-1))||new Set(spec.p.flat()).size!==spec.p.flat().length||JSON.stringify(spec.p.map(g=>g.length))!==JSON.stringify(spec.conf?.groups)||["prior","b","f","d","c"].some(k=>c[k]!==spec.conf[k]))throw Error("OPT-P2: invalid frozen policy");
  if(!data||typeof data.source!=="string"||!data.source.trim()||data.independentAttested!==true||!Array.isArray(data.trainingIds)||!Array.isArray(data.rows)||!int(data.rows.length,2,100000)||!real(alpha,1e-8,.5)||!real(epsilon,0,1))throw Error("OPT-P2: external data contract");
  const seen=new Set(),training=new Set(data.trainingIds);for(const r of data.rows){if(typeof r.id!=="string"||!r.id||training.has(r.id)||seen.has(r.id)||![0,1].includes(r.x)||!Array.isArray(r.observed)||r.observed.length!==spec.physicalN||r.observed.some(v=>v!==null&&v!==0&&v!==1))throw Error("OPT-P2: invalid or overlapping external row");seen.add(r.id);}
  const act=actionFromSpec(spec),test=strip(score(c,act,data.rows));
  // No fixed-prior TV claim if external prior differs or is unknown.
  const assumed=data.iidAttested===true&&data.fixedPriorAttested===true,projectCost=c.agentCost*spec.p.flat().length+c.groupCost*spec.p.length;
- const bound=assumed?rowAt({...c,optP2Queue:false},{id:"external",agents:spec.p.flat().length,partition:label(spec.p),method:spec.method,projectCost,validation:test},0,epsilon,1,alpha):null;
- return {schema:RESEARCH_SCHEMA,source:data.source,N:test.N,metrics:test,bounds:bound,assumptionsAttested:assumed,provenanceVerified:false,scope:"external_holdout_only_no_reselection_no_operational_approval",operationalApproval:false};
+ const bound=assumed?structureBounds({...c,optTV:epsilon},{...test,cost:projectCost},1,alpha):null;
+ return {schema:RESEARCH_SCHEMA,source:data.source,N:test.N,metrics:test,bounds:bound?{upperRisk:bound.upperRisk,tight:bound.tight,fnUpper:bound.fnUpper,fpUpper:bound.fpUpper,scope:"statistical_metrics_only_no_queue_or_operational_admission"}:null,assumptionsAttested:assumed,provenanceVerified:false,scope:"external_holdout_only_no_reselection_no_operational_approval",operationalApproval:false};
 }
 export function methodRegions(development,confirmation){
  const ids=new Set();for(const r of [...development,...confirmation]){if(typeof r.id!=="string"||ids.has(r.id))throw Error("OPT-P2: region phases overlap");ids.add(r.id);}
