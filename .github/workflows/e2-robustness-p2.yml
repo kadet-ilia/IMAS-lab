@@ -15,6 +15,9 @@ on:
       - 'gui/src/automaticDecisions/RobustnessP2Panel.jsx'
       - 'gui/src/automaticDecisions/robustnessMonitorP2.js'
       - 'gui/src/automaticDecisions/robustnessPower.js'
+      - 'gui/src/automaticDecisions/robustnessResearchP2.js'
+      - 'tests/reference/*robustness-research-p2*'
+      - 'tests/reference/*robustness-external-p2*'
       - 'tests/reference/run-robustness-power.mjs'
       - 'gui/src/automaticDecisions/extendedModel.js'
       - 'tests/js/automaticDecisions/robustnessP*.test.mjs'
@@ -24,7 +27,7 @@ on:
 jobs:
   numerical:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -39,6 +42,8 @@ jobs:
       - run: python tests/reference/check-robustness-p2.py e2-robustness-p2.json
       - run: python research/automatic-decisions/reference/robustness_p0_reference.py
       - run: node tests/reference/run-robustness-power.mjs e2-robustness-power.json
+      - run: node tests/reference/run-robustness-research-p2.mjs e2-robustness-research-p2.json
+      - run: python tests/reference/check-robustness-research-p2.py e2-robustness-research-p2.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -46,6 +51,7 @@ jobs:
           path: |
             e2-robustness-p2.json
             e2-robustness-power.json
+            e2-robustness-research-p2.json
           if-no-files-found: warn
           retention-days: 30
 

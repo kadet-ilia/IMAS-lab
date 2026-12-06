@@ -1,0 +1,13 @@
+import fs from "node:fs";
+import {RESEARCH_BASE,RESEARCH_PROTOCOL,ROB_RESEARCH_SCHEMA,factorialResearch,graphResearch,priorResearch,monitorResearch,admissibleRegion} from "../../gui/src/automaticDecisions/robustnessResearchP2.js";
+import {robustP2Plan,evaluateRobustP2,summarizeRobustP2} from "../../gui/src/automaticDecisions/robustnessP2.js";
+const p=RESEARCH_PROTOCOL,base=RESEARCH_BASE;
+const pilot=factorialResearch({...base,seed:p.pilot.seed},p.pilot.N);
+const confirmation=factorialResearch({...base,seed:p.confirmation.seed},p.confirmation.N);
+const config={...base,seed:20261211,stress:"compoundP2",rpLevels:3,rpFactorA:"cross",rpFactorB:"contamination",rpFactorC:"biasedMask",reps:3};
+const plan=robustP2Plan(config),records=plan.map(u=>evaluateRobustP2(config,u)),grid=summarizeRobustP2(config,records,plan).rp2;
+const regions=grid.empiricalRadii.filter(r=>r.method!==10).map(r=>{const a=grid.cells.filter(v=>v.family===r.family&&v.method===r.method&&v.policyMode===r.policyMode);return {method:r.method,mode:r.policyMode,family:r.family,observed:admissibleRegion(a,3,3,"status"),statistical:admissibleRegion(a,3,3,"simultaneousStatus")};});
+const prior=priorResearch({...base,seed:p.prior.seed},p.prior.reps),graph=graphResearch({...base,seed:p.graph.seed},p.graph.reps),monitor=monitorResearch({...base,seed:p.monitor.seed},p.monitor.reps);
+const result={schema:ROB_RESEARCH_SCHEMA,protocol:p,pilot,confirmation,grid:{config,units:records.length,regions},prior,graph,monitor,external:{status:"not_evaluated_no_independent_field_dataset"},acceptance:{scientific:false,operational:false,requires:["full-observation independent LP","browser","external provenance review"]}};
+fs.writeFileSync(process.argv[2]??"e2-robustness-research-p2.json",JSON.stringify(result,null,2));
+console.log(JSON.stringify({pilot:pilot.units,confirmation:confirmation.units,grid:records.length,prior:prior.rows.length,graph:graph.rows.length,monitor:monitor.summary,external:result.external}));
