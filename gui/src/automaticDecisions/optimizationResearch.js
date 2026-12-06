@@ -1,6 +1,6 @@
 // OPT-P2 research extension. Historical jointP2 remains unchanged unless opted in.
 // Exact arbitrary physical subsets N<=6; common finite validation universe.
-import {validateOptP2,physicalSource,observations,score,rowAt,paired,p2Front,queueCoverage,compoundTV} from "./optimizationP2.js";
+import {validateOptP2,physicalSource,observations,score,rowAt,paired,p2Front,queueCoverage,compoundTV,certificateCeilings} from "./optimizationP2.js";
 import {fitOptimizationPartition,enumeratePartitions} from "./structureOptimization.js";
 import {conditionalGraph,originalPartition} from "./groupDiscovery.js";
 import {optimizationPolicyEvaluator,seedFor,tables} from "./extendedModel.js";
@@ -52,6 +52,11 @@ export function validateResearch(raw){
  const P=researchLibrary(c).rows.length,K=P*c.optMethods.length,S=c.optP2Queue?c.optP2StaffMax-c.optP2StaffMin+1:1;
  if(c.optResearchWork>P||K*S>6000||3*K*c.structBlock*N*c.structReps>6e7||3*c.optResearchWork*c.structBlock*N*c.structReps>1e7)throw Error("OPT-P2: превышен бюджет или число оцениваемых проектов меньше квоты");
  return c;
+}
+export function researchPreflight(raw){
+ const c=validateResearch({...raw,optResearch:true}),lib=researchLibrary(c),K=3*lib.rows.length*c.optMethods.length,alpha=c.alpha/(2*c.structReps),n=c.structBlock,L=Math.max(c.b,c.f,c.d,c.c),eps=c.optTV,log=Math.log(4*K/alpha),need=(margin,vacuous)=>vacuous?1:margin>0?Math.ceil(log/(2*margin*margin)):null;
+ const fn=need(c.optFNMax-eps,c.optFNMax>=1),fp=need(c.optFPMax-eps,c.optFPMax>=1),required=c.optP2Queue?Math.max(c.requiredCoverage,queueCoverage(c,c.optP2StaffMax)):c.requiredCoverage,coverage=need(1-required-eps,required===0),risk=need(c.riskLimit/L-eps,c.riskLimit>=L),total=[fn,fp,coverage,risk].some(v=>v===null)?null:Math.max(fn+fp,coverage,risk),minCost=c.agentCost*c.optP2MinAgents+c.groupCost*Math.ceil(c.optP2MinAgents/c.structMax)+(c.optP2Queue?c.optP2StaffMin*c.optP2StaffCost:0);
+ return {partitions:lib.rows.length,fullUniverse:lib.full,K,alpha,n,necessaryClassN1:fn,necessaryClassN0:fp,necessaryTotal:total,requiredCoverage:required,minCost,insufficient:total===null||total>n||minCost>c.optCostMax+1e-12,scope:"optimistic_necessary_certificate_conditions_only"};
 }
 function membership(p,N){const a=Array(N).fill(-1);p.forEach((g,i)=>g.forEach(j=>a[j]=i));return a;}
 export function reconstruction(a,b,N){
@@ -144,7 +149,8 @@ export function researchOptimization(raw,unit={rep:0}){
  if(!int(rep,0,c.structReps-1))throw Error("OPT-P2: invalid repeat");
  const universe=researchLibrary(c),library=universe.rows,P=library.length,staff=c.optP2Queue?seq(c.optP2StaffMax-c.optP2StaffMin+1).map(i=>c.optP2StaffMin+i):[0],B={rules:3*P*c.optMethods.length,alphaValidation:c.alpha/(2*c.structReps),alphaTest:c.alpha/(2*c.structReps*16),testSlots:16},seeds=seq(7).map(i=>seedFor(c.seed,700000+rep*64+i)),n=c.structBlock;
  const D=splitSource(c,seeds[0],n),cal=[splitSource(c,seeds[1],n),splitSource(c,seeds[2],n),splitSource(c,seeds[3],n,true)],V=splitSource(c,seeds[4],n),T=splitSource(c,seeds[5],c.structTest),S=splitSource(c,seeds[6],c.structTest,true),cut=Math.floor(n/2);
- const common={schema:RESEARCH_SCHEMA,unit,planned:B,seeds,partitions:P,fullUniverse:universe.full,referenceScope:universe.full?"all_physical_subsets_and_partitions":"prespecified_bounded_physical_library",ruleEvaluations:0,operationalApproval:false,scientificAcceptance:false};
+ const N1=V.filter(r=>r.x===1).length,ceilings=certificateCeilings(c,B.rules,B.alphaValidation,V.length-N1,N1);
+ const common={schema:RESEARCH_SCHEMA,unit,planned:B,seeds,ceilings,partitions:P,fullUniverse:universe.full,referenceScope:universe.full?"all_physical_subsets_and_partitions":"prespecified_bounded_physical_library",ruleEvaluations:0,operationalApproval:false,scientificAcceptance:false};
  if(cal.some(a=>!validClasses(a))||!validClasses(D.slice(0,cut))||!validClasses(D.slice(cut)))return {...common,status:"insufficient_calibration_or_discovery",runs:[],recalibration:[],near:[]};
  const work=equalWorkArchives(c,library,D.slice(0,cut),D.slice(cut),seedFor(c.seed,710000+rep)),qcov=new Map(staff.map(s=>[s,c.optP2Queue?queueCoverage(c,s):null])),actions=[new Map(),new Map(),new Map()],models=[new Map(),new Map(),new Map()],all=[];
  for(let k=0;k<cal.length;k++){

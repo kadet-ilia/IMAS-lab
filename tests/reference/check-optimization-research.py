@@ -112,6 +112,18 @@ def check(u):
         eq(e["payback"],pb)
 
 if __name__=="__main__":
-    with open(sys.argv[1],encoding="utf-8") as f: data=json.load(f)
-    for u in data["records"]:check(u)
-    print(f"Research arithmetic: {len(data['records'])} units, {checks} comparisons passed; no independent policy replay")
+    records=[]
+    seen=set()
+    streams=set()
+    for path in sys.argv[1:]:
+        with open(path,encoding="utf-8") as f: data=json.load(f)
+        for u in data["records"]:
+            assert u["id"] not in seen
+            seen.add(u["id"])
+            for seed in u["seeds"]:
+                assert seed not in streams
+                streams.add(seed)
+            records.append(u)
+            check(u)
+    assert records
+    print(f"Research arithmetic: {len(records)} units, {checks} comparisons passed; no independent policy replay")
