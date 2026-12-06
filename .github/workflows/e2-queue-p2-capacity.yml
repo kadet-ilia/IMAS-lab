@@ -25,7 +25,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: node gui/scripts/e2-queue-capacity-p2-audit-archive.mjs
-      - run: node --test tests/js/automaticDecisions/queueCapacityP2.test.mjs tests/js/automaticDecisions/queueCapacityPresentation.test.mjs
+      - run: node --test tests/js/automaticDecisions/queueCapacityP2.test.mjs tests/js/automaticDecisions/queueCapacityPresentation.test.mjs tests/js/automaticDecisions/queueSelectedConfirm.test.mjs
       - run: node gui/scripts/e2-queue-capacity-p2-campaign.mjs e2-queue-capacity 2 4
       - run: python research/automatic-decisions/reference/queue_capacity_p2_reference.py e2-queue-capacity
       - uses: actions/upload-artifact@v4

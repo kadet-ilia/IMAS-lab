@@ -1,0 +1,5 @@
+import fs from "node:fs";import path from "node:path";
+import {selectedPlan,summarizeSelected} from "../src/automaticDecisions/queueSelectedConfirm.js";import {SELECTED_PROTOCOL as P} from "../src/automaticDecisions/queueSelectedProtocol.js";
+const dir=process.argv[2]??"e2-queue-selected-shards",reps=Number(process.argv[3]??P.reps),rows=[],audit={policies:0,events:0,bookings:0},plan=selectedPlan(reps);
+for(let part=0;part<12;part++){const d=path.join(dir,"cell-"+part),r=JSON.parse(fs.readFileSync(path.join(d,"records.json"),"utf8")),a=JSON.parse(fs.readFileSync(path.join(d,"audit.json"),"utf8"));if(r.length!==reps||r.some((v,i)=>JSON.stringify(v.unit)!==JSON.stringify(plan[part*reps+i])))throw Error("Shard membership: "+part);rows.push(...r);for(const k of Object.keys(audit))audit[k]+=a[k];}
+const summary=summarizeSelected(rows,reps);if(!summary.complete)throw Error("Incomplete selected confirmation");fs.writeFileSync(path.join(dir,"summary.json"),JSON.stringify({...summary,audit}));console.log(JSON.stringify({audit,decisions:summary.decisions}));

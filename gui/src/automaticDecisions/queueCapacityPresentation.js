@@ -4,9 +4,9 @@ const staffCount={A:1,AB:2,"ABR-reserve":3,"ABR-permanent":3};
 const permanent={A:1,AB:2,"ABR-reserve":2,"ABR-permanent":3};
 export function capacityDomainGrid(p,phase="confirm"){
  return CAPACITY_PROTOCOL.loads.flatMap(load=>CAPACITY_PROTOCOL.deadlines.map(sla=>{
-  const rows=(p.domains??[]).filter(v=>v.phase===phase&&v.load===load&&v.sla===sla),complete=rows.length===CAPACITY_CANDIDATES.length&&new Set(rows.map(v=>v.policy)).size===CAPACITY_CANDIDATES.length&&rows.every(v=>v.complete===true||p.scope==="frozen_archive_not_current_run");
+  const rows=(p.domains??[]).filter(v=>v.phase===phase&&v.load===load&&v.sla===sla),complete=rows.length===CAPACITY_CANDIDATES.length&&new Set(rows.map(v=>v.policy)).size===CAPACITY_CANDIDATES.length&&rows.every(v=>v.complete===true)&&rows.every(v=>Object.hasOwn(staffCount,v.roster));
   const eligible=rows.filter(allowed),certified=rows.filter(v=>v.status==="simulation_bound"),unknown=rows.filter(v=>["incomplete","unresolved"].includes(v.status));
-  const min=(a,key)=>a.length?Math.min(...a.map(v=>key[v.roster]).filter(F)):null;
+  const min=(a,key)=>a.length&&a.every(v=>F(key[v.roster]))?Math.min(...a.map(v=>key[v.roster])):null;
   const d=p.decisions?.find(v=>v.load===load&&v.sla===sla);
   return {load,lambda:load*CAPACITY_PROTOCOL.referenceCapacity,sla,complete,eligible:eligible.length,certified:certified.length,unknown:unknown.length,minimumConfigured:complete&&eligible.length?min(eligible,staffCount):null,minimumPermanent:complete&&eligible.length?min(eligible,permanent):null,minimumCertified:complete&&certified.length?min(certified,staffCount):null,selected:d?.selected??null,selectionStatus:d?.confirmation?.status??null};
  }));
