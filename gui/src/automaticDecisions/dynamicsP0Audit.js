@@ -19,6 +19,7 @@ export function auditP2(c,r){
  let released=0,ui=0,ti=0,phase="nominal",trainStart=null,attempt=0;
  const updates=Array.isArray(r.updates)?r.updates:[],transitions=Array.isArray(r.transitions)?r.transitions:[],gates=Array.isArray(r.gates)?r.gates:[];
  if(!Array.isArray(r.updates)||!Array.isArray(r.transitions)||!Array.isArray(r.gates))missing.push("update_transition_gate_log");
+ const alarms=Array.isArray(r.alarms)?r.alarms:[];if(!Array.isArray(r.alarms))missing.push("alarms_log");
  const allowed={nominal:["train","exhausted"],admitted:["train","exhausted"],train:["validate"],validate:["admitted","train","exhausted"],exhausted:[]};
  const seenGates=new Set();
  for(let t=0;t<n;t++){
@@ -34,6 +35,7 @@ export function auditP2(c,r){
   while(ti<transitions.length&&transitions[ti].t===t){
    const tr=transitions[ti++];
    check(allowed[phase]?.includes(tr.phase),"phase_transition",t);
+   if(tr.reason==="alarm")check(alarms.some(a=>a.t===t&&finite(a.score)&&finite(a.threshold)&&a.score>a.threshold),"withdrawal_alarm",t);
    if(tr.phase==="train")trainStart=t;
    if(tr.phase==="validate"){
     attempt++;
@@ -69,10 +71,16 @@ export function auditP2(c,r){
   }else missing.push("request_fields_at_"+t);
  }
  check(ui===updates.length,"update_count",n);
+ for(const a of alarms)check(integer(a.t)&&a.t>=0&&a.t<n&&a.t%stride===0&&transitions.some(tr=>tr.t===a.t&&tr.reason==="alarm"),"alarm_without_withdrawal",a.t);
  check(ti===transitions.length,"transition_order_or_range",n);
  for(const g of gates){
   const at=g.at,fit=g.fitAt,times=g.times;
   check(integer(at)&&at>=0&&at<n&&integer(fit)&&fit>=0&&fit<at&&fit%stride===0,"gate_clock",at);
+  const m=g.metrics,b=g.bound,level=c.alpha/(4*(c.dynGateAttempts??2)),h=n=>Math.sqrt(Math.log(1/level)/(2*n)),close=(a,b)=>finite(a)&&finite(b)&&Math.abs(a-b)<=1e-8*Math.max(1,Math.abs(b));
+  if(m&&b&&integer(m.n)&&m.n>0&&integer(m.n0)&&integer(m.n1)&&m.n0+m.n1===m.n){
+   check(m.n===(c.dynGateN??100)&&close(g.level,level)&&close(b.loss,m.loss+Math.max(c.b,c.f,c.d,c.c)*h(m.n))&&close(b.coverage,Math.max(0,m.coverage-h(m.n)))&&(m.n1?close(b.fn,Math.min(1,m.fn+h(m.n1))):b.fn===null)&&(m.n0?close(b.fp,Math.min(1,m.fp+h(m.n0))):b.fp===null),"gate_bound_arithmetic",at);
+   check(g.accepted===(b.loss<=c.dynRiskMax&&b.coverage>=c.dynCoverageMin&&b.fn!==null&&b.fn<=c.dynFNMax&&b.fp!==null&&b.fp<=c.dynFPMax),"gate_acceptance_rule",at);
+  }else missing.push("gate_metrics_at_"+at);
   const k=JSON.stringify([g.attempt,fit]);check(!seenGates.has(k),"duplicate_gate",at);seenGates.add(k);
   check(transitions.some(tr=>tr.t===fit&&tr.phase==="validate"&&tr.attempt===g.attempt),"gate_without_fit",at);
   check(transitions.some(tr=>tr.t===at&&tr.attempt===g.attempt&&(g.accepted===true?tr.phase==="admitted":["train","exhausted"].includes(tr.phase))),"gate_without_transition",at);
@@ -83,7 +91,7 @@ export function auditP2(c,r){
 }
 export function parameterManifest(c){
  if(c.experiment!=="scenarioP2"){
-  const model=["pomdp","robustVOI"].includes(c.experiment),inactive=["sequential","optimal"].includes(c.experiment)?["drop"]:c.experiment==="regroup"&&c.structGate==="pareto_safe"?["structHysteresis","structAuditDisagree","structEconomyDrift"]:[];
+  const model=["pomdp","robustVOI"].includes(c.experiment),inactive=c.experiment==="pomdp"?["groups","u","rho","rhoScale","m","alpha","family","drop","seed","steps"]:["sequential","optimal"].includes(c.experiment)?["drop"]:c.experiment==="regroup"&&c.structGate==="pareto_safe"?["structHysteresis","structAuditDisagree","structEconomyDrift","m"]:c.experiment==="regroup"?["m"]:[];
   const analysisOnly=model?(c.experiment==="robustVOI"?["steps"]:[]):["dynBlockSize","dynRecoveryWindow","dynRiskMax","dynCoverageMin","dynFNMax","dynFPMax"];
   // Some recovery thresholds also control policy admission in advanced kernels;
   // do not classify them as analysis-only without reviewing those kernels.

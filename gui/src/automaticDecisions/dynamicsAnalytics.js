@@ -26,14 +26,14 @@ export function buildDynamicsAnalytics(c,d,records,complete){
  const checks=d.ledgerChecks??[],series=d.requestSeries??[],rows=d.rows??[],paired=d.paired??[];
  const invalid=r=>{if(!empirical(c))return false;const v=checks.find(x=>x.key===r.key&&x.rep===r.rep);return !verifiedLedger(v,c.experiment==="scenarioP2");};
  const policies=(d.policies??[]).map(p=>{
-  const a=rows.filter(r=>r.key===p.key),distinct=uniq(a.map(r=>r.rep)).length===a.length,valid=distinct&&a.every(r=>!invalid(r));
+  const a=rows.filter(r=>r.key===p.key),expected=records.filter(r=>same(scenario(r,c),p.shift)).map(replica),distinct=uniq(a.map(r=>r.rep)).length===a.length,valid=a.length>0&&a.length===expected.length&&distinct&&expected.every(rep=>a.some(r=>r.rep===rep))&&a.every(r=>!invalid(r));
   const stats=Object.fromEntries(metrics.map(k=>[k,distribution(a.map(r=>valid?r[k]:null),{interval:empirical(c)})]));
-  const g=paired.filter(r=>r.key===p.key),control=g[0]?.control,controlKey=keyOf(control,p.shift),controlOK=g.every(x=>{const r=rows.find(v=>v.key===controlKey&&v.rep===x.rep);return r&&!invalid(r);});
+  const g=paired.filter(r=>r.key===p.key),control=g[0]?.control,controlKey=keyOf(control,p.shift),controlOK=g.every(x=>{const r=rows.find(v=>v.key===controlKey&&v.rep===x.rep);return r&&!invalid(r)&&x.control===control&&a.some(v=>v.rep===x.rep)&&finite(x.gain)&&Math.abs(x.gain-(r.loss-a.find(v=>v.rep===x.rep).loss))<=1e-8*Math.max(1,Math.abs(x.gain));});
   const gain=distribution(g.map(r=>valid&&controlOK&&g.length===a.length&&uniq(g.map(v=>v.rep)).length===g.length?r.gain:null),{interval:empirical(c)});
   return {...p,valid,stats,gain,control:control??null};
  });
  const trajectories=policies.map(p=>{
-  const a=series.filter(s=>s.key===p.key),first=a[0]?.points??[],compatible=p.valid&&a.length===p.reps&&a.every(s=>s.points.length===first.length&&s.points.every((v,i)=>v.start===first[i].start&&v.end===first[i].end));
+  const a=series.filter(s=>s.key===p.key),first=a[0]?.points??[],compatible=p.valid&&a.length===p.reps&&uniq(a.map(v=>v.rep)).length===a.length&&a.every(s=>!invalid(s))&&a.every(s=>s.points.length===first.length&&s.points.every((v,i)=>v.start===first[i].start&&v.end===first[i].end));
   return {key:p.key,compatible,points:compatible?first.map((v,i)=>({start:v.start,end:v.end,n:v.n,stats:Object.fromEntries([...MAIN,"cumulativeLoss","violation"].map(k=>[k,distribution(a.map(s=>s.points[i][k]))]))})):[]};
  });
  const contexts=uniq(policies.map(p=>p.shift)).map(shift=>({shift,reps:uniq(records.filter(r=>same(scenario(r,c),shift)).map(replica)).sort((a,b)=>a-b)}));
@@ -47,11 +47,11 @@ export function selectDynamics(a,c,records,d,shift,policy,rep="all"){
  const raw=record?.summary?.find(v=>v.policy===p?.policy);
  const series=(d.requestSeries??[]).find(v=>v.key===p?.key&&v.rep===selectedRep);
  const check=a.checks.find(v=>v.key===p?.key&&v.rep===selectedRep);
- const valid=selectedRep==="all"?p?.valid:!empirical(c)||verifiedLedger(check,c.experiment==="scenarioP2");
+ const valid=selectedRep==="all"?p?.valid:!!row&&d.rows.filter(v=>v.key===p?.key&&v.rep===selectedRep).length===1&&(!empirical(c)||verifiedLedger(check,c.experiment==="scenarioP2"));
  const stats=selectedRep==="all"?p?.stats:Object.fromEntries(metrics.map(k=>[k,distribution([valid?row?.[k]:null],{interval:false})]));
  const points=selectedRep==="all"?a.trajectories.find(v=>v.key===p?.key)?.points??[]:valid?(series?.points??[]).map(v=>({start:v.start,end:v.end,n:v.n,stats:Object.fromEntries([...MAIN,"cumulativeLoss","violation"].map(k=>[k,distribution([v[k]],{interval:false})]))})):[];
  const eligibleRep=x=>x.key===p?.key&&(selectedRep==="all"||x.rep===selectedRep);
- return {shift:s,ctx,policies,p,rep:selectedRep,record,row,raw,stats,points,valid,recovery:a.recovery.filter(eligibleRep).map(v=>valid?v:{...v,sourceStatus:v.status,status:"unavailable",time:null,confirmedAt:null,censorAt:null}),checks:a.checks.filter(eligibleRep),records:records.filter(r=>same(scenario(r,c),s))};
+ return {shift:s,ctx,policies,p,rep:selectedRep,record,row,raw,stats,points,valid,recovery:a.recovery.filter(eligibleRep).map(v=>valid?v:{...v,sourceStatus:v.status,status:"unavailable",fiveCriteriaStatus:"unavailable",time:null,confirmedAt:null,censorAt:null}),checks:a.checks.filter(eligibleRep),records:records.filter(r=>same(scenario(r,c),s))};
 }
 export function empiricalFront(policies,criteria=MAIN){
  const a=policies.filter(p=>p.valid&&criteria.every(k=>finite(p.stats[k]?.mean)));

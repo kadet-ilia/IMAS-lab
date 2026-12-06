@@ -77,7 +77,7 @@ function timeline(r,c){
 export function buildDynamics(c,records,plan){
  const kind=traceKind(c),rows=[],groups=new Map(),scenarios=new Map(),events=[],paired=[],requestSeries=[],recoveries=[],ledgerChecks=[];
  const planned=plan??[],units=new Set(records.map(r=>identity(r.unit)));
- const complete=planned.length>0&&units.size===planned.length&&records.length===planned.length&&planned.every(u=>units.has(identity(u)));
+ const complete=planned.length>0&&new Set(planned.map(identity)).size===planned.length&&units.size===planned.length&&records.length===planned.length&&planned.every(u=>units.has(identity(u)));
  for(const r of records){
   const shift=scenario(r,c),id=JSON.stringify(shift);
   if(!scenarios.has(id))scenarios.set(id,{shift,traces:[],reps:[]});
@@ -106,9 +106,9 @@ export function buildDynamics(c,records,plan){
  });
  const bounds=c.experiment==="pomdp"?records.map(r=>({rep:r.unit?.rep??0,lower:num(r.lowerBound),upper:num(r.upperBound),gap:finite(r.lowerBound)&&finite(r.upperBound)&&r.upperBound>=r.lowerBound-1e-10?Math.max(0,r.upperBound-r.lowerBound):null,scope:c.pomdpAmbiguity})):null;
  const byCheck=new Map(ledgerChecks.map(v=>[JSON.stringify([v.key,v.rep]),v]));
- const isVerified=v=>!sampleMode(c)||verifiedLedger(byCheck.get(JSON.stringify([v.key,v.rep])));
+ const isVerified=v=>!sampleMode(c)||verifiedLedger(byCheck.get(JSON.stringify([v.key,v.rep])),c.experiment==="scenarioP2");
  const verifiedPolicies=policies.map(p=>{
-  const rr=rows.filter(v=>v.key===p.key),valid=rr.length>0&&new Set(rr.map(v=>v.rep)).size===rr.length&&rr.every(isVerified);
+  const rr=rows.filter(v=>v.key===p.key),expected=records.filter(r=>scenario(r,c)===p.shift).map(r=>r.unit?.rep??0),valid=rr.length>0&&rr.length===expected.length&&new Set(rr.map(v=>v.rep)).size===rr.length&&expected.every(rep=>rr.some(v=>v.rep===rep))&&rr.every(isVerified);
   const contrasts=paired.filter(v=>v.key===p.key),controlOK=contrasts.length===rr.length&&contrasts.every(v=>{const ctrl=rows.find(z=>z.key===key(v.control,v.shift)&&z.rep===v.rep);return ctrl&&isVerified(ctrl);});
   return {...p,verified:sampleMode(c)?valid:null,verificationScope:sampleMode(c)?"observed_ledger_only":"native_model_expectation_not_ledger_replay",...(!valid?Object.fromEntries(metrics.map(k=>[k,null])):{}),pairedGain:valid&&controlOK?p.pairedGain:null};
  });
@@ -126,7 +126,7 @@ const close=(a,b)=>finite(a)&&finite(b)&&Math.abs(a-b)<=1e-8*Math.max(1,Math.abs
 export function analyzeRequests(raw,r,rows){
  const c={...DYNAMICS_DEFAULTS,...raw},series=[],recoveries=[],checks=[];
  if(!sampleMode(c))return {series,recoveries,checks};
- const ev=r.events??[],n=c.steps,valid=ev.length===n&&ev.every((e,t)=>e.t===t&&(e.x===0||e.x===1)&&e.actions?.length===rows.length&&e.actions.every(a=>[0,1,2].includes(a)));
+ const ev=r.events??[],n=c.steps,valid=rows.length>0&&new Set(rows.map(v=>v.key)).size===rows.length&&Number.isInteger(n)&&n>0&&ev.length===n&&ev.every((e,t)=>e.t===t&&(e.x===0||e.x===1)&&e.actions?.length===rows.length&&e.actions.every(a=>[0,1,2].includes(a)));
  if(!valid){for(const row of rows)checks.push({key:row.key,policy:row.policy,rep:row.rep,shift:scenario(r,c),status:"unavailable",reason:"incomplete_request_log",causalityStatus:"unavailable"});return {series,recoveries,checks};}
  const shift=scenario(r,c),change=shift>0&&Number.isInteger(r.switchAt)&&r.switchAt>=0&&r.switchAt<n?r.switchAt:null;
  const second=change!==null&&Number.isInteger(r.secondAt)&&r.secondAt>change&&r.secondAt<n?r.secondAt:null;
