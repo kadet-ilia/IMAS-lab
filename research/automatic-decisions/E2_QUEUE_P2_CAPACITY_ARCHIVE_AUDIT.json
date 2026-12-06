@@ -1,0 +1,52 @@
+{
+  "schema": "queue-p2-capacity-archive-audit-1",
+  "independentCompactArithmetic": true,
+  "units": 1368,
+  "groups": 576,
+  "domains": 288,
+  "metricChecks": 9792,
+  "gateChecks": 3456,
+  "contrasts": 6,
+  "audit": {
+    "policies": 21888,
+    "events": 1295808,
+    "bookings": 210159
+  },
+  "statusCounts": {
+    "pilot": {
+      "empirical_violation": 133,
+      "empirical_pass": 155
+    },
+    "confirm": {
+      "empirical_violation": 132,
+      "empirical_pass": 156
+    }
+  },
+  "domainCounts": {
+    "pilot": {
+      "empirical_violation": 109,
+      "empirical_pass": 35
+    },
+    "confirm": {
+      "empirical_violation": 107,
+      "empirical_pass": 37
+    }
+  },
+  "pilotSelectionUnchanged": true,
+  "seedOverlap": 0,
+  "hoeffdingMargin": 0.2950582490622341,
+  "minNForIdealSla85": 248,
+  "exploratory": [
+    {
+      "metric": "staffCost",
+      "mean": -0.07863599067648619,
+      "scope": "post-hoc descriptive; no new confirmatory test"
+    },
+    {
+      "metric": "lossIncludingDrain",
+      "mean": -0.05944230274904088,
+      "scope": "post-hoc descriptive; no new confirmatory test"
+    }
+  ],
+  "limits": "No independent event replay or Student quantile check; those remain in production/raw-reference CI."
+}
