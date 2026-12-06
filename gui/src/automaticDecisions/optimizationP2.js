@@ -98,8 +98,8 @@ function blocks(c,rep){
 function truncate(c,n){let rest=n;const groups=[];for(const g of c.groups){if(rest<=0)break;groups.push(Math.min(rest,g));rest-=g;}return {...c,groups,structMax:Math.min(c.structMax,n)};}
 const sliceRows=(rows,n)=>rows.map(r=>({...r,full:r.full.slice(0,n),observed:r.observed.slice(0,n)}));
 const partitionLabel=p=>p.map(g=>g.map(i=>i+1).join(",")).join(" | ");
-function observations(model,r){return model.p.map(g=>{let m=0,k=0;for(const j of g){const v=r.observed[j];if(v!==null){m++;k+=v;}}return m*(m+1)/2+k;});}
-function score(c,act,rows){
+export function observations(model,r){return model.p.map(g=>{let m=0,k=0;for(const j of g){const v=r.observed[j];if(v!==null){m++;k+=v;}}return m*(m+1)/2+k;});}
+export function score(c,act,rows){
  const H=[[0,0,0],[0,0,0]],losses=[];for(const r of rows){const a=act(r);H[r.x][a]++;losses.push(loss(c,a,r.x));}
  const N=rows.length,N0=sum(H[0]),N1=sum(H[1]);
  return {N,N0,N1,coverage:1-(H[0][2]+H[1][2])/N,loss:sum(H.map((row,x)=>sum(row.map((count,a)=>count*loss(c,a,x)))))/N,miss:H[1][0]/N,false:H[0][1]/N,fn:N1?H[1][0]/N1:null,fp:N0?H[0][1]/N0:null,hist:H,losses};
@@ -120,7 +120,7 @@ export function queueCoverage(c,s){
  // Outward rounding: require at least this coverage, then verify explicitly.
  return clip(1-lo/c.optP2Arrival+1e-12);
 }
-function rowAt(c,rule,s,epsilon,K,alpha,minQueueCoverage=null){
+export function rowAt(c,rule,s,epsilon,K,alpha,minQueueCoverage=null){
  const queue=c.optP2Queue,qcov=queue?(minQueueCoverage??queueCoverage(c,s)):null,required=queue?Math.max(c.requiredCoverage,qcov):c.requiredCoverage,cost=rule.projectCost+(queue?s*c.optP2StaffCost:0);
  const b=structureBounds({...c,optTV:epsilon,requiredCoverage:required,optRequireDeadline:false},{...rule.validation,cost},K,alpha);
  const arrival=queue?c.optP2Arrival*(1-b.tight):null,q=queue?queueWait(arrival,c.optP2Service,s,c.optP2Deadline):null;
@@ -153,7 +153,7 @@ export function radiusProfile(c,rules,K,alpha){
  });
 }
 function rowsAtZero(c,rules,best,K,alpha){return rowAt(c,rules.find(r=>r.id===best.ruleId),best.staff,0,K,alpha);}
-function paired(c,a,b,alpha){const L=Math.max(c.b,c.f,c.d,c.c),N=a.length,mean=sum(a.map((x,i)=>x-b[i]))/N,h=L*Math.sqrt(2*Math.log(2/alpha)/N);return {N,mean,lo:Math.max(-L,mean-h),hi:Math.min(L,mean+h)};}
+export function paired(c,a,b,alpha){const L=Math.max(c.b,c.f,c.d,c.c),N=a.length,mean=sum(a.map((x,i)=>x-b[i]))/N,h=L*Math.sqrt(2*Math.log(2/alpha)/N);return {N,mean,lo:Math.max(-L,mean-h),hi:Math.min(L,mean+h)};}
 function epsilonFront(found,exact){
  if(!found.length||!exact.length)return null;
  const val=r=>[r.upperRisk,1-r.tight,r.cost,-(r.robustRadius??0)],vectors=a=>[...new Map(a.map(r=>{const v=val(r);return [JSON.stringify(v),v];})).values()],F=vectors(found),E=vectors(exact),all=[...F,...E],scale=E[0].map((_,i)=>Math.max(1e-12,Math.max(...all.map(v=>v[i]))-Math.min(...all.map(v=>v[i]))));
