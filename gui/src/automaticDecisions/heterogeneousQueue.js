@@ -58,10 +58,12 @@ export function operatorOutages(c,rep){
   }out[o.name]=rows;
  }return {paths:out,seeds};
 }
-export function processHeterogeneousQueue(c,stream,policy,outages={},acquisitionSeed=null){
+export function processHeterogeneousQueue(c,stream,policy,outages={},acquisitionSeed=null,options={}){
  const spec=c.operatorSpec,servers=spec.map(o=>({o,active:!policy.dynamic||!o.reserve,job:null,readyAt:null,down:false,outages:outages[o.name]??[],outageIndex:0,downHours:0,interruptions:0,hours:0,busy:0,served:0,errors:0,loss:0,wait:0,activations:0}));
  const telemetry=makeQueueTelemetry(c.queueWarmup,c.queueHorizon,spec.map(o=>o.name));
  const waiting=[],events=[],trace=[],acquiring=[],acquisitionWork={nodes:0},joint=!!c.queueJointMode&&(c.queueExperiment==="acquisitionQueue"||c.queueExperiment==="heterogeneousDesign"&&c.queueDesignAcquisition);let sources=joint?makeSharedSources(c):null;const bookings=[],blocked=new Map();
+ const ingress=options.ingress===true;
+ if(ingress&&(!joint||stream.some((v,i)=>!Number.isFinite(v.originT)||!Number.isFinite(v.t)||v.originT<0||v.originT>=c.queueHorizon||v.t<v.originT||v.t>v.originT+c.queueSla+1e-10||i>0&&v.t<stream[i-1].t)))throw Error("Invalid upstream chronology");
  const acc={N:0,auto:0,escalated:0,served:0,rejected:0,timeout:0,autoMiss:0,autoFalse:0,operatorMiss:0,operatorFalse:0,failedThreat:0,operatorErrors:0,decisionLoss:0,taskCost:0,waitLoss:0,failureLoss:0,wait:0,serviceTime:0,unsafe:0,price:0,staffCost:0,acquisitionCost:0,informationWaitLoss:0,informationDelay:0,queries:0,arrivalThreats:0,decisionThreats:0,threatStateChanges:0,serviceTimeout:0,queueTimeout:0,informationWaits:0,sourceUnits:0,sojourn:0,serviceWasted:0};
  let last=0,areaQ=0,peakQ=0,calendarServed=0,calendarEscalated=0,capacityHours=0,drainStaffCost=0,drainEnd=c.queueHorizon;
  const due=v=>joint?v.originT+c.queueSla:Infinity,waitDue=v=>Math.min(v.t+c.deadline,due(v));
@@ -187,21 +189,21 @@ export function processHeterogeneousQueue(c,stream,policy,outages={},acquisition
   if(joint)for(let i=0;i<c.pomdpAgents.length;i++){const a=c.pomdpAgents[i];for(const reason of sourceBlocks(c,sources,z.resource,i,t,t+a.delay*c.queueAcqTick)){const k=a.name+"|"+reason;blocked.set(k,(blocked.get(k)??0)+1);}}
   const d=acquisitionDecision(c,z.I,remaining,z.mask,escalation,acquisitionWork,joint?{sources:sourceSnapshot(sources,t),request:z.resource,now:t,wait:policy.acquisition==="deadline"}:null);
   if(d.type==="stop"){handoff(v,t,d.action);return;}
-  const event={v,agent:d.agent,due:v.originT+(z.elapsed+(d.agent===-1?1:c.pomdpAgents[d.agent].delay))*c.queueAcqTick};
+  const event={v,agent:d.agent,due:(ingress?v.acquisitionStart:v.originT)+(z.elapsed+(d.agent===-1?1:c.pomdpAgents[d.agent].delay))*c.queueAcqTick};
   if(joint&&d.agent!==-1){const book=bookSource(c,sources,z.resource,d.agent,t,event.due);sources=book.sources;z.resource=book.request;bookings.push({id:v.id,measured:measured(v),...book.booking});}
   // Ordered event list, stable ordering by request ID for simultaneous delivery.
   let lo=0,hi=acquiring.length;while(lo<hi){const m=(lo+hi)>>1,q=acquiring[m];if(q.due<event.due||q.due===event.due&&q.v.id<event.v.id)lo=m+1;else hi=m;}
   acquiring.splice(lo,0,event);
  }
  for(let i=0;i<stream.length;i++){
-  const v={...stream[i],originT:stream[i].t,xArrival:stream[i].x};advance(v.t);telemetry.event(v.t,"arrivals");
+  const v={...stream[i],originT:ingress?stream[i].originT:stream[i].t,xArrival:stream[i].x,...(ingress?{acquisitionStart:stream[i].t}:{})};advance(v.t);telemetry.event(v.t,"arrivals");
   if(measured(v)){acc.N++;acc.arrivalThreats+=v.x;}
   if(policy.acquisition){v.info=initAcquisition(c,v,acquisitionSeed);if(joint)v.info.resource=requestResource(c);informationStep(v,v.t);}
   else handoff(v,v.t);
   const tracePrice=v.price??price(v);
   if(i%Math.max(1,Math.floor(stream.length/150))===0||i===stream.length-1)trace.push({t:v.t,queue:waiting.length,busy:servers.filter(s=>s.job&&!s.down).length,active:servers.filter(s=>s.active).length,available:servers.filter(s=>s.active&&!s.down).length,down:servers.filter(s=>s.active&&s.down).length,pendingInformation:acquiring.length,price:tracePrice});
  }
- advance(c.queueHorizon);advance(Infinity);
+ advance(ingress?Math.max(c.queueHorizon,last):c.queueHorizon);advance(Infinity);
  if(acc.auto+acc.served+acc.rejected+acc.timeout!==acc.N||events.length!==acc.N||acc.escalated!==acc.served+acc.rejected+acc.timeout)throw Error("Нарушен баланс запросов");
  const H=c.queueHorizon-c.queueWarmup,N=acc.N,rate=x=>N?x/N:null,staffHours=sum(servers.map(s=>s.hours)),busyHours=sum(servers.map(s=>s.busy)),total=acc.decisionLoss+acc.taskCost+acc.waitLoss+acc.failureLoss+acc.staffCost+acc.acquisitionCost+acc.informationWaitLoss;
  const operators=servers.map(s=>({operator:s.o.name,reserve:s.o.reserve,activeHours:s.hours,busyHours:s.busy,downHours:s.downHours,interruptions:s.interruptions,availability:s.hours?1-s.downHours/s.hours:null,utilization:s.hours?s.busy/s.hours:null,served:s.served,errors:s.errors,errorRate:s.served?s.errors/s.served:null,meanWait:s.served?s.wait/s.served:null,activations:s.activations}));

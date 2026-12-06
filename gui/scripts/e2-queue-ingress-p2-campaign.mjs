@@ -1,0 +1,5 @@
+import fs from "node:fs";import path from "node:path";import {createGzip} from "node:zlib";import {once} from "node:events";import {pipeline} from "node:stream/promises";
+import {ingressPlan,evaluateIngressUnit,summarizeIngress} from "../src/automaticDecisions/queueIngressP2.js";
+const out=process.argv[2]??"e2-queue-ingress",reps=Number(process.argv[3]??64),plan=ingressPlan(reps),records=[];fs.mkdirSync(out,{recursive:true});const gzip=createGzip({level:6}),done=pipeline(gzip,fs.createWriteStream(path.join(out,"ledgers.jsonl.gz")));
+for(const u of plan){const {fixture,ingress,downstream,events,...r}=evaluateIngressUnit(u,{raw:true});records.push(r);if(!gzip.write(JSON.stringify({...r,fixture,ingress,downstream,events})+"\n"))await once(gzip,"drain");}
+gzip.end();await done;const summary=summarizeIngress(records,reps);if(!summary.complete)throw Error("Incomplete ingress plan");fs.writeFileSync(path.join(out,"records.json"),JSON.stringify(records));fs.writeFileSync(path.join(out,"summary.json"),JSON.stringify(summary));console.log(JSON.stringify({units:summary.completed,groups:summary.groups.length}));
