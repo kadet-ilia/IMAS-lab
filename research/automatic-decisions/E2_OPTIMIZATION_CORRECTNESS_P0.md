@@ -23,3 +23,11 @@ node tests/reference/run-optimization-p2.mjs full 0 8 p2-0
 python tests/reference/check-optimization-p2.py p2-0.ndjson
 ```
 Repeat shards [8,16), ..., [56,64), then merge with tests/reference/merge-optimization-p2.mjs. Full reference recomputes arithmetic from saved histograms, not independent trained policy reconstruction or field validation. No test outcome may reselect the frozen rule.
+
+## Verification evidence for the implementation
+
+- 12 isolated V8 checks passed (changed mathematical/summary functions; dependency stubs only for unused functions or the partition budget in preflight smoke checks).
+- 9 integration assertions passed on the actual 17 JS modules from 5ab1dc261d7cf5f0a839eced732f85babea899f5 with an ESM compatibility loader and a stub for performance.now only. Exact and approximate searches, strict negative control, technical gate, paired reference gap, test-size independence. Timing was not measured; this is not native Node test acceptance.
+- Frozen compact archive audit: 9933 assertions, 320 units, 1120 runs, 1600 unique block seeds; no discrepancies in checked aggregates. 560/560 loose admissions, 0/560 strict admissions, 560 independent-test admission statuses, 0 positive lower gain bounds. Reproducible script: `node tests/reference/audit-optimization-p2-compact.mjs`. Its checks do not replace the primary-histogram arithmetic reference.
+- Original source 16d3ad7f4980cf6d32ae3d3211fcb0d9fa6a37fa remains unchanged. Full independent arithmetic acceptance and browser/native Node regression remain open. Local git clone was unavailable (DNS); GitHub Actions for the revised branch were registered but not completed at the time of this revision.
+- The settings preflight uses the same draft normalization/validation as the experiment launch (configFor); negative controls remain executable. Invalid repeat records are excluded from the result view as well as from aggregate statistics.

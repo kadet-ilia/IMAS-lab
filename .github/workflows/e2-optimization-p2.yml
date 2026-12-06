@@ -27,6 +27,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - run: node tests/reference/audit-optimization-p2-compact.mjs
       - run: node --test tests/js/automaticDecisions/optimizationP0.test.mjs tests/js/automaticDecisions/optimizationAnalytics.test.mjs tests/js/automaticDecisions/optimizationP2.test.mjs tests/js/automaticDecisions/structureOptimization.test.mjs tests/js/automaticDecisions/designOptimization.test.mjs tests/js/automaticDecisions/extendedStudies.test.mjs
   campaign:
     runs-on: ubuntu-latest
