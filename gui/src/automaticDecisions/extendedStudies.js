@@ -1,6 +1,8 @@
 import {windowFingerprint} from "./dynamicsP0Audit.js";
 import {FULL_P2_DEFAULTS,fullP2Plan,evaluateFullP2,summarizeFullP2} from "./queueFullP2.js";
 import {capacityPlan,evaluateCapacityUnit,summarizeCapacity} from "./queueCapacityP2.js";
+import {stressPlan,evaluateStressUnit,summarizeStress} from "./queueStressP2.js";
+import {ingressPlan,evaluateIngressUnit,summarizeIngress} from "./queueIngressP2.js";
 import {QUEUE_P2_DEFAULTS,validateQueueP2,queueP2Plan,evaluateQueueP2,summarizeQueueP2} from "./queueP2.js";
 import {delayGrid,survival} from "./queueTelemetry.js";
 import {buildQueueResults,occupationLedger,delayStats} from "./queueResults.js";
@@ -118,6 +120,8 @@ export function validateStudy(mode,raw){
  if(mode==="dynamics"&&c.experiment==="optimal")validateStopping(c);
  if(mode==="dynamics"&&c.experiment==="robustVOI")validateVOI(c);
  if(mode==="dynamics"&&c.experiment==="pomdp")validateDynamicPomdp(c);
+ if(mode==="queue"&&c.queueExperiment==="scientificStressP2"){stressPlan(c.q2ConfirmReps);return c;}
+ if(mode==="queue"&&c.queueExperiment==="scientificIngressP2"){ingressPlan(c.q2ConfirmReps);return c;}
  if(mode==="queue"&&c.queueExperiment==="scientificCapacityP2"){capacityPlan(c.q2PilotReps,c.q2ConfirmReps);return c;}
  if(mode==="queue"&&c.queueExperiment==="scientificFullP2"){fullP2Plan(c);return c;}
  if(mode==="queue"&&c.queueExperiment==="scientificP2")return validateQueueP2({...c,...base});
@@ -176,7 +180,7 @@ export function studyPlan(mode,raw){
  }else if(mode==="optimization"&&c.experiment==="heterogeneous"){for(const spec of candidateConfigs(c,c.designSpec))for(let rep=0;rep<c.optReps;rep++)units.push({kind:"heterogeneous",spec,rep});
  }else if(mode==="optimization"&&c.experiment==="grid"){
   for(let B=c.groupsMin;B<=c.groupsMax;B++)for(let n=c.agentsMin;n<=c.agentsMax;n++)for(let rep=0;rep<c.optReps;rep++)units.push({kind:"candidate",B,n,rep});
- }else if(mode==="queue"){if(c.queueExperiment==="scientificCapacityP2")units.push(...capacityPlan(c.q2PilotReps,c.q2ConfirmReps));else if(c.queueExperiment==="scientificFullP2")units.push(...fullP2Plan(c));else if(c.queueExperiment==="scientificP2")units.push(...queueP2Plan(c));else if(c.queueExperiment==="robustJoint")units.push({kind:"robustJoint",rep:0});else if(c.queueExperiment==="joint")units.push(...jointPlan(c));else if(c.queueExperiment==="heterogeneousDesign")units.push(...heterogeneousPlan(c));else for(let rep=0;rep<c.queueReps;rep++)units.push({kind:["heterogeneous","acquisitionQueue"].includes(c.queueExperiment)?"heterogeneousQueue":c.queueExperiment==="closed"?"closedQueue":"queue",rep});}
+ }else if(mode==="queue"){if(c.queueExperiment==="scientificStressP2")units.push(...stressPlan(c.q2ConfirmReps));else if(c.queueExperiment==="scientificIngressP2")units.push(...ingressPlan(c.q2ConfirmReps));else if(c.queueExperiment==="scientificCapacityP2")units.push(...capacityPlan(c.q2PilotReps,c.q2ConfirmReps));else if(c.queueExperiment==="scientificFullP2")units.push(...fullP2Plan(c));else if(c.queueExperiment==="scientificP2")units.push(...queueP2Plan(c));else if(c.queueExperiment==="robustJoint")units.push({kind:"robustJoint",rep:0});else if(c.queueExperiment==="joint")units.push(...jointPlan(c));else if(c.queueExperiment==="heterogeneousDesign")units.push(...heterogeneousPlan(c));else for(let rep=0;rep<c.queueReps;rep++)units.push({kind:["heterogeneous","acquisitionQueue"].includes(c.queueExperiment)?"heterogeneousQueue":c.queueExperiment==="closed"?"closedQueue":"queue",rep});}
  else if(mode==="dynamics"&&c.experiment==="scenarioP2")return dynamicsP2Plan(c);
  else if(mode==="dynamics"&&c.experiment==="robustVOI"){for(let rep=0;rep<c.voiReps;rep++)units.push({kind:"robustVOI",rep});}
  else if(mode==="dynamics"&&c.experiment==="regroup"){for(let rep=0;rep<c.structReps;rep++)for(const shift of [0,1])units.push({kind:"regroup",rep,shift});}
@@ -221,6 +225,8 @@ export function evaluateUnit(mode,raw,unit,total=1){
   return {unit,modelConfig:conf,agents:unit.B*unit.n,size:r.size,N:r.N,seed:r.seed,counts:r.counts,hist:r.hist,coverage:r.coverage,loss:r.loss,coverageLow:r.coverageLow,coverageHigh:r.coverageHigh,lossLow:r.lossLow,lossHigh:r.lossHigh,exactCoverage:exact?.coverage??null,exactLoss:exact?.loss??null,mcMs,exactMs,groupTableCells:conf.groups.reduce((a,n)=>a+2*2*(n+1)*(n+2)/2,0),ms:performance.now()-t0};
  }
  if(unit.kind==="advancedMC")return {unit,...advancedMC(c,unit.rep),ms:performance.now()-t0};
+ if(unit.kind==="queueStressP2")return {...evaluateStressUnit(unit),ms:performance.now()-t0};
+ if(unit.kind==="queueIngressP2")return {...evaluateIngressUnit(unit),ms:performance.now()-t0};
  if(unit.kind==="queueCapacityP2")return {...evaluateCapacityUnit(unit),ms:performance.now()-t0};
  if(unit.kind==="queueFullP2"||unit.kind==="queueNetworkP2")return {...evaluateFullP2(c,unit),ms:performance.now()-t0};
  if(unit.kind==="queueP2")return {...evaluateQueueP2(c,unit),ms:performance.now()-t0};
@@ -263,6 +269,8 @@ export function evaluateUnit(mode,raw,unit,total=1){
 }
 function stats(a,alpha){const m=mean(a),s=a.length>1?Math.sqrt(sum(a.map(v=>(v-m)**2))/(a.length-1)):null,h=s===null?null:studentCritical(alpha,a.length-1)*s/Math.sqrt(a.length);return {mean:m,sd:s,lo:h===null?null:m-h,hi:h===null?null:m+h};}
 export function summarizeStudy(mode,c,records){
+ if(mode==="queue"&&c.queueExperiment==="scientificStressP2"){const p=summarizeStress(records,c.q2ConfirmReps);return {rows:p.groups.map(({stats,...v})=>({...v,...Object.fromEntries(Object.entries(stats).map(([k,x])=>[k,x.mean]))})),aux:p.contrasts,queueStressP2:p};}
+ if(mode==="queue"&&c.queueExperiment==="scientificIngressP2"){const p=summarizeIngress(records,c.q2ConfirmReps);return {rows:p.groups.map(({stats,...v})=>({...v,...Object.fromEntries(Object.entries(stats).map(([k,x])=>[k,x.mean]))})),aux:p.contrasts,queueIngressP2:p};}
  if(mode==="queue"&&c.queueExperiment==="scientificCapacityP2"){const p=summarizeCapacity(records,c.q2PilotReps,c.q2ConfirmReps);return {rows:p.domains.map(v=>({phase:v.phase,load:v.load,sla:v.sla,policy:v.policy,roster:v.roster,status:v.status,...v.worst})),aux:p.contrasts,queueCapacityP2:p};}
  if(mode==="queue"&&c.queueExperiment==="scientificFullP2"){const p=summarizeFullP2(c,records,studyPlan(mode,c));return {rows:p.robust.map(v=>({phase:v.phase,policy:v.policy,...v.worst,empiricalCells:v.empiricalCells,certifiedCells:v.certifiedCells})),aux:p.hypotheses,queueFullP2:p};}
  if(mode==="queue"&&c.queueExperiment==="scientificP2"){const p=summarizeQueueP2(c,records,studyPlan(mode,c));return {rows:p.rows,aux:p.aux,queueP2:p};}
