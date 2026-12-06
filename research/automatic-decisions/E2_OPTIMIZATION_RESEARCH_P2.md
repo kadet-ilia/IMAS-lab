@@ -22,3 +22,6 @@ node tests/reference/run-optimization-research.mjs pilot optimization-research-p
 node tests/reference/run-optimization-research.mjs full optimization-research-full.json
 ```
 Full independent scientific acceptance, native browser validation, real-field data remain open.
+
+## Evidence and external contract
+The external holdout requires explicit agentIds A1…AN in physical order, disjoint IDs relative to declared training IDs, compatible frozen prior/loss values, and explicit iid/fixed-prior attestations before bounds. No queue or operational admission is inferred from external metrics. Economic joint confirmation requires both validation admission and independent test admission as well as a positive lower NPV. CI runs a Python standard-library independent arithmetic audit on exported selected-rule validation and test histograms, queue probabilities, paired intervals, reconstruction counts and economic values. This does not independently reconstruct fitted actions or verify the full front from primary data. Browser scenario added; not yet executed.

@@ -25,6 +25,7 @@ jobs:
           node-version: '22'
       - run: node --test tests/js/automaticDecisions/optimizationResearch.test.mjs tests/js/automaticDecisions/optimizationP2.test.mjs tests/js/automaticDecisions/optimizationView.test.mjs
       - run: node tests/reference/run-optimization-research.mjs pilot optimization-research-pilot.json
+      - run: python3 tests/reference/check-optimization-research.py optimization-research-pilot.json
       - uses: actions/upload-artifact@v4
         with:
           name: optimization-research-pilot
@@ -39,6 +40,7 @@ jobs:
         with:
           node-version: '22'
       - run: node tests/reference/run-optimization-research.mjs full optimization-research-full.json
+      - run: python3 tests/reference/check-optimization-research.py optimization-research-full.json
       - uses: actions/upload-artifact@v4
         with:
           name: optimization-research-full

@@ -1483,6 +1483,16 @@ await page.getByRole("button",{name:"Предельная полезность",
 const [jointView]=await Promise.all([page.waitForEvent("download"),page.getByRole("button",{name:"Экспорт P2 JSON",exact:true}).click()]);
 if(JSON.parse(fs.readFileSync(await jointView.path(),"utf8")).schema!=="optimization-p2-1")throw Error("E2 P2 view export");
 extensionEvidence["Совместная оптимизация P2"]={rules:154,candidates:462};
+await page.getByRole("checkbox",{name:"OPT-P2 — расширенный научный протокол",exact:true}).check();
+await page.getByRole("spinbutton",{name:"Фактические оценивания M6 на поисковом блоке",exact:true}).fill("4");
+await runE2();
+await page.getByRole("button",{name:"Расширение исследований OPT-P2",exact:true}).click();
+await page.getByTestId("optimization-research-p2").waitFor();
+await page.getByRole("heading",{name:"Равный фактический бюджет поиска",exact:true}).waitFor();
+const [researchDownload]=await Promise.all([page.waitForEvent("download"),page.getByRole("button",{name:"Экспорт протокола JSON",exact:true}).click()]);
+const optResearch=JSON.parse(fs.readFileSync(await researchDownload.path(),"utf8"));
+if(optResearch.schema!=="optimization-research-p2-1"||optResearch.records.length!==1||optResearch.records[0].status!=="complete"||optResearch.records[0].runs.filter(v=>v.work).some(v=>v.work.discoveryFits!==4)||optResearch.scientificAcceptance!==false)throw Error("OPT-P2 research protocol");
+extensionEvidence["Расширенный OPT-P2"]={partitions:optResearch.records[0].partitions,work:4};
 
 await selectE2Mode(page,"Динамика");
 await page.getByRole("combobox",{name:"Вид динамического исследования"}).selectOption("regroup");

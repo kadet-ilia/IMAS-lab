@@ -134,7 +134,7 @@ export function economicEvidence(c,e,gain){
  let payback=null;if(per(lo)>0){let s=0,w=1;for(let i=1;i<=c.optResearchHorizon;i++){s+=w;w*=c.optResearchDiscount;if(s*per(lo)>e.upfront){payback=i;break;}}}
  return {pointNPV:point,lowerNPV:low,upperNPV:high,lowerGain:lo,upperGain:hi,payback,accepted:low>0,scope:"stationary_discounted_requests_fixed_prior_TV_conditional"};
 }
-const policySpec=(c,p,method,model)=>({schema:"optimization-frozen-rule-1",physicalN:sum(c.groups),p,method,conf:model.conf,counts:model.counts,M:model.M});
+const policySpec=(c,p,method,model)=>({schema:"optimization-frozen-rule-1",physicalN:sum(c.groups),agentIds:seq(sum(c.groups)).map(i=>"A"+(i+1)),p,method,conf:model.conf,counts:model.counts,M:model.M});
 function actionFromSpec(spec){
  const T=tables(spec.conf,spec.counts,spec.M),evaluate=optimizationPolicyEvaluator(spec.conf,T,spec.counts,[spec.method],spec.M);
  return r=>evaluate(spec.method,observations({p:spec.p},r));
@@ -167,7 +167,8 @@ export function researchOptimization(raw,unit={rep:0}){
   // Every comparison is fixed from discovery/calibration/validation only.
   if(++testCalls>B.testSlots)throw Error("OPT-P2: test budget exceeded");
   const act=actions[k].get(selected.ruleId),test=score(c,act,T),stress=score(c,act,S),rule={id:selected.ruleId,agents:selected.agents,partition:selected.partition,method:selected.method,projectCost:c.agentCost*selected.agents+c.groupCost*selected.p.length,validation:strip(test)},testBounds=rowAt(c,rule,selected.staff,c.optTV,1,B.alphaTest/2,qcov.get(selected.staff)),gain=paired(c,baseTest.losses,test.losses,B.alphaTest/2),e=economics(c,base,selected,baselineP,selected.p,N);
-  return {name,status:selected.status,selected,test:strip(test),testBounds,stress:strip(stress),gain,economics:{...e,...economicEvidence(c,e,gain)},gap:best&&k===0?finiteObjectiveGap(selected.upperRisk,best.upperRisk):null,frozen:policySpec(c,selected.p,selected.method,models[k].get(selected.partitionKey))};
+  const economic=economicEvidence(c,e,gain);
+  return {name,status:selected.status,selected,test:strip(test),testBounds,stress:strip(stress),gain,economics:{...e,...economic,jointConfirmed:selected.status==="feasible"&&testBounds.status==="feasible"&&economic.accepted},gap:best&&k===0?finiteObjectiveGap(selected.upperRisk,best.upperRisk):null,frozen:policySpec(c,selected.p,selected.method,models[k].get(selected.partitionKey))};
  }
  const runs=[evaluate(universe.full?"exact_subsets":"library_subsets",best),evaluate(universe.full?"exact_prefix":"library_prefix",nominal.filter(v=>v.prefix&&v.status==="feasible").sort(sortRisk)[0]??null)];
  for(const w of work.runs){
@@ -193,6 +194,7 @@ export function researchOptimization(raw,unit={rep:0}){
 export function externalHoldout(c,spec,data,{alpha=.05,epsilon=0}={}){
  if(spec?.schema!=="optimization-frozen-rule-1"||!int(spec.physicalN,2,12)||![3,4,6,7,8,9,11].includes(spec.method)||!Array.isArray(spec.p)||!spec.p.length||spec.p.some(g=>!Array.isArray(g)||!g.length)||spec.p.flat().length<2||spec.p.flat().some(i=>!int(i,0,spec.physicalN-1))||new Set(spec.p.flat()).size!==spec.p.flat().length||JSON.stringify(spec.p.map(g=>g.length))!==JSON.stringify(spec.conf?.groups)||["prior","b","f","d","c"].some(k=>c[k]!==spec.conf[k]))throw Error("OPT-P2: invalid frozen policy");
  if(!data||typeof data.source!=="string"||!data.source.trim()||data.independentAttested!==true||!Array.isArray(data.trainingIds)||!Array.isArray(data.rows)||!int(data.rows.length,2,100000)||!real(alpha,1e-8,.5)||!real(epsilon,0,1))throw Error("OPT-P2: external data contract");
+ if(!Array.isArray(data.agentIds)||JSON.stringify(data.agentIds)!==JSON.stringify(spec.agentIds)||JSON.stringify(spec.agentIds)!==JSON.stringify(seq(spec.physicalN).map(i=>"A"+(i+1)))||data.trainingIds.some(v=>typeof v!=="string"||!v))throw Error("OPT-P2: physical identity order or training IDs mismatch");
  const seen=new Set(),training=new Set(data.trainingIds);for(const r of data.rows){if(typeof r.id!=="string"||!r.id||training.has(r.id)||seen.has(r.id)||![0,1].includes(r.x)||!Array.isArray(r.observed)||r.observed.length!==spec.physicalN||r.observed.some(v=>v!==null&&v!==0&&v!==1))throw Error("OPT-P2: invalid or overlapping external row");seen.add(r.id);}
  const act=actionFromSpec(spec),test=strip(score(c,act,data.rows));
  // No fixed-prior TV claim if external prior differs or is unknown.
