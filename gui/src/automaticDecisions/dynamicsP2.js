@@ -95,9 +95,9 @@ function decision(c,T,obs){
 const loss=(c,a,x)=>a===2?c.c:a===0?c.b*x:x?c.d:c.f;
 function metrics(c,rows,actions){const N=rows.length,n1=sum(rows.map(v=>v.x)),n0=N-n1,miss=rows.filter((v,i)=>v.x===1&&actions[i]===0).length,fp=rows.filter((v,i)=>v.x===0&&actions[i]===1).length;return {n:N,n0,n1,coverage:avg(actions.map(a=>+(a!==2))),loss:avg(rows.map((v,i)=>loss(c,actions[i],v.x))),miss:miss/N,false:fp/N,fn:ratio(miss,n1),fp:ratio(fp,n0)};}
 function gate(c,rows,T){
- const m=metrics(c,rows,rows.map(v=>decision(c,T,v.obs))),level=c.alpha/(4*c.dynGateAttempts),h=n=>n?Math.sqrt(Math.log(1/level)/(2*n)):null,Lmax=Math.max(c.b,c.f,c.d,c.c);
+ const gateActions=rows.map(v=>decision(c,T,v.obs)),m=metrics(c,rows,gateActions),level=c.alpha/(4*c.dynGateAttempts),h=n=>n?Math.sqrt(Math.log(1/level)/(2*n)):null,Lmax=Math.max(c.b,c.f,c.d,c.c);
  const bound={loss:m.loss+Lmax*h(m.n),coverage:Math.max(0,m.coverage-h(m.n)),fn:m.n1?Math.min(1,m.fn+h(m.n1)):null,fp:m.n0?Math.min(1,m.fp+h(m.n0)):null};
- return {metrics:m,bound,level,accepted:bound.loss<=c.dynRiskMax&&bound.coverage>=c.dynCoverageMin&&bound.fn!==null&&bound.fn<=c.dynFNMax&&bound.fp!==null&&bound.fp<=c.dynFPMax,scope:"iid_frozen_holdout_only"};
+ return {metrics:m,bound,level,gateActions,accepted:bound.loss<=c.dynRiskMax&&bound.coverage>=c.dynCoverageMin&&bound.fn!==null&&bound.fn<=c.dynFNMax&&bound.fp!==null&&bound.fp<=c.dynFPMax,scope:"iid_frozen_holdout_only"};
 }
 export const P2_POLICIES=["P2: фиксированная M6","P2: равномерное окно","P2: EW равный N_eff","P2: отзыв и контрольный допуск"];
 export function evaluateDynamicsP2(raw,unit){
@@ -145,11 +145,11 @@ export function scientificProtocol(records,expected,alpha=.05,evidence=null){
  const key=u=>JSON.stringify([u.kind,u.rep,u.shift]),actual=records.map(r=>key(r.unit)),complete=expected.length>0&&new Set(expected.map(key)).size===expected.length&&actual.length===expected.length&&new Set(actual).size===actual.length&&expected.every(u=>actual.includes(key(u)));
  const shifts=[...new Set(expected.map(u=>u.shift))],rows=[];
  for(const shift of shifts)for(const policy of P2_POLICIES.slice(1)){
-  const a=records.filter(r=>r.unit.shift===shift),n=expected.filter(u=>u.shift===shift).length,gains=a.map(r=>{const ctrl=r.summary.find(v=>v.policy===P2_POLICIES[0]),v=r.summary.find(v=>v.policy===policy);return finite(ctrl?.loss)&&finite(v?.loss)?ctrl.loss-v.loss:null;});
+  const a=records.filter(r=>r.unit.shift===shift),n=expected.filter(u=>u.shift===shift).length,gains=a.map(r=>{const ctrl=r.summary?.find(v=>v.policy===P2_POLICIES[0]),v=r.summary?.find(v=>v.policy===policy);return finite(ctrl?.loss)&&finite(v?.loss)?ctrl.loss-v.loss:null;});
   const valid=complete&&gains.length===n&&gains.every(finite);
   rows.push({shift,policy,n,observed:gains.filter(finite).length,gain:valid?avg(gains):null,positive:valid?gains.filter(v=>v>0).length:null,p:valid?signTail(gains.filter(v=>v>0).length,n):null});
  }
- const integrity=evidence!==null&&evidence.complete&&evidence.ledgerChecks.length===expected.length*P2_POLICIES.length&&records.every(r=>P2_POLICIES.length===r.summary.length&&P2_POLICIES.every(p=>r.summary.filter(v=>v.policy===p).length===1)&&P2_POLICIES.every(p=>evidence.ledgerChecks.filter(v=>v.key===JSON.stringify([p,r.unit.shift])&&v.rep===r.unit.rep).length===1))&&evidence.ledgerChecks.every(v=>verifiedLedger(v,true));
+ const integrity=evidence!==null&&evidence.complete&&evidence.ledgerChecks.length===expected.length*P2_POLICIES.length&&records.every(r=>P2_POLICIES.length===r.summary?.length&&P2_POLICIES.every(p=>r.summary.filter(v=>v.policy===p).length===1)&&P2_POLICIES.every(p=>evidence.ledgerChecks.filter(v=>v.key===JSON.stringify([p,r.unit.shift])&&v.rep===r.unit.rep).length===1))&&evidence.ledgerChecks.every(v=>verifiedLedger(v,true));
  const tested=complete&&integrity&&rows.every(r=>finite(r.p))?holm(rows,alpha):rows.map(r=>({...r,gain:integrity?r.gain:null,positive:integrity?r.positive:null,p:integrity?r.p:null,adjusted:null,reject:null}));
  const detection=shifts.map(shift=>{const a=records.filter(r=>r.unit.shift===shift),n=expected.filter(u=>u.shift===shift).length,ok=complete&&integrity&&a.length===n;const falseAlarms=a.filter(r=>r.alarms.some(z=>r.changePoints.length===0||z.t<r.changePoints[0])).length,detected=a.filter(r=>r.changePoints.length&&r.alarms.length&&r.alarms[0].t>=r.changePoints[0]&&r.alarms[0].t<(r.changePoints[1]??r.events.length)),delays=detected.map(r=>r.alarms[0].t-r.changePoints[0]);const h=ok?Math.sqrt(Math.log(1/.05)/(2*n)):null;return {shift,n,falseAlarms:ok?falseAlarms:null,falseAlarmUpper:ok?Math.min(1,falseAlarms/n+h):null,detected:ok&&shift>0?detected.length:null,notDetected:ok&&shift>0?n-detected.length:null,delayN:ok&&shift>0?delays.length:null,powerLower:ok&&shift>0?Math.max(0,detected.length/n-h):null,conditionalDelay:ok&&shift>0?avg(delays):null,scope:"first_alarm_first_episode_pointwise_Hoeffding"};});
  return {schema:DYN_P2_SCHEMA,complete,integrity,hypotheses:tested,detection,alpha,scope:"prespecified_fixed_synthetic_configuration_only",scientificAcceptance:false,operationalApproval:false};

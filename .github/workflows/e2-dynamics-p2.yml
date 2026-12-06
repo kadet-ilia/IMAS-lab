@@ -7,6 +7,10 @@ on:
       - 'gui/src/automaticDecisions/Dynamics*.jsx'
       - 'gui/src/automaticDecisions/extendedStudies.js'
       - 'gui/scripts/e2-dynamics-p2-*.mjs'
+      - 'gui/scripts/e2-a4-analytics-smoke.mjs'
+      - 'gui/src/automaticDecisions/detectorPilotData.js'
+      - 'gui/src/automaticDecisions/StabilityP2.jsx'
+      - 'research/automatic-decisions/reference/dynamics_a4_reference.py'
       - 'research/automatic-decisions/reference/dynamics_p2_*'
       - 'tests/js/automaticDecisions/dynamics*.test.mjs'
       - '.github/workflows/e2-dynamics-p2.yml'
@@ -48,6 +52,10 @@ jobs:
         run: |
           node gui/scripts/e2-dynamics-p2-campaign.mjs dynamics-smoke.jsonl 15 16 2 full
           python research/automatic-decisions/reference/dynamics_p2_reference.py dynamics-smoke.jsonl
+      - name: A4 independent transition analytics smoke
+        run: |
+          node gui/scripts/e2-a4-analytics-smoke.mjs a4-analytics-smoke.json
+          python research/automatic-decisions/reference/dynamics_a4_reference.py a4-analytics-smoke.json
       - name: Frozen confirmation shard
         if: github.event_name == 'workflow_dispatch' && inputs.confirmation
         env:
@@ -63,6 +71,7 @@ jobs:
           name: dynamics-p2-evidence
           path: |
             dynamics-smoke.jsonl
+            a4-analytics-smoke.json
             dynamics-confirm.jsonl
             dynamics-reference.json
           if-no-files-found: warn

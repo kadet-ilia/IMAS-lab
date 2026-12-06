@@ -86,6 +86,11 @@ export function auditP2(c,r){
   check(transitions.some(tr=>tr.t===at&&tr.attempt===g.attempt&&(g.accepted===true?tr.phase==="admitted":["train","exhausted"].includes(tr.phase))),"gate_without_transition",at);
   check(Array.isArray(times)&&times.length===(c.dynGateN??100)&&new Set(times).size===times.length&&times.every((t,i)=>integer(t)&&t>fit&&t<at&&ev[t]?.reveal<=at&&(i===0||t===times[i-1]+1)),"gate_holdout",at);
   if(Array.isArray(times)&&times.length)check(times[0]===fit+1&&ev[times.at(-1)]?.reveal===at,"gate_first_fresh_block",at);
+  if(Array.isArray(g.gateActions)&&Array.isArray(times)&&times.length&&g.gateActions.length===times.length&&g.gateActions.every(a=>[0,1,2].includes(a))&&times.every(t=>ev[t]?.x===0||ev[t]?.x===1)&&m){
+   const n=times.length,n1=times.reduce((s,t)=>s+ev[t].x,0),n0=n-n1,miss=times.filter((t,i)=>ev[t].x===1&&g.gateActions[i]===0).length,fp=times.filter((t,i)=>ev[t].x===0&&g.gateActions[i]===1).length;
+   const L=times.reduce((s,t,i)=>{const a=g.gateActions[i],x=ev[t].x;return s+(a===2?c.c:a===0?c.b*x:x?c.d:c.f);},0)/n;
+   check(m.n===n&&m.n0===n0&&m.n1===n1&&close(m.loss,L)&&close(m.coverage,g.gateActions.filter(a=>a!==2).length/n)&&close(m.miss,miss/n)&&close(m.false,fp/n)&&(n1?close(m.fn,miss/n1):m.fn===null)&&(n0?close(m.fp,fp/n0):m.fp===null),"gate_primary_action_metrics",at);
+  }else missing.push("gate_action_ledger_at_"+at);
  }
  return {status:errors.length?"failed":missing.length?"partial":"verified",checks,errors,missing,scope:"logged_fifo_fit_fingerprints_release_phase_gate_and_oracle_metric_checks_not_proof_of_policy_execution",operationalApproval:false};
 }

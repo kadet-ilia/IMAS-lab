@@ -154,7 +154,8 @@ export function analyzeRequests(raw,r,rows){
   const n1=points.reduce((s,p)=>s+p.class1,0),n0=n-n1;
   const conditionalOK=(n1?close(mean("miss")*n/n1,row.fn):row.fn===null)&&(n0?close(mean("false")*n/n0,row.fp):row.fp===null);
   const cohortOK=row.class0===n0&&row.class1===n1&&(!r.classCounts||r.classCounts[0]===n0&&r.classCounts[1]===n1);
-  const classificationOK=close(mean("coverage"),row.coverage)&&close(mean("miss"),row.miss)&&close(mean("false"),row.false)&&violationOK&&conditionalOK&&cohortOK;
+  const rawRow=r.summary?.[j]??{},validRaw=["coverage","miss","false","fn","fp","violation"].every(k=>rawRow[k]===undefined||rawRow[k]===null||rate(rawRow[k])!==null);
+  const classificationOK=validRaw&&close(mean("coverage"),row.coverage)&&close(mean("miss"),row.miss)&&close(mean("false"),row.false)&&violationOK&&conditionalOK&&cohortOK;
   const status=lossOK&&classificationOK?"reconciled":!allCosts?"missing_costs":"mismatch";
   checks.push({key:row.key,policy:row.policy,rep:row.rep,shift,status,lossOK,classificationOK,timingChecks:timing.length,timingErrors,releasedChecks:releasedChecks.length,releaseErrors,labelUseChecks:labelUse.length,labelUseErrors,conditionalOK,cohortOK,p2Audit,legacyAudit,causalityStatus:p2Audit?p2Audit.status:timingErrors||releaseErrors||labelUseErrors||legacyAudit?.status==="failed"?"failed":timing.length||releasedChecks.length||labelUse.length||legacyAudit?.checks?"partial":"unavailable",causalityScope:"logged_reveal_schedule_released_count_and_admission_gate_labels_only"});
   if(!lossOK)for(const p of points){p.loss=null;p.cumulativeLoss=null;}

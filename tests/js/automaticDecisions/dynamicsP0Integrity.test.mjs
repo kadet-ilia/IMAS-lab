@@ -57,3 +57,12 @@ test("exact VOI expectation does not turn its Monte Carlo convergence trace into
  const cfg={experiment:"robustVOI",prior:.3,steps:100},r={unit:{kind:"robustVOI",rep:0},summary:[{policy:"A",coverage:1,loss:.5,miss:0,false:0}],trace:[{t:100,activeLoss:.5}]};
  const d=buildDynamics(cfg,[r],[r.unit]);assert.equal(d.traceScope,"monte_carlo_convergence_requests_not_temporal_dynamics");assert.equal(d.rows[0].cumulativeLoss,null);assert.equal(d.verifiedPolicies[0].verified,null);
 });
+
+test("holdout action ledger must reconcile with the reported gate metrics",()=>{
+ const cfg={...c,steps:2400,delay:5,updateEvery:20,changeAt:.2,shift:1,prior:.5,drop:0,alpha:.4,alarmAlpha:.5,groups:[4],u:[[.02],[.99]],rho:[0],dynWindow:120,dynGateN:30,dynRiskMax:10,dynCoverageMin:0,dynFNMax:1,dynFPMax:1,c:1};
+ const r=evaluateDynamicsP2(cfg,dynamicsP2Plan(cfg)[1]);assert.ok(r.gates.length>0);
+ assert.equal(auditP2(cfg,r).status,"verified");
+ const bad=structuredClone(r);bad.gates[0].gateActions[0]=(bad.gates[0].gateActions[0]+1)%3;
+ assert.equal(auditP2(cfg,bad).status,"failed");
+ const old=structuredClone(r);delete old.gates[0].gateActions;assert.equal(auditP2(cfg,old).status,"partial");
+});

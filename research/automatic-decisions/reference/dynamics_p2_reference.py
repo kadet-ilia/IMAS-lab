@@ -185,6 +185,15 @@ def check_record(c,r):
         times=g['times']; assert len(times)==len(set(times))==c['dynGateN']
         assert all(g['fitAt']<t<g['at'] and ev[t]['reveal']<=g['at'] for t in times)
         m,b=g['metrics'],g['bound']; level=c['alpha']/(4*c['dynGateAttempts'])
+        aa=g['gateActions']
+        assert len(aa)==len(times) and all(a in (0,1,2) for a in aa)
+        xs=[ev[t]['x'] for t in times]; n=len(xs); n1=sum(xs); n0=n-n1
+        miss=sum(x==1 and a==0 for x,a in zip(xs,aa))
+        fp=sum(x==0 and a==1 for x,a in zip(xs,aa))
+        losses=[c['c'] if a==2 else c['b']*x if a==0 else c['d'] if x else c['f'] for x,a in zip(xs,aa)]
+        assert (m['n'],m['n0'],m['n1'])==(n,n0,n1)
+        for k,v in dict(loss=math.fsum(losses)/n,coverage=sum(a!=2 for a in aa)/n,miss=miss/n,false=fp/n,fn=miss/n1 if n1 else None,fp=fp/n0 if n0 else None).items():
+            near(m[k],v)
         h=lambda n:math.sqrt(math.log(1/level)/(2*n))
         near(b['loss'],m['loss']+max(c['b'],c['f'],c['d'],c['c'])*h(m['n']))
         near(b['coverage'],max(0,m['coverage']-h(m['n'])))
