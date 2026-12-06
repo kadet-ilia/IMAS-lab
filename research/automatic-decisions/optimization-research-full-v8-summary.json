@@ -1,0 +1,300 @@
+{
+  "schema": "optimization-research-campaign-1",
+  "indexes": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+  ],
+  "reps": 5,
+  "units": 160,
+  "streams": 1120,
+  "completeUnits": 160,
+  "partitions": 6080,
+  "ruleEvaluations": 127680,
+  "projectEvaluations": 255360,
+  "admitted": 160,
+  "positivePrefix": 42,
+  "zeroPrefix": 118,
+  "comparablePrefix": 160,
+  "meanPrefixGain": 0.0058953124999999995,
+  "testConfirmed": 160,
+  "positiveGain": 149,
+  "confirmedGain": 0,
+  "economicConfirmed": 0,
+  "economicJointConfirmed": 0,
+  "regions": [
+    {
+      "context": "0",
+      "method": 4,
+      "development": 5,
+      "developmentAdmitted": 5,
+      "confirmation": 5,
+      "confirmationAdmitted": 5,
+      "matched": 1,
+      "confirmedMatch": 1,
+      "scope": "discrete_scenario_independent_confirmation_descriptive"
+    },
+    {
+      "context": "1",
+      "method": 11,
+      "development": 5,
+      "developmentAdmitted": 5,
+      "confirmation": 5,
+      "confirmationAdmitted": 5,
+      "matched": 5,
+      "confirmedMatch": 5,
+      "scope": "discrete_scenario_independent_confirmation_descriptive"
+    },
+    {
+      "context": "10",
+      "method": null,
+      "development": 5,
+      "developmentAdmitted": 5,
+      "confirmation": 5,
+      "confirmationAdmitted": 5,
+      "matched": null,
+      "confirmedMatch": null,
+      "scope": "discrete_scenario_independent_confirmation_descriptive"
+    },
+    {
+      "context": "11",
+      "method": 3,
+      "development": 5,
+      "developmentAdmitted": 5,
+      "confirmation": 5,
+      "confirmationAdmitted": 5,
+      "matched": 2,
+      "confirmedMatch": 2,
+      "scope": "discrete_scenario_independent_confirmation_descriptive"
+    },
+    {
+      "context": "12",
+      "method": null,
+      "development": 5,
+      "developmentAdmitted": 5,
+      "confirmation": 5,
+      "confirmationAdmitted": 5,
+      "matched": null,
+      "confirmedMatch": null,
+      "scope": "discrete_scenario_independent_confirmation_descriptive"
+    },
+    {
+      "context": "13",
+      "method": 11,
+      "development": 5,
+      "developmentAdmitted": 5,
+      "confirmation": 5,
+      "confirmationAdmitted": 5,
+      "matched": 5,
+      "confirmedMatch": 5,
+      "scope": "discrete_scenario_independent_confirmation_descriptive"
+    },
+    {
+      "context": "14",
+      "method": 11,
+      "development": 5,
+      "developmentAdmitted": 5,
+      "confirmation": 5,
+      "confirmationAdmitted": 5,
+      "matched": 1,
+      "confirmedMatch": 1,
+      "scope": "discrete_scenario_independent_confirmation_descriptive"
+    },
+    {
+      "context": "15",
+      "method": 11,
+      "development": 5,
+      "developmentAdmitted": 5,
+      "confirmation": 5,
+      "confirmationAdmitted": 5,
+      "matched": 2,
+      "confirmedMatch": 2,
+      "scope": "discrete_scenario_independent_confirmation_descriptive"
+    },
+    {
+      "context": "2",
+      "method": 11,
+      "development": 5,
+      "developmentAdmitted": 5,
+      "confirmation": 5,
+      "confirmationAdmitted": 5,
+      "matched": 4,
+      "confirmedMatch": 4,
+      "scope": "discrete_scenario_independent_confirmation_descriptive"
+    },
+    {
+      "context": "3",
+      "method": 11,
+      "development": 5,
+      "developmentAdmitted": 5,
+      "confirmation": 5,
+      "confirmationAdmitted": 5,
+      "matched": 4,
+      "confirmedMatch": 4,
+      "scope": "discrete_scenario_independent_confirmation_descriptive"
+    },
+    {
+      "context": "4",
+      "method": 11,
+      "development": 5,
+      "developmentAdmitted": 5,
+      "confirmation": 5,
+      "confirmationAdmitted": 5,
+      "matched": 4,
+      "confirmedMatch": 4,
+      "scope": "discrete_scenario_independent_confirmation_descriptive"
+    },
+    {
+      "context": "5",
+      "method": 11,
+      "development": 5,
+      "developmentAdmitted": 5,
+      "confirmation": 5,
+      "confirmationAdmitted": 5,
+      "matched": 3,
+      "confirmedMatch": 3,
+      "scope": "discrete_scenario_independent_confirmation_descriptive"
+    },
+    {
+      "context": "6",
+      "method": null,
+      "development": 5,
+      "developmentAdmitted": 5,
+      "confirmation": 5,
+      "confirmationAdmitted": 5,
+      "matched": null,
+      "confirmedMatch": null,
+      "scope": "discrete_scenario_independent_confirmation_descriptive"
+    },
+    {
+      "context": "7",
+      "method": 11,
+      "development": 5,
+      "developmentAdmitted": 5,
+      "confirmation": 5,
+      "confirmationAdmitted": 5,
+      "matched": 5,
+      "confirmedMatch": 5,
+      "scope": "discrete_scenario_independent_confirmation_descriptive"
+    },
+    {
+      "context": "8",
+      "method": 11,
+      "development": 5,
+      "developmentAdmitted": 5,
+      "confirmation": 5,
+      "confirmationAdmitted": 5,
+      "matched": 5,
+      "confirmedMatch": 5,
+      "scope": "discrete_scenario_independent_confirmation_descriptive"
+    },
+    {
+      "context": "9",
+      "method": 11,
+      "development": 5,
+      "developmentAdmitted": 5,
+      "confirmation": 5,
+      "confirmationAdmitted": 5,
+      "matched": 4,
+      "confirmedMatch": 4,
+      "scope": "discrete_scenario_independent_confirmation_descriptive"
+    }
+  ],
+  "scientificAcceptance": false,
+  "operationalApproval": false,
+  "aggregate": {
+    "work": 5760,
+    "recalibration": [
+      {
+        "mode": "independent_nominal",
+        "n": 160,
+        "sameProject": 38,
+        "sameMethod": 87,
+        "fixedAdmitted": 148,
+        "reoptimizedAdmitted": 160
+      },
+      {
+        "mode": "independent_shifted_full_audits",
+        "n": 160,
+        "sameProject": 35,
+        "sameMethod": 87,
+        "fixedAdmitted": 147,
+        "reoptimizedAdmitted": 159
+      }
+    ],
+    "workByAlgorithm": [
+      {
+        "algorithm": "graph_rank",
+        "units": 160,
+        "fits": 1920,
+        "compared": 160,
+        "meanGap": 0.015489062500000029,
+        "maxGap": 0.08325000000000005,
+        "exactMatches": 59,
+        "meanRecall": 0.36639088834949624
+      },
+      {
+        "algorithm": "local_walk",
+        "units": 160,
+        "fits": 1920,
+        "compared": 160,
+        "meanGap": 0.011353125000000009,
+        "maxGap": 0.08375000000000021,
+        "exactMatches": 77,
+        "meanRecall": 0.4546413701316987
+      },
+      {
+        "algorithm": "evolutionary",
+        "units": 160,
+        "fits": 1920,
+        "compared": 160,
+        "meanGap": 0.009451562500000016,
+        "maxGap": 0.08375000000000021,
+        "exactMatches": 83,
+        "meanRecall": 0.3772936961493284
+      }
+    ],
+    "methods": {
+      "3": 30,
+      "4": 24,
+      "6": 0,
+      "7": 0,
+      "8": 0,
+      "9": 0,
+      "11": 106
+    },
+    "economicStaff": {
+      "0": 80,
+      "1": 0,
+      "2": 59,
+      "3": 21
+    },
+    "meanGain": 0.12967708333333322,
+    "meanNear": 133.09375,
+    "meanNPV": 124.71791666666665,
+    "positivePointNPV": 145,
+    "regionMatches": 45,
+    "regionEligible": 65,
+    "regionResolved": 13,
+    "regionConfirmedMatches": 45
+  },
+  "execution": {
+    "runtime": "V8 module compatibility loader; native Node/browser and Python pending",
+    "source": "1bae101eef4f75fe1a203a45da0ddbc302217fcd",
+    "arithmeticControls": 22866,
+    "independentPythonAccepted": false
+  }
+}
