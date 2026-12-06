@@ -96,12 +96,23 @@ export function auditP2(c,r){
 }
 export function parameterManifest(c){
  if(c.experiment!=="scenarioP2"){
+  const direct={
+   adaptive:["steps","window","updateEvery","delay","changeAt","shift","seed","prior","groups","u","rho","rhoScale","drop","alpha","family","b","f","d","c"],
+   sequential:["steps","rounds","waitCost","seed","prior","groups","u","rho","rhoScale","alpha","family","m","b","f","d","c"],
+   optimal:["steps","queryBudget","queryCost","safetyRisk","seed","prior","groups","u","rho","rhoScale","alpha","family","m","b","f","d","c"],
+   weighted:["steps","window","shortWindow","updateEvery","delay","changeAt","shift","seed","prior","groups","u","rho","rhoScale","drop","alpha","family","b","f","d","c","adaptiveReps","alarmAlpha","adaptiveWindowMode",...(c.adaptiveWindowMode==="detectors"?["detectorNullRuns","detectorRunCap","detectorHazard","detectorSlack","detectorStress","adaptiveMinN","adaptiveTargetRadius","adaptiveDriftTV","detectorGateN","detectorMinGain"]:["forgetting",...(c.adaptiveWindowMode==="multiscale"?["adaptiveScales"]:[])])],
+   monitor:["steps","delay","shift","changeAt","monitorReps","monitorRef","monitorMin","monitorStress","monitorDependence","monitorAuditMode","monitorRecovery","monitorRecoveryGuard","alarmAlpha"],
+   admission:["steps","delay","shift","changeAt","admissionTrain","admissionValidation","admissionAttempts","admissionAudit"],
+   regroup:["steps","delay","changeAt","shift","structSearch","structGate","structPeriod","structBlock","structReps"],
+   pomdp:["pomdpAmbiguity","pomdpHorizon","pomdpAgents","pomdpRepeat","prior","p01","p10","waitCost","safetyRisk","b","f","d","c"],
+   robustVOI:["voiSources","voiTime","voiUnits","voiTV","voiShift","voiReps","voiGlobal","queryBudget","prior","b","f","d","c"]
+  };
   const model=["pomdp","robustVOI"].includes(c.experiment),inactive=c.experiment==="pomdp"?["groups","u","rho","rhoScale","m","alpha","family","drop","seed","steps"]:["sequential","optimal"].includes(c.experiment)?["drop"]:c.experiment==="regroup"&&c.structGate==="pareto_safe"?["structHysteresis","structAuditDisagree","structEconomyDrift","m"]:c.experiment==="regroup"?["m"]:[];
   const analysisOnly=model?(c.experiment==="robustVOI"?["steps"]:[]):["dynBlockSize","dynRecoveryWindow","dynRiskMax","dynCoverageMin","dynFNMax","dynFPMax"];
   // Some recovery thresholds also control policy admission in advanced kernels;
   // do not classify them as analysis-only without reviewing those kernels.
   const safeAnalysisOnly=analysisOnly.filter(k=>!["admission","regroup","monitor"].includes(c.experiment)||["dynBlockSize","dynRecoveryWindow"].includes(k));
-  return {status:"partial",active:[],inactive,analysisOnly:safeAnalysisOnly,unreviewed:Object.keys(c).filter(k=>!inactive.includes(k)&&!safeAnalysisOnly.includes(k)&&k!=="experiment"),scope:"legacy_known_inactive_and_diagnostic_fields_only_full_parameter_audit_pending"};
+  const active=(direct[c.experiment]??[]).filter(k=>Object.hasOwn(c,k)&&!inactive.includes(k)&&!safeAnalysisOnly.includes(k));return {status:"partial",active,inactive,analysisOnly:safeAnalysisOnly,unreviewed:Object.keys(c).filter(k=>!active.includes(k)&&!inactive.includes(k)&&!safeAnalysisOnly.includes(k)&&k!=="experiment"),scope:"legacy_direct_dependencies_and_known_inactive_fields_conditional_branches_not_exhaustively_reviewed"};
  }
  const shifted=c.shift>0&&c.dynScenario!=="stationary";
  const conditional={dynPeriod:shifted&&c.dynScenario==="periodic",dynSwitchProbability:shifted&&c.dynScenario==="markov",dynCompound:shifted&&c.dynScenario!=="variance",changeAt:shifted,shift:c.dynScenario!=="stationary"};
@@ -125,6 +136,28 @@ export function auditLegacy(c,r){
   if(integer(e.reveal))check(e.reveal===e.t+D,"scheduled_reveal",e.t);
   else if(e.audited===true||e.auditRequested===true)check(false,"missing_audited_reveal",e.t);
   if(c.experiment==="regroup"&&integer(e.fitLast))check(e.fitLast<0||e.fitLast<=e.t-D,"regroup_fit_time",e.t);
+ }
+ if(c.experiment==="adaptive"||c.experiment==="weighted"&&c.adaptiveWindowMode!=="detectors"){
+  if(Array.isArray(r.calibrationUpdates)&&integer(c.window)&&c.window>0&&integer(c.updateEvery)&&c.updateEvery>0){
+   const history=[0,1].map(()=>Array.from({length:c.window},(_,i)=>i-c.window));let j=0;
+   for(let t=0;t<ev.length;t++){
+    if(t>=D){const e=ev[t-D];if(history[e.x]){history[e.x].push(e.t);history[e.x].shift();}}
+    if(t%c.updateEvery===0){const u=r.calibrationUpdates[j++];check(u?.t===t&&u?.released===Math.max(0,t-D+1)&&Array.isArray(u.history)&&u.history.length===2&&history.every((h,x)=>sameWindow(u.history[x],windowFingerprint(h))),"legacy_fifo_window",t);
+     if(c.experiment==="weighted")check(Array.isArray(u?.short)&&u.short.length===2&&history.every((h,x)=>sameWindow(u.short[x],windowFingerprint(h.slice(-c.shortWindow)))),"legacy_short_window",t);
+    }
+   }check(j===r.calibrationUpdates.length,"legacy_update_count",ev.length);
+  }else missing.push("legacy_calibration_window_provenance");
+ }
+ const cost=(a,x)=>a===2?c.c:a===0?c.b*x:x?c.d:c.f;
+ const near=(a,b)=>finite(a)&&finite(b)&&Math.abs(a-b)<=1e-8*Math.max(1,Math.abs(b));
+ if(c.experiment==="sequential")for(const e of ev){
+  if(!Array.isArray(e.stages)||!Array.isArray(e.terminalStage)){missing.push("sequential_stage_trace");break;}
+  const j=e.stages.findIndex(a=>a!==2),stop=j<0?c.rounds-1:j,indices=[0,c.rounds-1,stop];
+  check(e.stages.length===c.rounds&&e.stages.every(a=>[0,1,2].includes(a))&&JSON.stringify(e.terminalStage)===JSON.stringify(indices)&&indices.every((v,k)=>e.actions[k]===e.stages[v]&&near(e.totalLosses[k],cost(e.actions[k],e.x)+c.waitCost*v)),"sequential_terminal_stage",e.t);
+ }
+ if(c.experiment==="optimal")for(const e of ev){
+  if(!Array.isArray(e.queryHistory)){missing.push("optimal_query_trace");break;}
+  check(e.queryHistory.length===3&&e.queryHistory[0].length===0&&e.queryHistory.every((q,j)=>Array.isArray(q)&&q.length<=c.queryBudget&&q.every(g=>integer(g)&&g>=0&&g<c.groups.length)&&c.groups.every((n,g)=>q.filter(x=>x===g).length<=n)&&near(e.totalLosses[j],cost(e.actions[j],e.x)+c.queryCost*q.length)),"optimal_query_budget_cost",e.t);
  }
  function labels(ids,at,tag,{after=-Infinity,before=Infinity,requireAudited=false}={}){
   if(!Array.isArray(ids)){missing.push(tag+"_ids");return [];}

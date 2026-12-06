@@ -1,3 +1,4 @@
+import {windowFingerprint} from "./dynamicsP0Audit.js";
 import {FULL_P2_DEFAULTS,fullP2Plan,evaluateFullP2,summarizeFullP2} from "./queueFullP2.js";
 import {QUEUE_P2_DEFAULTS,validateQueueP2,queueP2Plan,evaluateQueueP2,summarizeQueueP2} from "./queueP2.js";
 import {delayGrid,survival} from "./queueTelemetry.js";
@@ -357,18 +358,18 @@ function add(acc,c,a,x,wait=0,waitCost=0){acc.auto+=+(a!==2);acc.loss+=loss(c,a,
 export function adaptiveStudy(c){
  const base={...baseFor(c),m:c.window,alpha:c.alpha/(c.steps+1)},q=lawsExt(base).nominal,r0=random(seedFor(c.seed,40000)),hist=q.map(row=>row[0].length&&seq(c.window).map(()=>row.map(a=>draw(a.map((_,i)=>sum(a.slice(0,i+1))),r0())))),counts=q.map(row=>row.map(a=>a.map(()=>0)));
  for(let x=0;x<2;x++)for(const full of hist[x])counted(base,counts,x,full,1);
- const initial=clone(counts),fixed=tables(base,initial),refMean=sum(initial[1][0].map((n,j)=>n*j))/(c.window*base.groups[0]),testSeed=seedFor(c.seed,40001),rng=random(testSeed),shifted={...base,stress:"drift",eta:c.shift},before=sampler(base,q,rng),after=sampler(shifted,lawsExt(shifted).test,rng),acc=[accumulator(),accumulator(),accumulator()],pending=[],trace=[],events=[];
+ const initial=clone(counts),fixed=tables(base,initial),refMean=sum(initial[1][0].map((n,j)=>n*j))/(c.window*base.groups[0]),testSeed=seedFor(c.seed,40001),rng=random(testSeed),shifted={...base,stress:"drift",eta:c.shift},before=sampler(base,q,rng),after=sampler(shifted,lawsExt(shifted).test,rng),acc=[accumulator(),accumulator(),accumulator()],pending=[],trace=[],events=[],calibrationUpdates=[],historyIds=[0,1].map(()=>seq(c.window).map(i=>i-c.window));
  let B=fixed,alarm=null,released=0,lastUpdate=0,lossWindow=[0,0,0],autoWindow=[0,0,0],windowN=0;
  const switchAt=Math.floor(c.steps*c.changeAt);
  for(let t=0;t<c.steps;t++){
-  while(released<pending.length&&pending[released].reveal<=t){const v=pending[released++];counted(base,counts,v.x,hist[v.x].shift(),-1);hist[v.x].push(v.full);counted(base,counts,v.x,v.full,1);}
-  if(t%c.updateEvery===0){B=tables(base,counts);lastUpdate=t;const avg=sum(counts[1][0].map((n,j)=>n*j))/(c.window*base.groups[0]),h=2*Math.sqrt(Math.log(4*(c.steps+1)/c.alpha)/(2*c.window));if(alarm===null&&Math.abs(avg-refMean)>h)alarm=t;}
+  while(released<pending.length&&pending[released].reveal<=t){const v=pending[released++];counted(base,counts,v.x,hist[v.x].shift(),-1);hist[v.x].push(v.full);historyIds[v.x].shift();historyIds[v.x].push(v.time);counted(base,counts,v.x,v.full,1);}
+  if(t%c.updateEvery===0){B=tables(base,counts);lastUpdate=t;calibrationUpdates.push({t,released,history:historyIds.map(windowFingerprint)});const avg=sum(counts[1][0].map((n,j)=>n*j))/(c.window*base.groups[0]),h=2*Math.sqrt(Math.log(4*(c.steps+1)/c.alpha)/(2*c.window));if(alarm===null&&Math.abs(avg-refMean)>h)alarm=t;}
   const {x,ix,full}=t<switchAt?before():after(),actions=[fixed,B,alarm===null?fixed:B].map(T=>select(base,...point(base,T,ix)));
   for(let k=0;k<3;k++){add(acc[k],base,actions[k],x);lossWindow[k]+=loss(base,actions[k],x);autoWindow[k]+=+(actions[k]!==2);}windowN++;
-  pending.push({x,full,reveal:t+Math.max(1,c.delay)});events.push({t,x,actions,reveal:t+Math.max(1,c.delay),released,totalLosses:actions.map(a=>loss(base,a,x))});
+  pending.push({x,full,time:t,reveal:t+Math.max(1,c.delay)});events.push({t,x,actions,reveal:t+Math.max(1,c.delay),released,totalLosses:actions.map(a=>loss(base,a,x))});
   if((t+1)%c.updateEvery===0||t===c.steps-1){trace.push({t:t+1,staticLoss:lossWindow[0]/windowN,adaptiveLoss:lossWindow[1]/windowN,triggerLoss:lossWindow[2]/windowN,staticCoverage:autoWindow[0]/windowN,adaptiveCoverage:autoWindow[1]/windowN,triggerCoverage:autoWindow[2]/windowN,released,lastUpdate});lossWindow=[0,0,0];autoWindow=[0,0,0];windowN=0;}
  }
- return {summary:[scoreSummary("Фиксированная",acc[0],c.steps),scoreSummary("Скользящее окно",acc[1],c.steps),scoreSummary("Перекалибровка по сигналу",acc[2],c.steps)],trace,events,classCounts:[pending.filter(v=>v.x===0).length,pending.filter(v=>v.x===1).length],initialCounts:initial,finalCounts:counts,initialSeed:seedFor(c.seed,40000),testSeed,switchAt,alarm,alarmDelay:alarm===null||c.shift===0||alarm<switchAt?null:alarm-switchAt,preAlarm:+(alarm!==null&&(c.shift===0||alarm<switchAt)),stationaryGuarantee:c.shift===0,labelsReleased:released,alphaPerUpdate:base.alpha,warning:"Полные счётчики становятся доступны вместе с отложенной истинной меткой; при сдвиге интервалы эвристические."};
+ return {summary:[scoreSummary("Фиксированная",acc[0],c.steps),scoreSummary("Скользящее окно",acc[1],c.steps),scoreSummary("Перекалибровка по сигналу",acc[2],c.steps)],trace,events,calibrationUpdates,classCounts:[pending.filter(v=>v.x===0).length,pending.filter(v=>v.x===1).length],initialCounts:initial,finalCounts:counts,initialSeed:seedFor(c.seed,40000),testSeed,switchAt,alarm,alarmDelay:alarm===null||c.shift===0||alarm<switchAt?null:alarm-switchAt,preAlarm:+(alarm!==null&&(c.shift===0||alarm<switchAt)),stationaryGuarantee:c.shift===0,labelsReleased:released,alphaPerUpdate:base.alpha,warning:"Полные счётчики становятся доступны вместе с отложенной истинной меткой; при сдвиге интервалы эвристические."};
 }
 export function sequentialStudy(c){
  const base=baseFor(c),counts=calibration(base,lawsExt(base).cal),T=tables(base,counts),r=random(seedFor(c.seed,50000)),next=sampler(base,lawsExt(base).test,r),acc=[accumulator(),accumulator(),accumulator()],trace=[],events=[],classCounts=[0,0];
@@ -377,7 +378,7 @@ export function sequentialStudy(c){
   for(let step=0;step<c.rounds;step++){for(let g=0;g<m.length;g++){const target=Math.floor(base.groups[g]*(step+1)/c.rounds);while(m[g]<target){const y=+(r()<remaining[g]/(base.groups[g]-m[g]));m[g]++;k[g]+=y;remaining[g]-=y;}}
    const ix=m.map((n,g)=>n*(n+1)/2+k[g]),a=select(base,...point(base,T,ix));actions.push(a);if(stopAt===null&&a!==2)stopAt=step;
   }
-  const stop=stopAt??(c.rounds-1);add(acc[0],base,actions[0],x);add(acc[1],base,actions.at(-1),x,c.rounds-1,c.waitCost);add(acc[2],base,actions[stop],x,stop,c.waitCost);const terminal=[actions[0],actions.at(-1),actions[stop]];events.push({t,x,actions:terminal,totalLosses:terminal.map((a,j)=>loss(base,a,x)+c.waitCost*[0,c.rounds-1,stop][j])});
+  const stop=stopAt??(c.rounds-1);add(acc[0],base,actions[0],x);add(acc[1],base,actions.at(-1),x,c.rounds-1,c.waitCost);add(acc[2],base,actions[stop],x,stop,c.waitCost);const terminal=[actions[0],actions.at(-1),actions[stop]];events.push({t,x,actions:terminal,stages:actions.slice(),terminalStage:[0,c.rounds-1,stop],totalLosses:terminal.map((a,j)=>loss(base,a,x)+c.waitCost*[0,c.rounds-1,stop][j])});
   if((t+1)%Math.max(1,Math.floor(c.steps/100))===0||t===c.steps-1)trace.push({t:t+1,firstLoss:acc[0].loss/(t+1),fullLoss:acc[1].loss/(t+1),sequentialLoss:acc[2].loss/(t+1),sequentialDelay:acc[2].delay/(t+1)});
  }
  return {summary:[scoreSummary("Первый этап",acc[0],c.steps),scoreSummary("Полное наблюдение",acc[1],c.steps),scoreSummary("Первый допустимый",acc[2],c.steps)],trace,events,classCounts,counts,testSeed:seedFor(c.seed,50000),warning:"Модель вложенного раскрытия до полного наблюдения; drop не используется. Не оптимальная остановка, а сравнение фиксированных политик."};

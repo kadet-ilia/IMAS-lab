@@ -7,7 +7,7 @@ export const RESOURCE_DYN_DEFAULTS={horizon:6,budget:4,prior:.35,changeAt:2,p01:
 export function validateResourceDynamics(raw){
  const c={...RESOURCE_DYN_DEFAULTS,...raw};
  if(!integer(c.horizon)||c.horizon<1||c.horizon>8||!integer(c.budget)||c.budget<0||c.budget>16||!integer(c.changeAt)||c.changeAt<0||c.changeAt>c.horizon||!["prior","p01","p10","shiftP01","shiftP10"].every(k=>finite(c[k])&&c[k]>=0&&c[k]<=1)||!["b","f","d","c","waitCost"].every(k=>finite(c[k])&&c[k]>=0&&c[k]<=1000)||!Array.isArray(c.agents)||c.agents.length<1||c.agents.length>2)throw Error("resource dynamics config");
- for(const a of c.agents)if(!["u0","u1","availability"].every(k=>finite(a[k])&&a[k]>=0&&a[k]<=1)||!finite(a.cost)||a.cost<0||a.cost>1000||!integer(a.delay)||a.delay<1||a.delay>8||!integer(a.units)||a.units<1||a.units>16||!integer(a.quota)||a.quota<0||a.quota>8||!Array.isArray(a.busy)||a.busy.some(t=>!integer(t)||t<0||t>=c.horizon))throw Error("resource agent config");
+ for(const a of c.agents)if(!["u0","u1","availability"].every(k=>finite(a[k])&&a[k]>=0&&a[k]<=1)||!finite(a.cost)||a.cost<0||a.cost>1000||!integer(a.delay)||a.delay<1||a.delay>8||!integer(a.units)||a.units<1||a.units>16||!integer(a.quota)||a.quota<0||a.quota>8||!Array.isArray(a.busy)||a.busy.some(t=>!integer(t)||t<0||t>=8))throw Error("resource agent config");
  return c;
 }
 function predict(c,p,t,dynamic,delay){
@@ -64,9 +64,9 @@ export function resourceDynamicsStudy(raw={}){
 }
 export function resourceDynamicsGrid(raw={}){
  const c=validateResourceDynamics(raw),rows=[];
- for(const budget of [...new Set([0,Math.floor(c.budget/2),c.budget])])for(const shiftP01 of [...new Set([c.p01,c.shiftP01])]){
-  const z=resourceDynamicsStudy({...c,budget,shiftP01});
-  rows.push(...z.results.map(({tree,...r})=>({budget,shiftP01,...r})));
+ for(const budget of [...new Set([0,Math.floor(c.budget/2),c.budget])])for(const changed of [false,true]){
+  const shiftP01=changed?c.shiftP01:c.p01,shiftP10=changed?c.shiftP10:c.p10,z=resourceDynamicsStudy({...c,budget,shiftP01,shiftP10});
+  rows.push(...z.results.map(({tree,...r})=>({budget,changed,shiftP01,shiftP10,...r})));
  }
  return {schema:RESOURCE_DYN_SCHEMA,config:c,rows,operationalApproval:false};
 }

@@ -49,18 +49,18 @@ export function optimalStopping(raw){
  const empty=Array(c.groups.length).fill(0);
  for(let i=0;i<c.steps;i++){
   const {x,full}=next();classCounts[x]++;const streams=c.groups.map((n,g)=>{const a=Array.from({length:n},(_,j)=>+(j<full[g]));for(let j=n-1;j>0;j--){const k=Math.floor(r()*(j+1));[a[j],a[k]]=[a[k],a[j]];}return a;});
-  const actions=[],totalLosses=[];
+  const actions=[],totalLosses=[],queryHistory=[];
   for(let j=0;j<3;j++){
-   const m=empty.slice(),k=empty.slice();let a;
+   const m=empty.slice(),k=empty.slice(),asked=[];let a;
    for(;;){
     if(j===0){const p=likelihood(c,T,m,k),safe=select({...c,c:c.safetyRisk},...point(c,T,m.map((v,g)=>v*(v+1)/2+k[g])));a=p&&safe!==2&&p[0]*loss(c,safe,0)+p[1]*loss(c,safe,1)<c.c?safe:2;break;}
     const step=(j===1?passive:active).solve(m,k);
     if(step.query===null){a=step.action;break;}
-    const g=step.query;k[g]+=streams[g][m[g]++];if(j===2)queryCounts[g]++;
+    const g=step.query;asked.push(g);k[g]+=streams[g][m[g]++];if(j===2)queryCounts[g]++;
    }
-   const [lo,hi]=point(c,T,m.map((v,g)=>v*(v+1)/2+k[g])),n=sum(m),A=acc[j];A.unsafe+=+(a!==2&&select({...c,c:c.safetyRisk},lo,hi)!==a);actions.push(a);totalLosses.push(loss(c,a,x)+c.queryCost*n);A.L+=loss(c,a,x)+c.queryCost*n;A.auto+=+(a!==2);A.queries+=n;A.miss+=+(a===0&&x===1);A.fp+=+(a===1&&x===0);
+   const [lo,hi]=point(c,T,m.map((v,g)=>v*(v+1)/2+k[g])),n=sum(m),A=acc[j];A.unsafe+=+(a!==2&&select({...c,c:c.safetyRisk},lo,hi)!==a);actions.push(a);queryHistory.push(asked);totalLosses.push(loss(c,a,x)+c.queryCost*n);A.L+=loss(c,a,x)+c.queryCost*n;A.auto+=+(a!==2);A.queries+=n;A.miss+=+(a===0&&x===1);A.fp+=+(a===1&&x===0);
   }
-  events.push({t:i,x,actions,totalLosses});
+  events.push({t:i,x,actions,totalLosses,queryHistory});
   if((i+1)%Math.max(1,Math.floor(c.steps/100))===0||i+1===c.steps)trace.push({t:i+1,immediateLoss:acc[0].L/(i+1),passiveLoss:acc[1].L/(i+1),activeLoss:acc[2].L/(i+1),activeQueries:acc[2].queries/(i+1)});
  }
  const summary=acc.map((a,i)=>({policy:names[i],loss:a.L/c.steps,coverage:a.auto/c.steps,delay:a.queries/c.steps,miss:a.miss/c.steps,false:a.fp/c.steps,unsafe:a.unsafe,nominalValue:i===0?Math.min(c.c,(()=>{const p=likelihood(c,T,empty,empty),a=select({...c,c:c.safetyRisk},...point(c,T,empty));return a===2?c.c:p[0]*loss(c,a,0)+p[1]*loss(c,a,1);})()):i===1?passive.root.value:active.root.value}));

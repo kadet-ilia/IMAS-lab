@@ -85,14 +85,19 @@ export function auditAdaptiveP2(r){
  const near=(a,b)=>a===null&&b===null||finite(a)&&finite(b)&&Math.abs(a-b)<=1e-8*Math.max(1,Math.abs(b));
  if(ev?.length!==c.steps)return {valid:false,checks,errors:[{code:"event_count"}]};
  const history=[0,1].map(()=>seq(2*W).map(i=>i-2*W));let u=0;
+ const hr=p2Random(r.seeds.history),nominal=scenarioLaw(c,0),samples=[0,1].map(x=>seq(2*W).map((_,i)=>({...researchSample(c,nominal,hr,x),time:i-2*W}))),G=c.groups.map(researchGeometry),level=c.alpha/(3*(2*W+c.steps+1)),fixed=researchFit(c,samples,W,1,G,level);let short=fixed,long=researchFit(c,samples,2*W,1,G,level),adaptive=long;const frozen=[null,null];
  for(let t=0;t<c.steps;t++){
   const e=ev[t];check(e.t===t&&[0,1].includes(e.x)&&e.reveal===t+D&&e.released===Math.max(0,t-D+1),"clock",t);
-  if(t>=D){history[ev[t-D].x].push(t-D);history[ev[t-D].x].shift();}
+  if(t>=D){const old=ev[t-D];history[old.x].push(t-D);history[old.x].shift();samples[old.x].push({...old,time:old.t});samples[old.x].shift();}
   if(t%c.updateEvery===0){
    const z=r.updates[u++];check(z?.t===t&&z.released===e.released&&JSON.stringify(z.history)===JSON.stringify(history),"window_ids",t);
-   check(z?.window===(z?.score>=c.scoreThreshold?W:2*W),"window_rule",t);
+   const score=windowScore(samples,W,c.groups);check(near(z?.score,score)&&z?.window===(score>=c.scoreThreshold?W:2*W),"window_rule",t);short=researchFit(c,samples,W,1,G,level);long=researchFit(c,samples,2*W,1,G,level);adaptive=score>=c.scoreThreshold?short:long;
+   for(const [j,name] of ADAPT_POLICIES.slice(4).entries())if(r.transitions.some(v=>v.policy===name&&v.phase==="validate"&&v.t===t))frozen[j]=short;
   }
-  for(let j=0;j<6;j++){
+  const models=[fixed,long,short,adaptive,...e.phases.map((p,j)=>p==="nominal"?adaptive:p==="admitted"?frozen[j]:null)];
+  const oracle=scenarioLaw(c,e.level);for(let j=0;j<6;j++){
+   const T=models[j],estimate=T?Math.max(...T.hat.flatMap((row,x)=>row.map((b,g)=>sum(b.map((p,i)=>Math.abs(p-oracle.laws[x][g][i])))/2))):null;
+   check(e.actions[j]===(T?researchDecision(c,T,e.obs):2)&&near(e.lawError[j],estimate),"causal_policy_replay",t);
    const a=e.actions[j],expected=loss(c,a,e.x),charge=j>=4?e.charges[j-4]:0;
    check([0,1,2].includes(a)&&near(e.decisionLosses[j],expected)&&near(e.totalLosses[j],expected+c.labelCost+charge),"loss",t);
    check(e.violation[j]===+(a!==2&&(a===0?c.b*e.posterior:c.f+(c.d-c.f)*e.posterior)>c.c+1e-10),"violation",t);
@@ -128,7 +133,7 @@ export function auditAdaptiveP2(r){
   }
  }
  for(const [j,p] of r.summary.entries()){const z=metrics(c,ev,j);check(p.policy===z.policy&&Object.keys(z).filter(k=>k!=="policy").every(k=>near(z[k],p[k])),"summary",j);}
- return {valid:errors.length===0,checks,errors,scope:"recorded_event_clock_window_ids_gate_arithmetic_and_cost_not_independent_policy_replay"};
+ return {valid:errors.length===0,checks,errors,scope:"recorded_event_clock_window_ids_causal_policy_replay_shared_JS_fit_gate_arithmetic_and_cost_not_independent_language_replay"};
 }
 export function adaptiveStudy(raw){
  const c=config(raw),units=seq(c.dynP2Reps).flatMap(rep=>(c.shift===0||c.dynScenario==="stationary"?[0]:[0,c.shift]).map(shift=>({rep,shift})));

@@ -1,3 +1,4 @@
+import {windowFingerprint} from "./dynamicsP0Audit.js";
 // E2.13: delayed class-labelled full observations; predeclared weighted suffix policies.
 import {validateExt,lawsExt,groupGeometry,point,select,loss,sampler,seedFor,draw} from "./extendedModel.js";
 import {random,extrem} from "./kernel.js";
@@ -78,7 +79,7 @@ export function adaptiveNext(raw,unit){
  if(raw.adaptiveWindowMode==="detectors")return detectorStudy(raw,unit);
  const c=validateAdaptiveNext(validateExt({...raw,stress:"none",eta:0})),shift=unit.shift,seed=seedFor(c.seed,81000+unit.rep*2),testSeed=seedFor(c.seed,81001+unit.rep*2),q=lawsExt(c).nominal,r=random(seed),F=q.map(row=>row.map(cdf));
  const history=F.map(row=>seq(c.window).map(()=>row.map(a=>draw(a,r()))));
- const initial=history.map(row=>row.map(a=>a.slice()));
+ const initial=history.map(row=>row.map(a=>a.slice())),historyIds=[0,1].map(()=>seq(c.window).map(i=>i-c.window)),calibrationUpdates=[];
  // All potential class-specific suffix endpoints up to window+steps, and 4 fixed weight patterns.
  // Union over deterministic endpoints, not random selected update times.
  const advanced=c.adaptiveWindowMode==="multiscale",lengths=advanced?suffixLengths(c):[],patterns=advanced?lengths.length+4:4,alphaPer=c.alpha/(patterns*(c.steps+c.window+1)),alarmPer=c.alarmAlpha/((lengths.length+1)*(c.steps+c.window+1)),fixed=weightedTables(c,history,c.window,1,alphaPer);
@@ -88,8 +89,9 @@ export function adaptiveNext(raw,unit){
  const shifted={...c,stress:"drift",eta:shift},before=sampler(c,q,rng),after=sampler(shifted,lawsExt(shifted).test,rng),switchAt=Math.floor(c.steps*c.changeAt);
  let released=0,firstAlarm=null,alarmCount=0,preAlarm=false,active=false,models=names.map(()=>fixed),multi=null,multiAlarm=null,multiAlarmCount=0,multiPreAlarm=false,multiFeature=null,multiUpdates=[],block=names.map(initAcc),blockN=0,updates=0;
  for(let t=0;t<c.steps;t++){
-  while(released<pending.length&&pending[released].reveal<=t){const v=pending[released++];history[v.x].push(v.full);if(history[v.x].length>c.window)history[v.x].shift();}
+  while(released<pending.length&&pending[released].reveal<=t){const v=pending[released++];history[v.x].push(v.full);historyIds[v.x].push(v.time);if(history[v.x].length>c.window){history[v.x].shift();historyIds[v.x].shift();}}
   if(t%c.updateEvery===0){
+   calibrationUpdates.push({t,released,history:historyIds.map(windowFingerprint),short:historyIds.map(h=>windowFingerprint(h.slice(-c.shortWindow)))});
    const p=weightedLaw(history[1],c.groups[0],0,c.shortWindow).p,avg=sum(p.map((v,j)=>v*j/c.groups[0])),signal=Math.abs(avg-refMean)>alarmRadius;
    if(signal){alarmCount++;if(t<switchAt||shift===0)preAlarm=true;if(firstAlarm===null)firstAlarm=t;}
    active=signal;updates++;
@@ -99,9 +101,9 @@ export function adaptiveNext(raw,unit){
   }
   const {x,ix,full}=t<switchAt?before():after();
   const actions=models.map(T=>select(c,...point(c,T,ix)));actions.forEach((a,k)=>{observe(acc[k],c,a,x);observe(block[k],c,a,x);});events.push({t,x,actions,reveal:t+Math.max(1,c.delay),released,totalLosses:actions.map(a=>loss(c,a,x))});blockN++;
-  pending.push({x,full,reveal:t+Math.max(1,c.delay)});
+  pending.push({x,full,time:t,reveal:t+Math.max(1,c.delay)});
   if((t+1)%c.updateEvery===0||t===c.steps-1){trace.push({t:t+1,fixedLoss:block[0].L/blockN,longLoss:block[1].L/blockN,ewLoss:block[2].L/blockN,windowLoss:block[3].L/blockN,windowCoverage:block[3].auto/blockN,activeWindow:active?c.shortWindow:c.window,effectiveN:models[2].effectiveN[1][0],...(advanced?{multiLoss:block[4].L/blockN,multiCoverage:block[4].auto/blockN,multiWindow:sum(multi.selected.flat())/multi.selected.flat().length,multiMinN:Math.min(...multi.model.effectiveN.flat()),multiAlarm:+(multiAlarm!==null)}:{}),released});block=names.map(initAcc);blockN=0;}
  }
  const summary=names.map((policy,i)=>({policy,rep:unit.rep,shift,coverage:acc[i].auto/c.steps,loss:acc[i].L/c.steps,miss:acc[i].miss/c.steps,false:acc[i].fp/c.steps,preAlarm:i===4?multiPreAlarm:preAlarm,firstAlarm:i===4?multiAlarm:firstAlarm,alarmDelay:(i===4?multiAlarm:firstAlarm)===null||(i===4?multiAlarm:firstAlarm)<switchAt||shift===0?null:(i===4?multiAlarm:firstAlarm)-switchAt,alarmCount:i===4?multiAlarmCount:alarmCount,updates}));
- return {summary,trace,events,classCounts:[pending.filter(v=>v.x===0).length,pending.filter(v=>v.x===1).length],seed,testSeed,initial,finalHistory:history,released,switchAt,firstAlarm,preAlarm,alarmRadius,alphaPer,stationaryGuarantee:shift===0,...(advanced?{lengths,multiAlarm,multiFeature,multiUpdates,alarmPer}:{}),warning:"При стационарном iid законе взвешенная граница действует одновременно по фиксированным схемам и конечным позициям. При сдвиге — эвристическая; прежний сигнал только по первой группе класса X=1. Многомасштабный режим выбирает размер окна отдельно для каждой группы и класса по совместимости L1, использует отдельный бюджет тревоги по всем классам и группам. Выбор из фиксированной семьи учтён в бюджете. Сигнал не означает восстановления сертификата."};
+ return {summary,trace,events,calibrationUpdates,classCounts:[pending.filter(v=>v.x===0).length,pending.filter(v=>v.x===1).length],seed,testSeed,initial,finalHistory:history,released,switchAt,firstAlarm,preAlarm,alarmRadius,alphaPer,stationaryGuarantee:shift===0,...(advanced?{lengths,multiAlarm,multiFeature,multiUpdates,alarmPer}:{}),warning:"При стационарном iid законе взвешенная граница действует одновременно по фиксированным схемам и конечным позициям. При сдвиге — эвристическая; прежний сигнал только по первой группе класса X=1. Многомасштабный режим выбирает размер окна отдельно для каждой группы и класса по совместимости L1, использует отдельный бюджет тревоги по всем классам и группам. Выбор из фиксированной семьи учтён в бюджете. Сигнал не означает восстановления сертификата."};
 }
