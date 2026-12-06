@@ -1,3 +1,4 @@
+import {verifiedLedger} from "./dynamicsP0Audit.js";
 // Read-only P1 analytics; no modification of calibrated decision rules.
 export const DYNAMICS_ANALYTICS_SCHEMA="dynamics-p1-1";
 const finite=Number.isFinite,mean=a=>a.reduce((s,v)=>s+v,0)/a.length;
@@ -23,7 +24,7 @@ const metrics=[...MAIN,"cumulativeLoss","miss","false","violation","delay","uppe
 export function buildDynamicsAnalytics(c,d,records,complete){
  if(!d)return null;
  const checks=d.ledgerChecks??[],series=d.requestSeries??[],rows=d.rows??[],paired=d.paired??[];
- const invalid=r=>{if(!empirical(c))return false;const v=checks.find(x=>x.key===r.key&&x.rep===r.rep);return !v||v.status!=="reconciled"||v.timingErrors>0||v.releaseErrors>0||v.labelUseErrors>0;};
+ const invalid=r=>{if(!empirical(c))return false;const v=checks.find(x=>x.key===r.key&&x.rep===r.rep);return !verifiedLedger(v);};
  const policies=(d.policies??[]).map(p=>{
   const a=rows.filter(r=>r.key===p.key),distinct=uniq(a.map(r=>r.rep)).length===a.length,valid=distinct&&a.every(r=>!invalid(r));
   const stats=Object.fromEntries(metrics.map(k=>[k,distribution(a.map(r=>valid?r[k]:null),{interval:empirical(c)})]));
@@ -36,7 +37,7 @@ export function buildDynamicsAnalytics(c,d,records,complete){
   return {key:p.key,compatible,points:compatible?first.map((v,i)=>({start:v.start,end:v.end,n:v.n,stats:Object.fromEntries([...MAIN,"cumulativeLoss","violation"].map(k=>[k,distribution(a.map(s=>s.points[i][k]))]))})):[]};
  });
  const contexts=uniq(policies.map(p=>p.shift)).map(shift=>({shift,reps:uniq(records.filter(r=>same(scenario(r,c),shift)).map(replica)).sort((a,b)=>a-b)}));
- return {schema:DYNAMICS_ANALYTICS_SCHEMA,sourceSchema:d.schema,experiment:c.experiment,complete:!!complete&&d.complete===true,completed:d.completed,planned:d.planned,policies,trajectories,contexts,bounds:d.bounds??[],recovery:d.recoveries??[],checks,paired,scope:"descriptive_synthetic_or_model_expectation",intervalScope:empirical(c)?"approximate_pointwise_student_over_complete_replicates":"none_for_model_expectations",operationalApproval:false};
+ return {auditSchema:d.auditSchema??null,parameterManifest:d.parameterManifest??null,schema:DYNAMICS_ANALYTICS_SCHEMA,sourceSchema:d.schema,experiment:c.experiment,complete:!!complete&&d.complete===true,completed:d.completed,planned:d.planned,policies,trajectories,contexts,bounds:d.bounds??[],recovery:d.recoveries??[],checks,paired,scope:"descriptive_synthetic_or_model_expectation",intervalScope:empirical(c)?"approximate_pointwise_student_over_complete_replicates":"none_for_model_expectations",operationalApproval:false};
 }
 export function selectDynamics(a,c,records,d,shift,policy,rep="all"){
  const ctx=a.contexts.find(v=>same(v.shift,shift))??a.contexts[0],s=ctx?.shift??null,policies=a.policies.filter(v=>same(v.shift,s)),p=policies.find(v=>v.key===policy)??policies[0];
@@ -46,7 +47,7 @@ export function selectDynamics(a,c,records,d,shift,policy,rep="all"){
  const raw=record?.summary?.find(v=>v.policy===p?.policy);
  const series=(d.requestSeries??[]).find(v=>v.key===p?.key&&v.rep===selectedRep);
  const check=a.checks.find(v=>v.key===p?.key&&v.rep===selectedRep);
- const valid=selectedRep==="all"?p?.valid:!empirical(c)||check?.status==="reconciled"&&!check.timingErrors&&!check.releaseErrors&&!check.labelUseErrors;
+ const valid=selectedRep==="all"?p?.valid:!empirical(c)||verifiedLedger(check);
  const stats=selectedRep==="all"?p?.stats:Object.fromEntries(metrics.map(k=>[k,distribution([valid?row?.[k]:null],{interval:false})]));
  const points=selectedRep==="all"?a.trajectories.find(v=>v.key===p?.key)?.points??[]:valid?(series?.points??[]).map(v=>({start:v.start,end:v.end,n:v.n,stats:Object.fromEntries([...MAIN,"cumulativeLoss","violation"].map(k=>[k,distribution([v[k]],{interval:false})]))})):[];
  const eligibleRep=x=>x.key===p?.key&&(selectedRep==="all"||x.rep===selectedRep);

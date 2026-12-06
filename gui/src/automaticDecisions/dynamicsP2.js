@@ -1,3 +1,4 @@
+import {windowFingerprint,verifiedLedger} from "./dynamicsP0Audit.js";
 // P2 prospective synthetic scenario protocol. The historical E2 kernels are not replaced.
 // All oracle quantities are computed after decisions, from the synthetic law.
 export const DYN_P2_SCHEMA="e2-dynamics-p2-1";
@@ -122,7 +123,7 @@ export function evaluateDynamicsP2(raw,unit){
    const score=Math.abs(mean(history[1].slice(-W))-mean(alarmRef));
    if((phase==="nominal"||phase==="admitted")&&score>alarmBound){firstAlarm??=t;alarms.push({t,score,threshold:alarmBound,reference:alarmRefKind});trainStart=t;setPhase(t,attempt<c.dynGateAttempts?"train":"exhausted","alarm");}
    if(phase==="train"&&history.every(h=>h.slice(-W).every(v=>v.time>trainStart))){attempt++;fitAt=t;fitModel=sliding;gateRows=[];setPhase(t,"validate","post_alarm_fit");}
-   updates.push({t,released,uniformESS:sliding.ess.slice(),ewESS:ew.ess.slice(),fitLast:Math.max(...history.flat().map(v=>v.time)),phase,score,threshold:alarmBound});
+   updates.push({t,released,uniformESS:sliding.ess.slice(),ewESS:ew.ess.slice(),fitLast:Math.max(...history.flat().map(v=>v.time)),fitInput:history.map(h=>({uniform:windowFingerprint(h.slice(-W).map(v=>v.time)),ew:windowFingerprint(h.map(v=>v.time))})),phase,score,threshold:alarmBound});
   }
   const law=lawAt(schedule.levels[t]),v=sample(c,law,rng),actions=[decision(c,fixed,v.obs),decision(c,sliding,v.obs),decision(c,ew,v.obs),phase==="nominal"||phase==="admitted"?decision(c,active,v.obs):2];
   // Oracle knows current exogenous regime; never used to update or gate.
@@ -148,8 +149,8 @@ export function scientificProtocol(records,expected,alpha=.05,evidence=null){
   const valid=complete&&gains.length===n&&gains.every(finite);
   rows.push({shift,policy,n,observed:gains.filter(finite).length,gain:valid?avg(gains):null,positive:valid?gains.filter(v=>v>0).length:null,p:valid?signTail(gains.filter(v=>v>0).length,n):null});
  }
- const integrity=evidence!==null&&evidence.complete&&evidence.ledgerChecks.length===expected.length*P2_POLICIES.length&&evidence.ledgerChecks.every(v=>v.status==="reconciled"&&v.timingErrors===0&&v.releaseErrors===0&&v.labelUseErrors===0);
+ const integrity=evidence!==null&&evidence.complete&&evidence.ledgerChecks.length===expected.length*P2_POLICIES.length&&evidence.ledgerChecks.every(v=>verifiedLedger(v)&&v.p2Audit?.status==="verified");
  const tested=complete&&integrity&&rows.every(r=>finite(r.p))?holm(rows,alpha):rows.map(r=>({...r,adjusted:null,reject:null}));
- const detection=shifts.map(shift=>{const a=records.filter(r=>r.unit.shift===shift),n=expected.filter(u=>u.shift===shift).length,ok=complete&&integrity&&a.length===n;const falseAlarms=a.filter(r=>r.alarms.some(z=>r.changePoints.length===0||z.t<r.changePoints[0])).length,detected=a.filter(r=>r.changePoints.length&&r.alarms.length&&r.alarms[0].t>=r.changePoints[0]&&r.alarms[0].t<(r.changePoints[1]??r.events.length)),delays=detected.map(r=>r.alarms[0].t-r.changePoints[0]);const h=ok?Math.sqrt(Math.log(1/.05)/(2*n)):null;return {shift,n,falseAlarms:ok?falseAlarms:null,falseAlarmUpper:ok?Math.min(1,falseAlarms/n+h):null,detected:ok&&shift>0?detected.length:null,powerLower:ok&&shift>0?Math.max(0,detected.length/n-h):null,conditionalDelay:ok&&shift>0?avg(delays):null,scope:"first_alarm_first_episode_pointwise_Hoeffding"};});
+ const detection=shifts.map(shift=>{const a=records.filter(r=>r.unit.shift===shift),n=expected.filter(u=>u.shift===shift).length,ok=complete&&integrity&&a.length===n;const falseAlarms=a.filter(r=>r.alarms.some(z=>r.changePoints.length===0||z.t<r.changePoints[0])).length,detected=a.filter(r=>r.changePoints.length&&r.alarms.length&&r.alarms[0].t>=r.changePoints[0]&&r.alarms[0].t<(r.changePoints[1]??r.events.length)),delays=detected.map(r=>r.alarms[0].t-r.changePoints[0]);const h=ok?Math.sqrt(Math.log(1/.05)/(2*n)):null;return {shift,n,falseAlarms:ok?falseAlarms:null,falseAlarmUpper:ok?Math.min(1,falseAlarms/n+h):null,detected:ok&&shift>0?detected.length:null,notDetected:ok&&shift>0?n-detected.length:null,delayN:ok&&shift>0?delays.length:null,powerLower:ok&&shift>0?Math.max(0,detected.length/n-h):null,conditionalDelay:ok&&shift>0?avg(delays):null,scope:"first_alarm_first_episode_pointwise_Hoeffding"};});
  return {schema:DYN_P2_SCHEMA,complete,integrity,hypotheses:tested,detection,alpha,scope:"prespecified_fixed_synthetic_configuration_only",scientificAcceptance:false,operationalApproval:false};
 }

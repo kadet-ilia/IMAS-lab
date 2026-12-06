@@ -160,6 +160,27 @@ def check_record(c,r):
             assert e['preferenceViolation'][j]==int(act!=2 and rr[act]>=rr[1-act]-1e-10)
     for p,q in zip(evaluate(c,rows,[e['actions'] for e in ev]),r['summary']):
         for k,v in p.items(): near(v,q[k])
+    # Independent replay of FIFO identifiers, not of policy optimization.
+    from collections import deque
+    W, delay = c['dynWindow'], max(1,c['delay'])
+    histories = [deque(range(-2*W,0),maxlen=2*W) for _ in range(2)]
+    def fingerprint(ids):
+        h = 2166136261
+        for t in ids:
+            h = ((h ^ (t & MASK))*16777619)&MASK
+        return dict(n=len(ids),first=ids[0] if ids else None,last=ids[-1] if ids else None,hash=h)
+    updates = iter(r['updates'])
+    for t in range(len(ev)):
+        if t >= delay:
+            histories[ev[t-delay]['x']].append(t-delay)
+        if t % c['updateEvery'] == 0:
+            u = next(updates)
+            assert u['t']==t and u['released']==ev[t]['released']
+            assert u['fitLast']==max(h[-1] for h in histories)
+            assert u['fitInput']==[dict(uniform=fingerprint(list(h)[-W:]),ew=fingerprint(list(h))) for h in histories]
+            for k in ('uniformESS','ewESS'):
+                for v in u[k]: near(v,W)
+    assert next(updates,None) is None
     for g in r['gates']:
         times=g['times']; assert len(times)==len(set(times))==c['dynGateN']
         assert all(g['fitAt']<t<g['at'] and ev[t]['reveal']<=g['at'] for t in times)

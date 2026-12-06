@@ -41,7 +41,7 @@ jobs:
         with:
           python-version: '3.13'
       - name: P0/P1/P2 modular regression
-        run: node --test tests/js/automaticDecisions/dynamicsP0.test.mjs tests/js/automaticDecisions/dynamicsP0Ledger.test.mjs tests/js/automaticDecisions/dynamicsAnalytics.test.mjs tests/js/automaticDecisions/dynamicsP2.test.mjs
+        run: node --test tests/js/automaticDecisions/dynamicsP0.test.mjs tests/js/automaticDecisions/dynamicsP0Ledger.test.mjs tests/js/automaticDecisions/dynamicsAnalytics.test.mjs tests/js/automaticDecisions/dynamicsP2.test.mjs tests/js/automaticDecisions/dynamicsP0Integrity.test.mjs
       - name: Independent frozen fixture
         run: python research/automatic-decisions/reference/dynamics_p2_reference.py
       - name: Full-event smoke (not confirmation)

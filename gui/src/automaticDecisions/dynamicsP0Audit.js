@@ -1,0 +1,84 @@
+// P0 scientific integrity: diagnostics, not a certificate of safe operation.
+export const AUDIT_SCHEMA="e2-a4-integrity-1";
+const integer=Number.isInteger, finite=Number.isFinite;
+export const verifiedLedger=v=>v?.status==="reconciled"&&v.timingErrors===0&&v.releaseErrors===0&&v.labelUseErrors===0&&(!v.p2Audit||v.p2Audit.status==="verified");
+export function windowFingerprint(ids){
+ let h=2166136261;
+ for(const t of ids)h=Math.imul(h^(t>>>0),16777619)>>>0;
+ return {n:ids.length,first:ids[0]??null,last:ids.at(-1)??null,hash:h};
+}
+const sameWindow=(a,b)=>a&&b&&["n","first","last","hash"].every(k=>a[k]===b[k]);
+// Independently reconstruct FIFO identities from classes and release schedule.
+// Historical IDs are negative and separate for each class.
+export function auditP2(c,r){
+ const errors=[],missing=[],ev=r.events??[],n=c.steps,W=c.dynWindow??60,D=Math.max(1,c.delay??0),stride=c.updateEvery;
+ let checks=0;
+ const check=(ok,code,t)=>{checks++;if(!ok)errors.push({code,t});};
+ if(!integer(n)||n<1||ev.length!==n||!integer(W)||W<1||!integer(stride)||stride<1)return {status:"unavailable",checks,errors,missing:["invalid_plan_or_events"]};
+ const history=[0,1].map(()=>Array.from({length:2*W},(_,i)=>i-2*W));
+ let released=0,ui=0,ti=0,phase="nominal";
+ const updates=Array.isArray(r.updates)?r.updates:[],transitions=Array.isArray(r.transitions)?r.transitions:[],gates=Array.isArray(r.gates)?r.gates:[];
+ if(!Array.isArray(r.updates)||!Array.isArray(r.transitions)||!Array.isArray(r.gates))missing.push("update_transition_gate_log");
+ const allowed={nominal:["train","exhausted"],admitted:["train","exhausted"],train:["validate"],validate:["admitted","train","exhausted"],exhausted:[]};
+ const seenGates=new Set();
+ for(let t=0;t<n;t++){
+  const e=ev[t];
+  if(!e){errors.push({code:"missing_event",t});continue;}
+  check(e.t===t&&(e.x===0||e.x===1),"event_identity",t);
+  check(e.reveal===t+D,"release_time",t);
+  while(released<=t-D){
+   const z=ev[released];if(!z||!history[z.x]){errors.push({code:"invalid_released_class",t});break;}
+   history[z.x].push(released++);history[z.x].shift();
+  }
+  check(e.released===Math.max(0,t-D+1),"exact_released_count",t);
+  while(ti<transitions.length&&transitions[ti].t===t){
+   const tr=transitions[ti++];
+   check(allowed[phase]?.includes(tr.phase),"phase_transition",t);
+   if(tr.phase==="admitted")check(gates.some(g=>g.at===t&&g.attempt===tr.attempt&&g.accepted===true),"admission_without_gate",t);
+   phase=tr.phase;
+  }
+  check(e.phase===phase,"phase_event_mismatch",t);
+  check(phase==="nominal"||phase==="admitted"||e.actions?.[3]===2,"automatic_action_while_revoked",t);
+  if(t%stride===0){
+   const u=updates[ui++];
+   if(!u){missing.push("update_at_"+t);continue;}
+   check(u.t===t&&u.released===e.released&&u.phase===phase,"update_identity",t);
+   check(u.fitLast===Math.max(...history.map(h=>h.at(-1))),"fit_last",t);
+   if(!Array.isArray(u.fitInput)||u.fitInput.length!==2)missing.push("fit_input_at_"+t);
+   else for(let x=0;x<2;x++){
+    check(sameWindow(u.fitInput[x]?.uniform,windowFingerprint(history[x].slice(-W))),"uniform_fit_input",t);
+    check(sameWindow(u.fitInput[x]?.ew,windowFingerprint(history[x])),"ew_fit_input",t);
+   }
+   for(const k of ["uniformESS","ewESS"])check(Array.isArray(u[k])&&u[k].length===2&&u[k].every(v=>finite(v)&&Math.abs(v-W)<=1e-7*Math.max(1,W)),"matched_ess",t);
+  }
+  if(e.actions?.length===4&&e.riskViolation?.length===4&&e.totalLosses?.length===4){
+   const p=e.oraclePosterior;
+   check(p===null||finite(p)&&p>=0&&p<=1,"oracle_posterior_range",t);
+   for(let j=0;j<4;j++){
+    const a=e.actions[j],expected=a===2?c.c:a===0?c.b*e.x:e.x?c.d:c.f;
+    check([0,1,2].includes(a)&&finite(e.totalLosses[j])&&Math.abs(e.totalLosses[j]-expected)<=1e-9*Math.max(1,Math.abs(expected)),"request_cost",t);
+    const v=a===2?0:p===null?null:+((a===0?c.b*p:c.f+(c.d-c.f)*p)>c.c+1e-10);
+    check(e.riskViolation[j]===v,"oracle_violation",t);
+   }
+  }else missing.push("request_fields_at_"+t);
+ }
+ check(ui===updates.length,"update_count",n);
+ check(ti===transitions.length,"transition_order_or_range",n);
+ for(const g of gates){
+  const at=g.at,fit=g.fitAt,times=g.times;
+  check(integer(at)&&at>=0&&at<n&&integer(fit)&&fit>=0&&fit<at&&fit%stride===0,"gate_clock",at);
+  const k=JSON.stringify([g.attempt,fit]);check(!seenGates.has(k),"duplicate_gate",at);seenGates.add(k);
+  check(transitions.some(tr=>tr.t===fit&&tr.phase==="validate"&&tr.attempt===g.attempt),"gate_without_fit",at);
+  check(Array.isArray(times)&&times.length===(c.dynGateN??100)&&new Set(times).size===times.length&&times.every((t,i)=>integer(t)&&t>fit&&t<at&&ev[t]?.reveal<=at&&(i===0||t===times[i-1]+1)),"gate_holdout",at);
+  if(Array.isArray(times)&&times.length)check(times[0]===fit+1&&ev[times.at(-1)]?.reveal===at,"gate_first_fresh_block",at);
+ }
+ return {status:errors.length?"failed":missing.length?"partial":"verified",checks,errors,missing,scope:"logged_fifo_fit_fingerprints_release_phase_gate_and_oracle_metric_checks_not_proof_of_policy_execution",operationalApproval:false};
+}
+export function parameterManifest(c){
+ if(c.experiment!=="scenarioP2")return {status:"partial",active:[],inactive:[],analysisOnly:[],scope:"legacy_mode_parameter_audit_pending"};
+ const shifted=c.shift>0&&c.dynScenario!=="stationary";
+ const conditional={dynPeriod:shifted&&c.dynScenario==="periodic",dynSwitchProbability:shifted&&c.dynScenario==="markov",dynCompound:shifted&&c.dynScenario!=="variance",changeAt:shifted,shift:c.dynScenario!=="stationary"};
+ const active=["steps","delay","updateEvery","dynScenario","dynWindow","dynP2Reps","dynGateN","dynGateAttempts","prior","drop","alpha","alarmAlpha","seed","family","groups","u","rho","rhoScale","b","f","d","c","dynRiskMax","dynCoverageMin","dynFNMax","dynFPMax",...Object.keys(conditional).filter(k=>conditional[k])];
+ const inactive=Object.keys(conditional).filter(k=>!conditional[k]),analysisOnly=["dynBlockSize","dynRecoveryWindow","dynViolationMax"];
+ return {status:"reviewed_p2_parameters_only",active,inactive,analysisOnly,unreviewed:Object.keys(c).filter(k=>!active.includes(k)&&!inactive.includes(k)&&!analysisOnly.includes(k)&&k!=="experiment"),scope:"conditional_activity_for_planned_p2_series_not_all_legacy_kernels"};
+}
