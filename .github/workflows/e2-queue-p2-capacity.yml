@@ -1,0 +1,46 @@
+name: E2 queue P2 capacity extension
+on:
+  push:
+    branches: [research/e2-queue-p2-extension]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  diagnostic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: node --test tests/js/automaticDecisions/queueCapacityP2.test.mjs
+      - run: node gui/scripts/e2-queue-capacity-p2-campaign.mjs e2-queue-capacity 2 4
+      - run: python research/automatic-decisions/reference/queue_capacity_p2_reference.py e2-queue-capacity
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2-queue-capacity-diagnostic
+          path: e2-queue-capacity/
+  frozen:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: node gui/scripts/e2-queue-capacity-p2-campaign.mjs e2-queue-capacity 12 64
+      - run: python research/automatic-decisions/reference/queue_capacity_p2_reference.py e2-queue-capacity
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2-queue-capacity-frozen
+          path: e2-queue-capacity/
