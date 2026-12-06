@@ -1,0 +1,59 @@
+import React from "react";
+import {designPassport,comparisonRows,groupsOf} from "./optimizationView.js";
+import {methodLabel} from "./methodCatalog.js";
+const finite=Number.isFinite,fmt=v=>finite(v)?v.toLocaleString("ru-RU",{maximumFractionDigits:5}):"—",percent=v=>finite(v)?fmt(100*v)+" %":"—";
+const rate=new Set(["tight","fnUpper","fpUpper","robustRadius","coverage","queueWait"]);
+export const fieldFmt=(v,k)=>rate.has(k)?percent(v):fmt(v);
+const color={feasible:"#138576",not_certified:"#b65c38",missing:"#cbd5e1",incomplete:"#a88a36",not_evaluated:"#cbd5e1"};
+const palette=["#426d91","#138576","#8463a5","#b65c38","#a88a36","#2474a9","#64748b"];
+export function Frame({title,height=300,width=760,children}){
+ return <svg className="oa-chart oa-p1-svg" viewBox={"0 0 "+width+" "+height} role="img" aria-label={title} xmlns="http://www.w3.org/2000/svg"><title>{title}</title><rect width={width} height={height} fill="white"/><g fill="#27374a" fontFamily="Arial, sans-serif" fontSize="12"><text x="12" y="21" fontWeight="bold">{title}</text>{children}</g></svg>;
+}
+export function Architecture({groups,title,physical=true}){
+ if(!groups?.length)return <p className="r27-note">Состав групп не установлен.</p>;
+ const h=48+groups.length*34,max=Math.max(...groups.map(g=>g.length)),step=Math.min(39,630/Math.max(1,max));
+ return <Frame title={title} height={h}>{groups.map((g,i)=><g key={i}><rect x="10" y={31+i*34} width="740" height="30" rx="4" fill={palette[i%7]} opacity=".12"/><text x="18" y={50+i*34}>G{i+1} ({g.length})</text>{g.map((a,j)=><g key={j}><circle cx={105+j*step} cy={46+i*34} r={Math.min(11,step*.42)} fill={palette[i%7]}/>{physical?<text x={105+j*step} y={50+i*34} fontSize={Math.min(10,step*.43)} textAnchor="middle" fill="white">{a}</text>:null}</g>)}</g>)}</Frame>;
+}
+export function Passport({row,status,scope}){
+ const p=designPassport(row);if(!p)return <p className="r27-note">Подтверждённая конфигурация отсутствует.</p>;
+ return <section className="oa-passport" data-testid="optimization-design-passport"><h4>Паспорт выбранной конфигурации</h4><div className="oa-passport-grid">{[["Агенты",p.agents],["Группы",p.groups],["Размеры групп",p.sizes.join(" – ")||"—"],["Метод",p.method==null?"—":methodLabel(p.method)],["Операторы",p.staff??"Не моделируются"],["Допуск",status],["Потери: верхняя",fmt(p.upperRisk)],["Автоматизация: нижняя",percent(p.tight)],["FN: верхняя",percent(p.fnUpper)],["FP: верхняя",percent(p.fpUpper)],["Проектные затраты",fmt(p.cost)],["Достаточный TV",percent(p.robustRadius)]].map(([k,v])=><div key={k}><small>{k}</small><strong>{v??"—"}</strong></div>)}</div><p className="r27-note">{scope}</p>{p.physical.length?<Architecture title="Выбранное разбиение физических агентов" groups={p.physical}/>:p.sizes.length?<Architecture title="Размерности групп (без идентификации физических агентов)" groups={p.sizes.map(n=>Array(n).fill(null))} physical={false}/>:null}</section>;
+}
+export function Comparison({baseline,selected,label="Исходная M6",scope}){
+ const rows=comparisonRows(baseline,selected);
+ return <section data-testid="optimization-baseline-comparison"><h4>Исходная и выбранная конфигурации — независимый тест</h4><div className="r27-table-scroll"><table className="r27-table oa-table"><thead><tr><th>Показатель</th><th>{label}</th><th>Выбор</th><th>Выбор − исходная</th></tr></thead><tbody>{rows.map(r=><tr key={r.key}><th>{r.label}</th><td>{r.unit==="rate"?percent(r.baseline):fmt(r.baseline)}</td><td>{r.unit==="rate"?percent(r.selected):fmt(r.selected)}</td><td>{r.unit==="rate"?(finite(r.delta)?fmt(100*r.delta)+" п. п.":"—"):fmt(r.delta)}</td></tr>)}</tbody></table></div><p className="r27-note">{scope}</p><Frame title="Автоматизация и условные ошибки, %" height={186}>{[["coverage","Автоматизация"],["fn","FN"],["fp","FP"]].map(([k,l],i)=>{const a=rows.find(v=>v.key===k),y=40+i*44;return <g key={k}><text x="12" y={y+14}>{l}</text>{[a.baseline,a.selected].map((v,j)=>finite(v)?<g key={j}><rect x="180" y={y+j*15} width={Math.max(0,Math.min(1,v))*470} height="11" fill={palette[j]}/><text x="662" y={y+j*15+10}>{percent(v)}</text></g>:<text key={j} x="182" y={y+j*15+10}>—</text>)}</g>;})}<text x="180" y="178" fill={palette[0]}>Исходная</text><text x="280" y="178" fill={palette[1]}>Выбор</text></Frame></section>;
+}
+export function MarginChart({rows}){
+ const h=50+rows.length*32;return <Frame title="Запасы выполнения обязательных ограничений" height={h}><line x1="385" x2="385" y1="31" y2={h-10} stroke="#71839a" strokeDasharray="3 3"/>{rows.map((r,i)=>{const y=35+i*32,n=finite(r.margin)?r.margin/Math.max(Math.abs(r.value),Math.abs(r.limit),1e-12):null;return <g key={r.key}><text x="12" y={y+13}>{r.label}</text>{n===null?null:<rect x={n<0?385+n*175:385} y={y} width={Math.abs(n)*175} height="18" fill={n<0?color.not_certified:color.feasible}/>}<text x="600" y={y+13}>{fieldFmt(r.margin,r.metric)}</text><title>{r.label+": "+fieldFmt(r.value,r.metric)+" / "+fieldFmt(r.limit,r.metric)}</title></g>;})}</Frame>;
+}
+export function Frequency({title,rows,denominator,label=v=>String(v),limit=12}){
+ if(!rows.length)return <p className="r27-note">Нет определённых выборов.</p>;
+ const a=rows.slice(0,limit),h=46+a.length*25,scale=denominator>0?denominator:Math.max(...a.map(v=>v.count),1);
+ return <Frame title={title+" ("+a.length+" из "+rows.length+" категорий)"} height={h}>{a.map((r,i)=><g key={String(r.value)}><text x="12" y={42+i*25}>{label(r.value).slice(0,44)}</text><rect x="310" y={30+i*25} width={350*r.count/scale} height="15" fill={palette[i%7]}/><text x="674" y={42+i*25}>{r.count}/{scale}</text><title>{label(r.value)+" — "+r.count+"/"+scale}</title></g>)}</Frame>;
+}
+export function Distribution({title,stats,metric}){
+ if(!stats?.n)return <p className="r27-note">{title}: нет конечных оценок.</p>;
+ const lo=Math.min(stats.min,stats.max),hi=stats.max>lo?stats.max:lo+1,x=v=>95+(v-lo)/(hi-lo)*590;
+ return <Frame title={title+"; n = "+stats.n} height={116}><line x1={x(stats.min)} x2={x(stats.max)} y1="55" y2="55" stroke="#426d91" strokeWidth="2"/>{[stats.min,stats.max].map((v,i)=><line key={i} x1={x(v)} x2={x(v)} y1="46" y2="64" stroke="#426d91"/>)}<rect x={x(stats.q1)} y="40" width={Math.max(1,x(stats.q3)-x(stats.q1))} height="30" fill="#b9d1e4" stroke="#426d91"/><line x1={x(stats.median)} x2={x(stats.median)} y1="39" y2="71" stroke="#172333" strokeWidth="2"/><text x="12" y="93">min {fieldFmt(stats.min,metric)} · Q1 {fieldFmt(stats.q1,metric)} · Me {fieldFmt(stats.median,metric)} · Q3 {fieldFmt(stats.q3,metric)} · max {fieldFmt(stats.max,metric)}</text></Frame>;
+}
+export function MapChart({cells,metric,onSelect,selected,xKey="N",yKey="B",xLabel="Физические агенты N",yLabel="Группы B",title="Карта допустимости"}){
+ if(!cells.length)return <p>Нет рассчитанных узлов.</p>;
+ const xs=[...new Set(cells.map(r=>r[xKey]))].sort((a,b)=>a-b),ys=[...new Set(cells.map(r=>r[yKey]))].sort((a,b)=>a-b),w=Math.max(760,125+xs.length*58),dx=(w-125)/xs.length,h=80+ys.length*34,lookup=new Map(cells.map(r=>[r[xKey]+":"+r[yKey],r]));
+ const vals=cells.map(r=>r[metric]).filter(finite),lo=Math.min(...vals),hi=Math.max(...vals),methods=[...new Set(cells.map(r=>r.method).filter(finite))].sort((a,b)=>a-b);
+ return <div className="oa-map-scroll"><Frame title={title+" · "+xLabel+" / "+yLabel} width={w} height={h+40}>{xs.map((v,i)=><text key={v} x={105+(i+.5)*dx} y="45" textAnchor="middle">{v}</text>)}{ys.map((v,j)=><g key={v}><text x="92" y={70+j*34} textAnchor="end">{v}</text>{xs.map((u,i)=>{const r=lookup.get(u+":"+v);if(!r)return null;const value=r[metric],x=105+i*dx,y=52+j*34,p=r.status==="feasible",methodColor=palette[methods.indexOf(r.method)%palette.length],fill=metric==="preference"&&p&&r.method!=null?methodColor:color[r.status]??color.missing,txt=metric==="status"?p?"да":r.status==="missing"?"—":r.status==="incomplete"?"неп.":"нет":metric==="preference"?p&&r.method!=null?"M"+r.method:"—":fieldFmt(value,metric);return <g key={u} role={r.id&&onSelect?"button":undefined} tabIndex={r.id&&onSelect?0:undefined} onClick={()=>r.id&&onSelect?.(r.id)} onKeyDown={e=>{if(r.id&&onSelect&&(e.key==="Enter"||e.key===" ")){e.preventDefault();onSelect(r.id);}}}><rect x={x} y={y} width={dx-3} height="30" rx="3" fill={fill} fillOpacity={metric!=="status"&&metric!=="preference"&&p&&finite(value)?(.3+.65*(hi===lo?.5:(value-lo)/(hi-lo))):.8} stroke={r.id&&r.id===selected?"#172333":"none"} strokeWidth="2"/><text x={x+(dx-3)/2} y={y+19} textAnchor="middle" fill={metric==="preference"&&p?"white":"#172333"} fontSize="10">{txt}</text><title>{xLabel+" "+u+"; "+yLabel+" "+v+"; "+r.status+"; "+(r.count==null?"":r.count+" кандидатов; ")+txt}</title></g>;})}</g>)}<text x="12" y={h}>Да — допущен; нет — не подтверждён; неп. — неполные данные; — нет данных.</text>{metric==="preference"?<text x="12" y={h+18}>{methods.map(m=>"M"+m).join(" · ")}; цвет — идентификатор метода, не качество</text>:null}</Frame></div>;
+}
+export function PointChart({title,rows,xKey,series,threshold}){
+ const data=rows.filter(r=>finite(r[xKey])),all=data.flatMap(r=>series.map(s=>r[s.key])).filter(finite);
+ if(!data.length||!all.length)return <p className="r27-note">Нет определённых точек.</p>;
+ const xmin=Math.min(...data.map(r=>r[xKey])),xmax=Math.max(...data.map(r=>r[xKey])),lo=Math.min(0,...all),hi=Math.max(0,...all),x=v=>68+(xmax===xmin?.5:(v-xmin)/(xmax-xmin))*655,y=v=>235-(hi===lo?.5:(v-lo)/(hi-lo))*190;
+ return <Frame title={title} height={305}>{Array.from({length:5},(_,i)=>lo+(hi-lo)*i/4).map((v,i)=><g key={i}><line x1="68" x2="723" y1={y(v)} y2={y(v)} stroke="#e1e8ef"/><text x="62" y={y(v)+4} textAnchor="end">{fmt(v)}</text></g>)}{finite(threshold)&&threshold>=xmin&&threshold<=xmax?<line x1={x(threshold)} x2={x(threshold)} y1="40" y2="235" stroke="#b65c38" strokeDasharray="4 3"/>:null}{data.map((r,i)=><text key={i} x={x(r[xKey])} y="251" textAnchor="middle" fontSize="10">{fmt(r[xKey])}</text>)}{series.map((s,i)=><g key={s.key}>{data.map((r,j)=>finite(r[s.key])?<circle key={j} cx={x(r[xKey])} cy={y(r[s.key])} r="4" fill={palette[i%7]}><title>{s.label+": "+fmt(r[s.key])}</title></circle>:null)}<text x="70" y={269+i*12} fill={palette[i%7]}>{s.label}</text></g>)}</Frame>;
+}
+export function CmiView({matrix,title}){
+ if(!matrix?.length)return <p className="r27-note">Матрица CMI отсутствует.</p>;
+ const n=matrix.length,step=Math.min(50,650/n),h=80+n*step,max=Math.max(1e-12,...matrix.flat().map(r=>r.value).filter(finite));
+ return <Frame title={title} height={h}>{matrix[0].map((r,i)=><text key={i} x={75+(i+.5)*step} y="43" textAnchor="middle">A{r.j}</text>)}{matrix.map((a,i)=><g key={i}><text x="66" y={56+(i+.5)*step} textAnchor="end">A{i+1}</text>{a.map((r,j)=><g key={j}><rect x={75+j*step} y={48+i*step} width={step-2} height={step-2} fill={finite(r.value)?"#2474a9":"#e2e8f0"} fillOpacity={finite(r.value)?.08+.75*r.value/max:1} stroke={r.between?"#b65c38":"none"} strokeWidth="1.5"/><text x={75+(j+.5)*step} y={52+(i+.5)*step} textAnchor="middle" fontSize={Math.min(10,step*.23)}>{finite(r.value)?r.value.toFixed(3):"—"}</text><title>{fmt(r.value)} бит; {r.between?"между группами":"внутри группы"}</title></g>)}</g>)}<text x="12" y={h-8}>Интенсивность — CMI; контур — межгрупповая пара.</text></Frame>;
+}
+export function exportVisibleCharts(root,download,prefix){
+ const charts=[...(root?.querySelectorAll("svg.oa-chart, svg.recharts-surface")??[])].filter(v=>!v.closest("details:not([open])"));
+ if(!charts.length)return 0;
+ charts.forEach((v,i)=>{const clone=v.cloneNode(true);clone.setAttribute("xmlns","http://www.w3.org/2000/svg");const b=v.getBoundingClientRect();if(!clone.getAttribute("width"))clone.setAttribute("width",String(Math.max(1,Math.round(b.width))));if(!clone.getAttribute("height"))clone.setAttribute("height",String(Math.max(1,Math.round(b.height))));download(prefix+"_"+(i+1)+".svg",new XMLSerializer().serializeToString(clone),"image/svg+xml;charset=utf-8");});return charts.length;
+}

@@ -4,3 +4,6 @@
 
 /* Large interval forest: cap row count, not the physical height. */
 .oa-forest-scroll{width:100%;overflow-x:auto;min-width:0}.oa-panel svg.oa-forest-chart{width:100%;min-width:900px;height:auto;max-height:none;display:block}.oa-forest .r27-result-tools{align-items:center;flex-wrap:wrap;margin:8px 0}.oa-forest{min-width:0}.oa-forest .oa-note{font-size:13px}
+
+/* OPT-P1 shared presentation */
+.oa-passport-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}.oa-passport-grid>div{border:1px solid rgba(130,145,160,.35);padding:10px;border-radius:6px;min-width:0}.oa-passport-grid small,.oa-passport-grid strong{display:block;overflow-wrap:anywhere}.oa-passport-grid small{opacity:.8;margin-bottom:5px}.oa-map-scroll{overflow-x:auto}.oa-map-scroll svg.oa-chart{min-width:600px;max-height:none}.oa-panel svg.oa-p1-svg{max-height:none}.oa-passport{margin:8px 0}.oa-passport svg.oa-chart{max-height:420px}

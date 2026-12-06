@@ -4,6 +4,10 @@ on:
     branches: [IMAS_Lab_test]
     paths:
       - 'gui/src/automaticDecisions/optimizationP2.js'
+      - 'gui/src/automaticDecisions/optimizationView.js'
+      - 'gui/src/automaticDecisions/OptimizationVisuals.jsx'
+      - 'gui/src/automaticDecisions/OptimizationAnalyticsPanel.jsx'
+      - 'tests/js/automaticDecisions/optimizationView.test.mjs'
       - 'gui/src/automaticDecisions/optimizationP0.js'
       - 'gui/src/automaticDecisions/optimizationAnalytics.js'
       - 'gui/src/automaticDecisions/methodCatalog.js'
@@ -28,7 +32,7 @@ jobs:
         with:
           node-version: '22'
       - run: node tests/reference/audit-optimization-p2-compact.mjs
-      - run: node --test tests/js/automaticDecisions/optimizationP0.test.mjs tests/js/automaticDecisions/optimizationAnalytics.test.mjs tests/js/automaticDecisions/optimizationP2.test.mjs tests/js/automaticDecisions/structureOptimization.test.mjs tests/js/automaticDecisions/designOptimization.test.mjs tests/js/automaticDecisions/extendedStudies.test.mjs
+      - run: node --test tests/js/automaticDecisions/optimizationView.test.mjs tests/js/automaticDecisions/optimizationP0.test.mjs tests/js/automaticDecisions/optimizationAnalytics.test.mjs tests/js/automaticDecisions/optimizationP2.test.mjs tests/js/automaticDecisions/structureOptimization.test.mjs tests/js/automaticDecisions/designOptimization.test.mjs tests/js/automaticDecisions/extendedStudies.test.mjs
   campaign:
     runs-on: ubuntu-latest
     timeout-minutes: 40
