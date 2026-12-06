@@ -32,12 +32,12 @@ export function uniqueRepeats(records,planned){
 }
 export function seriesAnalytics(records,planned){
  const valid=uniqueRepeats(records,planned),chosen=valid.filter(r=>r.selected?.status==="feasible"),designs=chosen.map(r=>designPassport(r.selected)),effects=chosen.map(r=>({id:r.unit.rep,label:"Повтор "+(r.unit.rep+1),mean:num(r.gain?.mean),lo:num(r.gain?.lo),hi:num(r.gain?.hi)})),pairs=chosen.length*(chosen.length-1)/2;
- const agreement=a=>pairs?frequencies(a).reduce((s,v)=>s+v.count*(v.count-1)/2,0)/pairs:null;
+ const agreement=a=>pairs&&a.every(v=>v!=null)?frequencies(a).reduce((s,v)=>s+v.count*(v.count-1)/2,0)/pairs:null;
  const byMetric={upperRisk:chosen.map(r=>r.selected.upperRisk),tight:chosen.map(r=>r.selected.tight),fnUpper:chosen.map(r=>r.selected.fnUpper),fpUpper:chosen.map(r=>r.selected.fpUpper),cost:chosen.map(r=>r.selected.cost),robustRadius:chosen.map(r=>r.selected.robustRadius),testLoss:chosen.map(r=>r.test?.loss),gain:effects.map(r=>r.mean)};
  const profiles=[...new Set(valid.flatMap(r=>(r.profile??[]).map(v=>v.epsilon)).filter(finite))].sort((a,b)=>a-b).map(epsilon=>{const nodes=valid.map(r=>r.profile?.find(v=>v.epsilon===epsilon)).filter(Boolean);return {epsilon,evaluated:nodes.length,admitted:nodes.filter(v=>v.selected!=null).length,price:descriptive(nodes.map(v=>v.price)),risk:descriptive(nodes.map(v=>v.upperRisk))};});
  const utility=[...new Set(valid.flatMap(r=>(r.utility??[]).map(v=>v.agents)))].sort((a,b)=>a-b).map(agents=>{const a=valid.map(r=>r.utility?.find(v=>v.agents===agents)?.marginalGain).filter(finite);return {agents,...descriptive(a),positive:a.filter(v=>v>1e-12).length,negative:a.filter(v=>v< -1e-12).length,zero:a.filter(v=>Math.abs(v)<=1e-12).length};});
  const frontFrequency=frequencies(valid.flatMap(r=>[...new Set((r.front??[]).map(v=>v.id).filter(v=>v!=null))]));
- return {schema:OPT_VIEW_SCHEMA,planned,completed:valid.length,complete:valid.length===planned&&records.length===planned,admitted:chosen.length,testConfirmed:chosen.filter(r=>r.testBounds?.status==="feasible").length,effectAvailable:effects.filter(r=>finite(r.mean)).length,positiveGain:effects.filter(r=>finite(r.mean)&&r.mean>0).length,confirmedGain:effects.filter(r=>finite(r.lo)&&r.lo>0).length,designs:frequencies(designs.map(r=>r.id)),methods:frequencies(designs.map(r=>r.method)),agents:frequencies(designs.map(r=>r.agents)),groups:frequencies(designs.map(r=>r.groups)),staff:frequencies(designs.map(r=>r.staff)),designAgreement:agreement(designs.map(r=>r.id)),methodAgreement:agreement(designs.map(r=>r.method)),frontFrequency,distributions:Object.fromEntries(Object.entries(byMetric).map(([k,v])=>[k,descriptive(v)])),effects,profiles,utility,scope:"descriptive_selected_repetitions_only",operationalApproval:false};
+ return {schema:OPT_VIEW_SCHEMA,planned,completed:valid.length,complete:valid.length===planned&&records.length===planned,admitted:chosen.length,testEvaluated:chosen.filter(r=>r.testBounds?.status!=null).length,testConfirmed:chosen.filter(r=>r.testBounds?.status==="feasible").length,effectAvailable:effects.filter(r=>finite(r.mean)).length,positiveGain:effects.filter(r=>finite(r.mean)&&r.mean>0).length,confirmedGain:effects.filter(r=>finite(r.lo)&&r.lo>0).length,designs:frequencies(designs.map(r=>r.id)),methods:frequencies(designs.map(r=>r.method)),agents:frequencies(designs.map(r=>r.agents)),groups:frequencies(designs.map(r=>r.groups)),staff:frequencies(designs.map(r=>r.staff)),designAgreement:agreement(designs.map(r=>r.id)),methodAgreement:agreement(designs.map(r=>r.method)),frontFrequency,distributions:Object.fromEntries(Object.entries(byMetric).map(([k,v])=>[k,descriptive(v)])),effects,profiles,utility,scope:"descriptive_selected_repetitions_only",operationalApproval:false};
 }
 export function comparisonRows(baseline,selected){
  return [["loss","Потери","risk"],["coverage","Автоматизация","rate"],["fn","Условная FN","rate"],["fp","Условная FP","rate"]].map(([key,label,unit])=>{const a=num(baseline?.[key]),b=num(selected?.[key]);return {key,label,unit,baseline:a,selected:b,delta:a!==null&&b!==null?b-a:null};});
@@ -63,4 +63,27 @@ export function costParts(c,r){
  const parts=[{label:"Агенты",value:p.agents*c.agentCost},{label:"Группы",value:p.groups*c.groupCost}];
  if(c.optP2Queue){if(!finite(p.staff)||!finite(c.optP2StaffCost))return [];parts.push({label:"Операторы",value:p.staff*c.optP2StaffCost});}
  return Math.abs(parts.reduce((s,v)=>s+v.value,0)-p.cost)<=1e-8*Math.max(1,p.cost)?parts:[];
+}
+
+// Structure records use local numerical candidate IDs. Use physical partitions
+// to compare configurations across repeats, never local index equality.
+export function structureSeries(records,planned){
+ const adapt=r=>{
+  const best=r?.optimization?.bestId,selected=best==null?null:(r.candidates??[]).find(v=>v.id===best),normalize=v=>({...v,id:v.partition,method:v.method??6});
+  return {unit:r.unit,selected:selected?.partition?normalize(selected):null,test:r.summary?.find(v=>v.selected)??null,gain:r.gain,front:(r.candidates??[]).filter(v=>v.status==="feasible"&&v.pareto===true&&typeof v.partition==="string").map(normalize)};
+ };
+ return seriesAnalytics(records.filter(r=>r?.unit).map(adapt),planned);
+}
+// Static grid/heterogeneous selection is over repeated calibration estimates,
+// not a separate selection on each repeat. Show distribution of one fixed
+// design+method, without calculating selection frequencies.
+export function fixedCandidateSeries(records,planned,id){
+ const matching=records.filter(r=>{
+  const u=r?.unit;if(!u)return false;
+  const key=u.spec?"H"+u.spec.id:"G"+u.B+":"+u.n;
+  return String(id??"").startsWith(key+":");
+ });
+ const method=Number(String(id??"").split(":").at(-1)),valid=uniqueRepeats(matching,planned),policies=valid.map(r=>(r.policies??[r]).filter(v=>v.method===method)).filter(a=>a.length===1).map(a=>a[0]);
+ const keys=["upperRisk","tight","fnUpper","fpUpper","cost","robustRadius","testLoss","testCoverage","testFN","testFP"];
+ return {planned,completed:policies.length,complete:policies.length===planned&&matching.length===planned,admitted:policies.filter(v=>v.status==="feasible").length,testEvaluated:policies.filter(v=>v.testStatus!=null).length,testConfirmed:policies.filter(v=>v.testStatus==="feasible").length,distributions:Object.fromEntries(keys.map(k=>[k,descriptive(policies.map(v=>v[k]))])),scope:"fixed_design_method_calibration_repetitions"};
 }

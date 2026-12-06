@@ -18,3 +18,7 @@ Base: 63a51bada022eb7003d89aab0eeb450b27d2591a. Read-only analytics. No changes 
 Quantiles use linear interpolation of order statistics (type 7). The box displays quartiles, median and observed extrema, not confidence intervals. Frequencies are descriptive with explicit denominators. A cell optimum is not a new selected policy, does not certify unexplored partitions and uses the frozen validation bounds. The cost chart uses model costs only. SVG exports the currently visible view, not hidden tabs/pages; JSON retains full series data. No comparison across different environmental scenarios is pooled.
 
 Verification: 5 pure-function regression scenarios executed in V8 with assertion adapter, no Node browser/build claim. Native regression and scientific acceptance require GitHub Actions or local Node. Run `node --test tests/js/automaticDecisions/optimizationView.test.mjs`, then `cd gui; npm test; npm run build; npm run verify`.
+
+## Follow-up
+
+Shared SVG Pareto view preserves original membership, separate selected and inspected markers, axis names and legend in the exported document. Per-repeat intervals, cost decomposition and search-quality graphics added. Fixed static configurations report per-calibration distributions, not invented repeat winners; structural agreement keys use physical partition, not local numeric IDs. Test confirmation denominators count actual evaluated statuses. 7 analytical regression scenarios passed in V8. Browser assertions added for CMI toggle, architecture map, series tab and series JSON; native browser run remains pending.
