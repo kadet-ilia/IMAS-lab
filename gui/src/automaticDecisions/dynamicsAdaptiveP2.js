@@ -1,3 +1,5 @@
+import {recoveryTime} from "./dynamicsResults.js";
+import {recoveryBounds} from "./dynamicsTransitionAnalytics.js";
 // A4-P2 prospective adaptive-window/economic withdrawal study.
 // Not part of dynamics-p2-confirm-1. Complete labels delayed, synthetic MCAR.
 import {validateDynamicsP2,p2Random,scenarioSchedule,scenarioLaw,truePosterior,researchSample,researchGeometry,researchFit,researchDecision,researchGate} from "./dynamicsP2.js";
@@ -22,7 +24,8 @@ export function windowScore(history,W,groups){
 }
 function metrics(c,events,j){
  const n=events.length,n1=sum(events.map(v=>v.x)),n0=n-n1,miss=events.filter(e=>e.x===1&&e.actions[j]===0).length,fp=events.filter(e=>e.x===0&&e.actions[j]===1).length;
- return {policy:ADAPT_POLICIES[j],loss:mean(events.map(e=>e.totalLosses[j])),decisionLoss:mean(events.map(e=>e.decisionLosses[j])),coverage:events.filter(e=>e.actions[j]!==2).length/n,fn:n1?miss/n1:null,fp:n0?fp/n0:null,violation:mean(events.map(e=>e.violation[j])),withdrawn:events.filter(e=>["train","validate","rejected"].includes(e.phases[j-4])).length/n};
+ const coverage=events.filter(e=>e.actions[j]!==2).length/n,violation=mean(events.map(e=>e.violation[j])),err=events.map(e=>e.lawError[j]).filter(finite);
+ return {policy:ADAPT_POLICIES[j],safeCoverage:coverage-violation,oracleRegret:mean(events.map(e=>e.regret[j])),lawError:mean(err),lawErrorN:err.length,loss:mean(events.map(e=>e.totalLosses[j])),decisionLoss:mean(events.map(e=>e.decisionLosses[j])),coverage:events.filter(e=>e.actions[j]!==2).length/n,fn:n1?miss/n1:null,fp:n0?fp/n0:null,violation:mean(events.map(e=>e.violation[j])),withdrawn:events.filter(e=>["train","validate","rejected"].includes(e.phases[j-4])).length/n};
 }
 export function evaluateAdaptiveP2(raw,unit){
  const c=config(raw);if(!integer(unit.rep)||unit.rep<0||unit.rep>=c.dynP2Reps||![0,c.shift].includes(unit.shift))throw Error("invalid adaptive unit");
@@ -68,7 +71,10 @@ export function evaluateAdaptiveP2(raw,unit){
   const decisionLosses=actions.map(a=>loss(c,a,v.x)),totalLosses=decisionLosses.map((L,j)=>L+c.labelCost+(j>=4?charge[j-4]:0));
   const posterior=truePosterior(c,law,v.obs);if(posterior===null)throw Error("zero mass observation");
   const violation=actions.map(a=>+(a!==2&&(a===0?c.b*posterior:c.f+(c.d-c.f)*posterior)>c.c+1e-10));
-  events.push({t,x:v.x,full:v.full,obs:v.obs,level:schedule.levels[t],reveal:t+D,released,window,score,phases:guards.map(g=>g.phase),actions,decisionLosses,totalLosses,charges:charge,violation,posterior});
+  const usedModels=[fixed,long,short,adaptive,...guards.map(g=>g.phase==="nominal"?adaptive:g.phase==="admitted"?g.fit:null)];
+  const lawError=usedModels.map(T=>T?Math.max(...T.hat.flatMap((row,x)=>row.map((b,g)=>sum(b.map((p,j)=>Math.abs(p-law.laws[x][g][j])))/2))):null);
+  const risks=[c.b*posterior,c.f+(c.d-c.f)*posterior,c.c],regret=actions.map(a=>risks[a]-Math.min(...risks));
+  events.push({lawError,regret,t,x:v.x,full:v.full,obs:v.obs,level:schedule.levels[t],reveal:t+D,released,window,score,phases:guards.map(g=>g.phase),actions,decisionLosses,totalLosses,charges:charge,violation,posterior});
  }
  const summary=ADAPT_POLICIES.map((_,j)=>metrics(c,events,j));
  return {schema:ADAPT_SCHEMA,unit,config:c,seeds,alarm,events,updates,transitions,gates,summary,changePoints:schedule.changes,scope:"single_alarm_heuristic_adaptive_window_and_economic_withdrawal_frozen_readmission_not_safety_policy",operationalApproval:false};
@@ -90,6 +96,7 @@ export function auditAdaptiveP2(r){
    const a=e.actions[j],expected=loss(c,a,e.x),charge=j>=4?e.charges[j-4]:0;
    check([0,1,2].includes(a)&&near(e.decisionLosses[j],expected)&&near(e.totalLosses[j],expected+c.labelCost+charge),"loss",t);
    check(e.violation[j]===+(a!==2&&(a===0?c.b*e.posterior:c.f+(c.d-c.f)*e.posterior)>c.c+1e-10),"violation",t);
+   const risks=[c.b*e.posterior,c.f+(c.d-c.f)*e.posterior,c.c];check(near(e.regret[j],risks[a]-Math.min(...risks))&&(e.lawError[j]===null||finite(e.lawError[j])&&e.lawError[j]>=0&&e.lawError[j]<=1+1e-9),"oracle_diagnostic",t);
    if(j>=4){const p=e.phases[j-4];check(p==="nominal"?a===e.actions[3]:p==="admitted"||a===2,"guard_action",t);}
   }
  }
@@ -129,7 +136,35 @@ export function adaptiveStudy(raw){
  if(audits.some(a=>!a.valid))throw Error("adaptive ledger mismatch");
  const policies=[...new Set(units.map(u=>u.shift))].flatMap(shift=>ADAPT_POLICIES.map((policy,j)=>{
   const a=records.filter(r=>r.unit.shift===shift),values=a.map(r=>r.summary[j]),delta=a.map(r=>r.summary[j].loss-r.summary[3].loss),n=a.length;
-  return {shift,policy,n,...Object.fromEntries(["loss","decisionLoss","coverage","fn","fp","violation","withdrawn"].map(k=>[k,values.every(v=>finite(v[k]))?mean(values.map(v=>v[k])):null])),excessVsAdaptive:mean(delta),positiveVsAdaptive:delta.filter(v=>v<0).length};
+  return {shift,policy,n,...Object.fromEntries(["loss","decisionLoss","coverage","fn","fp","violation","safeCoverage","oracleRegret","lawError","lawErrorN","withdrawn"].map(k=>[k,values.every(v=>finite(v[k]))?mean(values.map(v=>v[k])):null])),excessVsAdaptive:mean(delta),positiveVsAdaptive:delta.filter(v=>v<0).length};
  }));
- return {schema:ADAPT_SCHEMA,config:c,units,records,audits,policies,scope:"prospective_paired_synthetic_exploratory_not_frozen_confirmation",operationalApproval:false};
+ const recovery=policies.filter(p=>p.shift>0).map(p=>{const episodes=records.filter(r=>r.unit.shift===p.shift).flatMap(r=>adaptiveRecovery(r,ADAPT_POLICIES.indexOf(p.policy)));return {shift:p.shift,policy:p.policy,episodes,bounds:recoveryBounds(episodes)};});
+ return {schema:ADAPT_SCHEMA,config:c,units,records,audits,policies,recovery,scope:"prospective_paired_synthetic_exploratory_not_frozen_confirmation",operationalApproval:false};
+}
+
+export function adaptiveRecovery(r,j){
+ const c=r.config,block=c.dynBlockSize??50,window=c.dynRecoveryWindow??100,limits={loss:{direction:"max",value:c.dynRiskMax},coverage:{direction:"min",value:c.dynCoverageMin},fn:{direction:"max",value:c.dynFNMax},fp:{direction:"max",value:c.dynFPMax},violation:{direction:"max",value:c.dynViolationMax}};
+ if(!integer(block)||block<1||!integer(window)||window<1)throw Error("invalid recovery blocks");
+ return r.changePoints.map((changeAt,i)=>{
+  const horizon=r.changePoints[i+1]??c.steps,points=[];
+  for(let start=changeAt;start<horizon;start+=block){const end=Math.min(horizon,start+block),v=r.events.slice(start,end),n1=sum(v.map(e=>e.x)),n0=v.length-n1;
+   points.push({start,end,loss:mean(v.map(e=>e.totalLosses[j])),coverage:mean(v.map(e=>+(e.actions[j]!==2))),fn:n1?v.filter(e=>e.x===1&&e.actions[j]===0).length/n1:null,fp:n0?v.filter(e=>e.x===0&&e.actions[j]===1).length/n0:null,violation:mean(v.map(e=>e.violation[j]))});}
+  return {rep:r.unit.rep,changeAt,horizon,...recoveryTime(points,changeAt,window,limits,horizon),scope:"five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"};
+ });
+}
+export function adaptiveGrid(raw){
+ const c=config(raw);if(c.shift<=0||c.dynP2Reps>3||c.steps>4000)throw Error("grid requires shift>0, <=3 repeats and <=4000 requests");
+ const rows=[],delays=[...new Set([0,c.delay||5])];
+ // Identical parameter design and common seeds; variance cannot share compound shift.
+ // Use noncompound in all cells for a comparable factorial grid.
+ for(const dynScenario of ["step","gradual","variance","recurrent"])for(const delay of delays){
+  const z=adaptiveStudy({...c,dynScenario,delay,dynCompound:false});
+  for(const p of z.policies.filter(v=>v.shift>0)){
+   const a=z.recovery.find(v=>v.policy===p.policy),first=a.episodes.filter(e=>!a.episodes.some(v=>v.rep===e.rep&&v.changeAt<e.changeAt));
+   const horizon=Math.min(...first.map(e=>e.horizon-e.changeAt)),confirmed=first.filter(e=>finite(e.confirmedAt)&&e.confirmedAt-e.changeAt<=horizon).length;
+   const knownNo=first.filter(e=>e.status==="right_censored"&&e.horizon-e.changeAt>=horizon||e.status==="observed"&&e.confirmedAt-e.changeAt>horizon).length;
+   rows.push({scenario:dynScenario,delay,policy:p.policy,n:p.n,loss:p.loss,violation:p.violation,oracleRegret:p.oracleRegret,firstEpisodes:first.length,horizon,lower:first.length?confirmed/first.length:null,upper:first.length?1-knownNo/first.length:null});
+  }
+ }
+ return {schema:ADAPT_SCHEMA,config:c,rows,scope:"crossed_noncompound_synthetic_grid_common_seeds_descriptive_not_iid_pool",operationalApproval:false};
 }
