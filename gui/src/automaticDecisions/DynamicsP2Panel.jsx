@@ -1,3 +1,4 @@
+import AdaptiveP2Panel from "./DynamicsAdaptiveP2Panel.jsx";
 import React from "react";
 import {ExperimentPanel} from "../ExperimentLayout.jsx";
 import {DYN_SCENARIOS} from "./dynamicsP2.js";
@@ -17,5 +18,6 @@ export default function DynamicsP2Panel({config:c,result,records,download}){
  <Table rows={gates} keys={[["rep","Повтор"],["shift","Сдвиг"],["at","Момент"],["attempt","Попытка"],["loss","Верхняя R"],["coverage","Нижняя γ"],["fn","Верхняя FN"],["fp","Верхняя FP"],["accepted","Допуск"]]}/>
  <p className="r27-note">Допуск по четырём границам свежего блока имеет условную интерпретацию при iid; оракульное пятое ограничение не используется для допуска. Полный протокол сохраняется в исходном JSON.</p>
  <button type="button" onClick={()=>download("imas_dynamics_p2.json",JSON.stringify({config:c,protocol:p,dynamics:result.dynamics,records},null,2),"application/json")}>Экспорт протокола P2</button>
+ <AdaptiveP2Panel key={JSON.stringify(c)} config={c} download={download}/>
  </ExperimentPanel>;
 }
