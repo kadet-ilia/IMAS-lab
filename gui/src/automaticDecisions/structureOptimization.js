@@ -6,7 +6,7 @@ import {random} from "./kernel.js";
 import {pairedRisk} from "./pairedRisk.js";
 import {centeredGain,economicPayback,validateEconomics,annuity} from "./structureEconomics.js";
 import {evolvePartitions} from "./partitionEvolution.js";
-import {OPT_DEFAULTS,structureBounds} from "./optimizationP0.js";
+import {OPT_DEFAULTS,structureBounds,finiteObjectiveGap} from "./optimizationP0.js";
 const sum=a=>a.reduce((s,v)=>s+v,0),seq=n=>Array.from({length:n},(_,i)=>i),mean=a=>sum(a)/a.length,real=(v,a,b)=>Number.isFinite(v)&&v>=a&&v<=b,int=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b;
 const canonical=p=>p.map(g=>g.slice().sort((a,b)=>a-b)).sort((a,b)=>a[0]-b[0]),key=p=>JSON.stringify(canonical(p));
 export function partitionDistance(a,b){
@@ -352,7 +352,7 @@ export function constrainedStructureStudy(raw,unit){
    return {...v,objective};
   });
   const exactBest=pick(all),V=all.filter(r=>r.status==="feasible"),F=paretoFlags(V.map(r=>({...r,nonCoverage:1-r.tight})),["upperRisk","nonCoverage","dependence","cost",...((c.structReconfWeight??0)>0?["dist"]:[])]),front=V.filter((_,i)=>F[i]),found=new Set(candidates.map(r=>r.partition));
-  benchmark={universe:all.length,found:candidates.length,exactFront:front.length,foundFront:candidates.filter(r=>r.pareto).length,exactFrontFound:front.filter(r=>found.has(r.partition)).length,regret:best&&exactBest?Math.max(0,best.upperRisk-exactBest.upperRisk):null,exactBest:exactBest?.partition??null,foundBest:best?.partition??null,referenceFront:front,scope:"finite_constrained_bound_objective"};
+  benchmark={universe:all.length,found:candidates.length,exactFront:front.length,foundFront:candidates.filter(r=>r.pareto).length,exactFrontFound:front.filter(r=>found.has(r.partition)).length,regret:best?finiteObjectiveGap(best.upperRisk,exactBest?.upperRisk??null):null,exactBest:exactBest?.partition??null,foundBest:best?.partition??null,referenceFront:front,scope:"finite_constrained_bound_objective"};
  }
  const optimization={bestId:best?.id??null,objective:best?.upperRisk??null,objectiveGap:best?(c.structSearch==="exact"?0:benchmark?.regret??null):null,trueRiskGap:null,status:!best?"no_certified_candidate":c.structSearch==="exact"?"exact_finite_bound_objective":benchmark?"bounded_by_exact_reference":"best_found",universe:exact?.length??null,evaluated:candidates.length,operationalApproval:false};
  return {unit,summary,trace:candidates,candidates,cmiGraph:S.holdout,evolution:S.evolution,benchmark,diagnostics,searchMs,chosen:ids,seed,testSeed,split:{discovery:n,calibration:n,validation:n,test:c.structTest},counts:ids.map(i=>i===null?null:S.models[i].counts),gain,optimization,warning:"P0: фиксированные правила, независимая iid валидация, одновременные границы риска/автоматизации/FN/FP; затем независимый тест. CMI не доказывает независимость. Веса используются только при равных границе потерь и стоимости; обязательные ограничения не компенсируются. Предметная безопасность и устойчивость не подтверждены. Исторический неограниченный эксперимент сохранён отдельно."};

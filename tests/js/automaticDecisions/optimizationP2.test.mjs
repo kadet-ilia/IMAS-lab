@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {EXTRA_DEFAULTS,studyPlan,evaluateUnit,summarizeStudy} from "../../../gui/src/automaticDecisions/extendedStudies.js";
-import {jointOptimization,evaluateJoint,compareJoint,p2Front,compoundTV,queueWait,queueCoverage,plannedBounds,physicalSource,certificateCeilings,P2_METHODS,OPT_P2_DEFAULTS} from "../../../gui/src/automaticDecisions/optimizationP2.js";
+import {jointOptimization,evaluateJoint,compareJoint,p2Front,compoundTV,queueWait,queueCoverage,plannedBounds,physicalSource,certificateCeilings,optimizationPreflight,summarizeJoint,P2_METHODS,OPT_P2_DEFAULTS} from "../../../gui/src/automaticDecisions/optimizationP2.js";
+import {finiteObjectiveGap} from "../../../gui/src/automaticDecisions/optimizationP0.js";
 const c={...EXTRA_DEFAULTS,...OPT_P2_DEFAULTS,experiment:"jointP2",groups:[2,2],u:[[.15,.22],[.85,.78]],rho:[.4,.4],prior:.35,structMax:4,structSearch:"exact",structPopulation:12,structGenerations:2,structMutation:.5,structBlock:200,structTest:300,structReps:2,optMethods:P2_METHODS,requiredCoverage:0,riskLimit:3,optFNMax:.5,optFPMax:.5,optTV:.05,optCostMax:100,agentCost:1,groupCost:2,optP2Queue:true,optP2Radii:3};
 const unit={kind:"jointP2",rep:0},close=(a,b)=>assert.ok(Math.abs(a-b)<1e-9);
 test("joint exact universe, seven methods, independent blocks and budget",()=>{
@@ -45,3 +46,20 @@ test("Pareto keeps equal objective ties; strictly dominated not included",()=>{
 });
 
 test("attainability diagnostic is a necessary certificate condition, not actual infeasibility",()=>{const z={...c,requiredCoverage:.85,optFNMax:.05,optFPMax:.05,optTV:.05},q=certificateCeilings(z,154,.0125,139,61);assert.ok(q.maxCoverage<.85);assert.equal(q.necessaryClassN1,null);assert.ok(q.impossible.includes("FN")&&q.impossible.includes("coverage"));const r=jointOptimization({...c,optMethods:[6]},unit),s=summarizeStudy("optimization",{...c,optMethods:[6]},[r]);assert.equal(s.repeatability.admitted,Number(r.selected!==null));assert.equal(s.repeatability.designAgreement,null);});
+
+test("preflight separates impossibility of certificate, sample budget and missing requirements",()=>{
+ const strict=optimizationPreflight({...c,optFNMax:.05,optFPMax:.05,optTV:.05});
+ assert.equal(strict.necessaryClassN1,null);assert.equal(strict.necessaryTotal,null);assert.ok(strict.impossible.includes("FN"));
+ const q=optimizationPreflight({...c,optFNMax:.25,optFPMax:.25,optTV:.05,optRequireDeadline:true});
+ assert.ok(q.necessaryClassN0>0&&q.necessaryTotal>=q.necessaryClassN0+q.necessaryClassN1);
+ assert.ok(q.missingRequirements.includes("full_response_SLA_not_modelled"));
+ const empty=certificateCeilings(c,154,.0125,200,0);assert.equal(empty.minFN,null);assert.deepEqual(empty.missingClasses,["X=1"]);
+});
+test("invalid repeat identities do not inflate admitted counts; missing gaps remain null",()=>{
+ const r={unit:{rep:0},selected:{id:"a",method:6},front:[],status:"best_found"};
+ const q=summarizeJoint(c,[r,r,{...r,unit:{rep:99}}]);
+ assert.equal(q.complete,false);assert.equal(q.status,"invalid_records");assert.equal(q.duplicateUnits,1);assert.equal(q.invalidRecords,1);assert.equal(q.repeatability.admitted,0);
+ assert.equal(finiteObjectiveGap(null,1),null);assert.equal(finiteObjectiveGap(1,1),0);
+ assert.throws(()=>finiteObjectiveGap(.5,1));assert.throws(()=>finiteObjectiveGap(1,null));
+ assert.throws(()=>p2Front([{status:"feasible",upperRisk:1,tight:.5,cost:2,robustRadius:null}]));
+});

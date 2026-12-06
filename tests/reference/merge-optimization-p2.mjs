@@ -5,11 +5,12 @@ const dir=process.argv[2]??".",out=process.argv[3]??"e2-optimization-p2-complete
 function walk(d){return fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(path.join(d,e.name)):[path.join(d,e.name)]);}
 const names=walk(dir).filter(v=>/p2-\d+-summary\.json$/.test(v)),units=names.flatMap(v=>{const x=JSON.parse(fs.readFileSync(v,"utf8"));if(x.schema!==CAMPAIGN_SCHEMA||x.mode!=="full"||x.reps!==FULL_REPS)throw Error("Incompatible shard "+v);return x.units;});
 const keys=new Set(),seeds=new Set();for(const u of units){
- const key=u.index+":"+u.rep;if(keys.has(key)||u.index<0||u.index>=CONFIGS||u.rep<0||u.rep>=FULL_REPS)throw Error("Unexpected/duplicate unit "+key);keys.add(key);
+ const key=u.index+":"+u.rep;if(keys.has(key)||!Number.isInteger(u.index)||!Number.isInteger(u.rep)||u.index<0||u.index>=CONFIGS||u.rep<0||u.rep>=FULL_REPS)throw Error("Unexpected/duplicate unit "+key);keys.add(key);
+ if(u.scenario.N!==[4,6,8,12][u.index>>4]||u.scenario.strict!==!!(u.index&8)||u.scenario.correlated!==!!(u.index&4)||u.scenario.queue!==!!(u.index&2)||u.scenario.strongStress!==!!(u.index&1))throw Error("Mismatched frozen scenario "+key);
  const expected=u.scenario.N<=6?["exact","graph","local","nsga2"]:["graph","local","nsga2"];
  if(u.algorithms.length!==expected.length||expected.some(m=>!u.algorithms.some(a=>a.algorithm===m)))throw Error("Missing algorithm "+key);
  const sample=u.algorithms[0].seeds;
- if(sample.length!==5||u.algorithms.some(a=>JSON.stringify(a.seeds)!==JSON.stringify(sample)))throw Error("Unpaired algorithms "+key);
+ if(sample.length!==5||sample.some(v=>!Number.isSafeInteger(v))||u.algorithms.some(a=>JSON.stringify(a.seeds)!==JSON.stringify(sample)))throw Error("Unpaired algorithms "+key);
  for(const seed of sample){if(seeds.has(seed))throw Error("Repeated sample stream "+seed);seeds.add(seed);}
 }
 if(keys.size!==CONFIGS*FULL_REPS)throw Error("Incomplete campaign "+keys.size+"/"+CONFIGS*FULL_REPS);

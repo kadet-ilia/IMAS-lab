@@ -51,3 +51,15 @@ test("Large-space all-method MC and independent test budgets",()=>{
  const q=evaluateUnit("optimization",{...z,optConfirmN:200},p[0]);assert.deepEqual(r.counts,q.counts);
  assert.deepEqual(r.policies.map(v=>v.upperRisk),q.policies.map(v=>v.upperRisk));
 });
+
+test("missing policy is not a complete plan and no final choice is emitted",()=>{
+ const z={...c,optMethods:[3,6],optReps:1},p=studyPlan("optimization",z),records=p.map(u=>evaluateUnit("optimization",z,u));
+ records[0]={...records[0],policies:records[0].policies.filter(v=>v.method!==3)};
+ const o=summarizeStudy("optimization",z,records).optimization;
+ assert.equal(o.complete,false);assert.equal(o.missingPolicies,1);assert.equal(o.bestId,null);assert.equal(o.objectiveGap,null);assert.equal(o.status,"incomplete");
+});
+test("inconsistent validation class counts and absent conditional evidence are rejected",()=>{
+ const v={N:100,N0:90,N1:10,coverage:.8,loss:.2,fn:.1,fp:.03,cost:10};
+ assert.throws(()=>structureBounds(c,{...v,N0:91},1,.025));
+ assert.throws(()=>structureBounds(c,{...v,fn:null},1,.025));
+});

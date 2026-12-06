@@ -272,7 +272,7 @@ function summarizeLegacyStudy(mode,c,records){
  if(mode==="sensitivity"&&P2_MODES.includes(c.experiment))return summarizeP2(c,records);
  if(mode==="batch")return batchSummary(records);
  if(mode==="optimization"&&c.experiment==="jointP2")return summarizeJoint(c,records);
- if(mode==="optimization"&&c.experiment==="structure")return {rows:records.flatMap(r=>r.summary.map(v=>({...v,rep:r.unit.rep}))),aux:records.flatMap(r=>r.candidates.map(v=>({...v,rep:r.unit.rep}))),optimization:{complete:new Set(records.map(r=>r.unit.rep)).size===c.structReps&&records.length===c.structReps,selected:records.filter(r=>r.optimization?.bestId!=null).length,byRepeat:records.map(r=>({rep:r.unit.rep,...r.optimization})),operationalApproval:false}};
+ if(mode==="optimization"&&c.experiment==="structure")return {rows:records.flatMap(r=>r.summary.map(v=>({...v,rep:r.unit.rep}))),aux:records.flatMap(r=>r.candidates.map(v=>({...v,rep:r.unit.rep}))),optimization:{complete:new Set(records.map(r=>r.unit.rep)).size===c.structReps&&records.length===c.structReps&&records.every(r=>Number.isInteger(r.unit.rep)&&r.unit.rep>=0&&r.unit.rep<c.structReps),selected:records.filter(r=>r.optimization?.bestId!=null).length,byRepeat:records.map(r=>({rep:r.unit.rep,...r.optimization})),operationalApproval:false}};
  if(mode==="dynamics"&&c.experiment==="robustVOI")return {rows:records.flatMap(r=>r.summary.map(v=>({...v,rep:r.unit.rep}))),aux:records[0].trace};
  if(mode==="dynamics"&&c.experiment==="regroup")return {rows:records.flatMap(r=>r.summary),aux:(records.find(r=>r.unit.shift>0)||records[0]).trace};
  if(mode==="robustness"&&c.stress==="compoundP2")return summarizeRobustP2(c,records);

@@ -1,12 +1,12 @@
 // P1: read-only analytics. No selection, calibration or confidence budget changes.
-import {METHOD_CATALOG} from "./generalResults.js";
+import {METHOD_CATALOG,methodLabel} from "./methodCatalog.js";
 export const OPT_ANALYTICS_SCHEMA="optimization-p1-1";
 const finite=Number.isFinite,mean=a=>a.length&&a.every(finite)?a.reduce((s,v)=>s+v,0)/a.length:null;
 const unique=a=>[...new Set(a)];
 export const METRICS={upperRisk:"Верхняя граница потерь",tight:"Нижняя граница автоматизации",fnUpper:"Верхняя FN",fpUpper:"Верхняя FP",cost:"Проектные затраты",coverage:"Достигнутая автоматизация",robustRadius:"Достаточный TV-радиус",loss:"Точные синтетические потери",testLoss:"Независимый тест: потери",stressLoss:"Стресс: потери",dependence:"Остаточная CMI",dist:"Расстояние разбиений",agents:"Агенты"};
-export const STATUS={feasible:"Допустим по модельным границам",not_certified:"Допустимость не подтверждена",not_evaluated:"Не рассчитано",incomplete:"Неполная серия",oracle:"Недоступный эталон",no_certified_candidate:"Нет подтверждённого кандидата",invalid_records:"Некорректные записи",exact_finite_bound_objective:"Точный минимум конечного критерия",bounded_by_exact_reference:"Сравнено с точным эталоном",best_found:"Лучшее найденное",missing:"Нет данных"};
+export const STATUS={feasible:"Допустим по модельным границам",not_certified:"Допустимость не подтверждена",not_evaluated:"Не рассчитано",incomplete:"Неполная серия",oracle:"Недоступный эталон",no_certified_candidate:"Нет подтверждённого кандидата",invalid_records:"Некорректные записи",exact_finite_bound_objective:"Точный минимум конечного критерия",bounded_by_exact_reference:"Сравнено с точным эталоном",best_found:"Лучшее найденное",missing:"Нет данных",certificate_admitted:"Валидационный сертификат выполнен",certificate_unattainable:"Недостижимо данной конструкцией сертификата",insufficient_calibration:"Недостаточно данных калибровки",insufficient_validation_class:"Нет наблюдений одного из классов в валидации",unmodelled_requirements:"Требуемое свойство не моделируется",no_certified_candidate_in_finite_library:"Нет подтверждённого кандидата в полной конечной библиотеке",no_certified_candidate_in_archive:"Нет подтверждённого кандидата в исследованном архиве",complete:"Серия завершена"};
 export const RATE=new Set(["tight","fnUpper","fpUpper","coverage","fn","fp","testCoverage","testTight","testFN","testFP","testFNUpper","testFPUpper","robustRadius","stressCoverage","stressFN","stressFP","dist"]);
-export const methodName=id=>{const m=METHOD_CATALOG.find(x=>x.id===id);return m?m.ordinal+". M"+id+" — "+m.name:"M"+id;};
+export const methodName=methodLabel;
 export const candidateLabel=r=>r.partition??r.candidate??(finite(r.B)&&finite(r.n)?r.B+" × "+r.n:r.id??"—");
 const byRisk=(a,b)=>a.upperRisk-b.upperRisk||a.cost-b.cost||String(a.id).localeCompare(String(b.id));
 export function constraintRows(c,r){

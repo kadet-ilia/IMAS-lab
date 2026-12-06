@@ -4,6 +4,10 @@ on:
     branches: [IMAS_Lab_test]
     paths:
       - 'gui/src/automaticDecisions/optimizationP2.js'
+      - 'gui/src/automaticDecisions/optimizationP0.js'
+      - 'gui/src/automaticDecisions/optimizationAnalytics.js'
+      - 'gui/src/automaticDecisions/methodCatalog.js'
+      - 'tests/js/automaticDecisions/optimizationP0.test.mjs'
       - 'gui/src/automaticDecisions/OptimizationP2Panel.jsx'
       - 'gui/src/automaticDecisions/extendedStudies.js'
       - 'gui/src/automaticDecisions/structureOptimization.js'

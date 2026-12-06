@@ -1,6 +1,6 @@
 // E2.6/P0. Finite, prespecified design library; aggregate safety constraints.
 // All probability bounds are conditional on the explicitly stated model/event.
-import {METHOD_CATALOG} from "./generalResults.js";
+import {METHOD_CATALOG} from "./methodCatalog.js";
 export const OPT_SCHEMA="optimization-p0-1";
 export const OPT_DEFAULTS=Object.freeze({optReps:1,optConfirmN:1000,optCompareSearch:false,optFNMax:.1,optFPMax:.1,optCostMax:1e9,optTV:0,optRequirePointwise:false,optRequireTechnical:false,optRequireStability:false,optRequireDeadline:false,optMethods:[6]});
 const finite=Number.isFinite,clip=x=>Math.max(0,Math.min(1,x)),sum=a=>a.reduce((s,v)=>s+v,0);
@@ -40,9 +40,15 @@ export function boundedPolicy(c,r,nom,tv,mc=0,exactCoverageLower=null){
  // Saturated constraints impose no restriction; required predicates cannot
  // be extrapolated to positive radius without a separate theorem.
  const rr=[c.requiredCoverage===0?1:nominalTight-c.requiredCoverage,c.riskLimit>=L?1:(c.riskLimit-risk0)/L,c.optFNMax===1?1:c.optFNMax-fn0,c.optFPMax===1?1:c.optFPMax-fp0];
- const baseOK=rr.every(v=>v>=-1e-12)&&r.cost<=c.optCostMax&&!c.optRequireTechnical&&!c.optRequireStability&&!c.optRequireDeadline;
+ const baseOK=rr.every(v=>v>=-1e-12)&&finite(r.cost)&&r.cost<=c.optCostMax+1e-12&&!c.optRequireTechnical&&!c.optRequireStability&&!c.optRequireDeadline;
  const radius=baseOK?c.optRequirePointwise?(pointwiseSafety==="conditional_model"?0:null):clip(Math.min(...rr)):null;
  return {...row,...q,robustRadius:radius,calibrationTV:tv.slice(),mcHalfWidth:mc};
+}
+// A negative gap beyond rounding tolerance contradicts the exact reference.
+export function finiteObjectiveGap(found,exact){
+ if(found==null)return null;
+ if(!finite(found)||!finite(exact)||found<exact-1e-12)throw Error("Inconsistent exact finite objective");
+ return Math.max(0,found-exact);
 }
 export function paretoAdmissible(rows){
  const valid=rows.filter(r=>r.status==="feasible");
@@ -51,8 +57,9 @@ export function paretoAdmissible(rows){
 }
 const min=a=>a.every(finite)?Math.min(...a):null,max=a=>a.every(finite)?Math.max(...a):null,mean=a=>a.every(finite)?sum(a)/a.length:null;
 export function summarizeOptimization(c,records,planned,interval){
- const groups=new Map(),unitKeys=new Set(),dupes=new Set(),expected=new Set(planned.map(u=>candidateKey(u)+":"+(u.rep??0)));let invalid=0;
+ const groups=new Map(),unitKeys=new Set(),dupes=new Set(),expected=new Set(planned.map(u=>candidateKey(u)+":"+(u.rep??0)));let invalid=0,missingPolicies=0;
  for(const r of records){
+  if(!r?.unit){invalid++;continue;}
   const k=candidateKey(r.unit)+":"+ (r.unit.rep??0);
   if(!expected.has(k)){invalid++;continue;}if(unitKeys.has(k))dupes.add(k);unitKeys.add(k);
   const methods=new Set();for(const a of r.policies??[r]){
@@ -61,8 +68,9 @@ export function summarizeOptimization(c,records,planned,interval){
    if(!groups.has(id))groups.set(id,[]);
    groups.get(id).push({...a,rep:r.unit.rep??0,unit:r.unit});
   }
+  missingPolicies+=c.optMethods.filter(m=>!methods.has(m)).length;
  }
- const complete=invalid===0&&dupes.size===0&&unitKeys.size===expected.size&&[...expected].every(k=>unitKeys.has(k));
+ const complete=invalid===0&&missingPolicies===0&&dupes.size===0&&unitKeys.size===expected.size&&[...expected].every(k=>unitKeys.has(k));
  const baseline=candidateKey(planned[0])+":6",base=groups.get(baseline)??[];
  const rows=[...groups].map(([id,a])=>{
   const first=a[0],u=first.unit,m=METHOD_CATALOG.find(x=>x.id===first.method),full=a.length===c.optReps&&new Set(a.map(v=>v.rep)).size===c.optReps&&!a.some(v=>dupes.has(candidateKey(v.unit)+":"+v.rep));
@@ -74,9 +82,10 @@ export function summarizeOptimization(c,records,planned,interval){
  });
  for(const r of rows){const q=constraints(c,r);r.margins=q.margins;for(const [k,v] of Object.entries(q.margins))r["margin_"+k]=v;}
  const aux=paretoAdmissible(rows).sort((a,b)=>a.cost-b.cost||a.upperRisk-b.upperRisk);
- const best=invalid||dupes.size?null:rows.filter(r=>r.status==="feasible").sort((a,b)=>a.upperRisk-b.upperRisk||a.cost-b.cost||a.id.localeCompare(b.id))[0]??null;
+ const provisional=invalid||dupes.size?null:rows.filter(r=>r.status==="feasible").sort((a,b)=>a.upperRisk-b.upperRisk||a.cost-b.cost||a.id.localeCompare(b.id))[0]??null;
+ const best=complete?provisional:null;
  const full=complete&&rows.length===designCount(c)*c.optMethods.length&&rows.every(r=>!["not_evaluated","incomplete"].includes(r.status)&& (r.method===10||finite(r.upperRisk)));
- return {rows,aux,optimization:{schema:OPT_SCHEMA,complete,fullSearch:full,bestId:best?.id??null,objective:best?.upperRisk??null,objectiveGap:best&&full?0:null,trueRiskGap:null,invalidRecords:invalid,duplicateUnits:dupes.size,status:invalid||dupes.size?"invalid_records":!complete?"incomplete":!best?"no_certified_candidate":full?"exact_finite_bound_objective":"best_found",baseline,objectiveDefinition:"minimize_max_repetition_upper_risk_bound",intervalScope:"descriptive_pointwise_paired_calibration_repetitions",operationalApproval:false}};
+ return {rows,aux,optimization:{schema:OPT_SCHEMA,complete,fullSearch:full,bestId:best?.id??null,provisionalBestId:provisional?.id??null,missingPolicies,objective:best?.upperRisk??null,objectiveGap:best&&full?0:null,trueRiskGap:null,invalidRecords:invalid,duplicateUnits:dupes.size,status:invalid||dupes.size?"invalid_records":!complete?"incomplete":!best?"no_certified_candidate":full?"exact_finite_bound_objective":"best_found",baseline,objectiveDefinition:"minimize_max_repetition_upper_risk_bound",intervalScope:"descriptive_pointwise_paired_calibration_repetitions",operationalApproval:false}};
 }
 
 // Conditional validation bounds for an arbitrary frozen rule on iid labelled
@@ -85,6 +94,9 @@ export function summarizeOptimization(c,records,planned,interval){
 export function structureBounds(c,r,K,alpha){
  const L=Math.max(c.b,c.f,c.d,c.c),N=r.N;
  if(!Number.isInteger(K)||K<1||!finite(alpha)||alpha<=0||alpha>=1||!Number.isInteger(N)||N<1)throw Error("Invalid structure validation budget");
+ if(!Number.isInteger(r.N0)||!Number.isInteger(r.N1)||r.N0<0||r.N1<0||r.N0+r.N1!==N)throw Error("Invalid validation class counts");
+ if(!finite(L)||L<0||!finite(r.coverage)||r.coverage< -1e-12||r.coverage>1+1e-12||!finite(r.loss)||r.loss< -1e-12||r.loss>L+1e-12)throw Error("Invalid validation metrics");
+ for(const [count,value] of [[r.N1,r.fn],[r.N0,r.fp]])if(count>0?(!finite(value)||value< -1e-12||value>1+1e-12):value!=null)throw Error("Invalid conditional error evidence");
  const h=n=>Math.sqrt(Math.log(4*K/alpha)/(2*n)),eps=c.optTV;
  const row={...r,method:6,pointwiseSafety:"not_established",technicalSafety:"not_modelled",dynamicStability:"not_modelled",timeliness:"not_modelled",
   nominalTight:clip(r.coverage-h(N)),nominalUpperRisk:Math.min(L,r.loss+L*h(N)),
@@ -93,6 +105,6 @@ export function structureBounds(c,r,K,alpha){
  Object.assign(row,{tight:clip(row.nominalTight-eps),upperRisk:Math.min(L,row.nominalUpperRisk+L*eps),fnUpper:finite(row.nominalFNUpper)?clip(row.nominalFNUpper+eps):null,fpUpper:finite(row.nominalFPUpper)?clip(row.nominalFPUpper+eps):null});
  const q=constraints(c,row);
  const rr=[c.requiredCoverage===0?1:row.nominalTight-c.requiredCoverage,c.riskLimit>=L?1:(c.riskLimit-row.nominalUpperRisk)/L,c.optFNMax===1?1:finite(row.nominalFNUpper)?c.optFNMax-row.nominalFNUpper:-1,c.optFPMax===1?1:finite(row.nominalFPUpper)?c.optFPMax-row.nominalFPUpper:-1];
- const ok=finite(row.nominalFNUpper)&&finite(row.nominalFPUpper)&&rr.every(v=>v>=-1e-12)&&r.cost<=c.optCostMax&&!c.optRequirePointwise&&!c.optRequireTechnical&&!c.optRequireStability&&!c.optRequireDeadline;
+ const ok=finite(row.nominalFNUpper)&&finite(row.nominalFPUpper)&&rr.every(v=>v>=-1e-12)&&finite(r.cost)&&r.cost<=c.optCostMax+1e-12&&!c.optRequirePointwise&&!c.optRequireTechnical&&!c.optRequireStability&&!c.optRequireDeadline;
  return {...row,...q,robustRadius:ok?clip(Math.min(...rr)):null};
 }

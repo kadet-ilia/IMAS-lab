@@ -80,7 +80,7 @@ def row(c,r,s,eps,K,alpha,qcs):
     radius=None
     if fn0 is not None and fp0 is not None:
         rr=[1 if required==0 else cov0-required,1 if c["riskLimit"]>=L else (c["riskLimit"]-risk0)/L,1 if c["optFNMax"]==1 else c["optFNMax"]-fn0,1 if c["optFPMax"]==1 else c["optFPMax"]-fp0]
-        if min(rr)>=-1e-12 and cost<=c["optCostMax"] and not missing:radius=clip(min(rr))
+        if min(rr)>=-1e-12 and cost<=c["optCostMax"]+1e-12 and not missing:radius=clip(min(rr))
     return dict(id=r["id"]+":S"+str(s),ruleId=r["id"],method=r["method"],agents=r["agents"],staff=s,upperRisk=risk,tight=cov,fnUpper=fn,fpUpper=fp,cost=cost,robustRadius=radius,queueArrival=lam,queueRho=rho,queueWait=tail,queueCoverage=qcs[s] if q else None,requiredCoverage=required,status="feasible" if feasible else "not_certified")
 
 
@@ -193,7 +193,12 @@ def check_unit(u):
     for r in runs:check_run(c,r)
     exact=next((v for v in runs if v["algorithm"]=="exact"),None)
     for r in runs:
-        gap=max(0,r["selected"]["upperRisk"]-exact["selected"]["upperRisk"]) if exact and exact["selected"] and r["selected"] else None
+        gap=None
+        if exact and r["selected"]:
+            assert exact["selected"] is not None, "Approximation admitted without an exact feasible candidate"
+            raw_gap=r["selected"]["upperRisk"]-exact["selected"]["upperRisk"]
+            assert raw_gap>=-1e-12, "Negative exact objective gap"
+            gap=max(0,raw_gap)
         eq(r["referenceGap"],gap)
         eq(r["epsilon"],epsilon_front(r["front"],exact["front"]) if exact else None)
         if exact and exact["front"]:

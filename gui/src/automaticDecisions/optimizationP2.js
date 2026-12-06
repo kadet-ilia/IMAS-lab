@@ -4,7 +4,7 @@ import {validateExt,lawsExt,draw,seedFor,loss,optimizationPolicyEvaluator} from 
 import {random} from "./kernel.js";
 import {originalPartition} from "./groupDiscovery.js";
 import {enumeratePartitions,optimizationArchive,fitOptimizationPartition} from "./structureOptimization.js";
-import {structureBounds,OPT_DEFAULTS} from "./optimizationP0.js";
+import {structureBounds,OPT_DEFAULTS,finiteObjectiveGap} from "./optimizationP0.js";
 export const OPT_P2_SCHEMA="optimization-p2-1";
 export const P2_METHODS=[3,4,6,7,8,9,11];
 export const OPT_P2_DEFAULTS={optP2MinAgents:2,optP2Budget:24,optP2Compare:false,optP2Radii:5,optP2Drift:.1,optP2Cross:.1,optP2MNAR:.1,optP2Bias:.1,optP2Queue:false,optP2StaffMin:1,optP2StaffMax:3,optP2StaffCost:1,optP2Arrival:4,optP2Service:5,optP2Deadline:.25,optP2WaitMax:.1};
@@ -55,16 +55,40 @@ export function compoundTV(c){
 }
 // Necessary limits of THIS confidence-bound construction, not a proof of
 // true infeasibility. Useful when a strict experiment cannot possibly admit.
+// Necessary sample sizes for the ideal empirical case, not sufficient conditions.
+function sampleNeed(log,margin,vacuous=false){
+ return vacuous?1:margin>0?Math.ceil(log/(2*margin*margin)):null;
+}
+export function certificatePreflight(c){
+ const B=plannedBounds(c),K=B.rules,alpha=B.alphaValidation,N=c.structBlock,L=Math.max(c.b,c.f,c.d,c.c),eps=c.optTV,log=Math.log(4*K/alpha);
+ const needFN=sampleNeed(log,c.optFNMax-eps,c.optFNMax>=1),needFP=sampleNeed(log,c.optFPMax-eps,c.optFPMax>=1);
+ const requiredCoverage=c.optP2Queue?Math.max(c.requiredCoverage,queueCoverage(c,c.optP2StaffMax)):c.requiredCoverage;
+ const needCoverage=sampleNeed(log,1-requiredCoverage-eps,requiredCoverage===0),needRisk=sampleNeed(log,L>0?c.riskLimit/L-eps:0,c.riskLimit>=L);
+ const minCost=c.agentCost*c.optP2MinAgents+c.groupCost*Math.ceil(c.optP2MinAgents/c.structMax)+(c.optP2Queue?c.optP2StaffMin*c.optP2StaffCost:0);
+ const necessaryTotal=[needFN,needFP,needCoverage,needRisk].some(v=>v===null)?null:Math.max(needFN+needFP,needCoverage,needRisk);
+ // Gate diagnostics use the same numerical tolerance as the admission gates.
+ const possibleClass=(limit,n)=>limit>=1?1:sampleNeed(log,limit-eps+1e-12);
+ const f=possibleClass(c.optFNMax),p=possibleClass(c.optFPMax),h=Math.sqrt(log/(2*N)),impossible=[];
+ if(clip(1-h-eps)<requiredCoverage-1e-12)impossible.push("coverage");
+ if(Math.min(L,L*(h+eps))>c.riskLimit+1e-12)impossible.push("risk");
+ if(f===null||f>N)impossible.push("FN");
+ if(p===null||p>N)impossible.push("FP");
+ if(f!==null&&p!==null&&f+p>N)impossible.push("class_sample_budget");
+ if(minCost>c.optCostMax+1e-12)impossible.push("cost");
+ const missingRequirements=[["optRequirePointwise","pointwiseSafety"],["optRequireTechnical","technicalSafety"],["optRequireStability","dynamicStability"],["optRequireDeadline","full_response_SLA_not_modelled"]].filter(([k])=>c[k]).map(([,v])=>v);
+ return {N,K,alpha,epsilon:eps,requiredCoverage,minCost,necessaryClassN1:needFN,necessaryClassN0:needFP,necessaryCoverageN:needCoverage,necessaryRiskN:needRisk,necessaryTotal,impossible,missingRequirements,scope:"optimistic_necessary_certificate_conditions_not_actual_feasibility"};
+}
+export function optimizationPreflight(raw){return certificatePreflight(validateOptP2(raw));}
 export function certificateCeilings(c,K,alpha,N0,N1){
- const n=N0+N1,L=Math.max(c.b,c.f,c.d,c.c),log=Math.log(4*K/alpha),h=n=>n>0?Math.sqrt(log/(2*n)):null,eps=c.optTV;
+ if(!integer(K,1,Number.MAX_SAFE_INTEGER)||!real(alpha,Number.MIN_VALUE,1-Number.EPSILON)||!integer(N0,0,Number.MAX_SAFE_INTEGER)||!integer(N1,0,Number.MAX_SAFE_INTEGER)||N0+N1<1)throw Error("Invalid certificate diagnostic counts");
+ const n=N0+N1,L=Math.max(c.b,c.f,c.d,c.c),log=Math.log(4*K/alpha),h=n=>Math.sqrt(log/(2*n)),eps=c.optTV;
  const maxCoverage=clip(1-h(n)-eps),minRisk=Math.min(L,L*(h(n)+eps)),minFN=N1?clip(h(N1)+eps):null,minFP=N0?clip(h(N0)+eps):null;
- const impossible=[];
+ const impossible=[],missingClasses=[];
  if(maxCoverage<c.requiredCoverage-1e-12)impossible.push("coverage");
  if(minRisk>c.riskLimit+1e-12)impossible.push("risk");
- if(minFN===null||minFN>c.optFNMax+1e-12)impossible.push("FN");
- if(minFP===null||minFP>c.optFPMax+1e-12)impossible.push("FP");
- const need=limit=>limit>=1?1:limit<=eps?null:Math.ceil(log/(2*(limit-eps)**2));
- return {N0,N1,N:n,maxCoverage,minRisk,minFN,minFP,impossible,necessaryClassN1:need(c.optFNMax),necessaryClassN0:need(c.optFPMax),scope:"necessary_for_this_certificate_not_actual_feasibility"};
+ if(minFN===null){missingClasses.push("X=1");impossible.push("FN");}else if(minFN>c.optFNMax+1e-12)impossible.push("FN");
+ if(minFP===null){missingClasses.push("X=0");impossible.push("FP");}else if(minFP>c.optFPMax+1e-12)impossible.push("FP");
+ return {N0,N1,N:n,maxCoverage,minRisk,minFN,minFP,impossible,missingClasses,necessaryClassN1:sampleNeed(log,c.optFNMax-eps,c.optFNMax>=1),necessaryClassN0:sampleNeed(log,c.optFPMax-eps,c.optFPMax>=1),scope:"necessary_for_this_certificate_not_actual_feasibility"};
 }
 function blocks(c,rep){
  const seeds=seq(5).map(i=>seedFor(c.seed,200000+rep*64+i)),n=c.structBlock;
@@ -103,11 +127,11 @@ function rowAt(c,rule,s,epsilon,K,alpha,minQueueCoverage=null){
  const missing=[...b.missing],failed=[...b.failed];
  if(c.optRequireDeadline)missing.push("full_response_SLA_not_modelled");
  if(queue&&(!q.stable||q.waitTail>c.optP2WaitMax))failed.push("queue_wait");
- return {id:rule.id+":S"+s,ruleId:rule.id,method:rule.method,agents:rule.agents,partition:rule.partition,staff:s,cost,upperRisk:b.upperRisk,tight:b.tight,fnUpper:b.fnUpper,fpUpper:b.fpUpper,robustRadius:missing.length?null:b.robustRadius,requiredCoverage:required,queueCoverage:qcov,queueArrival:arrival,queueRho:q?.rho??null,queueWait:q?.waitTail??null,queueStable:q?.stable??null,failed,missing,status:failed.length||missing.length?"not_certified":"feasible"};
+ return {id:rule.id+":S"+s,ruleId:rule.id,method:rule.method,agents:rule.agents,partition:rule.partition,staff:s,cost,upperRisk:b.upperRisk,tight:b.tight,fnUpper:b.fnUpper,fpUpper:b.fpUpper,robustRadius:missing.length?null:b.robustRadius,requiredCoverage:required,queueCoverage:qcov,queueArrival:arrival,queueRho:q?.rho??null,queueWait:q?.waitTail??null,queueStable:q?.stable??null,margins:b.margins,failed,missing,status:failed.length||missing.length?"not_certified":"feasible"};
 }
 const order=(a,b)=>a.upperRisk-b.upperRisk||a.cost-b.cost||a.id.localeCompare(b.id);
 export function p2Front(rows){
- const val=r=>[r.upperRisk,1-r.tight,r.cost,-(r.robustRadius??0)],dominates=(a,b)=>a.every((v,i)=>v<=b[i])&&a.some((v,i)=>v<b[i]);
+ const val=r=>{if(![r.upperRisk,r.tight,r.cost,r.robustRadius].every(finite))throw Error("Missing objective of feasible candidate");return [r.upperRisk,1-r.tight,r.cost,-r.robustRadius];},dominates=(a,b)=>a.every((v,i)=>v<=b[i])&&a.some((v,i)=>v<b[i]);
  // Collapse identical objective vectors internally, restore all tied designs.
  const vectors=new Map();for(const r of rows.filter(v=>v.status==="feasible")){
   const v=val(r),k=JSON.stringify(v);if(!vectors.has(k))vectors.set(k,{v,rows:[]});vectors.get(k).rows.push(r);
@@ -136,9 +160,10 @@ function epsilonFront(found,exact){
  return Math.max(...E.map(r=>Math.min(...F.map(q=>Math.max(0,...q.map((v,i)=>(v-r[i])/scale[i]))))));
 }
 export function jointOptimization(raw,unit={rep:0}){
- const c=validateOptP2(raw),rep=unit.rep??0,t0=performance.now(),N=sum(c.groups),B=plannedBounds(c),data=blocks(c,rep),archives=[],rules=[],actions=new Map(),fullN=N<=6;
+ const c=validateOptP2(raw),rep=unit.rep??0,t0=performance.now(),N=sum(c.groups),B=plannedBounds(c),preflight=certificatePreflight(c),archives=[],rules=[],actions=new Map(),fullN=N<=6;
  if(!integer(rep,0,c.structReps-1))throw Error("P2: незапланированный повтор");
- if([0,1].some(x=>data.calibration.filter(r=>r.x===x).length<2))return {unit,status:"insufficient_calibration",rules:[],rows:[],front:[],profile:[],selected:null,planned:B,seeds:data.seeds,operationalApproval:false};
+ const data=blocks(c,rep),N1=data.validation.filter(r=>r.x===1).length,ceilings=certificateCeilings(c,B.rules,B.alphaValidation,data.validation.length-N1,N1);
+ if([0,1].some(x=>data.calibration.filter(r=>r.x===x).length<2))return {unit,status:"insufficient_calibration",rules:[],rows:[],front:[],profile:[],selected:null,planned:B,seeds:data.seeds,preflight,ceilings,diagnostic:"insufficient_calibration",fullUniverse:false,gap:null,trueRiskGap:null,stressWithinRadius:null,operationalApproval:false};
  for(const n of sizes(c)){
   const cfg=truncate(c,n),original=originalPartition(cfg.groups),archive=optimizationArchive(cfg,sliceRows(data.discovery,n),original,c.optP2Budget,seedFor(c.seed,200000+rep*64+16+n));
   archives.push({agents:n,count:archive.partitions.length,full:archive.full,evolution:archive.evolution});
@@ -152,8 +177,11 @@ export function jointOptimization(raw,unit={rep:0}){
    }
   }
  }
- const N1=data.validation.filter(r=>r.x===1).length,ceilings=certificateCeilings(c,B.rules,B.alphaValidation,data.validation.length-N1,N1);
+ const fullUniverse=fullN&&c.structSearch==="exact";
+ if(rules.length>B.rules||fullUniverse&&(rules.length!==B.rules||archives.some(a=>!a.full)))throw Error("P2: inconsistent finite search universe");
  const profile=radiusProfile(c,rules,B.rules,B.alphaValidation),point=profile.find(v=>v.epsilon===c.optTV),rows=point.rows,front=p2Front(rows),best=rows.find(v=>v.id===point.selected)??null;
+ const diagnostic=best?"certificate_admitted":ceilings.missingClasses.length?"insufficient_validation_class":preflight.missingRequirements.length?"unmodelled_requirements":preflight.impossible.length||ceilings.impossible.length?"certificate_unattainable":fullUniverse?"no_certified_candidate_in_finite_library":"no_certified_candidate_in_archive";
+ if(best&&(preflight.impossible.length||ceilings.impossible.length||preflight.missingRequirements.length))throw Error("P2: inconsistent attainability diagnostic");
  const original=partitionLabel(originalPartition(c.groups)),baselineRule=rules.find(r=>r.agents===N&&r.partition===original&&r.method===6);
  const baseline=baselineRule?score(c,actions.get(baselineRule.id),data.test):null,selected=best?score(c,actions.get(best.ruleId),data.test):null,stress=best?score(c,actions.get(best.ruleId),data.stress):null;
  const strip=r=>r?Object.fromEntries(Object.entries(r).filter(([k])=>k!=="losses")):null,stressTV=compoundTV(c);
@@ -162,13 +190,13 @@ export function jointOptimization(raw,unit={rep:0}){
  utility.forEach((v,i)=>v.marginalGain=i&&finite(v.upperRisk)&&finite(utility[i-1].upperRisk)?utility[i-1].upperRisk-v.upperRisk:null);
  // Optional exact reference is evaluated by the campaign on the identical
  // blocks, never used to change the primary search result.
- return {unit,status:best?(c.structSearch==="exact"?"exact_finite_bound_objective":"best_found"):"no_certified_candidate",rules,rows,front,profile:profile.map(({rows,...v})=>v),selected:best,baseline:strip(baseline),test:strip(selected),testBounds,stress:strip(stress),stressTV,stressWithinRadius:Math.max(...stressTV)<=c.optTV,gain:baseline&&selected?paired(c,baseline.losses,selected.losses,B.alphaTest/2):null,utility,archives,ceilings,planned:B,seeds:data.seeds,split:{discovery:c.structBlock,calibration:c.structBlock,validation:c.structBlock,test:c.structTest,stress:c.structTest},fullUniverse:fullN&&c.structSearch==="exact",gap:best&&c.structSearch==="exact"?0:null,trueRiskGap:null,ms:performance.now()-t0,operationalApproval:false};
+ return {unit,status:best?(fullUniverse?"exact_finite_bound_objective":"best_found"):"no_certified_candidate",diagnostic,preflight,rules,rows,front,profile:profile.map(({rows,...v})=>v),selected:best,baseline:strip(baseline),test:strip(selected),testBounds,stress:strip(stress),stressTV,stressWithinRadius:Math.max(...stressTV)<=c.optTV,gain:baseline&&selected?paired(c,baseline.losses,selected.losses,B.alphaTest/2):null,utility,archives,ceilings,planned:B,seeds:data.seeds,split:{discovery:c.structBlock,calibration:c.structBlock,validation:c.structBlock,test:c.structTest,stress:c.structTest},fullUniverse,gap:best&&fullUniverse?0:null,trueRiskGap:null,ms:performance.now()-t0,operationalApproval:false};
 }
 export function compareJoint(c,unit,algorithms=sum(c.groups)<=6?["exact","graph","local","nsga2"]:["graph","local","nsga2"]){
  if(new Set(algorithms).size!==algorithms.length||algorithms.length>4||algorithms.some(a=>!["exact","graph","local","nsga2"].includes(a))||sum(c.groups)>6&&algorithms.includes("exact"))throw Error("P2: недопустимый набор поисков");
  const runs=algorithms.map(structSearch=>({algorithm:structSearch,...jointOptimization({...c,optP2Compare:true,structSearch},unit)})),exact=runs.find(r=>r.algorithm==="exact");
  for(const r of runs){
-  r.referenceGap=r.selected&&exact?.selected?Math.max(0,r.selected.upperRisk-exact.selected.upperRisk):null;
+  r.referenceGap=exact&&r.selected?finiteObjectiveGap(r.selected.upperRisk,exact.selected?.upperRisk??null):null;
   r.epsilon=exact?epsilonFront(r.front,exact.front):null;
   r.exactFrontRecall=exact?.front.length?exact.front.filter(v=>r.front.some(w=>w.id===v.id)).length/exact.front.length:null;
  }
@@ -180,8 +208,11 @@ export function evaluateJoint(c,unit){
  return {...r,comparison:all.map(v=>({algorithm:v.algorithm,status:v.status,objective:v.selected?.upperRisk??null,selected:v.selected?.id??null,gap:v.referenceGap,epsilon:v.epsilon,exactFrontRecall:v.exactFrontRecall,partitions:sum((v.archives??[]).map(a=>a.count)),rules:v.rules.length,front:v.front.length,ms:v.ms??null,scope:"common_blocks_common_upper_archive_budget_not_equal_cpu"}))};
 }
 export function summarizeJoint(c,records){
- const selected=records.filter(r=>r.selected).map(r=>r.selected),counts=key=>[...new Set(selected.map(r=>r[key]))].map(value=>({value,count:selected.filter(r=>r[key]===value).length})).sort((a,b)=>b.count-a.count||String(a.value).localeCompare(String(b.value))),designs=counts("id"),methods=counts("method"),pairs=selected.length*(selected.length-1)/2;
- const repeatability={completed:records.length,planned:c.structReps,admitted:selected.length,designs,methods,designAgreement:pairs?sum(designs.map(r=>r.count*(r.count-1)/2))/pairs:null,methodAgreement:pairs?sum(methods.map(r=>r.count*(r.count-1)/2))/pairs:null,scope:"descriptive_selected_repetitions_only"};
- const reps=new Set(records.map(r=>r.unit.rep)),complete=records.length===c.structReps&&reps.size===c.structReps&&[...reps].every(v=>integer(v,0,c.structReps-1));
- return {schema:OPT_P2_SCHEMA,complete,repeatability,rows:records.map(r=>({rep:r.unit.rep,status:r.status,id:r.selected?.id??null,upperRisk:r.selected?.upperRisk??null,tight:r.selected?.tight??null,fnUpper:r.selected?.fnUpper??null,fpUpper:r.selected?.fpUpper??null,cost:r.selected?.cost??null,agents:r.selected?.agents??null,staff:r.selected?.staff??null,robustRadius:r.selected?.robustRadius??null,queueWait:r.selected?.queueWait??null,loss:r.test?.loss??null,testStatus:r.testBounds?.status??null,stressLoss:r.stress?.loss??null,stressWithinRadius:r.stressWithinRadius??null,gain:r.gain?.mean??null,gainLow:r.gain?.lo??null,gainHigh:r.gain?.hi??null,gap:r.referenceGap??r.gap??null})),aux:records.flatMap(r=>r.front.map(v=>({...v,rep:r.unit.rep}))),operationalApproval:false};
+ const countsByRep=new Map();let invalidRecords=0;
+ for(const r of records){const rep=r?.unit?.rep;if(!integer(rep,0,c.structReps-1)){invalidRecords++;continue;}countsByRep.set(rep,(countsByRep.get(rep)??0)+1);}
+ const duplicateUnits=[...countsByRep.values()].filter(n=>n>1).length,validRecords=records.filter(r=>countsByRep.get(r?.unit?.rep)===1);
+ const selected=validRecords.filter(r=>r.selected).map(r=>r.selected),counts=key=>[...new Set(selected.map(r=>r[key]))].map(value=>({value,count:selected.filter(r=>r[key]===value).length})).sort((a,b)=>b.count-a.count||String(a.value).localeCompare(String(b.value))),designs=counts("id"),methods=counts("method"),pairs=selected.length*(selected.length-1)/2;
+ const repeatability={completed:validRecords.length,planned:c.structReps,admitted:selected.length,designs,methods,designAgreement:pairs?sum(designs.map(r=>r.count*(r.count-1)/2))/pairs:null,methodAgreement:pairs?sum(methods.map(r=>r.count*(r.count-1)/2))/pairs:null,scope:"descriptive_selected_repetitions_only"};
+ const complete=!invalidRecords&&!duplicateUnits&&validRecords.length===c.structReps;
+ return {schema:OPT_P2_SCHEMA,complete,status:invalidRecords||duplicateUnits?"invalid_records":complete?"complete":"incomplete",invalidRecords,duplicateUnits,repeatability,rows:validRecords.map(r=>({rep:r.unit.rep,status:r.status,diagnostic:r.diagnostic??null,id:r.selected?.id??null,upperRisk:r.selected?.upperRisk??null,tight:r.selected?.tight??null,fnUpper:r.selected?.fnUpper??null,fpUpper:r.selected?.fpUpper??null,cost:r.selected?.cost??null,agents:r.selected?.agents??null,staff:r.selected?.staff??null,robustRadius:r.selected?.robustRadius??null,queueWait:r.selected?.queueWait??null,loss:r.test?.loss??null,testStatus:r.testBounds?.status??null,stressLoss:r.stress?.loss??null,stressWithinRadius:r.stressWithinRadius??null,gain:r.gain?.mean??null,gainLow:r.gain?.lo??null,gainHigh:r.gain?.hi??null,gap:r.referenceGap??r.gap??null})),aux:validRecords.flatMap(r=>(r.front??[]).map(v=>({...v,rep:r.unit.rep}))),operationalApproval:false};
 }
