@@ -1,0 +1,6512 @@
+{
+  "schema": "e2-a4-expansion-compact-1",
+  "codeCommit": "9d3b358612b1668a3ad650ad5eaf5508ad1e6857",
+  "execution": "direct_JS_from_repository_not_Node_CI",
+  "tracking": {
+    "config": {
+      "steps": 120,
+      "delay": 5,
+      "batch": 16,
+      "budget": 960,
+      "amplitude": 0.45,
+      "period": 40,
+      "kind": "smooth",
+      "gains": [
+        0.05,
+        0.1,
+        0.2,
+        0.35,
+        0.5,
+        0.75,
+        1
+      ],
+      "reps": 12,
+      "seed": 381726,
+      "alpha": 0.05,
+      "target": [
+        [
+          0.2,
+          0.3,
+          0.5
+        ],
+        [
+          0.6,
+          0.4
+        ]
+      ],
+      "initial": [
+        [
+          0.5,
+          0.3,
+          0.2
+        ],
+        [
+          0.4,
+          0.6
+        ]
+      ]
+    },
+    "totalPerBlock": 960,
+    "selectedGain": 0.5,
+    "rows": [
+      {
+        "gain": 0.05,
+        "avgMSE": 0.10232513242356209,
+        "sampleMSE": 0.10202346635678992,
+        "bias": 0.10100932071428013,
+        "variance": 0.0013158117092819557,
+        "pairedDifference": 0,
+        "lower": 0,
+        "upper": 0
+      },
+      {
+        "gain": 0.1,
+        "avgMSE": 0.08112569384276622,
+        "sampleMSE": 0.08186138695902227,
+        "bias": 0.07816576213711346,
+        "variance": 0.0029599317056528017,
+        "pairedDifference": -0.020162079397767638,
+        "lower": -3.896514180078423,
+        "upper": 3.856190021282888
+      },
+      {
+        "gain": 0.2,
+        "avgMSE": 0.07430402497309767,
+        "sampleMSE": 0.07640952709612049,
+        "bias": 0.06778839980418698,
+        "variance": 0.00651562516891074,
+        "pairedDifference": -0.025613939260669422,
+        "lower": -3.901966039941325,
+        "upper": 3.850738161419986
+      },
+      {
+        "gain": 0.35,
+        "avgMSE": 0.07117664748604224,
+        "sampleMSE": 0.07407526128024779,
+        "bias": 0.05853164818724628,
+        "variance": 0.012644999298795995,
+        "pairedDifference": -0.0279482050765421,
+        "lower": -3.904300305757198,
+        "upper": 3.8484038956041133
+      },
+      {
+        "gain": 0.5,
+        "avgMSE": 0.07116850200722856,
+        "sampleMSE": 0.07406185036026451,
+        "bias": 0.05118668001787153,
+        "variance": 0.01998182198935703,
+        "pairedDifference": -0.02796161599652537,
+        "lower": -3.904313716677181,
+        "upper": 3.8483904846841304
+      },
+      {
+        "gain": 0.75,
+        "avgMSE": 0.07958863266048337,
+        "sampleMSE": 0.08204474089534473,
+        "bias": 0.043509136496388455,
+        "variance": 0.03607949616409494,
+        "pairedDifference": -0.019978725461445166,
+        "lower": -3.896330826142101,
+        "upper": 3.8563733752192104
+      },
+      {
+        "gain": 1,
+        "avgMSE": 0.09946336238212145,
+        "sampleMSE": 0.10154156178724112,
+        "bias": 0.03929245011049445,
+        "variance": 0.06017091227162697,
+        "pairedDifference": -0.0004819045695487606,
+        "lower": -3.8768340052502044,
+        "upper": 3.875870196111107
+      }
+    ]
+  },
+  "trackingGrid": {
+    "schema": "e2-a4-tracking-1",
+    "rows": [
+      {
+        "kind": "stationary",
+        "delay": 0,
+        "budget": 480,
+        "used": 480,
+        "gain": 0.35,
+        "mse": 0.022547016803179807,
+        "bias": 0.008436907445134471,
+        "variance": 0.014110109358045343,
+        "referenceMSE": 0.07927639608217535,
+        "pairedDifference": -0.05612904999297002,
+        "lower": -3.9324811506736257,
+        "upper": 3.8202230506876855
+      },
+      {
+        "kind": "stationary",
+        "delay": 0,
+        "budget": 960,
+        "used": 960,
+        "gain": 0.2,
+        "mse": 0.01714008774613094,
+        "bias": 0.009788797061506394,
+        "variance": 0.007351290684624548,
+        "referenceMSE": 0.04332306061489999,
+        "pairedDifference": -0.025613175698040152,
+        "lower": -3.9019652763786956,
+        "upper": 3.8507389249826156
+      },
+      {
+        "kind": "stationary",
+        "delay": 5,
+        "budget": 480,
+        "used": 480,
+        "gain": 0.35,
+        "mse": 0.0318263691703714,
+        "bias": 0.018267664452142184,
+        "variance": 0.013558704718229205,
+        "referenceMSE": 0.08594993672593551,
+        "pairedDifference": -0.053641927496059706,
+        "lower": -3.9299940281767154,
+        "upper": 3.822710173184596
+      },
+      {
+        "kind": "stationary",
+        "delay": 5,
+        "budget": 960,
+        "used": 960,
+        "gain": 0.2,
+        "mse": 0.02622709692695046,
+        "bias": 0.019150867059576884,
+        "variance": 0.007076229867373544,
+        "referenceMSE": 0.05127934320373742,
+        "pairedDifference": -0.024567588514896644,
+        "lower": -3.900919689195552,
+        "upper": 3.851784512165759
+      },
+      {
+        "kind": "smooth",
+        "delay": 0,
+        "budget": 480,
+        "used": 480,
+        "gain": 0.5,
+        "mse": 0.04280040443590593,
+        "bias": 0.022048313176902336,
+        "variance": 0.020752091259003593,
+        "referenceMSE": 0.13373403591369334,
+        "pairedDifference": -0.08955021228238508,
+        "lower": -3.9659023129630406,
+        "upper": 3.7868018883982706
+      },
+      {
+        "kind": "smooth",
+        "delay": 0,
+        "budget": 960,
+        "used": 960,
+        "gain": 0.35,
+        "mse": 0.031101399715806517,
+        "bias": 0.017912343958138427,
+        "variance": 0.013189055757668091,
+        "referenceMSE": 0.08467079675404908,
+        "pairedDifference": -0.05181482638846994,
+        "lower": -3.9281669270691255,
+        "upper": 3.8245372742921857
+      },
+      {
+        "kind": "smooth",
+        "delay": 5,
+        "budget": 480,
+        "used": 480,
+        "gain": 0.35,
+        "mse": 0.08003780036713051,
+        "bias": 0.06754682297586406,
+        "variance": 0.012490977391266476,
+        "referenceMSE": 0.14623394234590137,
+        "pairedDifference": -0.0658611037411161,
+        "lower": -3.9422132044217717,
+        "upper": 3.8104909969395395
+      },
+      {
+        "kind": "smooth",
+        "delay": 5,
+        "budget": 960,
+        "used": 960,
+        "gain": 0.5,
+        "mse": 0.07116850200722856,
+        "bias": 0.05118668001787153,
+        "variance": 0.01998182198935703,
+        "referenceMSE": 0.10232513242356209,
+        "pairedDifference": -0.02796161599652537,
+        "lower": -3.904313716677181,
+        "upper": 3.8483904846841304
+      },
+      {
+        "kind": "multiblock",
+        "delay": 0,
+        "budget": 480,
+        "used": 480,
+        "gain": 0.5,
+        "mse": 0.04450788977904703,
+        "bias": 0.02375649471401846,
+        "variance": 0.02075139506502855,
+        "referenceMSE": 0.13518313301205956,
+        "pairedDifference": -0.08934567456570715,
+        "lower": -3.9656977752463627,
+        "upper": 3.7870064261149485
+      },
+      {
+        "kind": "multiblock",
+        "delay": 0,
+        "budget": 960,
+        "used": 960,
+        "gain": 0.5,
+        "mse": 0.03306746966304042,
+        "bias": 0.012189390883457272,
+        "variance": 0.02087807877958314,
+        "referenceMSE": 0.08725991088137743,
+        "pairedDifference": -0.053372482139511436,
+        "lower": -3.929724582820167,
+        "upper": 3.822979618541144
+      },
+      {
+        "kind": "multiblock",
+        "delay": 5,
+        "budget": 480,
+        "used": 480,
+        "gain": 0.35,
+        "mse": 0.08486020495126995,
+        "bias": 0.07238677844138165,
+        "variance": 0.012473426509888369,
+        "referenceMSE": 0.14784185274331954,
+        "pairedDifference": -0.0629569743179499,
+        "lower": -3.9393090749986057,
+        "upper": 3.8133951263627055
+      },
+      {
+        "kind": "multiblock",
+        "delay": 5,
+        "budget": 960,
+        "used": 960,
+        "gain": 0.35,
+        "mse": 0.07695493569621363,
+        "bias": 0.06430937031526042,
+        "variance": 0.01264556538095325,
+        "referenceMSE": 0.10534801589094114,
+        "pairedDifference": -0.02590697254205231,
+        "lower": -3.902259073222708,
+        "upper": 3.8504451281386034
+      },
+      {
+        "kind": "switch",
+        "delay": 0,
+        "budget": 480,
+        "used": 480,
+        "gain": 0.5,
+        "mse": 0.03637545023495176,
+        "bias": 0.015434793620527788,
+        "variance": 0.02094065661442397,
+        "referenceMSE": 0.1382462685849924,
+        "pairedDifference": -0.10204231197855294,
+        "lower": -3.9783944126592083,
+        "upper": 3.774309788702103
+      },
+      {
+        "kind": "switch",
+        "delay": 0,
+        "budget": 960,
+        "used": 960,
+        "gain": 0.35,
+        "mse": 0.029510951641138695,
+        "bias": 0.016200731671687785,
+        "variance": 0.013310219969450914,
+        "referenceMSE": 0.09095353457508625,
+        "pairedDifference": -0.06006299649622343,
+        "lower": -3.936415097176879,
+        "upper": 3.816289104184432
+      },
+      {
+        "kind": "switch",
+        "delay": 5,
+        "budget": 480,
+        "used": 480,
+        "gain": 0.5,
+        "mse": 0.06769884361205969,
+        "bias": 0.04758333974432087,
+        "variance": 0.020115503867738808,
+        "referenceMSE": 0.15350503332868187,
+        "pairedDifference": -0.08762047048231404,
+        "lower": -3.96397257116297,
+        "upper": 3.7887316301983414
+      },
+      {
+        "kind": "switch",
+        "delay": 5,
+        "budget": 960,
+        "used": 960,
+        "gain": 0.35,
+        "mse": 0.057136764010218125,
+        "bias": 0.04437895738182378,
+        "variance": 0.012757806628394382,
+        "referenceMSE": 0.10976172439219478,
+        "pairedDifference": -0.05100066799176573,
+        "lower": -3.9273527686724212,
+        "upper": 3.82535143268889
+      }
+    ],
+    "scope": "descriptive_crossed_synthetic_grid_not_confirmation",
+    "operationalApproval": false
+  },
+  "switching": {
+    "individualRadii": [
+      0.5,
+      0.5
+    ],
+    "periodRadius": 1.4571067811865475,
+    "commonNorm": 1.2071067811865475,
+    "last": {
+      "t": 40,
+      "x": [
+        930.6740213912572,
+        2246.845844591081
+      ],
+      "V": 5914470.383448782
+    }
+  },
+  "adaptive": [
+    {
+      "config": {
+        "scoreThreshold": 0.22,
+        "economicWindow": 80,
+        "economicHorizon": 200,
+        "withdrawCost": 5,
+        "labelCost": 0.01,
+        "economicMargin": 0.02,
+        "dynScenario": "step",
+        "dynCompound": true,
+        "dynPeriod": 300,
+        "dynSwitchProbability": 0.03,
+        "dynGateN": 150,
+        "dynGateAttempts": 2,
+        "dynViolationMax": 0.01,
+        "dynWindow": 150,
+        "dynP2Reps": 2,
+        "experiment": "scenarioP2",
+        "steps": 2400,
+        "delay": 5,
+        "updateEvery": 20,
+        "changeAt": 0.25,
+        "shift": 1,
+        "prior": 0.4,
+        "drop": 0.05,
+        "alpha": 0.05,
+        "alarmAlpha": 0.05,
+        "family": "l1",
+        "groups": [
+          4,
+          4
+        ],
+        "u": [
+          [
+            0.02,
+            0.03
+          ],
+          [
+            0.98,
+            0.97
+          ]
+        ],
+        "rho": [
+          0.02,
+          0.02
+        ],
+        "rhoScale": 1,
+        "b": 4,
+        "f": 2,
+        "d": 0.1,
+        "c": 1.5,
+        "dynRiskMax": 1.5,
+        "dynCoverageMin": 0.1,
+        "dynFNMax": 0.2,
+        "dynFPMax": 0.2,
+        "dynBlockSize": 50,
+        "dynRecoveryWindow": 100,
+        "seed": 381726
+      },
+      "units": [
+        {
+          "rep": 0,
+          "shift": 0
+        },
+        {
+          "rep": 0,
+          "shift": 1
+        },
+        {
+          "rep": 1,
+          "shift": 0
+        },
+        {
+          "rep": 1,
+          "shift": 1
+        }
+      ],
+      "audits": [
+        {
+          "valid": true,
+          "checks": 77052,
+          "errors": [],
+          "scope": "recorded_event_clock_window_ids_causal_policy_replay_shared_JS_fit_gate_arithmetic_and_cost_not_independent_language_replay"
+        },
+        {
+          "valid": true,
+          "checks": 77069,
+          "errors": [],
+          "scope": "recorded_event_clock_window_ids_causal_policy_replay_shared_JS_fit_gate_arithmetic_and_cost_not_independent_language_replay"
+        },
+        {
+          "valid": true,
+          "checks": 77052,
+          "errors": [],
+          "scope": "recorded_event_clock_window_ids_causal_policy_replay_shared_JS_fit_gate_arithmetic_and_cost_not_independent_language_replay"
+        },
+        {
+          "valid": true,
+          "checks": 77069,
+          "errors": [],
+          "scope": "recorded_event_clock_window_ids_causal_policy_replay_shared_JS_fit_gate_arithmetic_and_cost_not_independent_language_replay"
+        }
+      ],
+      "policies": [
+        {
+          "shift": 0,
+          "policy": "fixed",
+          "n": 2,
+          "loss": 0.30091666666666556,
+          "decisionLoss": 0.29091666666667104,
+          "coverage": 0.828125,
+          "fn": 0,
+          "fp": 0,
+          "violation": 0,
+          "safeCoverage": 0.828125,
+          "oracleRegret": 0.25023056225764284,
+          "lawError": 0.023685062633333184,
+          "lawErrorN": 2400,
+          "withdrawn": 0,
+          "excessVsAdaptive": 0,
+          "positiveVsAdaptive": 0
+        },
+        {
+          "shift": 0,
+          "policy": "long",
+          "n": 2,
+          "loss": 0.30091666666666556,
+          "decisionLoss": 0.29091666666667104,
+          "coverage": 0.828125,
+          "fn": 0,
+          "fp": 0,
+          "violation": 0,
+          "safeCoverage": 0.828125,
+          "oracleRegret": 0.25023056225764284,
+          "lawError": 0.026492308559166594,
+          "lawErrorN": 2400,
+          "withdrawn": 0,
+          "excessVsAdaptive": 0,
+          "positiveVsAdaptive": 0
+        },
+        {
+          "shift": 0,
+          "policy": "short",
+          "n": 2,
+          "loss": 0.30091666666666556,
+          "decisionLoss": 0.29091666666667104,
+          "coverage": 0.828125,
+          "fn": 0,
+          "fp": 0,
+          "violation": 0,
+          "safeCoverage": 0.828125,
+          "oracleRegret": 0.25023056225764284,
+          "lawError": 0.03547291657805589,
+          "lawErrorN": 2400,
+          "withdrawn": 0,
+          "excessVsAdaptive": 0,
+          "positiveVsAdaptive": 0
+        },
+        {
+          "shift": 0,
+          "policy": "adaptive",
+          "n": 2,
+          "loss": 0.30091666666666556,
+          "decisionLoss": 0.29091666666667104,
+          "coverage": 0.828125,
+          "fn": 0,
+          "fp": 0,
+          "violation": 0,
+          "safeCoverage": 0.828125,
+          "oracleRegret": 0.25023056225764284,
+          "lawError": 0.026492308559166594,
+          "lawErrorN": 2400,
+          "withdrawn": 0,
+          "excessVsAdaptive": 0,
+          "positiveVsAdaptive": 0
+        },
+        {
+          "shift": 0,
+          "policy": "withdraw",
+          "n": 2,
+          "loss": 0.30091666666666556,
+          "decisionLoss": 0.29091666666667104,
+          "coverage": 0.828125,
+          "fn": 0,
+          "fp": 0,
+          "violation": 0,
+          "safeCoverage": 0.828125,
+          "oracleRegret": 0.25023056225764284,
+          "lawError": 0.026492308559166594,
+          "lawErrorN": 2400,
+          "withdrawn": 0,
+          "excessVsAdaptive": 0,
+          "positiveVsAdaptive": 0
+        },
+        {
+          "shift": 0,
+          "policy": "economic",
+          "n": 2,
+          "loss": 0.30091666666666556,
+          "decisionLoss": 0.29091666666667104,
+          "coverage": 0.828125,
+          "fn": 0,
+          "fp": 0,
+          "violation": 0,
+          "safeCoverage": 0.828125,
+          "oracleRegret": 0.25023056225764284,
+          "lawError": 0.026492308559166594,
+          "lawErrorN": 2400,
+          "withdrawn": 0,
+          "excessVsAdaptive": 0,
+          "positiveVsAdaptive": 0
+        },
+        {
+          "shift": 1,
+          "policy": "fixed",
+          "n": 2,
+          "loss": 1.325729166666715,
+          "decisionLoss": 1.3157291666666566,
+          "coverage": 0.7379166666666667,
+          "fn": 0.3071545379188757,
+          "fp": 0.2117680269769495,
+          "violation": 0.27666666666666667,
+          "safeCoverage": 0.46125,
+          "oracleRegret": 0.7317351629496273,
+          "lawError": 0.4184212656583197,
+          "lawErrorN": 2400,
+          "withdrawn": 0,
+          "excessVsAdaptive": 0.1527083333333401,
+          "positiveVsAdaptive": 0
+        },
+        {
+          "shift": 1,
+          "policy": "long",
+          "n": 2,
+          "loss": 1.1878958333333776,
+          "decisionLoss": 1.177895833333332,
+          "coverage": 0.34791666666666665,
+          "fn": 0.05343001605257029,
+          "fp": 0.07191492201013175,
+          "violation": 0.0475,
+          "safeCoverage": 0.30041666666666667,
+          "oracleRegret": 0.5978643296162776,
+          "lawError": 0.11290673490638828,
+          "lawErrorN": 2400,
+          "withdrawn": 0,
+          "excessVsAdaptive": 0.014875000000002747,
+          "positiveVsAdaptive": 0
+        },
+        {
+          "shift": 1,
+          "policy": "short",
+          "n": 2,
+          "loss": 1.173020833333375,
+          "decisionLoss": 1.1630208333333316,
+          "coverage": 0.2895833333333333,
+          "fn": 0.01875195648526344,
+          "fp": 0.04912566146392038,
+          "violation": 0.018125000000000002,
+          "safeCoverage": 0.27145833333333336,
+          "oracleRegret": 0.5868362046162805,
+          "lawError": 0.0891639361405559,
+          "lawErrorN": 2400,
+          "withdrawn": 0,
+          "excessVsAdaptive": 0,
+          "positiveVsAdaptive": 0
+        },
+        {
+          "shift": 1,
+          "policy": "adaptive",
+          "n": 2,
+          "loss": 1.173020833333375,
+          "decisionLoss": 1.1630208333333316,
+          "coverage": 0.2895833333333333,
+          "fn": 0.01875195648526344,
+          "fp": 0.04912566146392038,
+          "violation": 0.018125000000000002,
+          "safeCoverage": 0.27145833333333336,
+          "oracleRegret": 0.5868362046162805,
+          "lawError": 0.08026784601749935,
+          "lawErrorN": 2400,
+          "withdrawn": 0,
+          "excessVsAdaptive": 0,
+          "positiveVsAdaptive": 0
+        },
+        {
+          "shift": 1,
+          "policy": "withdraw",
+          "n": 2,
+          "loss": 1.2144166666667144,
+          "decisionLoss": 1.202333333333333,
+          "coverage": 0.2345833333333333,
+          "fn": 0.015569741030219401,
+          "fp": 0.01012764778040681,
+          "violation": 0.015208333333333334,
+          "safeCoverage": 0.219375,
+          "oracleRegret": 0.6219091212829426,
+          "lawError": 0.09644213872666622,
+          "lawErrorN": 700,
+          "withdrawn": 0.7083333333333334,
+          "excessVsAdaptive": 0.04139583333333963,
+          "positiveVsAdaptive": 0
+        },
+        {
+          "shift": 1,
+          "policy": "economic",
+          "n": 2,
+          "loss": 1.2144166666667144,
+          "decisionLoss": 1.202333333333333,
+          "coverage": 0.2345833333333333,
+          "fn": 0.015569741030219401,
+          "fp": 0.01012764778040681,
+          "violation": 0.015208333333333334,
+          "safeCoverage": 0.219375,
+          "oracleRegret": 0.6219091212829426,
+          "lawError": 0.09644213872666622,
+          "lawErrorN": 700,
+          "withdrawn": 0.7083333333333334,
+          "excessVsAdaptive": 0.04139583333333963,
+          "positiveVsAdaptive": 0
+        }
+      ],
+      "recovery": [
+        {
+          "shift": 1,
+          "policy": "fixed",
+          "episodes": [
+            {
+              "rep": 0,
+              "changeAt": 600,
+              "horizon": 2400,
+              "status": "right_censored",
+              "time": null,
+              "censorAt": 1800,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            },
+            {
+              "rep": 1,
+              "changeAt": 600,
+              "horizon": 2400,
+              "status": "right_censored",
+              "time": null,
+              "censorAt": 1800,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            }
+          ],
+          "bounds": {
+            "n": 2,
+            "points": [
+              {
+                "t": 0,
+                "n": 2,
+                "confirmed": 0,
+                "knownNotConfirmed": 2,
+                "unknown": 0,
+                "lower": 0,
+                "upper": 0
+              },
+              {
+                "t": 1800,
+                "n": 2,
+                "confirmed": 0,
+                "knownNotConfirmed": 2,
+                "unknown": 0,
+                "lower": 0,
+                "upper": 0
+              }
+            ],
+            "scope": "first_episode_per_repeat_descriptive_identification_bounds_not_confidence_or_KM"
+          }
+        },
+        {
+          "shift": 1,
+          "policy": "long",
+          "episodes": [
+            {
+              "rep": 0,
+              "changeAt": 600,
+              "horizon": 2400,
+              "status": "observed",
+              "time": 950,
+              "confirmedAt": 1650,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            },
+            {
+              "rep": 1,
+              "changeAt": 600,
+              "horizon": 2400,
+              "status": "right_censored",
+              "time": null,
+              "censorAt": 1800,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            }
+          ],
+          "bounds": {
+            "n": 2,
+            "points": [
+              {
+                "t": 0,
+                "n": 2,
+                "confirmed": 0,
+                "knownNotConfirmed": 2,
+                "unknown": 0,
+                "lower": 0,
+                "upper": 0
+              },
+              {
+                "t": 1050,
+                "n": 2,
+                "confirmed": 1,
+                "knownNotConfirmed": 1,
+                "unknown": 0,
+                "lower": 0.5,
+                "upper": 0.5
+              },
+              {
+                "t": 1800,
+                "n": 2,
+                "confirmed": 1,
+                "knownNotConfirmed": 1,
+                "unknown": 0,
+                "lower": 0.5,
+                "upper": 0.5
+              }
+            ],
+            "scope": "first_episode_per_repeat_descriptive_identification_bounds_not_confidence_or_KM"
+          }
+        },
+        {
+          "shift": 1,
+          "policy": "short",
+          "episodes": [
+            {
+              "rep": 0,
+              "changeAt": 600,
+              "horizon": 2400,
+              "status": "observed",
+              "time": 950,
+              "confirmedAt": 1650,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            },
+            {
+              "rep": 1,
+              "changeAt": 600,
+              "horizon": 2400,
+              "status": "right_censored",
+              "time": null,
+              "censorAt": 1800,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            }
+          ],
+          "bounds": {
+            "n": 2,
+            "points": [
+              {
+                "t": 0,
+                "n": 2,
+                "confirmed": 0,
+                "knownNotConfirmed": 2,
+                "unknown": 0,
+                "lower": 0,
+                "upper": 0
+              },
+              {
+                "t": 1050,
+                "n": 2,
+                "confirmed": 1,
+                "knownNotConfirmed": 1,
+                "unknown": 0,
+                "lower": 0.5,
+                "upper": 0.5
+              },
+              {
+                "t": 1800,
+                "n": 2,
+                "confirmed": 1,
+                "knownNotConfirmed": 1,
+                "unknown": 0,
+                "lower": 0.5,
+                "upper": 0.5
+              }
+            ],
+            "scope": "first_episode_per_repeat_descriptive_identification_bounds_not_confidence_or_KM"
+          }
+        },
+        {
+          "shift": 1,
+          "policy": "adaptive",
+          "episodes": [
+            {
+              "rep": 0,
+              "changeAt": 600,
+              "horizon": 2400,
+              "status": "observed",
+              "time": 950,
+              "confirmedAt": 1650,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            },
+            {
+              "rep": 1,
+              "changeAt": 600,
+              "horizon": 2400,
+              "status": "right_censored",
+              "time": null,
+              "censorAt": 1800,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            }
+          ],
+          "bounds": {
+            "n": 2,
+            "points": [
+              {
+                "t": 0,
+                "n": 2,
+                "confirmed": 0,
+                "knownNotConfirmed": 2,
+                "unknown": 0,
+                "lower": 0,
+                "upper": 0
+              },
+              {
+                "t": 1050,
+                "n": 2,
+                "confirmed": 1,
+                "knownNotConfirmed": 1,
+                "unknown": 0,
+                "lower": 0.5,
+                "upper": 0.5
+              },
+              {
+                "t": 1800,
+                "n": 2,
+                "confirmed": 1,
+                "knownNotConfirmed": 1,
+                "unknown": 0,
+                "lower": 0.5,
+                "upper": 0.5
+              }
+            ],
+            "scope": "first_episode_per_repeat_descriptive_identification_bounds_not_confidence_or_KM"
+          }
+        },
+        {
+          "shift": 1,
+          "policy": "withdraw",
+          "episodes": [
+            {
+              "rep": 0,
+              "changeAt": 600,
+              "horizon": 2400,
+              "status": "right_censored",
+              "time": null,
+              "censorAt": 1800,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            },
+            {
+              "rep": 1,
+              "changeAt": 600,
+              "horizon": 2400,
+              "status": "right_censored",
+              "time": null,
+              "censorAt": 1800,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            }
+          ],
+          "bounds": {
+            "n": 2,
+            "points": [
+              {
+                "t": 0,
+                "n": 2,
+                "confirmed": 0,
+                "knownNotConfirmed": 2,
+                "unknown": 0,
+                "lower": 0,
+                "upper": 0
+              },
+              {
+                "t": 1800,
+                "n": 2,
+                "confirmed": 0,
+                "knownNotConfirmed": 2,
+                "unknown": 0,
+                "lower": 0,
+                "upper": 0
+              }
+            ],
+            "scope": "first_episode_per_repeat_descriptive_identification_bounds_not_confidence_or_KM"
+          }
+        },
+        {
+          "shift": 1,
+          "policy": "economic",
+          "episodes": [
+            {
+              "rep": 0,
+              "changeAt": 600,
+              "horizon": 2400,
+              "status": "right_censored",
+              "time": null,
+              "censorAt": 1800,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            },
+            {
+              "rep": 1,
+              "changeAt": 600,
+              "horizon": 2400,
+              "status": "right_censored",
+              "time": null,
+              "censorAt": 1800,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            }
+          ],
+          "bounds": {
+            "n": 2,
+            "points": [
+              {
+                "t": 0,
+                "n": 2,
+                "confirmed": 0,
+                "knownNotConfirmed": 2,
+                "unknown": 0,
+                "lower": 0,
+                "upper": 0
+              },
+              {
+                "t": 1800,
+                "n": 2,
+                "confirmed": 0,
+                "knownNotConfirmed": 2,
+                "unknown": 0,
+                "lower": 0,
+                "upper": 0
+              }
+            ],
+            "scope": "first_episode_per_repeat_descriptive_identification_bounds_not_confidence_or_KM"
+          }
+        }
+      ],
+      "records": [
+        {
+          "unit": {
+            "rep": 0,
+            "shift": 0
+          },
+          "alarm": null,
+          "gates": [],
+          "summary": [
+            {
+              "policy": "fixed",
+              "safeCoverage": 0.8283333333333334,
+              "oracleRegret": 0.24825207845418376,
+              "lawError": 0.02102374573333122,
+              "lawErrorN": 2400,
+              "loss": 0.3007916666666658,
+              "decisionLoss": 0.29079166666667156,
+              "coverage": 0.8283333333333334,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            },
+            {
+              "policy": "long",
+              "safeCoverage": 0.8283333333333334,
+              "oracleRegret": 0.24825207845418376,
+              "lawError": 0.030299391958888946,
+              "lawErrorN": 2400,
+              "loss": 0.3007916666666658,
+              "decisionLoss": 0.29079166666667156,
+              "coverage": 0.8283333333333334,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            },
+            {
+              "policy": "short",
+              "safeCoverage": 0.8283333333333334,
+              "oracleRegret": 0.24825207845418376,
+              "lawError": 0.03899803853444442,
+              "lawErrorN": 2400,
+              "loss": 0.3007916666666658,
+              "decisionLoss": 0.29079166666667156,
+              "coverage": 0.8283333333333334,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            },
+            {
+              "policy": "adaptive",
+              "safeCoverage": 0.8283333333333334,
+              "oracleRegret": 0.24825207845418376,
+              "lawError": 0.030299391958888946,
+              "lawErrorN": 2400,
+              "loss": 0.3007916666666658,
+              "decisionLoss": 0.29079166666667156,
+              "coverage": 0.8283333333333334,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            },
+            {
+              "policy": "withdraw",
+              "safeCoverage": 0.8283333333333334,
+              "oracleRegret": 0.24825207845418376,
+              "lawError": 0.030299391958888946,
+              "lawErrorN": 2400,
+              "loss": 0.3007916666666658,
+              "decisionLoss": 0.29079166666667156,
+              "coverage": 0.8283333333333334,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            },
+            {
+              "policy": "economic",
+              "safeCoverage": 0.8283333333333334,
+              "oracleRegret": 0.24825207845418376,
+              "lawError": 0.030299391958888946,
+              "lawErrorN": 2400,
+              "loss": 0.3007916666666658,
+              "decisionLoss": 0.29079166666667156,
+              "coverage": 0.8283333333333334,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            }
+          ]
+        },
+        {
+          "unit": {
+            "rep": 0,
+            "shift": 1
+          },
+          "alarm": {
+            "t": 700,
+            "score": 0.25333333333333335,
+            "threshold": 0.22,
+            "economicValue": 0.16,
+            "economicThreshold": 0.045,
+            "economicWithdrawal": true,
+            "shadowTimes": [
+              616,
+              617,
+              618,
+              619,
+              620,
+              621,
+              622,
+              623,
+              624,
+              625,
+              626,
+              627,
+              628,
+              629,
+              630,
+              631,
+              632,
+              633,
+              634,
+              635,
+              636,
+              637,
+              638,
+              639,
+              640,
+              641,
+              642,
+              643,
+              644,
+              645,
+              646,
+              647,
+              648,
+              649,
+              650,
+              651,
+              652,
+              653,
+              654,
+              655,
+              656,
+              657,
+              658,
+              659,
+              660,
+              661,
+              662,
+              663,
+              664,
+              665,
+              666,
+              667,
+              668,
+              669,
+              670,
+              671,
+              672,
+              673,
+              674,
+              675,
+              676,
+              677,
+              678,
+              679,
+              680,
+              681,
+              682,
+              683,
+              684,
+              685,
+              686,
+              687,
+              688,
+              689,
+              690,
+              691,
+              692,
+              693,
+              694,
+              695
+            ]
+          },
+          "gates": [
+            {
+              "policy": "withdraw",
+              "at": 1295,
+              "fitAt": 1140,
+              "accepted": false,
+              "bound": {
+                "loss": 1.9555985895368113,
+                "coverage": 0,
+                "fn": 0.1554589796642713,
+                "fp": 0.30413418059070796
+              }
+            },
+            {
+              "policy": "economic",
+              "at": 1295,
+              "fitAt": 1140,
+              "accepted": false,
+              "bound": {
+                "loss": 1.9555985895368113,
+                "coverage": 0,
+                "fn": 0.1554589796642713,
+                "fp": 0.30413418059070796
+              }
+            }
+          ],
+          "summary": [
+            {
+              "policy": "fixed",
+              "safeCoverage": 0.44749999999999995,
+              "oracleRegret": 0.7437642352112633,
+              "lawError": 0.4177559364333195,
+              "lawErrorN": 2400,
+              "loss": 1.3476250000000498,
+              "decisionLoss": 1.3376249999999905,
+              "coverage": 0.725,
+              "fn": 0.3118355776045358,
+              "fp": 0.20424671385237614,
+              "violation": 0.2775,
+              "withdrawn": 0
+            },
+            {
+              "policy": "long",
+              "safeCoverage": 0.2958333333333333,
+              "oracleRegret": 0.5990309018779143,
+              "lawError": 0.11684742399444564,
+              "lawErrorN": 2400,
+              "loss": 1.2018750000000458,
+              "decisionLoss": 1.191874999999999,
+              "coverage": 0.34041666666666665,
+              "fn": 0.0517363571934798,
+              "fp": 0.08190091001011122,
+              "violation": 0.044583333333333336,
+              "withdrawn": 0
+            },
+            {
+              "policy": "short",
+              "safeCoverage": 0.26458333333333334,
+              "oracleRegret": 0.5908329852112502,
+              "lawError": 0.09328624979777778,
+              "lawErrorN": 2400,
+              "loss": 1.1858750000000429,
+              "decisionLoss": 1.1758749999999984,
+              "coverage": 0.2808333333333333,
+              "fn": 0.01700921332388377,
+              "fp": 0.055611729019211326,
+              "violation": 0.01625,
+              "withdrawn": 0
+            },
+            {
+              "policy": "adaptive",
+              "safeCoverage": 0.26458333333333334,
+              "oracleRegret": 0.5908329852112502,
+              "lawError": 0.08520853510555461,
+              "lawErrorN": 2400,
+              "loss": 1.1858750000000429,
+              "decisionLoss": 1.1758749999999984,
+              "coverage": 0.2808333333333333,
+              "fn": 0.01700921332388377,
+              "fp": 0.055611729019211326,
+              "violation": 0.01625,
+              "withdrawn": 0
+            },
+            {
+              "policy": "withdraw",
+              "safeCoverage": 0.21541666666666665,
+              "oracleRegret": 0.6255954852112455,
+              "lawError": 0.09728640607619105,
+              "lawErrorN": 700,
+              "loss": 1.2212916666667155,
+              "decisionLoss": 1.209208333333333,
+              "coverage": 0.23041666666666666,
+              "fn": 0.01559177888022679,
+              "fp": 0.012133468149646108,
+              "violation": 0.015,
+              "withdrawn": 0.7083333333333334
+            },
+            {
+              "policy": "economic",
+              "safeCoverage": 0.21541666666666665,
+              "oracleRegret": 0.6255954852112455,
+              "lawError": 0.09728640607619105,
+              "lawErrorN": 700,
+              "loss": 1.2212916666667155,
+              "decisionLoss": 1.209208333333333,
+              "coverage": 0.23041666666666666,
+              "fn": 0.01559177888022679,
+              "fp": 0.012133468149646108,
+              "violation": 0.015,
+              "withdrawn": 0.7083333333333334
+            }
+          ]
+        },
+        {
+          "unit": {
+            "rep": 1,
+            "shift": 0
+          },
+          "alarm": null,
+          "gates": [],
+          "summary": [
+            {
+              "policy": "fixed",
+              "safeCoverage": 0.8279166666666666,
+              "oracleRegret": 0.25220904606110195,
+              "lawError": 0.026346379533335147,
+              "lawErrorN": 2400,
+              "loss": 0.3010416666666653,
+              "decisionLoss": 0.29104166666667053,
+              "coverage": 0.8279166666666666,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            },
+            {
+              "policy": "long",
+              "safeCoverage": 0.8279166666666666,
+              "oracleRegret": 0.25220904606110195,
+              "lawError": 0.022685225159444242,
+              "lawErrorN": 2400,
+              "loss": 0.3010416666666653,
+              "decisionLoss": 0.29104166666667053,
+              "coverage": 0.8279166666666666,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            },
+            {
+              "policy": "short",
+              "safeCoverage": 0.8279166666666666,
+              "oracleRegret": 0.25220904606110195,
+              "lawError": 0.03194779462166735,
+              "lawErrorN": 2400,
+              "loss": 0.3010416666666653,
+              "decisionLoss": 0.29104166666667053,
+              "coverage": 0.8279166666666666,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            },
+            {
+              "policy": "adaptive",
+              "safeCoverage": 0.8279166666666666,
+              "oracleRegret": 0.25220904606110195,
+              "lawError": 0.022685225159444242,
+              "lawErrorN": 2400,
+              "loss": 0.3010416666666653,
+              "decisionLoss": 0.29104166666667053,
+              "coverage": 0.8279166666666666,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            },
+            {
+              "policy": "withdraw",
+              "safeCoverage": 0.8279166666666666,
+              "oracleRegret": 0.25220904606110195,
+              "lawError": 0.022685225159444242,
+              "lawErrorN": 2400,
+              "loss": 0.3010416666666653,
+              "decisionLoss": 0.29104166666667053,
+              "coverage": 0.8279166666666666,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            },
+            {
+              "policy": "economic",
+              "safeCoverage": 0.8279166666666666,
+              "oracleRegret": 0.25220904606110195,
+              "lawError": 0.022685225159444242,
+              "lawErrorN": 2400,
+              "loss": 0.3010416666666653,
+              "decisionLoss": 0.29104166666667053,
+              "coverage": 0.8279166666666666,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            }
+          ]
+        },
+        {
+          "unit": {
+            "rep": 1,
+            "shift": 1
+          },
+          "alarm": {
+            "t": 700,
+            "score": 0.24666666666666667,
+            "threshold": 0.22,
+            "economicValue": 0.08874999999999997,
+            "economicThreshold": 0.045,
+            "economicWithdrawal": true,
+            "shadowTimes": [
+              616,
+              617,
+              618,
+              619,
+              620,
+              621,
+              622,
+              623,
+              624,
+              625,
+              626,
+              627,
+              628,
+              629,
+              630,
+              631,
+              632,
+              633,
+              634,
+              635,
+              636,
+              637,
+              638,
+              639,
+              640,
+              641,
+              642,
+              643,
+              644,
+              645,
+              646,
+              647,
+              648,
+              649,
+              650,
+              651,
+              652,
+              653,
+              654,
+              655,
+              656,
+              657,
+              658,
+              659,
+              660,
+              661,
+              662,
+              663,
+              664,
+              665,
+              666,
+              667,
+              668,
+              669,
+              670,
+              671,
+              672,
+              673,
+              674,
+              675,
+              676,
+              677,
+              678,
+              679,
+              680,
+              681,
+              682,
+              683,
+              684,
+              685,
+              686,
+              687,
+              688,
+              689,
+              690,
+              691,
+              692,
+              693,
+              694,
+              695
+            ]
+          },
+          "gates": [
+            {
+              "policy": "withdraw",
+              "at": 1315,
+              "fitAt": 1160,
+              "accepted": false,
+              "bound": {
+                "loss": 1.9835985895368113,
+                "coverage": 0,
+                "fn": 0.16791488940720048,
+                "fp": 0.25565289963175464
+              }
+            },
+            {
+              "policy": "economic",
+              "at": 1315,
+              "fitAt": 1160,
+              "accepted": false,
+              "bound": {
+                "loss": 1.9835985895368113,
+                "coverage": 0,
+                "fn": 0.16791488940720048,
+                "fp": 0.25565289963175464
+              }
+            }
+          ],
+          "summary": [
+            {
+              "policy": "fixed",
+              "safeCoverage": 0.47500000000000003,
+              "oracleRegret": 0.7197060906879912,
+              "lawError": 0.4190865948833199,
+              "lawErrorN": 2400,
+              "loss": 1.30383333333338,
+              "decisionLoss": 1.2938333333333227,
+              "coverage": 0.7508333333333334,
+              "fn": 0.30247349823321557,
+              "fp": 0.21928934010152284,
+              "violation": 0.2758333333333333,
+              "withdrawn": 0
+            },
+            {
+              "policy": "long",
+              "safeCoverage": 0.305,
+              "oracleRegret": 0.5966977573546407,
+              "lawError": 0.10896604581833093,
+              "lawErrorN": 2400,
+              "loss": 1.1739166666667094,
+              "decisionLoss": 1.163916666666665,
+              "coverage": 0.35541666666666666,
+              "fn": 0.05512367491166078,
+              "fp": 0.06192893401015229,
+              "violation": 0.050416666666666665,
+              "withdrawn": 0
+            },
+            {
+              "policy": "short",
+              "safeCoverage": 0.2783333333333333,
+              "oracleRegret": 0.582839424021311,
+              "lawError": 0.08504162248333404,
+              "lawErrorN": 2400,
+              "loss": 1.1601666666667068,
+              "decisionLoss": 1.1501666666666646,
+              "coverage": 0.29833333333333334,
+              "fn": 0.02049469964664311,
+              "fp": 0.04263959390862944,
+              "violation": 0.02,
+              "withdrawn": 0
+            },
+            {
+              "policy": "adaptive",
+              "safeCoverage": 0.2783333333333333,
+              "oracleRegret": 0.582839424021311,
+              "lawError": 0.0753271569294441,
+              "lawErrorN": 2400,
+              "loss": 1.1601666666667068,
+              "decisionLoss": 1.1501666666666646,
+              "coverage": 0.29833333333333334,
+              "fn": 0.02049469964664311,
+              "fp": 0.04263959390862944,
+              "violation": 0.02,
+              "withdrawn": 0
+            },
+            {
+              "policy": "withdraw",
+              "safeCoverage": 0.22333333333333333,
+              "oracleRegret": 0.6182227573546396,
+              "lawError": 0.0955978713771414,
+              "lawErrorN": 700,
+              "loss": 1.2075416666667134,
+              "decisionLoss": 1.195458333333333,
+              "coverage": 0.23875,
+              "fn": 0.015547703180212015,
+              "fp": 0.008121827411167513,
+              "violation": 0.015416666666666667,
+              "withdrawn": 0.7083333333333334
+            },
+            {
+              "policy": "economic",
+              "safeCoverage": 0.22333333333333333,
+              "oracleRegret": 0.6182227573546396,
+              "lawError": 0.0955978713771414,
+              "lawErrorN": 700,
+              "loss": 1.2075416666667134,
+              "decisionLoss": 1.195458333333333,
+              "coverage": 0.23875,
+              "fn": 0.015547703180212015,
+              "fp": 0.008121827411167513,
+              "violation": 0.015416666666666667,
+              "withdrawn": 0.7083333333333334
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "config": {
+        "scoreThreshold": 0.22,
+        "economicWindow": 80,
+        "economicHorizon": 200,
+        "withdrawCost": 5,
+        "labelCost": 0.01,
+        "economicMargin": 0.02,
+        "dynScenario": "gradual",
+        "dynCompound": true,
+        "dynPeriod": 300,
+        "dynSwitchProbability": 0.03,
+        "dynGateN": 150,
+        "dynGateAttempts": 2,
+        "dynViolationMax": 0.01,
+        "dynWindow": 150,
+        "dynP2Reps": 2,
+        "experiment": "scenarioP2",
+        "steps": 2400,
+        "delay": 5,
+        "updateEvery": 20,
+        "changeAt": 0.25,
+        "shift": 1,
+        "prior": 0.4,
+        "drop": 0.05,
+        "alpha": 0.05,
+        "alarmAlpha": 0.05,
+        "family": "l1",
+        "groups": [
+          4,
+          4
+        ],
+        "u": [
+          [
+            0.02,
+            0.03
+          ],
+          [
+            0.98,
+            0.97
+          ]
+        ],
+        "rho": [
+          0.02,
+          0.02
+        ],
+        "rhoScale": 1,
+        "b": 4,
+        "f": 2,
+        "d": 0.1,
+        "c": 1.5,
+        "dynRiskMax": 1.5,
+        "dynCoverageMin": 0.1,
+        "dynFNMax": 0.2,
+        "dynFPMax": 0.2,
+        "dynBlockSize": 50,
+        "dynRecoveryWindow": 100,
+        "seed": 381726
+      },
+      "units": [
+        {
+          "rep": 0,
+          "shift": 0
+        },
+        {
+          "rep": 0,
+          "shift": 1
+        },
+        {
+          "rep": 1,
+          "shift": 0
+        },
+        {
+          "rep": 1,
+          "shift": 1
+        }
+      ],
+      "audits": [
+        {
+          "valid": true,
+          "checks": 77052,
+          "errors": [],
+          "scope": "recorded_event_clock_window_ids_causal_policy_replay_shared_JS_fit_gate_arithmetic_and_cost_not_independent_language_replay"
+        },
+        {
+          "valid": true,
+          "checks": 77061,
+          "errors": [],
+          "scope": "recorded_event_clock_window_ids_causal_policy_replay_shared_JS_fit_gate_arithmetic_and_cost_not_independent_language_replay"
+        },
+        {
+          "valid": true,
+          "checks": 77052,
+          "errors": [],
+          "scope": "recorded_event_clock_window_ids_causal_policy_replay_shared_JS_fit_gate_arithmetic_and_cost_not_independent_language_replay"
+        },
+        {
+          "valid": true,
+          "checks": 77061,
+          "errors": [],
+          "scope": "recorded_event_clock_window_ids_causal_policy_replay_shared_JS_fit_gate_arithmetic_and_cost_not_independent_language_replay"
+        }
+      ],
+      "policies": [
+        {
+          "shift": 0,
+          "policy": "fixed",
+          "n": 2,
+          "loss": 0.30091666666666556,
+          "decisionLoss": 0.29091666666667104,
+          "coverage": 0.828125,
+          "fn": 0,
+          "fp": 0,
+          "violation": 0,
+          "safeCoverage": 0.828125,
+          "oracleRegret": 0.25023056225764284,
+          "lawError": 0.023685062633333184,
+          "lawErrorN": 2400,
+          "withdrawn": 0,
+          "excessVsAdaptive": 0,
+          "positiveVsAdaptive": 0
+        },
+        {
+          "shift": 0,
+          "policy": "long",
+          "n": 2,
+          "loss": 0.30091666666666556,
+          "decisionLoss": 0.29091666666667104,
+          "coverage": 0.828125,
+          "fn": 0,
+          "fp": 0,
+          "violation": 0,
+          "safeCoverage": 0.828125,
+          "oracleRegret": 0.25023056225764284,
+          "lawError": 0.026492308559166594,
+          "lawErrorN": 2400,
+          "withdrawn": 0,
+          "excessVsAdaptive": 0,
+          "positiveVsAdaptive": 0
+        },
+        {
+          "shift": 0,
+          "policy": "short",
+          "n": 2,
+          "loss": 0.30091666666666556,
+          "decisionLoss": 0.29091666666667104,
+          "coverage": 0.828125,
+          "fn": 0,
+          "fp": 0,
+          "violation": 0,
+          "safeCoverage": 0.828125,
+          "oracleRegret": 0.25023056225764284,
+          "lawError": 0.03547291657805589,
+          "lawErrorN": 2400,
+          "withdrawn": 0,
+          "excessVsAdaptive": 0,
+          "positiveVsAdaptive": 0
+        },
+        {
+          "shift": 0,
+          "policy": "adaptive",
+          "n": 2,
+          "loss": 0.30091666666666556,
+          "decisionLoss": 0.29091666666667104,
+          "coverage": 0.828125,
+          "fn": 0,
+          "fp": 0,
+          "violation": 0,
+          "safeCoverage": 0.828125,
+          "oracleRegret": 0.25023056225764284,
+          "lawError": 0.026492308559166594,
+          "lawErrorN": 2400,
+          "withdrawn": 0,
+          "excessVsAdaptive": 0,
+          "positiveVsAdaptive": 0
+        },
+        {
+          "shift": 0,
+          "policy": "withdraw",
+          "n": 2,
+          "loss": 0.30091666666666556,
+          "decisionLoss": 0.29091666666667104,
+          "coverage": 0.828125,
+          "fn": 0,
+          "fp": 0,
+          "violation": 0,
+          "safeCoverage": 0.828125,
+          "oracleRegret": 0.25023056225764284,
+          "lawError": 0.026492308559166594,
+          "lawErrorN": 2400,
+          "withdrawn": 0,
+          "excessVsAdaptive": 0,
+          "positiveVsAdaptive": 0
+        },
+        {
+          "shift": 0,
+          "policy": "economic",
+          "n": 2,
+          "loss": 0.30091666666666556,
+          "decisionLoss": 0.29091666666667104,
+          "coverage": 0.828125,
+          "fn": 0,
+          "fp": 0,
+          "violation": 0,
+          "safeCoverage": 0.828125,
+          "oracleRegret": 0.25023056225764284,
+          "lawError": 0.026492308559166594,
+          "lawErrorN": 2400,
+          "withdrawn": 0,
+          "excessVsAdaptive": 0,
+          "positiveVsAdaptive": 0
+        },
+        {
+          "shift": 1,
+          "policy": "fixed",
+          "n": 2,
+          "loss": 1.0890416666666853,
+          "decisionLoss": 1.0790416666666593,
+          "coverage": 0.6608333333333334,
+          "fn": 0.20161747195476382,
+          "fp": 0.12010384738363611,
+          "violation": 0.16354166666666667,
+          "safeCoverage": 0.49729166666666663,
+          "oracleRegret": 0.5917896566349834,
+          "lawError": 0.35577559585124857,
+          "lawErrorN": 2400,
+          "withdrawn": 0,
+          "excessVsAdaptive": 0.0662916666666663,
+          "positiveVsAdaptive": 0
+        },
+        {
+          "shift": 1,
+          "policy": "long",
+          "n": 2,
+          "loss": 0.9951458333333474,
+          "decisionLoss": 0.9851458333333318,
+          "coverage": 0.4258333333333333,
+          "fn": 0.028131433194645325,
+          "fp": 0.04850307374775295,
+          "violation": 0.01625,
+          "safeCoverage": 0.4095833333333333,
+          "oracleRegret": 0.49384650470136937,
+          "lawError": 0.13737977097946297,
+          "lawErrorN": 2400,
+          "withdrawn": 0,
+          "excessVsAdaptive": -0.027604166666671703,
+          "positiveVsAdaptive": 2
+        },
+        {
+          "shift": 1,
+          "policy": "short",
+          "n": 2,
+          "loss": 1.020145833333352,
+          "decisionLoss": 1.0101458333333324,
+          "coverage": 0.3572916666666667,
+          "fn": 0.004623726290621825,
+          "fp": 0.022227236224439888,
+          "violation": 0,
+          "safeCoverage": 0.3572916666666667,
+          "oracleRegret": 0.5280287895810057,
+          "lawError": 0.10337885299723634,
+          "lawErrorN": 2400,
+          "withdrawn": 0,
+          "excessVsAdaptive": -0.0026041666666671848,
+          "positiveVsAdaptive": 1
+        },
+        {
+          "shift": 1,
+          "policy": "adaptive",
+          "n": 2,
+          "loss": 1.0227500000000191,
+          "decisionLoss": 1.0127499999999992,
+          "coverage": 0.36,
+          "fn": 0.007717307110420743,
+          "fp": 0.022227236224439888,
+          "violation": 0.000625,
+          "safeCoverage": 0.359375,
+          "oracleRegret": 0.5272015899684633,
+          "lawError": 0.10589608927200135,
+          "lawErrorN": 2400,
+          "withdrawn": 0,
+          "excessVsAdaptive": 0,
+          "positiveVsAdaptive": 0
+        },
+        {
+          "shift": 1,
+          "policy": "withdraw",
+          "n": 2,
+          "loss": 1.1045833333333652,
+          "decisionLoss": 1.0924999999999998,
+          "coverage": 0.2795833333333333,
+          "fn": 0.0003843197540353574,
+          "fp": 0,
+          "violation": 0,
+          "safeCoverage": 0.2795833333333333,
+          "oracleRegret": 0.6072633188444776,
+          "lawError": 0.0893888998482877,
+          "lawErrorN": 920,
+          "withdrawn": 0.6166666666666667,
+          "excessVsAdaptive": 0.08183333333334597,
+          "positiveVsAdaptive": 0
+        },
+        {
+          "shift": 1,
+          "policy": "economic",
+          "n": 2,
+          "loss": 1.0227500000000191,
+          "decisionLoss": 1.0127499999999992,
+          "coverage": 0.36,
+          "fn": 0.007717307110420743,
+          "fp": 0.022227236224439888,
+          "violation": 0.000625,
+          "safeCoverage": 0.359375,
+          "oracleRegret": 0.5272015899684633,
+          "lawError": 0.10589608927200135,
+          "lawErrorN": 2400,
+          "withdrawn": 0,
+          "excessVsAdaptive": 0,
+          "positiveVsAdaptive": 0
+        }
+      ],
+      "recovery": [
+        {
+          "shift": 1,
+          "policy": "fixed",
+          "episodes": [
+            {
+              "rep": 0,
+              "changeAt": 600,
+              "horizon": 2400,
+              "status": "observed",
+              "time": 0,
+              "confirmedAt": 700,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            },
+            {
+              "rep": 1,
+              "changeAt": 600,
+              "horizon": 2400,
+              "status": "observed",
+              "time": 0,
+              "confirmedAt": 700,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            }
+          ],
+          "bounds": {
+            "n": 2,
+            "points": [
+              {
+                "t": 0,
+                "n": 2,
+                "confirmed": 0,
+                "knownNotConfirmed": 2,
+                "unknown": 0,
+                "lower": 0,
+                "upper": 0
+              },
+              {
+                "t": 100,
+                "n": 2,
+                "confirmed": 2,
+                "knownNotConfirmed": 0,
+                "unknown": 0,
+                "lower": 1,
+                "upper": 1
+              },
+              {
+                "t": 1800,
+                "n": 2,
+                "confirmed": 2,
+                "knownNotConfirmed": 0,
+                "unknown": 0,
+                "lower": 1,
+                "upper": 1
+              }
+            ],
+            "scope": "first_episode_per_repeat_descriptive_identification_bounds_not_confidence_or_KM"
+          }
+        },
+        {
+          "shift": 1,
+          "policy": "long",
+          "episodes": [
+            {
+              "rep": 0,
+              "changeAt": 600,
+              "horizon": 2400,
+              "status": "observed",
+              "time": 0,
+              "confirmedAt": 700,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            },
+            {
+              "rep": 1,
+              "changeAt": 600,
+              "horizon": 2400,
+              "status": "observed",
+              "time": 0,
+              "confirmedAt": 700,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            }
+          ],
+          "bounds": {
+            "n": 2,
+            "points": [
+              {
+                "t": 0,
+                "n": 2,
+                "confirmed": 0,
+                "knownNotConfirmed": 2,
+                "unknown": 0,
+                "lower": 0,
+                "upper": 0
+              },
+              {
+                "t": 100,
+                "n": 2,
+                "confirmed": 2,
+                "knownNotConfirmed": 0,
+                "unknown": 0,
+                "lower": 1,
+                "upper": 1
+              },
+              {
+                "t": 1800,
+                "n": 2,
+                "confirmed": 2,
+                "knownNotConfirmed": 0,
+                "unknown": 0,
+                "lower": 1,
+                "upper": 1
+              }
+            ],
+            "scope": "first_episode_per_repeat_descriptive_identification_bounds_not_confidence_or_KM"
+          }
+        },
+        {
+          "shift": 1,
+          "policy": "short",
+          "episodes": [
+            {
+              "rep": 0,
+              "changeAt": 600,
+              "horizon": 2400,
+              "status": "observed",
+              "time": 0,
+              "confirmedAt": 700,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            },
+            {
+              "rep": 1,
+              "changeAt": 600,
+              "horizon": 2400,
+              "status": "observed",
+              "time": 0,
+              "confirmedAt": 700,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            }
+          ],
+          "bounds": {
+            "n": 2,
+            "points": [
+              {
+                "t": 0,
+                "n": 2,
+                "confirmed": 0,
+                "knownNotConfirmed": 2,
+                "unknown": 0,
+                "lower": 0,
+                "upper": 0
+              },
+              {
+                "t": 100,
+                "n": 2,
+                "confirmed": 2,
+                "knownNotConfirmed": 0,
+                "unknown": 0,
+                "lower": 1,
+                "upper": 1
+              },
+              {
+                "t": 1800,
+                "n": 2,
+                "confirmed": 2,
+                "knownNotConfirmed": 0,
+                "unknown": 0,
+                "lower": 1,
+                "upper": 1
+              }
+            ],
+            "scope": "first_episode_per_repeat_descriptive_identification_bounds_not_confidence_or_KM"
+          }
+        },
+        {
+          "shift": 1,
+          "policy": "adaptive",
+          "episodes": [
+            {
+              "rep": 0,
+              "changeAt": 600,
+              "horizon": 2400,
+              "status": "observed",
+              "time": 0,
+              "confirmedAt": 700,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            },
+            {
+              "rep": 1,
+              "changeAt": 600,
+              "horizon": 2400,
+              "status": "observed",
+              "time": 0,
+              "confirmedAt": 700,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            }
+          ],
+          "bounds": {
+            "n": 2,
+            "points": [
+              {
+                "t": 0,
+                "n": 2,
+                "confirmed": 0,
+                "knownNotConfirmed": 2,
+                "unknown": 0,
+                "lower": 0,
+                "upper": 0
+              },
+              {
+                "t": 100,
+                "n": 2,
+                "confirmed": 2,
+                "knownNotConfirmed": 0,
+                "unknown": 0,
+                "lower": 1,
+                "upper": 1
+              },
+              {
+                "t": 1800,
+                "n": 2,
+                "confirmed": 2,
+                "knownNotConfirmed": 0,
+                "unknown": 0,
+                "lower": 1,
+                "upper": 1
+              }
+            ],
+            "scope": "first_episode_per_repeat_descriptive_identification_bounds_not_confidence_or_KM"
+          }
+        },
+        {
+          "shift": 1,
+          "policy": "withdraw",
+          "episodes": [
+            {
+              "rep": 0,
+              "changeAt": 600,
+              "horizon": 2400,
+              "status": "observed",
+              "time": 0,
+              "confirmedAt": 700,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            },
+            {
+              "rep": 1,
+              "changeAt": 600,
+              "horizon": 2400,
+              "status": "observed",
+              "time": 0,
+              "confirmedAt": 700,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            }
+          ],
+          "bounds": {
+            "n": 2,
+            "points": [
+              {
+                "t": 0,
+                "n": 2,
+                "confirmed": 0,
+                "knownNotConfirmed": 2,
+                "unknown": 0,
+                "lower": 0,
+                "upper": 0
+              },
+              {
+                "t": 100,
+                "n": 2,
+                "confirmed": 2,
+                "knownNotConfirmed": 0,
+                "unknown": 0,
+                "lower": 1,
+                "upper": 1
+              },
+              {
+                "t": 1800,
+                "n": 2,
+                "confirmed": 2,
+                "knownNotConfirmed": 0,
+                "unknown": 0,
+                "lower": 1,
+                "upper": 1
+              }
+            ],
+            "scope": "first_episode_per_repeat_descriptive_identification_bounds_not_confidence_or_KM"
+          }
+        },
+        {
+          "shift": 1,
+          "policy": "economic",
+          "episodes": [
+            {
+              "rep": 0,
+              "changeAt": 600,
+              "horizon": 2400,
+              "status": "observed",
+              "time": 0,
+              "confirmedAt": 700,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            },
+            {
+              "rep": 1,
+              "changeAt": 600,
+              "horizon": 2400,
+              "status": "observed",
+              "time": 0,
+              "confirmedAt": 700,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            }
+          ],
+          "bounds": {
+            "n": 2,
+            "points": [
+              {
+                "t": 0,
+                "n": 2,
+                "confirmed": 0,
+                "knownNotConfirmed": 2,
+                "unknown": 0,
+                "lower": 0,
+                "upper": 0
+              },
+              {
+                "t": 100,
+                "n": 2,
+                "confirmed": 2,
+                "knownNotConfirmed": 0,
+                "unknown": 0,
+                "lower": 1,
+                "upper": 1
+              },
+              {
+                "t": 1800,
+                "n": 2,
+                "confirmed": 2,
+                "knownNotConfirmed": 0,
+                "unknown": 0,
+                "lower": 1,
+                "upper": 1
+              }
+            ],
+            "scope": "first_episode_per_repeat_descriptive_identification_bounds_not_confidence_or_KM"
+          }
+        }
+      ],
+      "records": [
+        {
+          "unit": {
+            "rep": 0,
+            "shift": 0
+          },
+          "alarm": null,
+          "gates": [],
+          "summary": [
+            {
+              "policy": "fixed",
+              "safeCoverage": 0.8283333333333334,
+              "oracleRegret": 0.24825207845418376,
+              "lawError": 0.02102374573333122,
+              "lawErrorN": 2400,
+              "loss": 0.3007916666666658,
+              "decisionLoss": 0.29079166666667156,
+              "coverage": 0.8283333333333334,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            },
+            {
+              "policy": "long",
+              "safeCoverage": 0.8283333333333334,
+              "oracleRegret": 0.24825207845418376,
+              "lawError": 0.030299391958888946,
+              "lawErrorN": 2400,
+              "loss": 0.3007916666666658,
+              "decisionLoss": 0.29079166666667156,
+              "coverage": 0.8283333333333334,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            },
+            {
+              "policy": "short",
+              "safeCoverage": 0.8283333333333334,
+              "oracleRegret": 0.24825207845418376,
+              "lawError": 0.03899803853444442,
+              "lawErrorN": 2400,
+              "loss": 0.3007916666666658,
+              "decisionLoss": 0.29079166666667156,
+              "coverage": 0.8283333333333334,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            },
+            {
+              "policy": "adaptive",
+              "safeCoverage": 0.8283333333333334,
+              "oracleRegret": 0.24825207845418376,
+              "lawError": 0.030299391958888946,
+              "lawErrorN": 2400,
+              "loss": 0.3007916666666658,
+              "decisionLoss": 0.29079166666667156,
+              "coverage": 0.8283333333333334,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            },
+            {
+              "policy": "withdraw",
+              "safeCoverage": 0.8283333333333334,
+              "oracleRegret": 0.24825207845418376,
+              "lawError": 0.030299391958888946,
+              "lawErrorN": 2400,
+              "loss": 0.3007916666666658,
+              "decisionLoss": 0.29079166666667156,
+              "coverage": 0.8283333333333334,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            },
+            {
+              "policy": "economic",
+              "safeCoverage": 0.8283333333333334,
+              "oracleRegret": 0.24825207845418376,
+              "lawError": 0.030299391958888946,
+              "lawErrorN": 2400,
+              "loss": 0.3007916666666658,
+              "decisionLoss": 0.29079166666667156,
+              "coverage": 0.8283333333333334,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            }
+          ]
+        },
+        {
+          "unit": {
+            "rep": 0,
+            "shift": 1
+          },
+          "alarm": {
+            "t": 900,
+            "score": 0.24,
+            "threshold": 0.22,
+            "economicValue": -0.49999999999999983,
+            "economicThreshold": 0.045,
+            "economicWithdrawal": false,
+            "shadowTimes": [
+              816,
+              817,
+              818,
+              819,
+              820,
+              821,
+              822,
+              823,
+              824,
+              825,
+              826,
+              827,
+              828,
+              829,
+              830,
+              831,
+              832,
+              833,
+              834,
+              835,
+              836,
+              837,
+              838,
+              839,
+              840,
+              841,
+              842,
+              843,
+              844,
+              845,
+              846,
+              847,
+              848,
+              849,
+              850,
+              851,
+              852,
+              853,
+              854,
+              855,
+              856,
+              857,
+              858,
+              859,
+              860,
+              861,
+              862,
+              863,
+              864,
+              865,
+              866,
+              867,
+              868,
+              869,
+              870,
+              871,
+              872,
+              873,
+              874,
+              875,
+              876,
+              877,
+              878,
+              879,
+              880,
+              881,
+              882,
+              883,
+              884,
+              885,
+              886,
+              887,
+              888,
+              889,
+              890,
+              891,
+              892,
+              893,
+              894,
+              895
+            ]
+          },
+          "gates": [
+            {
+              "policy": "withdraw",
+              "at": 1415,
+              "fitAt": 1260,
+              "accepted": false,
+              "bound": {
+                "loss": 1.9069319228701445,
+                "coverage": 0.023267019282463774,
+                "fn": 0.1625828925635869,
+                "fp": 0.3649253382329307
+              }
+            }
+          ],
+          "summary": [
+            {
+              "policy": "fixed",
+              "safeCoverage": 0.4854166666666666,
+              "oracleRegret": 0.6009678713093642,
+              "lawError": 0.3551300019835429,
+              "lawErrorN": 2400,
+              "loss": 1.1040000000000199,
+              "decisionLoss": 1.0939999999999932,
+              "coverage": 0.6475,
+              "fn": 0.202152190622598,
+              "fp": 0.11373976342129208,
+              "violation": 0.16208333333333333,
+              "withdrawn": 0
+            },
+            {
+              "policy": "long",
+              "safeCoverage": 0.40541666666666665,
+              "oracleRegret": 0.49863149927479206,
+              "lawError": 0.1431450356555727,
+              "lawErrorN": 2400,
+              "loss": 1.006333333333349,
+              "decisionLoss": 0.996333333333332,
+              "coverage": 0.4225,
+              "fn": 0.03151421983089931,
+              "fp": 0.048225659690627844,
+              "violation": 0.017083333333333332,
+              "withdrawn": 0
+            },
+            {
+              "policy": "short",
+              "safeCoverage": 0.35208333333333336,
+              "oracleRegret": 0.5330822310761973,
+              "lawError": 0.11339140932466707,
+              "lawErrorN": 2400,
+              "loss": 1.0322916666666873,
+              "decisionLoss": 1.0222916666666662,
+              "coverage": 0.35208333333333336,
+              "fn": 0.005380476556495004,
+              "fp": 0.026387625113739762,
+              "violation": 0,
+              "withdrawn": 0
+            },
+            {
+              "policy": "adaptive",
+              "safeCoverage": 0.35208333333333336,
+              "oracleRegret": 0.5330822310761973,
+              "lawError": 0.11102737802021946,
+              "lawErrorN": 2400,
+              "loss": 1.0322916666666873,
+              "decisionLoss": 1.0222916666666662,
+              "coverage": 0.35208333333333336,
+              "fn": 0.005380476556495004,
+              "fp": 0.026387625113739762,
+              "violation": 0,
+              "withdrawn": 0
+            },
+            {
+              "policy": "withdraw",
+              "safeCoverage": 0.27125,
+              "oracleRegret": 0.6156926137079879,
+              "lawError": 0.0822496871834181,
+              "lawErrorN": 900,
+              "loss": 1.1170416666667002,
+              "decisionLoss": 1.1049583333333333,
+              "coverage": 0.27125,
+              "fn": 0.0007686395080707148,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0.625
+            },
+            {
+              "policy": "economic",
+              "safeCoverage": 0.35208333333333336,
+              "oracleRegret": 0.5330822310761973,
+              "lawError": 0.11102737802021946,
+              "lawErrorN": 2400,
+              "loss": 1.0322916666666873,
+              "decisionLoss": 1.0222916666666662,
+              "coverage": 0.35208333333333336,
+              "fn": 0.005380476556495004,
+              "fp": 0.026387625113739762,
+              "violation": 0,
+              "withdrawn": 0
+            }
+          ]
+        },
+        {
+          "unit": {
+            "rep": 1,
+            "shift": 0
+          },
+          "alarm": null,
+          "gates": [],
+          "summary": [
+            {
+              "policy": "fixed",
+              "safeCoverage": 0.8279166666666666,
+              "oracleRegret": 0.25220904606110195,
+              "lawError": 0.026346379533335147,
+              "lawErrorN": 2400,
+              "loss": 0.3010416666666653,
+              "decisionLoss": 0.29104166666667053,
+              "coverage": 0.8279166666666666,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            },
+            {
+              "policy": "long",
+              "safeCoverage": 0.8279166666666666,
+              "oracleRegret": 0.25220904606110195,
+              "lawError": 0.022685225159444242,
+              "lawErrorN": 2400,
+              "loss": 0.3010416666666653,
+              "decisionLoss": 0.29104166666667053,
+              "coverage": 0.8279166666666666,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            },
+            {
+              "policy": "short",
+              "safeCoverage": 0.8279166666666666,
+              "oracleRegret": 0.25220904606110195,
+              "lawError": 0.03194779462166735,
+              "lawErrorN": 2400,
+              "loss": 0.3010416666666653,
+              "decisionLoss": 0.29104166666667053,
+              "coverage": 0.8279166666666666,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            },
+            {
+              "policy": "adaptive",
+              "safeCoverage": 0.8279166666666666,
+              "oracleRegret": 0.25220904606110195,
+              "lawError": 0.022685225159444242,
+              "lawErrorN": 2400,
+              "loss": 0.3010416666666653,
+              "decisionLoss": 0.29104166666667053,
+              "coverage": 0.8279166666666666,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            },
+            {
+              "policy": "withdraw",
+              "safeCoverage": 0.8279166666666666,
+              "oracleRegret": 0.25220904606110195,
+              "lawError": 0.022685225159444242,
+              "lawErrorN": 2400,
+              "loss": 0.3010416666666653,
+              "decisionLoss": 0.29104166666667053,
+              "coverage": 0.8279166666666666,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            },
+            {
+              "policy": "economic",
+              "safeCoverage": 0.8279166666666666,
+              "oracleRegret": 0.25220904606110195,
+              "lawError": 0.022685225159444242,
+              "lawErrorN": 2400,
+              "loss": 0.3010416666666653,
+              "decisionLoss": 0.29104166666667053,
+              "coverage": 0.8279166666666666,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            }
+          ]
+        },
+        {
+          "unit": {
+            "rep": 1,
+            "shift": 1
+          },
+          "alarm": {
+            "t": 940,
+            "score": 0.26,
+            "threshold": 0.22,
+            "economicValue": -0.5837499999999999,
+            "economicThreshold": 0.045,
+            "economicWithdrawal": false,
+            "shadowTimes": [
+              856,
+              857,
+              858,
+              859,
+              860,
+              861,
+              862,
+              863,
+              864,
+              865,
+              866,
+              867,
+              868,
+              869,
+              870,
+              871,
+              872,
+              873,
+              874,
+              875,
+              876,
+              877,
+              878,
+              879,
+              880,
+              881,
+              882,
+              883,
+              884,
+              885,
+              886,
+              887,
+              888,
+              889,
+              890,
+              891,
+              892,
+              893,
+              894,
+              895,
+              896,
+              897,
+              898,
+              899,
+              900,
+              901,
+              902,
+              903,
+              904,
+              905,
+              906,
+              907,
+              908,
+              909,
+              910,
+              911,
+              912,
+              913,
+              914,
+              915,
+              916,
+              917,
+              918,
+              919,
+              920,
+              921,
+              922,
+              923,
+              924,
+              925,
+              926,
+              927,
+              928,
+              929,
+              930,
+              931,
+              932,
+              933,
+              934,
+              935
+            ]
+          },
+          "gates": [
+            {
+              "policy": "withdraw",
+              "at": 1455,
+              "fitAt": 1300,
+              "accepted": false,
+              "bound": {
+                "loss": 1.9649319228701445,
+                "coverage": 0,
+                "fn": 0.16885559642823172,
+                "fp": 0.2531405822586945
+              }
+            }
+          ],
+          "summary": [
+            {
+              "policy": "fixed",
+              "safeCoverage": 0.5091666666666667,
+              "oracleRegret": 0.5826114419606024,
+              "lawError": 0.35642118971895426,
+              "lawErrorN": 2400,
+              "loss": 1.074083333333351,
+              "decisionLoss": 1.0640833333333257,
+              "coverage": 0.6741666666666667,
+              "fn": 0.20108275328692962,
+              "fp": 0.12646793134598014,
+              "violation": 0.165,
+              "withdrawn": 0
+            },
+            {
+              "policy": "long",
+              "safeCoverage": 0.41374999999999995,
+              "oracleRegret": 0.48906151012794663,
+              "lawError": 0.13161450630335325,
+              "lawErrorN": 2400,
+              "loss": 0.9839583333333458,
+              "decisionLoss": 0.9739583333333318,
+              "coverage": 0.42916666666666664,
+              "fn": 0.02474864655839134,
+              "fp": 0.04878048780487805,
+              "violation": 0.015416666666666667,
+              "withdrawn": 0
+            },
+            {
+              "policy": "short",
+              "safeCoverage": 0.3625,
+              "oracleRegret": 0.5229753480858141,
+              "lawError": 0.0933662966698056,
+              "lawErrorN": 2400,
+              "loss": 1.0080000000000167,
+              "decisionLoss": 0.9979999999999988,
+              "coverage": 0.3625,
+              "fn": 0.0038669760247486465,
+              "fp": 0.018066847335140017,
+              "violation": 0,
+              "withdrawn": 0
+            },
+            {
+              "policy": "adaptive",
+              "safeCoverage": 0.3666666666666667,
+              "oracleRegret": 0.5213209488607293,
+              "lawError": 0.10076480052378324,
+              "lawErrorN": 2400,
+              "loss": 1.013208333333351,
+              "decisionLoss": 1.0032083333333321,
+              "coverage": 0.36791666666666667,
+              "fn": 0.010054137664346482,
+              "fp": 0.018066847335140017,
+              "violation": 0.00125,
+              "withdrawn": 0
+            },
+            {
+              "policy": "withdraw",
+              "safeCoverage": 0.28791666666666665,
+              "oracleRegret": 0.5988340239809674,
+              "lawError": 0.0965281125131573,
+              "lawErrorN": 940,
+              "loss": 1.09212500000003,
+              "decisionLoss": 1.0800416666666666,
+              "coverage": 0.28791666666666665,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0.6083333333333333
+            },
+            {
+              "policy": "economic",
+              "safeCoverage": 0.3666666666666667,
+              "oracleRegret": 0.5213209488607293,
+              "lawError": 0.10076480052378324,
+              "lawErrorN": 2400,
+              "loss": 1.013208333333351,
+              "decisionLoss": 1.0032083333333321,
+              "coverage": 0.36791666666666667,
+              "fn": 0.010054137664346482,
+              "fp": 0.018066847335140017,
+              "violation": 0.00125,
+              "withdrawn": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "config": {
+        "scoreThreshold": 0.22,
+        "economicWindow": 80,
+        "economicHorizon": 200,
+        "withdrawCost": 5,
+        "labelCost": 0.01,
+        "economicMargin": 0.02,
+        "dynScenario": "variance",
+        "dynCompound": false,
+        "dynPeriod": 300,
+        "dynSwitchProbability": 0.03,
+        "dynGateN": 150,
+        "dynGateAttempts": 2,
+        "dynViolationMax": 0.01,
+        "dynWindow": 150,
+        "dynP2Reps": 2,
+        "experiment": "scenarioP2",
+        "steps": 2400,
+        "delay": 5,
+        "updateEvery": 20,
+        "changeAt": 0.25,
+        "shift": 1,
+        "prior": 0.4,
+        "drop": 0.05,
+        "alpha": 0.05,
+        "alarmAlpha": 0.05,
+        "family": "l1",
+        "groups": [
+          4,
+          4
+        ],
+        "u": [
+          [
+            0.02,
+            0.03
+          ],
+          [
+            0.98,
+            0.97
+          ]
+        ],
+        "rho": [
+          0.02,
+          0.02
+        ],
+        "rhoScale": 1,
+        "b": 4,
+        "f": 2,
+        "d": 0.1,
+        "c": 1.5,
+        "dynRiskMax": 1.5,
+        "dynCoverageMin": 0.1,
+        "dynFNMax": 0.2,
+        "dynFPMax": 0.2,
+        "dynBlockSize": 50,
+        "dynRecoveryWindow": 100,
+        "seed": 381726
+      },
+      "units": [
+        {
+          "rep": 0,
+          "shift": 0
+        },
+        {
+          "rep": 0,
+          "shift": 1
+        },
+        {
+          "rep": 1,
+          "shift": 0
+        },
+        {
+          "rep": 1,
+          "shift": 1
+        }
+      ],
+      "audits": [
+        {
+          "valid": true,
+          "checks": 77052,
+          "errors": [],
+          "scope": "recorded_event_clock_window_ids_causal_policy_replay_shared_JS_fit_gate_arithmetic_and_cost_not_independent_language_replay"
+        },
+        {
+          "valid": true,
+          "checks": 77052,
+          "errors": [],
+          "scope": "recorded_event_clock_window_ids_causal_policy_replay_shared_JS_fit_gate_arithmetic_and_cost_not_independent_language_replay"
+        },
+        {
+          "valid": true,
+          "checks": 77052,
+          "errors": [],
+          "scope": "recorded_event_clock_window_ids_causal_policy_replay_shared_JS_fit_gate_arithmetic_and_cost_not_independent_language_replay"
+        },
+        {
+          "valid": true,
+          "checks": 77052,
+          "errors": [],
+          "scope": "recorded_event_clock_window_ids_causal_policy_replay_shared_JS_fit_gate_arithmetic_and_cost_not_independent_language_replay"
+        }
+      ],
+      "policies": [
+        {
+          "shift": 0,
+          "policy": "fixed",
+          "n": 2,
+          "loss": 0.30091666666666556,
+          "decisionLoss": 0.29091666666667104,
+          "coverage": 0.828125,
+          "fn": 0,
+          "fp": 0,
+          "violation": 0,
+          "safeCoverage": 0.828125,
+          "oracleRegret": 0.25023056225764284,
+          "lawError": 0.023685062633333184,
+          "lawErrorN": 2400,
+          "withdrawn": 0,
+          "excessVsAdaptive": 0,
+          "positiveVsAdaptive": 0
+        },
+        {
+          "shift": 0,
+          "policy": "long",
+          "n": 2,
+          "loss": 0.30091666666666556,
+          "decisionLoss": 0.29091666666667104,
+          "coverage": 0.828125,
+          "fn": 0,
+          "fp": 0,
+          "violation": 0,
+          "safeCoverage": 0.828125,
+          "oracleRegret": 0.25023056225764284,
+          "lawError": 0.026492308559166594,
+          "lawErrorN": 2400,
+          "withdrawn": 0,
+          "excessVsAdaptive": 0,
+          "positiveVsAdaptive": 0
+        },
+        {
+          "shift": 0,
+          "policy": "short",
+          "n": 2,
+          "loss": 0.30091666666666556,
+          "decisionLoss": 0.29091666666667104,
+          "coverage": 0.828125,
+          "fn": 0,
+          "fp": 0,
+          "violation": 0,
+          "safeCoverage": 0.828125,
+          "oracleRegret": 0.25023056225764284,
+          "lawError": 0.03547291657805589,
+          "lawErrorN": 2400,
+          "withdrawn": 0,
+          "excessVsAdaptive": 0,
+          "positiveVsAdaptive": 0
+        },
+        {
+          "shift": 0,
+          "policy": "adaptive",
+          "n": 2,
+          "loss": 0.30091666666666556,
+          "decisionLoss": 0.29091666666667104,
+          "coverage": 0.828125,
+          "fn": 0,
+          "fp": 0,
+          "violation": 0,
+          "safeCoverage": 0.828125,
+          "oracleRegret": 0.25023056225764284,
+          "lawError": 0.026492308559166594,
+          "lawErrorN": 2400,
+          "withdrawn": 0,
+          "excessVsAdaptive": 0,
+          "positiveVsAdaptive": 0
+        },
+        {
+          "shift": 0,
+          "policy": "withdraw",
+          "n": 2,
+          "loss": 0.30091666666666556,
+          "decisionLoss": 0.29091666666667104,
+          "coverage": 0.828125,
+          "fn": 0,
+          "fp": 0,
+          "violation": 0,
+          "safeCoverage": 0.828125,
+          "oracleRegret": 0.25023056225764284,
+          "lawError": 0.026492308559166594,
+          "lawErrorN": 2400,
+          "withdrawn": 0,
+          "excessVsAdaptive": 0,
+          "positiveVsAdaptive": 0
+        },
+        {
+          "shift": 0,
+          "policy": "economic",
+          "n": 2,
+          "loss": 0.30091666666666556,
+          "decisionLoss": 0.29091666666667104,
+          "coverage": 0.828125,
+          "fn": 0,
+          "fp": 0,
+          "violation": 0,
+          "safeCoverage": 0.828125,
+          "oracleRegret": 0.25023056225764284,
+          "lawError": 0.026492308559166594,
+          "lawErrorN": 2400,
+          "withdrawn": 0,
+          "excessVsAdaptive": 0,
+          "positiveVsAdaptive": 0
+        },
+        {
+          "shift": 1,
+          "policy": "fixed",
+          "n": 2,
+          "loss": 0.2810833333333326,
+          "decisionLoss": 0.2710833333333379,
+          "coverage": 0.8422916666666667,
+          "fn": 0,
+          "fp": 0,
+          "violation": 0,
+          "safeCoverage": 0.8422916666666667,
+          "oracleRegret": 0.2298889417491663,
+          "lawError": 0.06592126565833273,
+          "lawErrorN": 2400,
+          "withdrawn": 0,
+          "excessVsAdaptive": 0,
+          "positiveVsAdaptive": 0
+        },
+        {
+          "shift": 1,
+          "policy": "long",
+          "n": 2,
+          "loss": 0.2810833333333326,
+          "decisionLoss": 0.2710833333333379,
+          "coverage": 0.8422916666666667,
+          "fn": 0,
+          "fp": 0,
+          "violation": 0,
+          "safeCoverage": 0.8422916666666667,
+          "oracleRegret": 0.2298889417491663,
+          "lawError": 0.03147288426277792,
+          "lawErrorN": 2400,
+          "withdrawn": 0,
+          "excessVsAdaptive": 0,
+          "positiveVsAdaptive": 0
+        },
+        {
+          "shift": 1,
+          "policy": "short",
+          "n": 2,
+          "loss": 0.2810833333333326,
+          "decisionLoss": 0.2710833333333379,
+          "coverage": 0.8422916666666667,
+          "fn": 0,
+          "fp": 0,
+          "violation": 0,
+          "safeCoverage": 0.8422916666666667,
+          "oracleRegret": 0.2298889417491663,
+          "lawError": 0.037830829733055946,
+          "lawErrorN": 2400,
+          "withdrawn": 0,
+          "excessVsAdaptive": 0,
+          "positiveVsAdaptive": 0
+        },
+        {
+          "shift": 1,
+          "policy": "adaptive",
+          "n": 2,
+          "loss": 0.2810833333333326,
+          "decisionLoss": 0.2710833333333379,
+          "coverage": 0.8422916666666667,
+          "fn": 0,
+          "fp": 0,
+          "violation": 0,
+          "safeCoverage": 0.8422916666666667,
+          "oracleRegret": 0.2298889417491663,
+          "lawError": 0.03147288426277792,
+          "lawErrorN": 2400,
+          "withdrawn": 0,
+          "excessVsAdaptive": 0,
+          "positiveVsAdaptive": 0
+        },
+        {
+          "shift": 1,
+          "policy": "withdraw",
+          "n": 2,
+          "loss": 0.2810833333333326,
+          "decisionLoss": 0.2710833333333379,
+          "coverage": 0.8422916666666667,
+          "fn": 0,
+          "fp": 0,
+          "violation": 0,
+          "safeCoverage": 0.8422916666666667,
+          "oracleRegret": 0.2298889417491663,
+          "lawError": 0.03147288426277792,
+          "lawErrorN": 2400,
+          "withdrawn": 0,
+          "excessVsAdaptive": 0,
+          "positiveVsAdaptive": 0
+        },
+        {
+          "shift": 1,
+          "policy": "economic",
+          "n": 2,
+          "loss": 0.2810833333333326,
+          "decisionLoss": 0.2710833333333379,
+          "coverage": 0.8422916666666667,
+          "fn": 0,
+          "fp": 0,
+          "violation": 0,
+          "safeCoverage": 0.8422916666666667,
+          "oracleRegret": 0.2298889417491663,
+          "lawError": 0.03147288426277792,
+          "lawErrorN": 2400,
+          "withdrawn": 0,
+          "excessVsAdaptive": 0,
+          "positiveVsAdaptive": 0
+        }
+      ],
+      "recovery": [
+        {
+          "shift": 1,
+          "policy": "fixed",
+          "episodes": [
+            {
+              "rep": 0,
+              "changeAt": 600,
+              "horizon": 2400,
+              "status": "observed",
+              "time": 0,
+              "confirmedAt": 700,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            },
+            {
+              "rep": 1,
+              "changeAt": 600,
+              "horizon": 2400,
+              "status": "observed",
+              "time": 0,
+              "confirmedAt": 700,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            }
+          ],
+          "bounds": {
+            "n": 2,
+            "points": [
+              {
+                "t": 0,
+                "n": 2,
+                "confirmed": 0,
+                "knownNotConfirmed": 2,
+                "unknown": 0,
+                "lower": 0,
+                "upper": 0
+              },
+              {
+                "t": 100,
+                "n": 2,
+                "confirmed": 2,
+                "knownNotConfirmed": 0,
+                "unknown": 0,
+                "lower": 1,
+                "upper": 1
+              },
+              {
+                "t": 1800,
+                "n": 2,
+                "confirmed": 2,
+                "knownNotConfirmed": 0,
+                "unknown": 0,
+                "lower": 1,
+                "upper": 1
+              }
+            ],
+            "scope": "first_episode_per_repeat_descriptive_identification_bounds_not_confidence_or_KM"
+          }
+        },
+        {
+          "shift": 1,
+          "policy": "long",
+          "episodes": [
+            {
+              "rep": 0,
+              "changeAt": 600,
+              "horizon": 2400,
+              "status": "observed",
+              "time": 0,
+              "confirmedAt": 700,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            },
+            {
+              "rep": 1,
+              "changeAt": 600,
+              "horizon": 2400,
+              "status": "observed",
+              "time": 0,
+              "confirmedAt": 700,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            }
+          ],
+          "bounds": {
+            "n": 2,
+            "points": [
+              {
+                "t": 0,
+                "n": 2,
+                "confirmed": 0,
+                "knownNotConfirmed": 2,
+                "unknown": 0,
+                "lower": 0,
+                "upper": 0
+              },
+              {
+                "t": 100,
+                "n": 2,
+                "confirmed": 2,
+                "knownNotConfirmed": 0,
+                "unknown": 0,
+                "lower": 1,
+                "upper": 1
+              },
+              {
+                "t": 1800,
+                "n": 2,
+                "confirmed": 2,
+                "knownNotConfirmed": 0,
+                "unknown": 0,
+                "lower": 1,
+                "upper": 1
+              }
+            ],
+            "scope": "first_episode_per_repeat_descriptive_identification_bounds_not_confidence_or_KM"
+          }
+        },
+        {
+          "shift": 1,
+          "policy": "short",
+          "episodes": [
+            {
+              "rep": 0,
+              "changeAt": 600,
+              "horizon": 2400,
+              "status": "observed",
+              "time": 0,
+              "confirmedAt": 700,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            },
+            {
+              "rep": 1,
+              "changeAt": 600,
+              "horizon": 2400,
+              "status": "observed",
+              "time": 0,
+              "confirmedAt": 700,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            }
+          ],
+          "bounds": {
+            "n": 2,
+            "points": [
+              {
+                "t": 0,
+                "n": 2,
+                "confirmed": 0,
+                "knownNotConfirmed": 2,
+                "unknown": 0,
+                "lower": 0,
+                "upper": 0
+              },
+              {
+                "t": 100,
+                "n": 2,
+                "confirmed": 2,
+                "knownNotConfirmed": 0,
+                "unknown": 0,
+                "lower": 1,
+                "upper": 1
+              },
+              {
+                "t": 1800,
+                "n": 2,
+                "confirmed": 2,
+                "knownNotConfirmed": 0,
+                "unknown": 0,
+                "lower": 1,
+                "upper": 1
+              }
+            ],
+            "scope": "first_episode_per_repeat_descriptive_identification_bounds_not_confidence_or_KM"
+          }
+        },
+        {
+          "shift": 1,
+          "policy": "adaptive",
+          "episodes": [
+            {
+              "rep": 0,
+              "changeAt": 600,
+              "horizon": 2400,
+              "status": "observed",
+              "time": 0,
+              "confirmedAt": 700,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            },
+            {
+              "rep": 1,
+              "changeAt": 600,
+              "horizon": 2400,
+              "status": "observed",
+              "time": 0,
+              "confirmedAt": 700,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            }
+          ],
+          "bounds": {
+            "n": 2,
+            "points": [
+              {
+                "t": 0,
+                "n": 2,
+                "confirmed": 0,
+                "knownNotConfirmed": 2,
+                "unknown": 0,
+                "lower": 0,
+                "upper": 0
+              },
+              {
+                "t": 100,
+                "n": 2,
+                "confirmed": 2,
+                "knownNotConfirmed": 0,
+                "unknown": 0,
+                "lower": 1,
+                "upper": 1
+              },
+              {
+                "t": 1800,
+                "n": 2,
+                "confirmed": 2,
+                "knownNotConfirmed": 0,
+                "unknown": 0,
+                "lower": 1,
+                "upper": 1
+              }
+            ],
+            "scope": "first_episode_per_repeat_descriptive_identification_bounds_not_confidence_or_KM"
+          }
+        },
+        {
+          "shift": 1,
+          "policy": "withdraw",
+          "episodes": [
+            {
+              "rep": 0,
+              "changeAt": 600,
+              "horizon": 2400,
+              "status": "observed",
+              "time": 0,
+              "confirmedAt": 700,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            },
+            {
+              "rep": 1,
+              "changeAt": 600,
+              "horizon": 2400,
+              "status": "observed",
+              "time": 0,
+              "confirmedAt": 700,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            }
+          ],
+          "bounds": {
+            "n": 2,
+            "points": [
+              {
+                "t": 0,
+                "n": 2,
+                "confirmed": 0,
+                "knownNotConfirmed": 2,
+                "unknown": 0,
+                "lower": 0,
+                "upper": 0
+              },
+              {
+                "t": 100,
+                "n": 2,
+                "confirmed": 2,
+                "knownNotConfirmed": 0,
+                "unknown": 0,
+                "lower": 1,
+                "upper": 1
+              },
+              {
+                "t": 1800,
+                "n": 2,
+                "confirmed": 2,
+                "knownNotConfirmed": 0,
+                "unknown": 0,
+                "lower": 1,
+                "upper": 1
+              }
+            ],
+            "scope": "first_episode_per_repeat_descriptive_identification_bounds_not_confidence_or_KM"
+          }
+        },
+        {
+          "shift": 1,
+          "policy": "economic",
+          "episodes": [
+            {
+              "rep": 0,
+              "changeAt": 600,
+              "horizon": 2400,
+              "status": "observed",
+              "time": 0,
+              "confirmedAt": 700,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            },
+            {
+              "rep": 1,
+              "changeAt": 600,
+              "horizon": 2400,
+              "status": "observed",
+              "time": 0,
+              "confirmedAt": 700,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            }
+          ],
+          "bounds": {
+            "n": 2,
+            "points": [
+              {
+                "t": 0,
+                "n": 2,
+                "confirmed": 0,
+                "knownNotConfirmed": 2,
+                "unknown": 0,
+                "lower": 0,
+                "upper": 0
+              },
+              {
+                "t": 100,
+                "n": 2,
+                "confirmed": 2,
+                "knownNotConfirmed": 0,
+                "unknown": 0,
+                "lower": 1,
+                "upper": 1
+              },
+              {
+                "t": 1800,
+                "n": 2,
+                "confirmed": 2,
+                "knownNotConfirmed": 0,
+                "unknown": 0,
+                "lower": 1,
+                "upper": 1
+              }
+            ],
+            "scope": "first_episode_per_repeat_descriptive_identification_bounds_not_confidence_or_KM"
+          }
+        }
+      ],
+      "records": [
+        {
+          "unit": {
+            "rep": 0,
+            "shift": 0
+          },
+          "alarm": null,
+          "gates": [],
+          "summary": [
+            {
+              "policy": "fixed",
+              "safeCoverage": 0.8283333333333334,
+              "oracleRegret": 0.24825207845418376,
+              "lawError": 0.02102374573333122,
+              "lawErrorN": 2400,
+              "loss": 0.3007916666666658,
+              "decisionLoss": 0.29079166666667156,
+              "coverage": 0.8283333333333334,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            },
+            {
+              "policy": "long",
+              "safeCoverage": 0.8283333333333334,
+              "oracleRegret": 0.24825207845418376,
+              "lawError": 0.030299391958888946,
+              "lawErrorN": 2400,
+              "loss": 0.3007916666666658,
+              "decisionLoss": 0.29079166666667156,
+              "coverage": 0.8283333333333334,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            },
+            {
+              "policy": "short",
+              "safeCoverage": 0.8283333333333334,
+              "oracleRegret": 0.24825207845418376,
+              "lawError": 0.03899803853444442,
+              "lawErrorN": 2400,
+              "loss": 0.3007916666666658,
+              "decisionLoss": 0.29079166666667156,
+              "coverage": 0.8283333333333334,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            },
+            {
+              "policy": "adaptive",
+              "safeCoverage": 0.8283333333333334,
+              "oracleRegret": 0.24825207845418376,
+              "lawError": 0.030299391958888946,
+              "lawErrorN": 2400,
+              "loss": 0.3007916666666658,
+              "decisionLoss": 0.29079166666667156,
+              "coverage": 0.8283333333333334,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            },
+            {
+              "policy": "withdraw",
+              "safeCoverage": 0.8283333333333334,
+              "oracleRegret": 0.24825207845418376,
+              "lawError": 0.030299391958888946,
+              "lawErrorN": 2400,
+              "loss": 0.3007916666666658,
+              "decisionLoss": 0.29079166666667156,
+              "coverage": 0.8283333333333334,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            },
+            {
+              "policy": "economic",
+              "safeCoverage": 0.8283333333333334,
+              "oracleRegret": 0.24825207845418376,
+              "lawError": 0.030299391958888946,
+              "lawErrorN": 2400,
+              "loss": 0.3007916666666658,
+              "decisionLoss": 0.29079166666667156,
+              "coverage": 0.8283333333333334,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            }
+          ]
+        },
+        {
+          "unit": {
+            "rep": 0,
+            "shift": 1
+          },
+          "alarm": null,
+          "gates": [],
+          "summary": [
+            {
+              "policy": "fixed",
+              "safeCoverage": 0.84125,
+              "oracleRegret": 0.2295490356413561,
+              "lawError": 0.060255936433333,
+              "lawErrorN": 2400,
+              "loss": 0.2827083333333328,
+              "decisionLoss": 0.2727083333333384,
+              "coverage": 0.84125,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            },
+            {
+              "policy": "long",
+              "safeCoverage": 0.84125,
+              "oracleRegret": 0.2295490356413561,
+              "lawError": 0.03513969257944447,
+              "lawErrorN": 2400,
+              "loss": 0.2827083333333328,
+              "decisionLoss": 0.2727083333333384,
+              "coverage": 0.84125,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            },
+            {
+              "policy": "short",
+              "safeCoverage": 0.84125,
+              "oracleRegret": 0.2295490356413561,
+              "lawError": 0.04068346404777803,
+              "lawErrorN": 2400,
+              "loss": 0.2827083333333328,
+              "decisionLoss": 0.2727083333333384,
+              "coverage": 0.84125,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            },
+            {
+              "policy": "adaptive",
+              "safeCoverage": 0.84125,
+              "oracleRegret": 0.2295490356413561,
+              "lawError": 0.03513969257944447,
+              "lawErrorN": 2400,
+              "loss": 0.2827083333333328,
+              "decisionLoss": 0.2727083333333384,
+              "coverage": 0.84125,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            },
+            {
+              "policy": "withdraw",
+              "safeCoverage": 0.84125,
+              "oracleRegret": 0.2295490356413561,
+              "lawError": 0.03513969257944447,
+              "lawErrorN": 2400,
+              "loss": 0.2827083333333328,
+              "decisionLoss": 0.2727083333333384,
+              "coverage": 0.84125,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            },
+            {
+              "policy": "economic",
+              "safeCoverage": 0.84125,
+              "oracleRegret": 0.2295490356413561,
+              "lawError": 0.03513969257944447,
+              "lawErrorN": 2400,
+              "loss": 0.2827083333333328,
+              "decisionLoss": 0.2727083333333384,
+              "coverage": 0.84125,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            }
+          ]
+        },
+        {
+          "unit": {
+            "rep": 1,
+            "shift": 0
+          },
+          "alarm": null,
+          "gates": [],
+          "summary": [
+            {
+              "policy": "fixed",
+              "safeCoverage": 0.8279166666666666,
+              "oracleRegret": 0.25220904606110195,
+              "lawError": 0.026346379533335147,
+              "lawErrorN": 2400,
+              "loss": 0.3010416666666653,
+              "decisionLoss": 0.29104166666667053,
+              "coverage": 0.8279166666666666,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            },
+            {
+              "policy": "long",
+              "safeCoverage": 0.8279166666666666,
+              "oracleRegret": 0.25220904606110195,
+              "lawError": 0.022685225159444242,
+              "lawErrorN": 2400,
+              "loss": 0.3010416666666653,
+              "decisionLoss": 0.29104166666667053,
+              "coverage": 0.8279166666666666,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            },
+            {
+              "policy": "short",
+              "safeCoverage": 0.8279166666666666,
+              "oracleRegret": 0.25220904606110195,
+              "lawError": 0.03194779462166735,
+              "lawErrorN": 2400,
+              "loss": 0.3010416666666653,
+              "decisionLoss": 0.29104166666667053,
+              "coverage": 0.8279166666666666,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            },
+            {
+              "policy": "adaptive",
+              "safeCoverage": 0.8279166666666666,
+              "oracleRegret": 0.25220904606110195,
+              "lawError": 0.022685225159444242,
+              "lawErrorN": 2400,
+              "loss": 0.3010416666666653,
+              "decisionLoss": 0.29104166666667053,
+              "coverage": 0.8279166666666666,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            },
+            {
+              "policy": "withdraw",
+              "safeCoverage": 0.8279166666666666,
+              "oracleRegret": 0.25220904606110195,
+              "lawError": 0.022685225159444242,
+              "lawErrorN": 2400,
+              "loss": 0.3010416666666653,
+              "decisionLoss": 0.29104166666667053,
+              "coverage": 0.8279166666666666,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            },
+            {
+              "policy": "economic",
+              "safeCoverage": 0.8279166666666666,
+              "oracleRegret": 0.25220904606110195,
+              "lawError": 0.022685225159444242,
+              "lawErrorN": 2400,
+              "loss": 0.3010416666666653,
+              "decisionLoss": 0.29104166666667053,
+              "coverage": 0.8279166666666666,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            }
+          ]
+        },
+        {
+          "unit": {
+            "rep": 1,
+            "shift": 1
+          },
+          "alarm": null,
+          "gates": [],
+          "summary": [
+            {
+              "policy": "fixed",
+              "safeCoverage": 0.8433333333333334,
+              "oracleRegret": 0.23022884785697648,
+              "lawError": 0.07158659488333247,
+              "lawErrorN": 2400,
+              "loss": 0.27945833333333236,
+              "decisionLoss": 0.26945833333333746,
+              "coverage": 0.8433333333333334,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            },
+            {
+              "policy": "long",
+              "safeCoverage": 0.8433333333333334,
+              "oracleRegret": 0.23022884785697648,
+              "lawError": 0.02780607594611137,
+              "lawErrorN": 2400,
+              "loss": 0.27945833333333236,
+              "decisionLoss": 0.26945833333333746,
+              "coverage": 0.8433333333333334,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            },
+            {
+              "policy": "short",
+              "safeCoverage": 0.8433333333333334,
+              "oracleRegret": 0.23022884785697648,
+              "lawError": 0.03497819541833387,
+              "lawErrorN": 2400,
+              "loss": 0.27945833333333236,
+              "decisionLoss": 0.26945833333333746,
+              "coverage": 0.8433333333333334,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            },
+            {
+              "policy": "adaptive",
+              "safeCoverage": 0.8433333333333334,
+              "oracleRegret": 0.23022884785697648,
+              "lawError": 0.02780607594611137,
+              "lawErrorN": 2400,
+              "loss": 0.27945833333333236,
+              "decisionLoss": 0.26945833333333746,
+              "coverage": 0.8433333333333334,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            },
+            {
+              "policy": "withdraw",
+              "safeCoverage": 0.8433333333333334,
+              "oracleRegret": 0.23022884785697648,
+              "lawError": 0.02780607594611137,
+              "lawErrorN": 2400,
+              "loss": 0.27945833333333236,
+              "decisionLoss": 0.26945833333333746,
+              "coverage": 0.8433333333333334,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            },
+            {
+              "policy": "economic",
+              "safeCoverage": 0.8433333333333334,
+              "oracleRegret": 0.23022884785697648,
+              "lawError": 0.02780607594611137,
+              "lawErrorN": 2400,
+              "loss": 0.27945833333333236,
+              "decisionLoss": 0.26945833333333746,
+              "coverage": 0.8433333333333334,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "config": {
+        "scoreThreshold": 0.22,
+        "economicWindow": 80,
+        "economicHorizon": 200,
+        "withdrawCost": 5,
+        "labelCost": 0.01,
+        "economicMargin": 0.02,
+        "dynScenario": "recurrent",
+        "dynCompound": true,
+        "dynPeriod": 300,
+        "dynSwitchProbability": 0.03,
+        "dynGateN": 150,
+        "dynGateAttempts": 2,
+        "dynViolationMax": 0.01,
+        "dynWindow": 150,
+        "dynP2Reps": 2,
+        "experiment": "scenarioP2",
+        "steps": 2400,
+        "delay": 5,
+        "updateEvery": 20,
+        "changeAt": 0.25,
+        "shift": 1,
+        "prior": 0.4,
+        "drop": 0.05,
+        "alpha": 0.05,
+        "alarmAlpha": 0.05,
+        "family": "l1",
+        "groups": [
+          4,
+          4
+        ],
+        "u": [
+          [
+            0.02,
+            0.03
+          ],
+          [
+            0.98,
+            0.97
+          ]
+        ],
+        "rho": [
+          0.02,
+          0.02
+        ],
+        "rhoScale": 1,
+        "b": 4,
+        "f": 2,
+        "d": 0.1,
+        "c": 1.5,
+        "dynRiskMax": 1.5,
+        "dynCoverageMin": 0.1,
+        "dynFNMax": 0.2,
+        "dynFPMax": 0.2,
+        "dynBlockSize": 50,
+        "dynRecoveryWindow": 100,
+        "seed": 381726
+      },
+      "units": [
+        {
+          "rep": 0,
+          "shift": 0
+        },
+        {
+          "rep": 0,
+          "shift": 1
+        },
+        {
+          "rep": 1,
+          "shift": 0
+        },
+        {
+          "rep": 1,
+          "shift": 1
+        }
+      ],
+      "audits": [
+        {
+          "valid": true,
+          "checks": 77052,
+          "errors": [],
+          "scope": "recorded_event_clock_window_ids_causal_policy_replay_shared_JS_fit_gate_arithmetic_and_cost_not_independent_language_replay"
+        },
+        {
+          "valid": true,
+          "checks": 77069,
+          "errors": [],
+          "scope": "recorded_event_clock_window_ids_causal_policy_replay_shared_JS_fit_gate_arithmetic_and_cost_not_independent_language_replay"
+        },
+        {
+          "valid": true,
+          "checks": 77052,
+          "errors": [],
+          "scope": "recorded_event_clock_window_ids_causal_policy_replay_shared_JS_fit_gate_arithmetic_and_cost_not_independent_language_replay"
+        },
+        {
+          "valid": true,
+          "checks": 77069,
+          "errors": [],
+          "scope": "recorded_event_clock_window_ids_causal_policy_replay_shared_JS_fit_gate_arithmetic_and_cost_not_independent_language_replay"
+        }
+      ],
+      "policies": [
+        {
+          "shift": 0,
+          "policy": "fixed",
+          "n": 2,
+          "loss": 0.30091666666666556,
+          "decisionLoss": 0.29091666666667104,
+          "coverage": 0.828125,
+          "fn": 0,
+          "fp": 0,
+          "violation": 0,
+          "safeCoverage": 0.828125,
+          "oracleRegret": 0.25023056225764284,
+          "lawError": 0.023685062633333184,
+          "lawErrorN": 2400,
+          "withdrawn": 0,
+          "excessVsAdaptive": 0,
+          "positiveVsAdaptive": 0
+        },
+        {
+          "shift": 0,
+          "policy": "long",
+          "n": 2,
+          "loss": 0.30091666666666556,
+          "decisionLoss": 0.29091666666667104,
+          "coverage": 0.828125,
+          "fn": 0,
+          "fp": 0,
+          "violation": 0,
+          "safeCoverage": 0.828125,
+          "oracleRegret": 0.25023056225764284,
+          "lawError": 0.026492308559166594,
+          "lawErrorN": 2400,
+          "withdrawn": 0,
+          "excessVsAdaptive": 0,
+          "positiveVsAdaptive": 0
+        },
+        {
+          "shift": 0,
+          "policy": "short",
+          "n": 2,
+          "loss": 0.30091666666666556,
+          "decisionLoss": 0.29091666666667104,
+          "coverage": 0.828125,
+          "fn": 0,
+          "fp": 0,
+          "violation": 0,
+          "safeCoverage": 0.828125,
+          "oracleRegret": 0.25023056225764284,
+          "lawError": 0.03547291657805589,
+          "lawErrorN": 2400,
+          "withdrawn": 0,
+          "excessVsAdaptive": 0,
+          "positiveVsAdaptive": 0
+        },
+        {
+          "shift": 0,
+          "policy": "adaptive",
+          "n": 2,
+          "loss": 0.30091666666666556,
+          "decisionLoss": 0.29091666666667104,
+          "coverage": 0.828125,
+          "fn": 0,
+          "fp": 0,
+          "violation": 0,
+          "safeCoverage": 0.828125,
+          "oracleRegret": 0.25023056225764284,
+          "lawError": 0.026492308559166594,
+          "lawErrorN": 2400,
+          "withdrawn": 0,
+          "excessVsAdaptive": 0,
+          "positiveVsAdaptive": 0
+        },
+        {
+          "shift": 0,
+          "policy": "withdraw",
+          "n": 2,
+          "loss": 0.30091666666666556,
+          "decisionLoss": 0.29091666666667104,
+          "coverage": 0.828125,
+          "fn": 0,
+          "fp": 0,
+          "violation": 0,
+          "safeCoverage": 0.828125,
+          "oracleRegret": 0.25023056225764284,
+          "lawError": 0.026492308559166594,
+          "lawErrorN": 2400,
+          "withdrawn": 0,
+          "excessVsAdaptive": 0,
+          "positiveVsAdaptive": 0
+        },
+        {
+          "shift": 0,
+          "policy": "economic",
+          "n": 2,
+          "loss": 0.30091666666666556,
+          "decisionLoss": 0.29091666666667104,
+          "coverage": 0.828125,
+          "fn": 0,
+          "fp": 0,
+          "violation": 0,
+          "safeCoverage": 0.828125,
+          "oracleRegret": 0.25023056225764284,
+          "lawError": 0.026492308559166594,
+          "lawErrorN": 2400,
+          "withdrawn": 0,
+          "excessVsAdaptive": 0,
+          "positiveVsAdaptive": 0
+        },
+        {
+          "shift": 1,
+          "policy": "fixed",
+          "n": 2,
+          "loss": 0.8172083333333131,
+          "decisionLoss": 0.8072083333333195,
+          "coverage": 0.7893749999999999,
+          "fn": 0.19036494196340745,
+          "fp": 0.08514609005028065,
+          "violation": 0.14187499999999997,
+          "safeCoverage": 0.6475,
+          "oracleRegret": 0.4915072042464299,
+          "lawError": 0.22105316414584972,
+          "lawErrorN": 2400,
+          "withdrawn": 0,
+          "excessVsAdaptive": -0.010979166666670759,
+          "positiveVsAdaptive": 1
+        },
+        {
+          "shift": 1,
+          "policy": "long",
+          "n": 2,
+          "loss": 0.8761041666666664,
+          "decisionLoss": 0.8661041666666576,
+          "coverage": 0.5525,
+          "fn": 0.06376647649026165,
+          "fp": 0.045284057217587666,
+          "violation": 0.0475,
+          "safeCoverage": 0.505,
+          "oracleRegret": 0.5561560906291109,
+          "lawError": 0.19478183675527705,
+          "lawErrorN": 2400,
+          "withdrawn": 0,
+          "excessVsAdaptive": 0.047916666666682484,
+          "positiveVsAdaptive": 0
+        },
+        {
+          "shift": 1,
+          "policy": "short",
+          "n": 2,
+          "loss": 0.8281874999999839,
+          "decisionLoss": 0.8181874999999902,
+          "coverage": 0.5164583333333334,
+          "fn": 0.022394911141714213,
+          "fp": 0.026744253737203072,
+          "violation": 0.018125000000000002,
+          "safeCoverage": 0.49833333333333335,
+          "oracleRegret": 0.5120863172021215,
+          "lawError": 0.12604762920222098,
+          "lawErrorN": 2400,
+          "withdrawn": 0,
+          "excessVsAdaptive": 0,
+          "positiveVsAdaptive": 0
+        },
+        {
+          "shift": 1,
+          "policy": "adaptive",
+          "n": 2,
+          "loss": 0.8281874999999839,
+          "decisionLoss": 0.8181874999999902,
+          "coverage": 0.5164583333333334,
+          "fn": 0.022394911141714213,
+          "fp": 0.026744253737203072,
+          "violation": 0.018125000000000002,
+          "safeCoverage": 0.49833333333333335,
+          "oracleRegret": 0.5120863172021215,
+          "lawError": 0.12554731778277758,
+          "lawErrorN": 2400,
+          "withdrawn": 0,
+          "excessVsAdaptive": 0,
+          "positiveVsAdaptive": 0
+        },
+        {
+          "shift": 1,
+          "policy": "withdraw",
+          "n": 2,
+          "loss": 1.2144166666667144,
+          "decisionLoss": 1.202333333333333,
+          "coverage": 0.2345833333333333,
+          "fn": 0.01857498852383763,
+          "fp": 0.008243372404400436,
+          "violation": 0.015208333333333334,
+          "safeCoverage": 0.219375,
+          "oracleRegret": 0.8940110945284043,
+          "lawError": 0.09644213872666622,
+          "lawErrorN": 700,
+          "withdrawn": 0.7083333333333334,
+          "excessVsAdaptive": 0.3862291666667306,
+          "positiveVsAdaptive": 0
+        },
+        {
+          "shift": 1,
+          "policy": "economic",
+          "n": 2,
+          "loss": 1.2144166666667144,
+          "decisionLoss": 1.202333333333333,
+          "coverage": 0.2345833333333333,
+          "fn": 0.01857498852383763,
+          "fp": 0.008243372404400436,
+          "violation": 0.015208333333333334,
+          "safeCoverage": 0.219375,
+          "oracleRegret": 0.8940110945284043,
+          "lawError": 0.09644213872666622,
+          "lawErrorN": 700,
+          "withdrawn": 0.7083333333333334,
+          "excessVsAdaptive": 0.3862291666667306,
+          "positiveVsAdaptive": 0
+        }
+      ],
+      "recovery": [
+        {
+          "shift": 1,
+          "policy": "fixed",
+          "episodes": [
+            {
+              "rep": 0,
+              "changeAt": 600,
+              "horizon": 1500,
+              "status": "right_censored",
+              "time": null,
+              "censorAt": 900,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            },
+            {
+              "rep": 0,
+              "changeAt": 1500,
+              "horizon": 2400,
+              "status": "observed",
+              "time": 0,
+              "confirmedAt": 1600,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            },
+            {
+              "rep": 1,
+              "changeAt": 600,
+              "horizon": 1500,
+              "status": "right_censored",
+              "time": null,
+              "censorAt": 900,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            },
+            {
+              "rep": 1,
+              "changeAt": 1500,
+              "horizon": 2400,
+              "status": "observed",
+              "time": 0,
+              "confirmedAt": 1600,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            }
+          ],
+          "bounds": {
+            "n": 2,
+            "points": [
+              {
+                "t": 0,
+                "n": 2,
+                "confirmed": 0,
+                "knownNotConfirmed": 2,
+                "unknown": 0,
+                "lower": 0,
+                "upper": 0
+              },
+              {
+                "t": 900,
+                "n": 2,
+                "confirmed": 0,
+                "knownNotConfirmed": 2,
+                "unknown": 0,
+                "lower": 0,
+                "upper": 0
+              }
+            ],
+            "scope": "first_episode_per_repeat_descriptive_identification_bounds_not_confidence_or_KM"
+          }
+        },
+        {
+          "shift": 1,
+          "policy": "long",
+          "episodes": [
+            {
+              "rep": 0,
+              "changeAt": 600,
+              "horizon": 1500,
+              "status": "right_censored",
+              "time": null,
+              "censorAt": 900,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            },
+            {
+              "rep": 0,
+              "changeAt": 1500,
+              "horizon": 2400,
+              "status": "observed",
+              "time": 200,
+              "confirmedAt": 1800,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            },
+            {
+              "rep": 1,
+              "changeAt": 600,
+              "horizon": 1500,
+              "status": "right_censored",
+              "time": null,
+              "censorAt": 900,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            },
+            {
+              "rep": 1,
+              "changeAt": 1500,
+              "horizon": 2400,
+              "status": "observed",
+              "time": 200,
+              "confirmedAt": 1800,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            }
+          ],
+          "bounds": {
+            "n": 2,
+            "points": [
+              {
+                "t": 0,
+                "n": 2,
+                "confirmed": 0,
+                "knownNotConfirmed": 2,
+                "unknown": 0,
+                "lower": 0,
+                "upper": 0
+              },
+              {
+                "t": 900,
+                "n": 2,
+                "confirmed": 0,
+                "knownNotConfirmed": 2,
+                "unknown": 0,
+                "lower": 0,
+                "upper": 0
+              }
+            ],
+            "scope": "first_episode_per_repeat_descriptive_identification_bounds_not_confidence_or_KM"
+          }
+        },
+        {
+          "shift": 1,
+          "policy": "short",
+          "episodes": [
+            {
+              "rep": 0,
+              "changeAt": 600,
+              "horizon": 1500,
+              "status": "right_censored",
+              "time": null,
+              "censorAt": 900,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            },
+            {
+              "rep": 0,
+              "changeAt": 1500,
+              "horizon": 2400,
+              "status": "observed",
+              "time": 150,
+              "confirmedAt": 1750,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            },
+            {
+              "rep": 1,
+              "changeAt": 600,
+              "horizon": 1500,
+              "status": "right_censored",
+              "time": null,
+              "censorAt": 900,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            },
+            {
+              "rep": 1,
+              "changeAt": 1500,
+              "horizon": 2400,
+              "status": "observed",
+              "time": 150,
+              "confirmedAt": 1750,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            }
+          ],
+          "bounds": {
+            "n": 2,
+            "points": [
+              {
+                "t": 0,
+                "n": 2,
+                "confirmed": 0,
+                "knownNotConfirmed": 2,
+                "unknown": 0,
+                "lower": 0,
+                "upper": 0
+              },
+              {
+                "t": 900,
+                "n": 2,
+                "confirmed": 0,
+                "knownNotConfirmed": 2,
+                "unknown": 0,
+                "lower": 0,
+                "upper": 0
+              }
+            ],
+            "scope": "first_episode_per_repeat_descriptive_identification_bounds_not_confidence_or_KM"
+          }
+        },
+        {
+          "shift": 1,
+          "policy": "adaptive",
+          "episodes": [
+            {
+              "rep": 0,
+              "changeAt": 600,
+              "horizon": 1500,
+              "status": "right_censored",
+              "time": null,
+              "censorAt": 900,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            },
+            {
+              "rep": 0,
+              "changeAt": 1500,
+              "horizon": 2400,
+              "status": "observed",
+              "time": 150,
+              "confirmedAt": 1750,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            },
+            {
+              "rep": 1,
+              "changeAt": 600,
+              "horizon": 1500,
+              "status": "right_censored",
+              "time": null,
+              "censorAt": 900,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            },
+            {
+              "rep": 1,
+              "changeAt": 1500,
+              "horizon": 2400,
+              "status": "observed",
+              "time": 150,
+              "confirmedAt": 1750,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            }
+          ],
+          "bounds": {
+            "n": 2,
+            "points": [
+              {
+                "t": 0,
+                "n": 2,
+                "confirmed": 0,
+                "knownNotConfirmed": 2,
+                "unknown": 0,
+                "lower": 0,
+                "upper": 0
+              },
+              {
+                "t": 900,
+                "n": 2,
+                "confirmed": 0,
+                "knownNotConfirmed": 2,
+                "unknown": 0,
+                "lower": 0,
+                "upper": 0
+              }
+            ],
+            "scope": "first_episode_per_repeat_descriptive_identification_bounds_not_confidence_or_KM"
+          }
+        },
+        {
+          "shift": 1,
+          "policy": "withdraw",
+          "episodes": [
+            {
+              "rep": 0,
+              "changeAt": 600,
+              "horizon": 1500,
+              "status": "right_censored",
+              "time": null,
+              "censorAt": 900,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            },
+            {
+              "rep": 0,
+              "changeAt": 1500,
+              "horizon": 2400,
+              "status": "right_censored",
+              "time": null,
+              "censorAt": 900,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            },
+            {
+              "rep": 1,
+              "changeAt": 600,
+              "horizon": 1500,
+              "status": "right_censored",
+              "time": null,
+              "censorAt": 900,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            },
+            {
+              "rep": 1,
+              "changeAt": 1500,
+              "horizon": 2400,
+              "status": "right_censored",
+              "time": null,
+              "censorAt": 900,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            }
+          ],
+          "bounds": {
+            "n": 2,
+            "points": [
+              {
+                "t": 0,
+                "n": 2,
+                "confirmed": 0,
+                "knownNotConfirmed": 2,
+                "unknown": 0,
+                "lower": 0,
+                "upper": 0
+              },
+              {
+                "t": 900,
+                "n": 2,
+                "confirmed": 0,
+                "knownNotConfirmed": 2,
+                "unknown": 0,
+                "lower": 0,
+                "upper": 0
+              }
+            ],
+            "scope": "first_episode_per_repeat_descriptive_identification_bounds_not_confidence_or_KM"
+          }
+        },
+        {
+          "shift": 1,
+          "policy": "economic",
+          "episodes": [
+            {
+              "rep": 0,
+              "changeAt": 600,
+              "horizon": 1500,
+              "status": "right_censored",
+              "time": null,
+              "censorAt": 900,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            },
+            {
+              "rep": 0,
+              "changeAt": 1500,
+              "horizon": 2400,
+              "status": "right_censored",
+              "time": null,
+              "censorAt": 900,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            },
+            {
+              "rep": 1,
+              "changeAt": 600,
+              "horizon": 1500,
+              "status": "right_censored",
+              "time": null,
+              "censorAt": 900,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            },
+            {
+              "rep": 1,
+              "changeAt": 1500,
+              "horizon": 2400,
+              "status": "right_censored",
+              "time": null,
+              "censorAt": 900,
+              "window": 100,
+              "scope": "five_empirical_criteria_total_cost_includes_label_and_withdrawal_cost"
+            }
+          ],
+          "bounds": {
+            "n": 2,
+            "points": [
+              {
+                "t": 0,
+                "n": 2,
+                "confirmed": 0,
+                "knownNotConfirmed": 2,
+                "unknown": 0,
+                "lower": 0,
+                "upper": 0
+              },
+              {
+                "t": 900,
+                "n": 2,
+                "confirmed": 0,
+                "knownNotConfirmed": 2,
+                "unknown": 0,
+                "lower": 0,
+                "upper": 0
+              }
+            ],
+            "scope": "first_episode_per_repeat_descriptive_identification_bounds_not_confidence_or_KM"
+          }
+        }
+      ],
+      "records": [
+        {
+          "unit": {
+            "rep": 0,
+            "shift": 0
+          },
+          "alarm": null,
+          "gates": [],
+          "summary": [
+            {
+              "policy": "fixed",
+              "safeCoverage": 0.8283333333333334,
+              "oracleRegret": 0.24825207845418376,
+              "lawError": 0.02102374573333122,
+              "lawErrorN": 2400,
+              "loss": 0.3007916666666658,
+              "decisionLoss": 0.29079166666667156,
+              "coverage": 0.8283333333333334,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            },
+            {
+              "policy": "long",
+              "safeCoverage": 0.8283333333333334,
+              "oracleRegret": 0.24825207845418376,
+              "lawError": 0.030299391958888946,
+              "lawErrorN": 2400,
+              "loss": 0.3007916666666658,
+              "decisionLoss": 0.29079166666667156,
+              "coverage": 0.8283333333333334,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            },
+            {
+              "policy": "short",
+              "safeCoverage": 0.8283333333333334,
+              "oracleRegret": 0.24825207845418376,
+              "lawError": 0.03899803853444442,
+              "lawErrorN": 2400,
+              "loss": 0.3007916666666658,
+              "decisionLoss": 0.29079166666667156,
+              "coverage": 0.8283333333333334,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            },
+            {
+              "policy": "adaptive",
+              "safeCoverage": 0.8283333333333334,
+              "oracleRegret": 0.24825207845418376,
+              "lawError": 0.030299391958888946,
+              "lawErrorN": 2400,
+              "loss": 0.3007916666666658,
+              "decisionLoss": 0.29079166666667156,
+              "coverage": 0.8283333333333334,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            },
+            {
+              "policy": "withdraw",
+              "safeCoverage": 0.8283333333333334,
+              "oracleRegret": 0.24825207845418376,
+              "lawError": 0.030299391958888946,
+              "lawErrorN": 2400,
+              "loss": 0.3007916666666658,
+              "decisionLoss": 0.29079166666667156,
+              "coverage": 0.8283333333333334,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            },
+            {
+              "policy": "economic",
+              "safeCoverage": 0.8283333333333334,
+              "oracleRegret": 0.24825207845418376,
+              "lawError": 0.030299391958888946,
+              "lawErrorN": 2400,
+              "loss": 0.3007916666666658,
+              "decisionLoss": 0.29079166666667156,
+              "coverage": 0.8283333333333334,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            }
+          ]
+        },
+        {
+          "unit": {
+            "rep": 0,
+            "shift": 1
+          },
+          "alarm": {
+            "t": 700,
+            "score": 0.25333333333333335,
+            "threshold": 0.22,
+            "economicValue": 0.16,
+            "economicThreshold": 0.045,
+            "economicWithdrawal": true,
+            "shadowTimes": [
+              616,
+              617,
+              618,
+              619,
+              620,
+              621,
+              622,
+              623,
+              624,
+              625,
+              626,
+              627,
+              628,
+              629,
+              630,
+              631,
+              632,
+              633,
+              634,
+              635,
+              636,
+              637,
+              638,
+              639,
+              640,
+              641,
+              642,
+              643,
+              644,
+              645,
+              646,
+              647,
+              648,
+              649,
+              650,
+              651,
+              652,
+              653,
+              654,
+              655,
+              656,
+              657,
+              658,
+              659,
+              660,
+              661,
+              662,
+              663,
+              664,
+              665,
+              666,
+              667,
+              668,
+              669,
+              670,
+              671,
+              672,
+              673,
+              674,
+              675,
+              676,
+              677,
+              678,
+              679,
+              680,
+              681,
+              682,
+              683,
+              684,
+              685,
+              686,
+              687,
+              688,
+              689,
+              690,
+              691,
+              692,
+              693,
+              694,
+              695
+            ]
+          },
+          "gates": [
+            {
+              "policy": "withdraw",
+              "at": 1295,
+              "fitAt": 1140,
+              "accepted": false,
+              "bound": {
+                "loss": 1.9555985895368113,
+                "coverage": 0,
+                "fn": 0.1554589796642713,
+                "fp": 0.30413418059070796
+              }
+            },
+            {
+              "policy": "economic",
+              "at": 1295,
+              "fitAt": 1140,
+              "accepted": false,
+              "bound": {
+                "loss": 1.9555985895368113,
+                "coverage": 0,
+                "fn": 0.1554589796642713,
+                "fp": 0.30413418059070796
+              }
+            }
+          ],
+          "summary": [
+            {
+              "policy": "fixed",
+              "safeCoverage": 0.6404166666666667,
+              "oracleRegret": 0.49796365235001855,
+              "lawError": 0.21938984108334642,
+              "lawErrorN": 2400,
+              "loss": 0.8308333333333126,
+              "decisionLoss": 0.820833333333319,
+              "coverage": 0.7829166666666667,
+              "fn": 0.19147157190635453,
+              "fp": 0.08471760797342193,
+              "violation": 0.1425,
+              "withdrawn": 0
+            },
+            {
+              "policy": "long",
+              "safeCoverage": 0.50625,
+              "oracleRegret": 0.5480948343011032,
+              "lawError": 0.18807298057999985,
+              "lawErrorN": 2400,
+              "loss": 0.8772500000000018,
+              "decisionLoss": 0.8672499999999904,
+              "coverage": 0.5508333333333333,
+              "fn": 0.061036789297658864,
+              "fp": 0.049003322259136214,
+              "violation": 0.044583333333333336,
+              "withdrawn": 0
+            },
+            {
+              "policy": "short",
+              "safeCoverage": 0.49583333333333335,
+              "oracleRegret": 0.5090219352527096,
+              "lawError": 0.1211770619627774,
+              "lawErrorN": 2400,
+              "loss": 0.8303749999999833,
+              "decisionLoss": 0.8203749999999896,
+              "coverage": 0.5120833333333333,
+              "fn": 0.020066889632107024,
+              "fp": 0.027408637873754152,
+              "violation": 0.01625,
+              "withdrawn": 0
+            },
+            {
+              "policy": "adaptive",
+              "safeCoverage": 0.49583333333333335,
+              "oracleRegret": 0.5090219352527096,
+              "lawError": 0.12368787410722305,
+              "lawErrorN": 2400,
+              "loss": 0.8303749999999833,
+              "decisionLoss": 0.8203749999999896,
+              "coverage": 0.5120833333333333,
+              "fn": 0.020066889632107024,
+              "fp": 0.027408637873754152,
+              "violation": 0.01625,
+              "withdrawn": 0
+            },
+            {
+              "policy": "withdraw",
+              "safeCoverage": 0.21541666666666665,
+              "oracleRegret": 0.8965529599916764,
+              "lawError": 0.09728640607619105,
+              "lawErrorN": 700,
+              "loss": 1.2212916666667155,
+              "decisionLoss": 1.209208333333333,
+              "coverage": 0.23041666666666666,
+              "fn": 0.01839464882943144,
+              "fp": 0.009966777408637873,
+              "violation": 0.015,
+              "withdrawn": 0.7083333333333334
+            },
+            {
+              "policy": "economic",
+              "safeCoverage": 0.21541666666666665,
+              "oracleRegret": 0.8965529599916764,
+              "lawError": 0.09728640607619105,
+              "lawErrorN": 700,
+              "loss": 1.2212916666667155,
+              "decisionLoss": 1.209208333333333,
+              "coverage": 0.23041666666666666,
+              "fn": 0.01839464882943144,
+              "fp": 0.009966777408637873,
+              "violation": 0.015,
+              "withdrawn": 0.7083333333333334
+            }
+          ]
+        },
+        {
+          "unit": {
+            "rep": 1,
+            "shift": 0
+          },
+          "alarm": null,
+          "gates": [],
+          "summary": [
+            {
+              "policy": "fixed",
+              "safeCoverage": 0.8279166666666666,
+              "oracleRegret": 0.25220904606110195,
+              "lawError": 0.026346379533335147,
+              "lawErrorN": 2400,
+              "loss": 0.3010416666666653,
+              "decisionLoss": 0.29104166666667053,
+              "coverage": 0.8279166666666666,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            },
+            {
+              "policy": "long",
+              "safeCoverage": 0.8279166666666666,
+              "oracleRegret": 0.25220904606110195,
+              "lawError": 0.022685225159444242,
+              "lawErrorN": 2400,
+              "loss": 0.3010416666666653,
+              "decisionLoss": 0.29104166666667053,
+              "coverage": 0.8279166666666666,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            },
+            {
+              "policy": "short",
+              "safeCoverage": 0.8279166666666666,
+              "oracleRegret": 0.25220904606110195,
+              "lawError": 0.03194779462166735,
+              "lawErrorN": 2400,
+              "loss": 0.3010416666666653,
+              "decisionLoss": 0.29104166666667053,
+              "coverage": 0.8279166666666666,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            },
+            {
+              "policy": "adaptive",
+              "safeCoverage": 0.8279166666666666,
+              "oracleRegret": 0.25220904606110195,
+              "lawError": 0.022685225159444242,
+              "lawErrorN": 2400,
+              "loss": 0.3010416666666653,
+              "decisionLoss": 0.29104166666667053,
+              "coverage": 0.8279166666666666,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            },
+            {
+              "policy": "withdraw",
+              "safeCoverage": 0.8279166666666666,
+              "oracleRegret": 0.25220904606110195,
+              "lawError": 0.022685225159444242,
+              "lawErrorN": 2400,
+              "loss": 0.3010416666666653,
+              "decisionLoss": 0.29104166666667053,
+              "coverage": 0.8279166666666666,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            },
+            {
+              "policy": "economic",
+              "safeCoverage": 0.8279166666666666,
+              "oracleRegret": 0.25220904606110195,
+              "lawError": 0.022685225159444242,
+              "lawErrorN": 2400,
+              "loss": 0.3010416666666653,
+              "decisionLoss": 0.29104166666667053,
+              "coverage": 0.8279166666666666,
+              "fn": 0,
+              "fp": 0,
+              "violation": 0,
+              "withdrawn": 0
+            }
+          ]
+        },
+        {
+          "unit": {
+            "rep": 1,
+            "shift": 1
+          },
+          "alarm": {
+            "t": 700,
+            "score": 0.24666666666666667,
+            "threshold": 0.22,
+            "economicValue": 0.08874999999999997,
+            "economicThreshold": 0.045,
+            "economicWithdrawal": true,
+            "shadowTimes": [
+              616,
+              617,
+              618,
+              619,
+              620,
+              621,
+              622,
+              623,
+              624,
+              625,
+              626,
+              627,
+              628,
+              629,
+              630,
+              631,
+              632,
+              633,
+              634,
+              635,
+              636,
+              637,
+              638,
+              639,
+              640,
+              641,
+              642,
+              643,
+              644,
+              645,
+              646,
+              647,
+              648,
+              649,
+              650,
+              651,
+              652,
+              653,
+              654,
+              655,
+              656,
+              657,
+              658,
+              659,
+              660,
+              661,
+              662,
+              663,
+              664,
+              665,
+              666,
+              667,
+              668,
+              669,
+              670,
+              671,
+              672,
+              673,
+              674,
+              675,
+              676,
+              677,
+              678,
+              679,
+              680,
+              681,
+              682,
+              683,
+              684,
+              685,
+              686,
+              687,
+              688,
+              689,
+              690,
+              691,
+              692,
+              693,
+              694,
+              695
+            ]
+          },
+          "gates": [
+            {
+              "policy": "withdraw",
+              "at": 1315,
+              "fitAt": 1160,
+              "accepted": false,
+              "bound": {
+                "loss": 1.9835985895368113,
+                "coverage": 0,
+                "fn": 0.16791488940720048,
+                "fp": 0.25565289963175464
+              }
+            },
+            {
+              "policy": "economic",
+              "at": 1315,
+              "fitAt": 1160,
+              "accepted": false,
+              "bound": {
+                "loss": 1.9835985895368113,
+                "coverage": 0,
+                "fn": 0.16791488940720048,
+                "fp": 0.25565289963175464
+              }
+            }
+          ],
+          "summary": [
+            {
+              "policy": "fixed",
+              "safeCoverage": 0.6545833333333333,
+              "oracleRegret": 0.4850507561428412,
+              "lawError": 0.22271648720835302,
+              "lawErrorN": 2400,
+              "loss": 0.8035833333333137,
+              "decisionLoss": 0.79358333333332,
+              "coverage": 0.7958333333333333,
+              "fn": 0.18925831202046037,
+              "fp": 0.08557457212713937,
+              "violation": 0.14125,
+              "withdrawn": 0
+            },
+            {
+              "policy": "long",
+              "safeCoverage": 0.50375,
+              "oracleRegret": 0.5642173469571186,
+              "lawError": 0.20149069293055427,
+              "lawErrorN": 2400,
+              "loss": 0.874958333333331,
+              "decisionLoss": 0.8649583333333248,
+              "coverage": 0.5541666666666667,
+              "fn": 0.06649616368286446,
+              "fp": 0.04156479217603912,
+              "violation": 0.050416666666666665,
+              "withdrawn": 0
+            },
+            {
+              "policy": "short",
+              "safeCoverage": 0.5008333333333334,
+              "oracleRegret": 0.5151506991515333,
+              "lawError": 0.13091819644166455,
+              "lawErrorN": 2400,
+              "loss": 0.8259999999999844,
+              "decisionLoss": 0.8159999999999907,
+              "coverage": 0.5208333333333334,
+              "fn": 0.0247229326513214,
+              "fp": 0.026079869600651995,
+              "violation": 0.02,
+              "withdrawn": 0
+            },
+            {
+              "policy": "adaptive",
+              "safeCoverage": 0.5008333333333334,
+              "oracleRegret": 0.5151506991515333,
+              "lawError": 0.12740676145833213,
+              "lawErrorN": 2400,
+              "loss": 0.8259999999999844,
+              "decisionLoss": 0.8159999999999907,
+              "coverage": 0.5208333333333334,
+              "fn": 0.0247229326513214,
+              "fp": 0.026079869600651995,
+              "violation": 0.02,
+              "withdrawn": 0
+            },
+            {
+              "policy": "withdraw",
+              "safeCoverage": 0.22333333333333333,
+              "oracleRegret": 0.8914692290651323,
+              "lawError": 0.0955978713771414,
+              "lawErrorN": 700,
+              "loss": 1.2075416666667134,
+              "decisionLoss": 1.195458333333333,
+              "coverage": 0.23875,
+              "fn": 0.01875532821824382,
+              "fp": 0.006519967400162999,
+              "violation": 0.015416666666666667,
+              "withdrawn": 0.7083333333333334
+            },
+            {
+              "policy": "economic",
+              "safeCoverage": 0.22333333333333333,
+              "oracleRegret": 0.8914692290651323,
+              "lawError": 0.0955978713771414,
+              "lawErrorN": 700,
+              "loss": 1.2075416666667134,
+              "decisionLoss": 1.195458333333333,
+              "coverage": 0.23875,
+              "fn": 0.01875532821824382,
+              "fp": 0.006519967400162999,
+              "violation": 0.015416666666666667,
+              "withdrawn": 0.7083333333333334
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "recoveryGrid": {
+    "schema": "e2-a4-adaptive-1",
+    "config": {
+      "scoreThreshold": 0.22,
+      "economicWindow": 80,
+      "economicHorizon": 200,
+      "withdrawCost": 5,
+      "labelCost": 0.01,
+      "economicMargin": 0.02,
+      "dynScenario": "step",
+      "dynCompound": true,
+      "dynPeriod": 300,
+      "dynSwitchProbability": 0.03,
+      "dynGateN": 30,
+      "dynGateAttempts": 2,
+      "dynViolationMax": 0.01,
+      "dynWindow": 30,
+      "dynP2Reps": 1,
+      "experiment": "scenarioP2",
+      "steps": 400,
+      "delay": 5,
+      "updateEvery": 20,
+      "changeAt": 0.25,
+      "shift": 1,
+      "prior": 0.4,
+      "drop": 0.05,
+      "alpha": 0.05,
+      "alarmAlpha": 0.05,
+      "family": "l1",
+      "groups": [
+        4,
+        4
+      ],
+      "u": [
+        [
+          0.02,
+          0.03
+        ],
+        [
+          0.98,
+          0.97
+        ]
+      ],
+      "rho": [
+        0.02,
+        0.02
+      ],
+      "rhoScale": 1,
+      "b": 4,
+      "f": 2,
+      "d": 0.1,
+      "c": 1.5,
+      "dynRiskMax": 1.5,
+      "dynCoverageMin": 0.1,
+      "dynFNMax": 0.2,
+      "dynFPMax": 0.2,
+      "dynBlockSize": 20,
+      "dynRecoveryWindow": 40,
+      "seed": 381726
+    },
+    "rows": [
+      {
+        "scenario": "step",
+        "delay": 0,
+        "policy": "fixed",
+        "n": 1,
+        "loss": 1.5099999999999936,
+        "violation": 0,
+        "oracleRegret": 1.4573361400978546,
+        "firstEpisodes": 1,
+        "horizon": 300,
+        "lower": 0,
+        "upper": 0
+      },
+      {
+        "scenario": "step",
+        "delay": 0,
+        "policy": "long",
+        "n": 1,
+        "loss": 0.6179999999999969,
+        "violation": 0,
+        "oracleRegret": 0.5654197464336927,
+        "firstEpisodes": 1,
+        "horizon": 300,
+        "lower": 1,
+        "upper": 1
+      },
+      {
+        "scenario": "step",
+        "delay": 0,
+        "policy": "short",
+        "n": 1,
+        "loss": 1.5099999999999936,
+        "violation": 0,
+        "oracleRegret": 1.4573361400978546,
+        "firstEpisodes": 1,
+        "horizon": 300,
+        "lower": 0,
+        "upper": 0
+      },
+      {
+        "scenario": "step",
+        "delay": 0,
+        "policy": "adaptive",
+        "n": 1,
+        "loss": 0.8842499999999955,
+        "violation": 0,
+        "oracleRegret": 0.8316323335488538,
+        "firstEpisodes": 1,
+        "horizon": 300,
+        "lower": 1,
+        "upper": 1
+      },
+      {
+        "scenario": "step",
+        "delay": 0,
+        "policy": "withdraw",
+        "n": 1,
+        "loss": 1.1442499999999953,
+        "violation": 0,
+        "oracleRegret": 1.0790980599833453,
+        "firstEpisodes": 1,
+        "horizon": 300,
+        "lower": 1,
+        "upper": 1
+      },
+      {
+        "scenario": "step",
+        "delay": 0,
+        "policy": "economic",
+        "n": 1,
+        "loss": 0.8842499999999955,
+        "violation": 0,
+        "oracleRegret": 0.8316323335488538,
+        "firstEpisodes": 1,
+        "horizon": 300,
+        "lower": 1,
+        "upper": 1
+      },
+      {
+        "scenario": "step",
+        "delay": 5,
+        "policy": "fixed",
+        "n": 1,
+        "loss": 1.5099999999999936,
+        "violation": 0,
+        "oracleRegret": 1.4573361400978546,
+        "firstEpisodes": 1,
+        "horizon": 300,
+        "lower": 0,
+        "upper": 0
+      },
+      {
+        "scenario": "step",
+        "delay": 5,
+        "policy": "long",
+        "n": 1,
+        "loss": 0.6179999999999969,
+        "violation": 0,
+        "oracleRegret": 0.5654197464336927,
+        "firstEpisodes": 1,
+        "horizon": 300,
+        "lower": 1,
+        "upper": 1
+      },
+      {
+        "scenario": "step",
+        "delay": 5,
+        "policy": "short",
+        "n": 1,
+        "loss": 1.5099999999999936,
+        "violation": 0,
+        "oracleRegret": 1.4573361400978546,
+        "firstEpisodes": 1,
+        "horizon": 300,
+        "lower": 0,
+        "upper": 0
+      },
+      {
+        "scenario": "step",
+        "delay": 5,
+        "policy": "adaptive",
+        "n": 1,
+        "loss": 1.0192499999999955,
+        "violation": 0,
+        "oracleRegret": 0.9666135630140414,
+        "firstEpisodes": 1,
+        "horizon": 300,
+        "lower": 1,
+        "upper": 1
+      },
+      {
+        "scenario": "step",
+        "delay": 5,
+        "policy": "withdraw",
+        "n": 1,
+        "loss": 1.1442499999999953,
+        "violation": 0,
+        "oracleRegret": 1.0790980599833453,
+        "firstEpisodes": 1,
+        "horizon": 300,
+        "lower": 1,
+        "upper": 1
+      },
+      {
+        "scenario": "step",
+        "delay": 5,
+        "policy": "economic",
+        "n": 1,
+        "loss": 1.0192499999999955,
+        "violation": 0,
+        "oracleRegret": 0.9666135630140414,
+        "firstEpisodes": 1,
+        "horizon": 300,
+        "lower": 1,
+        "upper": 1
+      },
+      {
+        "scenario": "gradual",
+        "delay": 0,
+        "policy": "fixed",
+        "n": 1,
+        "loss": 1.5099999999999936,
+        "violation": 0,
+        "oracleRegret": 1.4579888665760083,
+        "firstEpisodes": 1,
+        "horizon": 300,
+        "lower": 0,
+        "upper": 0
+      },
+      {
+        "scenario": "gradual",
+        "delay": 0,
+        "policy": "long",
+        "n": 1,
+        "loss": 0.561999999999998,
+        "violation": 0,
+        "oracleRegret": 0.5100424809837427,
+        "firstEpisodes": 1,
+        "horizon": 300,
+        "lower": 1,
+        "upper": 1
+      },
+      {
+        "scenario": "gradual",
+        "delay": 0,
+        "policy": "short",
+        "n": 1,
+        "loss": 1.5099999999999936,
+        "violation": 0,
+        "oracleRegret": 1.4579888665760083,
+        "firstEpisodes": 1,
+        "horizon": 300,
+        "lower": 0,
+        "upper": 0
+      },
+      {
+        "scenario": "gradual",
+        "delay": 0,
+        "policy": "adaptive",
+        "n": 1,
+        "loss": 0.9957499999999961,
+        "violation": 0,
+        "oracleRegret": 0.9437446818352897,
+        "firstEpisodes": 1,
+        "horizon": 300,
+        "lower": 1,
+        "upper": 1
+      },
+      {
+        "scenario": "gradual",
+        "delay": 0,
+        "policy": "withdraw",
+        "n": 1,
+        "loss": 1.041999999999996,
+        "violation": 0,
+        "oracleRegret": 0.97748990369094,
+        "firstEpisodes": 1,
+        "horizon": 300,
+        "lower": 1,
+        "upper": 1
+      },
+      {
+        "scenario": "gradual",
+        "delay": 0,
+        "policy": "economic",
+        "n": 1,
+        "loss": 0.9957499999999961,
+        "violation": 0,
+        "oracleRegret": 0.9437446818352897,
+        "firstEpisodes": 1,
+        "horizon": 300,
+        "lower": 1,
+        "upper": 1
+      },
+      {
+        "scenario": "gradual",
+        "delay": 5,
+        "policy": "fixed",
+        "n": 1,
+        "loss": 1.5099999999999936,
+        "violation": 0,
+        "oracleRegret": 1.4579888665760083,
+        "firstEpisodes": 1,
+        "horizon": 300,
+        "lower": 0,
+        "upper": 0
+      },
+      {
+        "scenario": "gradual",
+        "delay": 5,
+        "policy": "long",
+        "n": 1,
+        "loss": 0.558499999999998,
+        "violation": 0,
+        "oracleRegret": 0.5065424984051741,
+        "firstEpisodes": 1,
+        "horizon": 300,
+        "lower": 1,
+        "upper": 1
+      },
+      {
+        "scenario": "gradual",
+        "delay": 5,
+        "policy": "short",
+        "n": 1,
+        "loss": 1.5099999999999936,
+        "violation": 0,
+        "oracleRegret": 1.4579888665760083,
+        "firstEpisodes": 1,
+        "horizon": 300,
+        "lower": 0,
+        "upper": 0
+      },
+      {
+        "scenario": "gradual",
+        "delay": 5,
+        "policy": "adaptive",
+        "n": 1,
+        "loss": 1.029499999999996,
+        "violation": 0,
+        "oracleRegret": 0.97748990369094,
+        "firstEpisodes": 1,
+        "horizon": 300,
+        "lower": 1,
+        "upper": 1
+      },
+      {
+        "scenario": "gradual",
+        "delay": 5,
+        "policy": "withdraw",
+        "n": 1,
+        "loss": 1.041999999999996,
+        "violation": 0,
+        "oracleRegret": 0.97748990369094,
+        "firstEpisodes": 1,
+        "horizon": 300,
+        "lower": 1,
+        "upper": 1
+      },
+      {
+        "scenario": "gradual",
+        "delay": 5,
+        "policy": "economic",
+        "n": 1,
+        "loss": 1.029499999999996,
+        "violation": 0,
+        "oracleRegret": 0.97748990369094,
+        "firstEpisodes": 1,
+        "horizon": 300,
+        "lower": 1,
+        "upper": 1
+      },
+      {
+        "scenario": "variance",
+        "delay": 0,
+        "policy": "fixed",
+        "n": 1,
+        "loss": 1.5099999999999936,
+        "violation": 0,
+        "oracleRegret": 1.4565963038707204,
+        "firstEpisodes": 1,
+        "horizon": 300,
+        "lower": 0,
+        "upper": 0
+      },
+      {
+        "scenario": "variance",
+        "delay": 0,
+        "policy": "long",
+        "n": 1,
+        "loss": 0.3030000000000015,
+        "violation": 0,
+        "oracleRegret": 0.2496121113642988,
+        "firstEpisodes": 1,
+        "horizon": 300,
+        "lower": 1,
+        "upper": 1
+      },
+      {
+        "scenario": "variance",
+        "delay": 0,
+        "policy": "short",
+        "n": 1,
+        "loss": 1.474999999999994,
+        "violation": 0,
+        "oracleRegret": 1.4215963289324267,
+        "firstEpisodes": 1,
+        "horizon": 300,
+        "lower": 1,
+        "upper": 1
+      },
+      {
+        "scenario": "variance",
+        "delay": 0,
+        "policy": "adaptive",
+        "n": 1,
+        "loss": 0.3030000000000015,
+        "violation": 0,
+        "oracleRegret": 0.2496121113642988,
+        "firstEpisodes": 1,
+        "horizon": 300,
+        "lower": 1,
+        "upper": 1
+      },
+      {
+        "scenario": "variance",
+        "delay": 0,
+        "policy": "withdraw",
+        "n": 1,
+        "loss": 0.3030000000000015,
+        "violation": 0,
+        "oracleRegret": 0.2496121113642988,
+        "firstEpisodes": 1,
+        "horizon": 300,
+        "lower": 1,
+        "upper": 1
+      },
+      {
+        "scenario": "variance",
+        "delay": 0,
+        "policy": "economic",
+        "n": 1,
+        "loss": 0.3030000000000015,
+        "violation": 0,
+        "oracleRegret": 0.2496121113642988,
+        "firstEpisodes": 1,
+        "horizon": 300,
+        "lower": 1,
+        "upper": 1
+      },
+      {
+        "scenario": "variance",
+        "delay": 5,
+        "policy": "fixed",
+        "n": 1,
+        "loss": 1.5099999999999936,
+        "violation": 0,
+        "oracleRegret": 1.4565963038707204,
+        "firstEpisodes": 1,
+        "horizon": 300,
+        "lower": 0,
+        "upper": 0
+      },
+      {
+        "scenario": "variance",
+        "delay": 5,
+        "policy": "long",
+        "n": 1,
+        "loss": 0.3030000000000015,
+        "violation": 0,
+        "oracleRegret": 0.2496121113642988,
+        "firstEpisodes": 1,
+        "horizon": 300,
+        "lower": 1,
+        "upper": 1
+      },
+      {
+        "scenario": "variance",
+        "delay": 5,
+        "policy": "short",
+        "n": 1,
+        "loss": 1.474999999999994,
+        "violation": 0,
+        "oracleRegret": 1.4215963289324267,
+        "firstEpisodes": 1,
+        "horizon": 300,
+        "lower": 1,
+        "upper": 1
+      },
+      {
+        "scenario": "variance",
+        "delay": 5,
+        "policy": "adaptive",
+        "n": 1,
+        "loss": 0.3030000000000015,
+        "violation": 0,
+        "oracleRegret": 0.2496121113642988,
+        "firstEpisodes": 1,
+        "horizon": 300,
+        "lower": 1,
+        "upper": 1
+      },
+      {
+        "scenario": "variance",
+        "delay": 5,
+        "policy": "withdraw",
+        "n": 1,
+        "loss": 0.3030000000000015,
+        "violation": 0,
+        "oracleRegret": 0.2496121113642988,
+        "firstEpisodes": 1,
+        "horizon": 300,
+        "lower": 1,
+        "upper": 1
+      },
+      {
+        "scenario": "variance",
+        "delay": 5,
+        "policy": "economic",
+        "n": 1,
+        "loss": 0.3030000000000015,
+        "violation": 0,
+        "oracleRegret": 0.2496121113642988,
+        "firstEpisodes": 1,
+        "horizon": 300,
+        "lower": 1,
+        "upper": 1
+      },
+      {
+        "scenario": "recurrent",
+        "delay": 0,
+        "policy": "fixed",
+        "n": 1,
+        "loss": 1.5099999999999936,
+        "violation": 0,
+        "oracleRegret": 1.4554508051172506,
+        "firstEpisodes": 1,
+        "horizon": 150,
+        "lower": 0,
+        "upper": 0
+      },
+      {
+        "scenario": "recurrent",
+        "delay": 0,
+        "policy": "long",
+        "n": 1,
+        "loss": 0.5619999999999977,
+        "violation": 0,
+        "oracleRegret": 0.507491261972146,
+        "firstEpisodes": 1,
+        "horizon": 150,
+        "lower": 1,
+        "upper": 1
+      },
+      {
+        "scenario": "recurrent",
+        "delay": 0,
+        "policy": "short",
+        "n": 1,
+        "loss": 1.5099999999999936,
+        "violation": 0,
+        "oracleRegret": 1.4554508051172506,
+        "firstEpisodes": 1,
+        "horizon": 150,
+        "lower": 0,
+        "upper": 0
+      },
+      {
+        "scenario": "recurrent",
+        "delay": 0,
+        "policy": "adaptive",
+        "n": 1,
+        "loss": 1.0792499999999956,
+        "violation": 0,
+        "oracleRegret": 1.024715700066085,
+        "firstEpisodes": 1,
+        "horizon": 150,
+        "lower": 1,
+        "upper": 1
+      },
+      {
+        "scenario": "recurrent",
+        "delay": 0,
+        "policy": "withdraw",
+        "n": 1,
+        "loss": 1.1442499999999953,
+        "violation": 0,
+        "oracleRegret": 1.0772127250027401,
+        "firstEpisodes": 1,
+        "horizon": 150,
+        "lower": 1,
+        "upper": 1
+      },
+      {
+        "scenario": "recurrent",
+        "delay": 0,
+        "policy": "economic",
+        "n": 1,
+        "loss": 1.0792499999999956,
+        "violation": 0,
+        "oracleRegret": 1.024715700066085,
+        "firstEpisodes": 1,
+        "horizon": 150,
+        "lower": 1,
+        "upper": 1
+      },
+      {
+        "scenario": "recurrent",
+        "delay": 5,
+        "policy": "fixed",
+        "n": 1,
+        "loss": 1.5099999999999936,
+        "violation": 0,
+        "oracleRegret": 1.4554508051172506,
+        "firstEpisodes": 1,
+        "horizon": 150,
+        "lower": 0,
+        "upper": 0
+      },
+      {
+        "scenario": "recurrent",
+        "delay": 5,
+        "policy": "long",
+        "n": 1,
+        "loss": 0.5619999999999977,
+        "violation": 0,
+        "oracleRegret": 0.507491261972146,
+        "firstEpisodes": 1,
+        "horizon": 150,
+        "lower": 1,
+        "upper": 1
+      },
+      {
+        "scenario": "recurrent",
+        "delay": 5,
+        "policy": "short",
+        "n": 1,
+        "loss": 1.5099999999999936,
+        "violation": 0,
+        "oracleRegret": 1.4554508051172506,
+        "firstEpisodes": 1,
+        "horizon": 150,
+        "lower": 0,
+        "upper": 0
+      },
+      {
+        "scenario": "recurrent",
+        "delay": 5,
+        "policy": "adaptive",
+        "n": 1,
+        "loss": 1.1317499999999956,
+        "violation": 0,
+        "oracleRegret": 1.0772127250027401,
+        "firstEpisodes": 1,
+        "horizon": 150,
+        "lower": 1,
+        "upper": 1
+      },
+      {
+        "scenario": "recurrent",
+        "delay": 5,
+        "policy": "withdraw",
+        "n": 1,
+        "loss": 1.1442499999999953,
+        "violation": 0,
+        "oracleRegret": 1.0772127250027401,
+        "firstEpisodes": 1,
+        "horizon": 150,
+        "lower": 1,
+        "upper": 1
+      },
+      {
+        "scenario": "recurrent",
+        "delay": 5,
+        "policy": "economic",
+        "n": 1,
+        "loss": 1.1317499999999956,
+        "violation": 0,
+        "oracleRegret": 1.0772127250027401,
+        "firstEpisodes": 1,
+        "horizon": 150,
+        "lower": 1,
+        "upper": 1
+      }
+    ],
+    "scope": "crossed_noncompound_synthetic_grid_common_seeds_descriptive_not_iid_pool",
+    "operationalApproval": false
+  },
+  "resource": {
+    "config": {
+      "horizon": 6,
+      "budget": 4,
+      "prior": 0.35,
+      "changeAt": 2,
+      "p01": 0.02,
+      "p10": 0.1,
+      "shiftP01": 0.35,
+      "shiftP10": 0.02,
+      "b": 4,
+      "f": 2,
+      "d": 0.1,
+      "c": 1.2,
+      "waitCost": 0.03,
+      "agents": [
+        {
+          "u0": 0.05,
+          "u1": 0.9,
+          "availability": 0.95,
+          "cost": 0.1,
+          "delay": 1,
+          "units": 1,
+          "quota": 2,
+          "busy": [
+            2
+          ]
+        },
+        {
+          "u0": 0.15,
+          "u1": 0.8,
+          "availability": 0.8,
+          "cost": 0.05,
+          "delay": 2,
+          "units": 2,
+          "quota": 2,
+          "busy": []
+        }
+      ]
+    },
+    "results": [
+      {
+        "policy": "immediate",
+        "planningValue": 1.2,
+        "nodes": 1,
+        "loss": 1.2,
+        "coverage": 0,
+        "violation": 0,
+        "queries": 0,
+        "units": 0,
+        "time": 0,
+        "mass": 1,
+        "maxUnits": 0,
+        "maxTime": 0,
+        "leaves": 1
+      },
+      {
+        "policy": "frozen",
+        "planningValue": 0.36524064617856006,
+        "nodes": 88,
+        "loss": 0.36655643352256,
+        "coverage": 0.9999999999999998,
+        "violation": 0.001299101019200002,
+        "queries": 1.0524999999999998,
+        "units": 1.055,
+        "time": 1.055,
+        "mass": 0.9999999999999998,
+        "maxUnits": 4,
+        "maxTime": 4,
+        "leaves": 7
+      },
+      {
+        "policy": "dynamic",
+        "planningValue": 0.3653622083128001,
+        "nodes": 88,
+        "loss": 0.36536220831280003,
+        "coverage": 0.9992008989807998,
+        "violation": 0,
+        "queries": 1.0524999999999998,
+        "units": 1.055,
+        "time": 1.055,
+        "mass": 0.9999999999999998,
+        "maxUnits": 4,
+        "maxTime": 4,
+        "leaves": 7
+      }
+    ]
+  },
+  "resourceGrid": {
+    "schema": "e2-a4-resource-dynamics-1",
+    "config": {
+      "horizon": 6,
+      "budget": 4,
+      "prior": 0.35,
+      "changeAt": 2,
+      "p01": 0.02,
+      "p10": 0.1,
+      "shiftP01": 0.35,
+      "shiftP10": 0.02,
+      "b": 4,
+      "f": 2,
+      "d": 0.1,
+      "c": 1.2,
+      "waitCost": 0.03,
+      "agents": [
+        {
+          "u0": 0.05,
+          "u1": 0.9,
+          "availability": 0.95,
+          "cost": 0.1,
+          "delay": 1,
+          "units": 1,
+          "quota": 2,
+          "busy": [
+            2
+          ]
+        },
+        {
+          "u0": 0.15,
+          "u1": 0.8,
+          "availability": 0.8,
+          "cost": 0.05,
+          "delay": 2,
+          "units": 2,
+          "quota": 2,
+          "busy": []
+        }
+      ]
+    },
+    "rows": [
+      {
+        "budget": 0,
+        "changed": false,
+        "shiftP01": 0.02,
+        "shiftP10": 0.1,
+        "policy": "immediate",
+        "planningValue": 1.2,
+        "nodes": 1,
+        "loss": 1.2,
+        "coverage": 0,
+        "violation": 0,
+        "queries": 0,
+        "units": 0,
+        "time": 0,
+        "mass": 1,
+        "maxUnits": 0,
+        "maxTime": 0,
+        "leaves": 1
+      },
+      {
+        "budget": 0,
+        "changed": false,
+        "shiftP01": 0.02,
+        "shiftP10": 0.1,
+        "policy": "frozen",
+        "planningValue": 1.2,
+        "nodes": 1,
+        "loss": 1.2,
+        "coverage": 0,
+        "violation": 0,
+        "queries": 0,
+        "units": 0,
+        "time": 0,
+        "mass": 1,
+        "maxUnits": 0,
+        "maxTime": 0,
+        "leaves": 1
+      },
+      {
+        "budget": 0,
+        "changed": false,
+        "shiftP01": 0.02,
+        "shiftP10": 0.1,
+        "policy": "dynamic",
+        "planningValue": 1.2,
+        "nodes": 1,
+        "loss": 1.2,
+        "coverage": 0,
+        "violation": 0,
+        "queries": 0,
+        "units": 0,
+        "time": 0,
+        "mass": 1,
+        "maxUnits": 0,
+        "maxTime": 0,
+        "leaves": 1
+      },
+      {
+        "budget": 0,
+        "changed": true,
+        "shiftP01": 0.35,
+        "shiftP10": 0.02,
+        "policy": "immediate",
+        "planningValue": 1.2,
+        "nodes": 1,
+        "loss": 1.2,
+        "coverage": 0,
+        "violation": 0,
+        "queries": 0,
+        "units": 0,
+        "time": 0,
+        "mass": 1,
+        "maxUnits": 0,
+        "maxTime": 0,
+        "leaves": 1
+      },
+      {
+        "budget": 0,
+        "changed": true,
+        "shiftP01": 0.35,
+        "shiftP10": 0.02,
+        "policy": "frozen",
+        "planningValue": 1.2,
+        "nodes": 1,
+        "loss": 1.2,
+        "coverage": 0,
+        "violation": 0,
+        "queries": 0,
+        "units": 0,
+        "time": 0,
+        "mass": 1,
+        "maxUnits": 0,
+        "maxTime": 0,
+        "leaves": 1
+      },
+      {
+        "budget": 0,
+        "changed": true,
+        "shiftP01": 0.35,
+        "shiftP10": 0.02,
+        "policy": "dynamic",
+        "planningValue": 1.2,
+        "nodes": 1,
+        "loss": 1.2,
+        "coverage": 0,
+        "violation": 0,
+        "queries": 0,
+        "units": 0,
+        "time": 0,
+        "mass": 1,
+        "maxUnits": 0,
+        "maxTime": 0,
+        "leaves": 1
+      },
+      {
+        "budget": 2,
+        "changed": false,
+        "shiftP01": 0.02,
+        "shiftP10": 0.1,
+        "policy": "immediate",
+        "planningValue": 1.2,
+        "nodes": 1,
+        "loss": 1.2,
+        "coverage": 0,
+        "violation": 0,
+        "queries": 0,
+        "units": 0,
+        "time": 0,
+        "mass": 1,
+        "maxUnits": 0,
+        "maxTime": 0,
+        "leaves": 1
+      },
+      {
+        "budget": 2,
+        "changed": false,
+        "shiftP01": 0.02,
+        "shiftP10": 0.1,
+        "policy": "frozen",
+        "planningValue": 0.36649155600000005,
+        "nodes": 16,
+        "loss": 0.36649155600000005,
+        "coverage": 0.9974999999999998,
+        "violation": 0,
+        "queries": 1.0499999999999998,
+        "units": 1.0499999999999998,
+        "time": 1.0499999999999998,
+        "mass": 0.9999999999999998,
+        "maxUnits": 2,
+        "maxTime": 2,
+        "leaves": 5
+      },
+      {
+        "budget": 2,
+        "changed": false,
+        "shiftP01": 0.02,
+        "shiftP10": 0.1,
+        "policy": "dynamic",
+        "planningValue": 0.36649155600000005,
+        "nodes": 16,
+        "loss": 0.36649155600000005,
+        "coverage": 0.9974999999999998,
+        "violation": 0,
+        "queries": 1.0499999999999998,
+        "units": 1.0499999999999998,
+        "time": 1.0499999999999998,
+        "mass": 0.9999999999999998,
+        "maxUnits": 2,
+        "maxTime": 2,
+        "leaves": 5
+      },
+      {
+        "budget": 2,
+        "changed": true,
+        "shiftP01": 0.35,
+        "shiftP10": 0.02,
+        "policy": "immediate",
+        "planningValue": 1.2,
+        "nodes": 1,
+        "loss": 1.2,
+        "coverage": 0,
+        "violation": 0,
+        "queries": 0,
+        "units": 0,
+        "time": 0,
+        "mass": 1,
+        "maxUnits": 0,
+        "maxTime": 0,
+        "leaves": 1
+      },
+      {
+        "budget": 2,
+        "changed": true,
+        "shiftP01": 0.35,
+        "shiftP10": 0.02,
+        "policy": "frozen",
+        "planningValue": 0.36649155600000005,
+        "nodes": 16,
+        "loss": 0.36649155600000005,
+        "coverage": 0.9974999999999998,
+        "violation": 0,
+        "queries": 1.0499999999999998,
+        "units": 1.0499999999999998,
+        "time": 1.0499999999999998,
+        "mass": 0.9999999999999998,
+        "maxUnits": 2,
+        "maxTime": 2,
+        "leaves": 5
+      },
+      {
+        "budget": 2,
+        "changed": true,
+        "shiftP01": 0.35,
+        "shiftP10": 0.02,
+        "policy": "dynamic",
+        "planningValue": 0.36649155600000005,
+        "nodes": 16,
+        "loss": 0.36649155600000005,
+        "coverage": 0.9974999999999998,
+        "violation": 0,
+        "queries": 1.0499999999999998,
+        "units": 1.0499999999999998,
+        "time": 1.0499999999999998,
+        "mass": 0.9999999999999998,
+        "maxUnits": 2,
+        "maxTime": 2,
+        "leaves": 5
+      },
+      {
+        "budget": 4,
+        "changed": false,
+        "shiftP01": 0.02,
+        "shiftP10": 0.1,
+        "policy": "immediate",
+        "planningValue": 1.2,
+        "nodes": 1,
+        "loss": 1.2,
+        "coverage": 0,
+        "violation": 0,
+        "queries": 0,
+        "units": 0,
+        "time": 0,
+        "mass": 1,
+        "maxUnits": 0,
+        "maxTime": 0,
+        "leaves": 1
+      },
+      {
+        "budget": 4,
+        "changed": false,
+        "shiftP01": 0.02,
+        "shiftP10": 0.1,
+        "policy": "frozen",
+        "planningValue": 0.36524064617856006,
+        "nodes": 88,
+        "loss": 0.36524064617856,
+        "coverage": 0.9999999999999998,
+        "violation": 0,
+        "queries": 1.0524999999999998,
+        "units": 1.055,
+        "time": 1.055,
+        "mass": 0.9999999999999998,
+        "maxUnits": 4,
+        "maxTime": 4,
+        "leaves": 7
+      },
+      {
+        "budget": 4,
+        "changed": false,
+        "shiftP01": 0.02,
+        "shiftP10": 0.1,
+        "policy": "dynamic",
+        "planningValue": 0.36524064617856006,
+        "nodes": 88,
+        "loss": 0.36524064617856,
+        "coverage": 0.9999999999999998,
+        "violation": 0,
+        "queries": 1.0524999999999998,
+        "units": 1.055,
+        "time": 1.055,
+        "mass": 0.9999999999999998,
+        "maxUnits": 4,
+        "maxTime": 4,
+        "leaves": 7
+      },
+      {
+        "budget": 4,
+        "changed": true,
+        "shiftP01": 0.35,
+        "shiftP10": 0.02,
+        "policy": "immediate",
+        "planningValue": 1.2,
+        "nodes": 1,
+        "loss": 1.2,
+        "coverage": 0,
+        "violation": 0,
+        "queries": 0,
+        "units": 0,
+        "time": 0,
+        "mass": 1,
+        "maxUnits": 0,
+        "maxTime": 0,
+        "leaves": 1
+      },
+      {
+        "budget": 4,
+        "changed": true,
+        "shiftP01": 0.35,
+        "shiftP10": 0.02,
+        "policy": "frozen",
+        "planningValue": 0.36524064617856006,
+        "nodes": 88,
+        "loss": 0.36655643352256,
+        "coverage": 0.9999999999999998,
+        "violation": 0.001299101019200002,
+        "queries": 1.0524999999999998,
+        "units": 1.055,
+        "time": 1.055,
+        "mass": 0.9999999999999998,
+        "maxUnits": 4,
+        "maxTime": 4,
+        "leaves": 7
+      },
+      {
+        "budget": 4,
+        "changed": true,
+        "shiftP01": 0.35,
+        "shiftP10": 0.02,
+        "policy": "dynamic",
+        "planningValue": 0.3653622083128001,
+        "nodes": 88,
+        "loss": 0.36536220831280003,
+        "coverage": 0.9992008989807998,
+        "violation": 0,
+        "queries": 1.0524999999999998,
+        "units": 1.055,
+        "time": 1.055,
+        "mass": 0.9999999999999998,
+        "maxUnits": 4,
+        "maxTime": 4,
+        "leaves": 7
+      }
+    ],
+    "operationalApproval": false
+  },
+  "legacyP2Smoke": [
+    {
+      "scenario": "stationary",
+      "units": 2,
+      "integrity": true,
+      "valid": true
+    },
+    {
+      "scenario": "step",
+      "units": 4,
+      "integrity": true,
+      "valid": true
+    },
+    {
+      "scenario": "gradual",
+      "units": 4,
+      "integrity": true,
+      "valid": true
+    },
+    {
+      "scenario": "recurrent",
+      "units": 4,
+      "integrity": true,
+      "valid": true
+    },
+    {
+      "scenario": "periodic",
+      "units": 4,
+      "integrity": true,
+      "valid": true
+    },
+    {
+      "scenario": "multiphase",
+      "units": 4,
+      "integrity": true,
+      "valid": true
+    },
+    {
+      "scenario": "variance",
+      "units": 4,
+      "integrity": true,
+      "valid": true
+    },
+    {
+      "scenario": "markov",
+      "units": 4,
+      "integrity": true,
+      "valid": true
+    }
+  ],
+  "scientificAcceptance": false,
+  "operationalApproval": false
+}
