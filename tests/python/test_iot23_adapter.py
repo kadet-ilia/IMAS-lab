@@ -1,12 +1,27 @@
 """Synthetic fixtures only: schema, fixed rules, cohort separation and hashes."""
 import hashlib
 import pathlib
-import sys
 import tempfile
 import unittest
-ROOT=pathlib.Path(__file__).resolve().parents[2]
-sys.path.insert(0,str(ROOT/"research"/"automatic-decisions"/"reference"))
-import prepare_iot23 as m
+from importlib.util import spec_from_file_location, module_from_spec
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+
+MODULE_PATH = (
+    ROOT
+    / "research"
+    / "automatic-decisions"
+    / "reference"
+    / "prepare_iot23.py"
+)
+
+_spec = spec_from_file_location("e2_prepare_iot23", MODULE_PATH)
+
+if _spec is None or _spec.loader is None:
+    raise ImportError(f"Cannot load module: {MODULE_PATH}")
+
+m = module_from_spec(_spec)
+_spec.loader.exec_module(m)
 
 def fixture(cap,i):
     header="#separator \\x09\n#fields\tts\tuid\tconn_state\tduration\torig_pkts\tresp_pkts\tlabel\tdetailed-label\n"

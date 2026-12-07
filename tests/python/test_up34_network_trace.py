@@ -112,6 +112,36 @@ def independent_network_trace(result):
     until=[-1]*n
     isolated=[None]*n
     detection=[None]*n
+    attack_ticks = [
+        step
+        for step in range(1, steps + 1)
+        if step >= c["attack_start_step"]
+           and (
+                   result["scenario"] != "on_off"
+                   or (
+                           (step - c["attack_start_step"])
+                           % c["on_off_period"]
+                           < c["on_off_attack_steps"]
+                   )
+           )
+    ]
+
+    first_attack = next(iter(attack_ticks), None)
+
+    first_sybil_attack = next(
+        (
+            step for step in attack_ticks
+            if step >= c["sybil_activation_step"]
+        ),
+        None,
+    )
+
+    attack_opportunity = [
+        (
+            first_sybil_attack if sybil[i] else first_attack
+        ) if bad[i] else None
+        for i in range(n)
+    ]
     queue=[]
     last_values=[None]*n
     last_sent=[-1000000000]*n
@@ -305,8 +335,13 @@ def independent_network_trace(result):
                 if running[i] and low[i]>=c["isolation_patience"]:
                     if isolated[i] is None:
                         isolated[i]=step
-                    if bad[i] and step>=c["attack_start_step"] and detection[i] is None:
-                        detection[i]=step
+                    if (
+                            bad[i]
+                            and attack_opportunity[i] is not None
+                            and step >= attack_opportunity[i]
+                            and detection[i] is None
+                    ):
+                        detection[i] = step
                     expected_isolations.append((step,i+1,isolation_score[i],low[i]))
                     active[i]=False
                     until[i]=t+c["isolation_cooldown_steps"]
@@ -331,10 +366,21 @@ def independent_network_trace(result):
             (step-c["attack_start_step"])%c["on_off_period"]<c["on_off_attack_steps"])
         check_close(row["attack_active"],int(attack),f"E1.attack.{step}")
         network_row=result["networkSeries"][t]
-        check_close(network_row["mean_message_delay"],
-                    sum(delays)/len(delays) if delays else 0,"E1.mean_delay")
-        check_close(network_row["delivery_ratio"],
-                    total["delivered"]/max(1,total["attempted"]),"E1.delivery_ratio")
+        check_close(
+            network_row["mean_message_delay"],
+            sum(delays) / len(delays) if delays else None,
+            "E1.mean_delay"
+        )
+
+        check_close(
+            network_row["delivery_ratio"],
+            (
+                total["delivered"] / total["attempted"]
+                if total["attempted"] > 0
+                else None
+            ),
+            "E1.delivery_ratio"
+        )
         check_close(network_row["message_balance"],0,"E1.message_balance")
         check_close(network_row["proposal_message_balance"],0,"E1.proposal_balance")
         check_close(network_row["evidence_message_balance"],0,"E1.evidence_balance")
@@ -366,12 +412,44 @@ def independent_network_trace(result):
     check_close(terminal["communication_lost"],total["lost"],"E1.final.lost")
     check_close(terminal["communication_bandwidth_dropped"],total["bandwidth_dropped"],"E1.final.dropped")
     check_close(terminal["communication_queued"],len(queue),"E1.final.queue")
-    byzantine_count=sum(bad)
-    detected=[x for x in detection if x is not None]
-    check_close(terminal["detection_rate"],len(detected)/max(1,byzantine_count),"E1.detection")
-    check_close(terminal["mean_detection_delay_steps"],
-                sum(x-c["attack_start_step"] for x in detected)/len(detected)
-                if detected else None,"E1.detection_delay")
+    byzantine_count = sum(bad)
+
+    eligible_bad = [
+        i for i in range(n)
+        if bad[i] and attack_opportunity[i] is not None
+    ]
+
+    detected = [
+        i for i in eligible_bad
+        if detection[i] is not None
+    ]
+
+    detection_delays = [
+        detection[i] - attack_opportunity[i]
+        for i in detected
+    ]
+
+    assert all(delay >= 0 for delay in detection_delays)
+
+    check_close(
+        terminal["first_attack_step"],
+        first_attack,
+        "E1.first_attack_step"
+    )
+
+    check_close(
+        terminal["detection_rate"],
+        len(detected) / len(eligible_bad)
+        if eligible_bad else None,
+        "E1.detection"
+    )
+
+    check_close(
+        terminal["mean_detection_delay_steps"],
+        sum(detection_delays) / len(detection_delays)
+        if detection_delays else None,
+        "E1.detection_delay"
+    )
     check_close(terminal["preserved_functionality"],
                 sum(active[i] and not bad[i] for i in range(n))/
                 max(1,n-byzantine_count),"E1.preserved")

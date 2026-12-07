@@ -7,7 +7,18 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-SKIP_DIRS = {".git", ".venv", "node_modules", ".matplotlib-cache", "cache", "runs", "results"}
+SKIP_DIRS = {
+    ".git",
+    ".venv",
+    ".venv-backup",
+    ".venv-e2",
+    ".venv-e2-py313",
+    "node_modules",
+    ".matplotlib-cache",
+    "cache",
+    "runs",
+    "results",
+}
 TEXT_SUFFIXES = {
     ".bat", ".css", ".csv", ".html", ".js", ".jsx", ".json", ".md",
     ".mjs", ".py", ".sh", ".txt", ".xml", ".yml", ".yaml",

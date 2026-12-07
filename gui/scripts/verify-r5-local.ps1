@@ -56,7 +56,7 @@ try {
     $env:OPENBLAS_NUM_THREADS = "1"
     $env:OMP_NUM_THREADS = "1"
     # Use a separate environment; never delete or silently reuse the old 3.14 venv.
-    $venv = Join-Path $root ".venv-e2-py313"
+    $venv = Join-Path $root ".venv"
     $py = Join-Path $venv "Scripts\python.exe"
     $basePython = Resolve-R5Python -Python $Python
     if (-not (Test-Path -LiteralPath $py -PathType Leaf)) {
