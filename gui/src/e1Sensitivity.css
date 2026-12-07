@@ -34,6 +34,10 @@
 .e1s-dashboard .e1s-diagnostic-kpis.four{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .e1s-dashboard .e1s-diagnostic-kpis .kpi{min-width:0;overflow-wrap:anywhere}
 .e1s-dashboard .e1s-forest-scroll{max-height:420px;overflow-y:auto;overflow-x:hidden}
+/* The collapsed sidebar leaves a wide content container on tablets. */
+@media (max-width:1119px){
+ .e1s-dashboard .e1s-pair-grid{grid-template-columns:minmax(0,1fr)}
+}
 @container e1-sensitivity (max-width:880px){
  .e1s-pair-grid{grid-template-columns:minmax(0,1fr)!important}
 }

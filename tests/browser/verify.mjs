@@ -72,7 +72,8 @@ const launchEnv = usingSystemBrowser
     };
 
 const browser = await playwright.launch({ executablePath, args: launchArgs, headless: true, env: launchEnv });
-const page = await browser.newPage({ viewport: { width: 1491, height: 1023 }, deviceScaleFactor: 1 });
+const context = await browser.newContext({ viewport: { width: 1491, height: 1023 }, deviceScaleFactor: 1 });
+const page = await context.newPage();
 await page.addInitScript(()=>sessionStorage.setItem("imas-e2-presentation-v1","detailed"));
 const errors = [];
 const warnings = [];
@@ -1433,6 +1434,11 @@ for(const experiment of ["globalP2","dependentP2","factorialP2","scenarioP2"]){
  await page.getByRole("spinbutton",{name:"M — объём калибровки на закон"}).fill("100");
  await page.getByRole("spinbutton",{name:"Независимых калибровок P2"}).fill("2");
  if(experiment==="scenarioP2"){
+  // A route change restores a two-group draft. Use the three-group sensitivity fixture.
+  const {BASE} = await import("../../gui/src/automaticDecisions/extendedModel.js");
+  for (const [name, values] of [["u при X=0 (через запятую)", BASE.u[0]], ["u при X=1 (через запятую)", BASE.u[1]], ["Корреляции ρ (через запятую)", BASE.rho]]) {
+    await page.getByRole("textbox", {name, exact:true}).fill(values.join(","));
+  }
   await page.getByRole("textbox",{name:"Объёмы M для S1–S8"}).fill("100");
  }else{
   await page.getByRole("textbox",{name:"Факторы P2 (JSON)",exact:true}).fill(JSON.stringify([{id:"prior",min:.1,max:.6},{id:"drop",min:.1,max:.7}]));
@@ -1560,7 +1566,11 @@ await page.getByRole("spinbutton",{name:"Повторностей",exact:true}).
 await runE2();
 const operatorsE2=await downloadE2();
 if(operatorsE2.tables.rows.length!==4||operatorsE2.records[0].operatorStats.length!==12||operatorsE2.tables.rows.some(v=>v.unsafe||Math.abs(v.coverage+v.served+v.failed-1)>1e-9||Math.abs(v.loss-v.decisionLoss-v.taskCost-v.waitLoss-v.failureLoss-v.staffCost)>1e-9))throw Error("E2.29 operator experiment incomplete");
-await page.getByRole("heading",{name:"Динамика очереди и резерва",exact:true}).waitFor();
+await page.getByRole("button", {name:"Динамика и ресурсы", exact:true}).click();
+for (const title of ["2. Очередь и информационные запросы", "4. Штат и резерв"]) {
+  const figure = page.locator("figure").filter({has:page.getByText(title, {exact:true})});
+  await figure.locator("svg").first().waitFor({state:"visible"});
+}
 extensionEvidence["Неоднородные операторы"]={policies:4,operators:3,N:operatorsE2.tables.rows[0].N};
 
 await selectE2Mode(page,"Данные");
@@ -1985,11 +1995,12 @@ const lockedInFirstTab=await page.evaluate(async()=>{
  return promise;
 });
 if(!lockedInFirstTab)throw Error("UP-35: real Chromium Web Locks API unavailable");
-const secondTab=await browser.newPage();
+// Web Locks are shared within the same browser storage partition.
+const secondTab=await context.newPage();
 try{
  await secondTab.goto("http://127.0.0.1:4173",{waitUntil:"domcontentloaded",timeout:30000});
  await secondTab.getByRole("button",{name:"Запустить эксперимент",exact:true}).click();
- await secondTab.locator(".error-banner").getByText("Другое вычисление или очистка данных выполняется в другой вкладке.",{exact:false}).waitFor({timeout:15000});
+ await secondTab.locator(".error-banner").filter({hasText:"Другое вычисление или очистка данных выполняется в другой вкладке."}).waitFor({timeout:15000});
  report.crossTabExclusiveLock=true;
 }finally{
  await page.evaluate(()=>{window.__imasReleaseTestOriginLock?.();});

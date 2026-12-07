@@ -15,7 +15,7 @@ function publicationCSV(data){
  const esc=v=>'"'+String(v??"").replaceAll('"','""')+'"';
  const header=["schema","model","scenario","seed","mode","point","block","role",...keys,"scope","metric","completed",...metrics.flatMap(k=>[k,k+"_n",k+"_low95",k+"_high95"]),"feasible_observed","pareto_stratum","gain_status_unadjusted","confirmed_inside_model","roc_auc_binned","average_precision","detected","censored","rmst","rmst_tau"];
  const rows=p.grid.map(x=>[p.schema,data.configuration.trust_model,data.scenario,p.protocol.designSeed,data.mode,x.index,x.block,x.role,...keys.map(k=>x.values[k]),p.protocol.scope,p.protocol.metric,x.completed,...metrics.flatMap(k=>[x.stats[k]?.mean,x.stats[k]?.n,x.stats[k]?.low,x.stats[k]?.high]),x.feasible,p.pareto.includes(x.index),x.gainStatus,x.confirmed,x.roc.auc,x.roc.ap,x.survival.events,x.survival.censored,x.survival.rmst,x.survival.tau]);
- return "\\uFEFF"+[header,...rows].map(row=>row.map(esc).join(";")).join("\\r\\n");
+ return "\uFEFF"+[header,...rows].map(row=>row.map(esc).join(";")).join("\r\n");
 }
 export function SensitivityModeOptions(){return <><option value="one_factor">Однофакторный анализ</option><option value="factorial">Многофакторный план</option><option value="ablation">Абляция on–off / изоляция</option>{P2_MODES.map(m=><option key={m} value={m}>{P2_NAMES[m]}</option>)}</>;}
 const noteStyle={fontSize:12,fill:"#34465a"};
