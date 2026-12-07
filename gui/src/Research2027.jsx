@@ -89,7 +89,7 @@ function ScientificGraph({result,metric}) {
     <CartesianGrid stroke="#e3eaf2" strokeDasharray="3 3"/><XAxis type="number" domain={[0,"auto"]} tickFormatter={v=>formatStudyValue(metric,v)}/>
     <YAxis dataKey="scenario" type="category" width={208} tick={{fontSize:11}}/>
     <Tooltip formatter={(v,n)=>[formatStudyValue(metric,v),n]}/><Legend wrapperStyle={{fontSize:12}}/>
-    {methods.map((name,i)=><Bar key={name} dataKey={name} fill={METHOD_COLORS[i%METHOD_COLORS.length]} maxBarSize={15}/>)}
+    {methods.map((name,i)=><Bar isAnimationActive={false} key={name} dataKey={name} fill={METHOD_COLORS[i%METHOD_COLORS.length]} maxBarSize={15}/>)}
    </BarChart>
   </ResponsiveContainer>
  </div>;
@@ -141,7 +141,7 @@ const LegacyResearchStudy=forwardRef(function LegacyResearchStudy({studyId,navig
    if(running)return;
    const request=++runIdentity.current;
    setError("");setRunning(true);setCacheHit(false);
-   setStudyProgress({message:"Проверка контрольной точки и запуск…",completed:0,total:1,percent:0});
+   setStudyProgress({message:"Проверка контрольной точки и запуск…",completed:0,total:1,percent:0,indeterminate:true});
    void runResearchBrowser(studyId,validated,progress=>{
     if(runIdentity.current===request)setStudyProgress(progress);
    }).then(terminal=>{
@@ -176,17 +176,17 @@ const LegacyResearchStudy=forwardRef(function LegacyResearchStudy({studyId,navig
  const opts=result?.rows?.length?Object.keys(result.rows[0]).filter(x=>x in metricNames):[];
  const theory=THEORY[studyId];
  const author=studyId==="petri"||studyId==="misinformation"?"Авторы · ктн Ушаков И.А. · ктн Харжевская А.В. · Егоров Е.В.":"Авторы · ктн Ушаков И.А. · Трофимова Н.А.";
- const summaryPanel=<ExperimentPanel title="Сводная таблица результатов" subtitle="Показатели расчётов по сценариям и методам" className="r27-summary-panel">
+ const summaryPanel=<ExperimentPanel chartFrame title="Сводная таблица результатов" subtitle="Показатели расчётов по сценариям и методам" className="r27-summary-panel">
   {result?<ResultTable rows={result.rows}/>:<div className="r27-summary-empty">Таблица формируется после запуска вычислительного эксперимента.</div>}
  </ExperimentPanel>;
- return <ExperimentLayout
+ return <ExperimentLayout motionResult={running?null:result} motionRunning={running}
   sidebar={<ResearchSettings studyId={studyId} config={config} onChange={update} onStart={start} onStop={stop} onReset={resetStudy} running={running}/>}
   navigation={navigation}
   studyId={studyId}
   authors={author}
   title={def.title}
   description={theory.goal}
-  progress={<ExperimentProgress running={running} cacheHit={cacheHit} progress={studyProgress||(result?{message:"Расчёт завершён · "+def.short,completed:1,total:1,percent:100,eta_seconds:0}:{message:"Готов к запуску",completed:0,total:1,percent:0})}/>}
+  progress={<ExperimentProgress running={running} interrupted={Boolean(error)} cacheHit={cacheHit} progress={studyProgress||(result?{message:"Расчёт завершён · "+def.short,completed:1,total:1,percent:100,eta_seconds:0}:{message:"Готов к запуску",completed:0,total:1,percent:0})}/>}
   error={error?<div className="error-banner" role="alert">{error}</div>:null}
  >
    <div className={"r27-study-topline"+(studyId==="petri"?" r27-study-topline-formal":"")}>

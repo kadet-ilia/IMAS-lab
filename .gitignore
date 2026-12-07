@@ -76,3 +76,5 @@ Desktop.ini
 # E2 generated input/output
 /research/automatic-decisions/reference/*.csv
 /research/automatic-decisions/reference/checks.txt
+
+/docs/ui-redesign/

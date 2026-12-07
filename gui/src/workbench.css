@@ -1,0 +1,401 @@
+/* P1: scoped chrome. Keep the native palette inside scientific plots and exports. */
+:root {
+  --wb-bg: #f1f5f9;
+  --wb-surface: #fff;
+  --wb-elevated: #e2e8f0;
+  --wb-border: #cbd5e1;
+  --wb-control: #64748b;
+  --wb-text: #0f172a;
+  --wb-secondary: #475569;
+  --wb-accent: #1d4ed8;
+  --wb-on-accent: #fff;
+  --wb-selection: #6d28d9;
+  --wb-success: #0f766e;
+  --wb-warning: #92400e;
+  --wb-critical: #b91c1c;
+  --wb-focus: #1d4ed8;
+  --wb-space: 4px;
+  --wb-radius: 6px;
+  --wb-font: Inter, "Segoe UI", Arial, sans-serif;
+  --wb-duration: 120ms;
+  --wb-easing: ease-out;
+}
+:root[data-theme="dark"] {
+  --wb-bg: #0b1120;
+  --wb-surface: #111827;
+  --wb-elevated: #182235;
+  --wb-border: #334155;
+  --wb-control: #94a3b8;
+  --wb-text: #e2e8f0;
+  --wb-secondary: #a6b6ca;
+  --wb-accent: #60a5fa;
+  --wb-on-accent: #0b1120;
+  --wb-selection: #c4b5fd;
+  --wb-success: #2dd4bf;
+  --wb-warning: #fbbf24;
+  --wb-critical: #f87171;
+  --wb-focus: #93c5fd;
+}
+.app-shell {
+  font-family: var(--wb-font);
+  font-variant-numeric: tabular-nums;
+  grid-template-rows: minmax(62px, auto) minmax(0, 1fr) 30px;
+}
+.app-shell :is(.topbar, .statusbar, .r27-experiment-navigation, .imas-experiment-heading,
+    .sidebar.r27-unified-settings) {
+  background: var(--wb-surface);
+  color: var(--wb-text);
+  border-color: var(--wb-border);
+}
+.app-shell .workspace > .content.imas-experiment-content { background: var(--wb-bg); }
+.app-shell .topbar .brand h1,
+.app-shell .top-meta strong,
+.app-shell .imas-experiment-heading .r27-study-title,
+.app-shell .r27-experiment-navigation label,
+.app-shell .sidebar :is(h2,h3,summary) { color: var(--wb-text); }
+.app-shell .top-meta,
+.app-shell .statusbar,
+.app-shell .imas-experiment-heading :is(.r27-kicker,.r27-study-purpose),
+.app-shell .r27-mode-placeholder,
+.app-shell .sidebar .field :is(span,small) { color: var(--wb-secondary); }
+.app-shell .top-meta .ready-text { color: var(--wb-success); }
+.app-shell .top-meta .busy-text { color: var(--wb-warning); }
+.app-shell .topbar .toolbar > button,
+.app-shell .r27-experiment-navigation button,
+.app-shell .r27-experiment-navigation #imas-experiment-select,
+.app-shell .sidebar .field :is(input,select) {
+  background: var(--wb-surface);
+  color: var(--wb-text);
+  border-color: var(--wb-control);
+  border-radius: var(--wb-radius);
+}
+.app-shell .topbar .toolbar > .icon-button { border-color: transparent; }
+.app-shell .topbar .toolbar > button.primary-small {
+  background: var(--wb-accent);
+  color: var(--wb-on-accent);
+  border-color: var(--wb-accent);
+}
+.app-shell .r27-experiment-navigation button.active {
+  color: var(--wb-selection);
+  background: var(--wb-surface);
+  border-color: currentColor;
+  box-shadow: inset 0 -3px currentColor;
+  font-weight: 650;
+}
+.app-shell .topbar .toolbar > button:not(.primary-small):enabled:hover,
+.app-shell .r27-experiment-navigation button:not(.active):enabled:hover {
+  color: var(--wb-accent);
+  background: var(--wb-elevated);
+  border-color: currentColor;
+}
+.app-shell .topbar .toolbar > button.primary-small:enabled:hover {
+  color: var(--wb-on-accent);
+  box-shadow: inset 0 0 0 2px var(--wb-surface);
+}
+.app-shell .r27-mode-tabs { gap: calc(2 * var(--wb-space)); }
+.app-shell .panel,
+.app-shell .r27-study-topline-formal > .r27-summary-panel { border-radius: var(--wb-radius); }
+.app-shell :focus-visible {
+  outline: 2px solid var(--wb-focus) !important;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--wb-surface);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .topbar .toolbar > button, .r27-experiment-navigation button {
+    transition: background-color var(--wb-duration) var(--wb-easing);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
+.app-shell .workspace > aside.sidebar.r27-unified-settings,
+.app-shell .workspace .kpi-grid > .kpi,
+.app-shell .workspace .progress-strip,
+.app-shell .toolbar .figure-export-picker-trigger,
+.app-shell .r27-experiment-navigation .e2-study-navigation select {
+  background: var(--wb-surface);
+  border-color: var(--wb-border);
+  color: var(--wb-text);
+}
+.app-shell .workspace .kpi-grid > .kpi { border-radius: var(--wb-radius); }
+.app-shell .workspace .kpi .kpi-label,
+.app-shell .workspace .progress-head strong { color: var(--wb-text); }
+.app-shell .workspace .kpi .kpi-note,
+.app-shell .workspace .progress-head,
+.app-shell .workspace .sidebar .r27-settings-intro { color: var(--wb-secondary); }
+.app-shell .workspace .kpi .kpi-value:not(.teal) { color: var(--wb-accent); }
+.app-shell .workspace .kpi .kpi-value.teal { color: var(--wb-success); }
+.app-shell .workspace .sidebar-section { border-color: var(--wb-border); }
+.app-shell .workspace .sidebar .field .parameter-tooltip { color: var(--wb-secondary); }
+.app-shell .workspace .sidebar .field input:focus,
+.app-shell .workspace .sidebar .field select:focus { border-color: var(--wb-focus); }
+
+/* Shared surfaces. Do not recolor SVG series, heatmaps or inline scientific marks. */
+:root[data-theme="dark"] .app-shell {
+  & :is(.figure-export-menu, .panel-export-menu, .data-row, .e2-view-toolbar,
+        .e2-disclosure, .e2-disclosure-trigger, .trust-zoom-toolbar,
+        .r27-manual-layout, .r27-help-tree, .r27-help-branch, .help-article,
+        .r27-manual-chapter, .r27-doc-section, .r27-replay-heading,
+        .panel-header, .r27-study-empty, .r27-summary-panel,
+        .panel:has(.trust-summary-table), .trust-summary-table) {
+    color: var(--wb-text);
+    background-color: var(--wb-surface);
+    border-color: var(--wb-border);
+  }
+
+  & :is(.figure-export-heading, .figure-export-row, .figure-export-row > span,
+        .panel-header h2, .data-row h3, .trust-zoom-title, .r27-replay-heading h3,
+        .e2-view-toolbar strong, .r27-help-tree h2, .help-article :is(h1,h2,h3,h4)) {
+    color: var(--wb-text);
+    border-color: var(--wb-border);
+  }
+
+  & :is(.panel-header p, .data-row p, .data-row small, .panel-export-menu span,
+        .e2-view-toolbar small, .r27-manual-chapter p, .trust-zoom-toolbar label) {
+    color: var(--wb-secondary);
+  }
+
+  & :is(.figure-export-row button, .panel-export-menu button, .panel-export-trigger,
+        .data-row button, .r27-settings-reset, .trust-zoom-reset, .inline-action,
+        .compact-select, .r27-help-tree input, .e2-view-switch button, .e2-panel-toggle,
+        .r27-replay-heading button) {
+    background-color: var(--wb-elevated);
+    color: var(--wb-text);
+    border-color: var(--wb-control);
+  }
+
+  & :is(.figure-export-row button, .panel-export-menu button, .panel-export-trigger,
+        .data-row button, .r27-settings-reset, .e2-disclosure-trigger,
+        .e2-view-switch button, .r27-replay-heading button):hover:enabled {
+    color: var(--wb-accent);
+    border-color: currentColor;
+  }
+
+  & .e2-view-switch button[aria-pressed="true"],
+  & .r27-help-tree a.r27-help-current {
+    background: var(--wb-elevated);
+    color: var(--wb-selection);
+    box-shadow: inset 0 -2px currentColor;
+  }
+
+  & :is(.trust-summary-table, .r27-summary-panel, .help-article) :is(table,th,td) {
+    border-color: var(--wb-border);
+    color: var(--wb-text);
+    background-color: var(--wb-surface);
+  }
+
+  & :is(.trust-summary-table, .r27-summary-panel, .help-article) th,
+  & .r27-help-branch > summary,
+  & .help-article :is(.formula, .r27-manual-equation, .process-strip, .process-strip span) {
+    background: var(--wb-elevated);
+    color: var(--wb-text);
+    border-color: var(--wb-border);
+  }
+
+  & .r27-help-tree a:not(.r27-help-current),
+  & .help-article :is(a,code) { color: var(--wb-accent); }
+  & .r27-help-tree a:hover { background: var(--wb-elevated); text-decoration: underline; }
+  & .help-article .r27-document-caution { color: var(--wb-warning); background: var(--wb-elevated); }
+  & .figure-export-error { color: var(--wb-critical); background: var(--wb-surface); }
+}
+
+:root[data-theme="dark"] .app-shell {
+  & .sidebar .r27-mc-planner {
+    background: var(--wb-elevated);
+    border-color: var(--wb-border);
+  }
+  & .sidebar .bool-label :is(span,small),
+  & .r27-replay-heading :is(p,strong),
+  & .trust-zoom-toolbar .trust-zoom-hint,
+  & .panel-header .chart-tools label,
+  & .r27-summary-panel .r27-summary-empty,
+  & .r27-experiment-navigation .r27-mode-placeholder,
+  & .r27-help-tree :is(.r27-help-search,.r27-help-count,small,summary) {
+    color: var(--wb-secondary);
+  }
+  & .r27-manual-layout .help-article :is(p,h2,sub,sup,strong,li,dt,dd,.formula b,.process-strip i) {
+    color: var(--wb-text);
+  }
+  & .r27-manual-layout .help-article p.r27-document-caution { color: var(--wb-warning); }
+  & .topbar .toolbar .figure-export-picker-trigger:enabled:hover { color: var(--wb-accent); }
+}
+
+/* Text stays readable on the white plot canvas. Series swatches retain their colors. */
+.app-shell .recharts-legend-item .recharts-legend-item-text { color: #334155 !important; }
+.app-shell .r27-playback-aside .r27-note,
+.app-shell .r27-replay-notes :is(summary,p) { color: #475569; }
+:root[data-theme="dark"] .app-shell .sidebar .r27-mc-planner :is(p,label),
+:root[data-theme="dark"] .app-shell .r27-manual-layout .r27-manual-chapter > h2 {
+  color: var(--wb-text);
+}
+:root[data-theme="dark"] .app-shell .r27-replay-compact {
+  background: var(--wb-surface);
+  border-color: var(--wb-border);
+}
+:root[data-theme="dark"] .app-shell .r27-replay-compact :is(.r27-playback-grid,.r27-playback-controls,.r27-replay-notes) {
+  background: white;
+  color: #1b2733;
+}
+
+.app-shell .wb-skip {
+  position: fixed;
+  inset: 8px auto auto 12px;
+  z-index: 10000;
+  transform: translateY(calc(-100% - 16px));
+  padding: 10px 16px;
+  border: 1px solid var(--wb-control);
+  border-radius: var(--wb-radius);
+  background: var(--wb-surface);
+  color: var(--wb-text);
+  font: 600 14px var(--wb-font);
+}
+.app-shell .wb-skip:focus { transform: none; }
+.app-shell :is(.panel-export-menu,.figure-export-menu) button {
+  min-height: 24px;
+  scroll-margin-block: 6px;
+}
+.app-shell .figure-export-menu { max-height: min(430px, 70vh); }
+.app-shell :is(.panel-export-menu,.figure-export-menu) button:focus-visible {
+  outline-offset: -2px;
+}
+
+/* P4. Keep the sidebar mounted so drafts and running jobs survive reflow. */
+.app-shell .toolbar button.wb-settings { display: none; }
+.app-shell .r27-experiment-navigation .r27-mode-tabs { flex-wrap: wrap; flex-basis: auto; }
+.app-shell .workspace :is(button,select,input,summary,a,[tabindex]):focus-visible {
+  scroll-margin-block: 112px 16px;
+}
+@media (max-width: 1119px) {
+  html body { min-width: 0; }
+  #root .app-shell {
+    display: block;
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+    background: var(--wb-bg);
+  }
+  .app-shell .topbar {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 12px;
+    gap: 10px;
+    height: auto;
+  }
+  .app-shell .topbar .brand { align-self: stretch; }
+  .app-shell .topbar .brand h1 { font-size: 16px; }
+  .app-shell .topbar .top-meta, .app-shell .topbar .toolbar, .app-shell .statusbar {
+    display: flex;
+    justify-content: flex-start;
+    align-self: stretch;
+    flex-wrap: wrap;
+    white-space: normal;
+    gap: 6px;
+    height: auto;
+  }
+  .app-shell .statusbar { padding: 10px; }
+  .app-shell .toolbar button.wb-settings { display: inline-flex; }
+  .app-shell .topbar .toolbar button { min-height: 34px; }
+  .app-shell .topbar .toolbar .icon-button { min-width: 34px; }
+  .app-shell .topbar .figure-export-picker { position: static; }
+  .app-shell .topbar .toolbar { position: relative; }
+  .app-shell .toolbar .figure-export-menu { inset: 100% 0 auto auto; width: min(510px,100%); z-index: 40; }
+  .app-shell .workspace { display: block; overflow: visible; }
+  .app-shell .workspace > aside.sidebar.r27-unified-settings {
+    display: none;
+    height: auto;
+    border: 0;
+  }
+  .app-shell:has(.wb-settings[aria-expanded="true"]) .workspace > aside.sidebar.r27-unified-settings { display: block; }
+  .app-shell .workspace > aside.sidebar .sidebar-scroll { padding: 14px; overflow: visible; }
+  .app-shell .workspace > main.content {
+    display: block;
+    height: auto;
+    padding: 0 10px 12px;
+    overflow: visible;
+    min-width: 0;
+  }
+  .app-shell .workspace > main.content > .r27-experiment-navigation {
+    position: relative;
+    margin: 0 -10px 10px;
+    padding: 10px;
+    gap: 8px;
+    flex-wrap: wrap;
+    height: auto;
+  }
+  .app-shell .workspace .r27-experiment-navigation :is(label,select,.e2-study-navigation) {
+    max-width: 100%;
+    min-width: 0;
+    flex-wrap: wrap;
+  }
+  .app-shell .workspace .r27-experiment-navigation .r27-mode-tabs {
+    flex: 1 1 100%;
+    height: auto;
+    gap: 5px;
+  }
+  .app-shell .workspace .r27-experiment-navigation button { min-height: 32px; height: auto; white-space: normal; }
+  .app-shell .workspace .imas-experiment-heading { display: block; height: auto; }
+  .app-shell .workspace :is(h1,h2,h3,p,.kpi,.data-row,.panel-header) { overflow-wrap: anywhere; }
+  .app-shell .workspace :is(.panel-header,.panel-header-actions,.chart-tools,.data-row,.progress-head,.r27-result-tools) {
+    flex-wrap: wrap;
+    height: auto;
+    max-width: 100%;
+  }
+  .app-shell .workspace :is(.table-wrap,.r27-table-scroll,.panel-body,.r27-playback-figure,.e1-state-scroll,.e1-confusion-wrap) {
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+  }
+  .app-shell .workspace .trust-summary-table table { min-width: 560px; }
+  .app-shell .workspace :is(.main-grid,.trust-overview-grid.e1-overview-ratio,.lower-grid,.e1-equal-grid,.r27-study-topline,.r27-manual-layout) {
+    grid-template-columns: minmax(0,1fr);
+    height: auto;
+  }
+  .app-shell .workspace .kpi-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .app-shell .workspace .r27-help-tree { position: static; max-height: 40vh; }
+  .app-shell .workspace .r27-manual-layout { overflow: visible; }
+  .app-shell .workspace .r27-study-title { font-size: 16px; line-height: 1.35; }
+  .app-shell .workspace :is(button,select,input,summary,a,[tabindex]):focus-visible { scroll-margin-block: 16px; }
+}
+@media (max-width: 600px) {
+  .app-shell .topbar .brand h1 { font-size: 14px; }
+  .app-shell .topbar .top-meta { font-size: 11px; }
+  .app-shell .topbar .meta-separator { display: none; }
+  .app-shell .workspace .trust-zoom-toolbar label { flex-wrap: wrap; max-width: 100%; }
+  .app-shell .workspace .e1-method { max-width: 100%; }
+  .app-shell .workspace .kpi-value { font-size: 22px; }
+  .app-shell .workspace .panel-header :is(select,input) { max-width: 100%; min-width: 0; }
+  .app-shell .workspace .panel-header > * { min-width: 0; max-width: 100%; }
+  .app-shell .workspace .r27-experiment-navigation #imas-experiment-select { width: 100%; }
+  .app-shell .workspace .r27-manual-layout .help-article { padding: 12px; overflow-x: auto; }
+}
+@media (max-width: 1119px) {
+  .app-shell .workspace.research-2027-workspace > main.r27-research-content {
+    display: block;
+    padding: 0 10px 12px;
+    overflow: visible;
+  }
+  .app-shell .workspace .action-controls { max-width: 100%; flex-wrap: wrap; }
+  .app-shell .workspace .action-controls select { min-width: 0; max-width: 100%; }
+  .app-shell .workspace .sidebar :is(input,select,button) { max-width: 100%; }
+  .app-shell .workspace .sidebar .field .parameter-tooltip { min-width: 24px; min-height: 24px; }
+}
+.app-shell .wb-trace-pending {
+  display: grid;
+  place-items: center;
+  min-height: 109px;
+  margin-bottom: 10px;
+  padding: 12px;
+  color: var(--wb-secondary);
+  border: 1px solid var(--wb-border);
+  border-radius: var(--wb-radius);
+  background: var(--wb-surface);
+  text-align: center;
+  font-size: 14px;
+}
+@media (max-width: 1119px) {
+  .app-shell .wb-trace-pending[aria-busy="true"] { min-height: 228px; }
+}
+@media (max-width: 1119px) {
+  .app-shell .workspace :is(input[type="range"], summary) { min-height: 24px; }
+}

@@ -202,13 +202,14 @@ async function pageChromeSnapshot(){
   const nav=content?.querySelector(":scope > nav.r27-experiment-navigation");
   const heading=content?.querySelector(":scope > header.imas-experiment-heading");
   const progress=content?.querySelector(":scope > .progress-strip");
-  const overview=content?.querySelector(":scope > .trust-overview-grid")||
+  const e2 = content?.querySelector(":scope > .e2-result-layout");
+  const overview=e2?.querySelector(".e2-disclosure .r27-study-topline > .r27-topology-full")||content?.querySelector(":scope > .trust-overview-grid")||
     content?.querySelector(":scope > .r27-study-topline > .r27-topology-full");
   const topology=overview?.querySelector(":scope > section.r27-replay");
   const summary=overview?.querySelector(":scope > section.panel")||
     content?.querySelector(":scope > .r27-study-topline > section.r27-summary-panel")||
-    content?.querySelector(":scope > section.r27-summary-panel");
-  const kpis=content?.querySelector(":scope > .kpi-grid");
+    (e2||content)?.querySelector(":scope > section.r27-summary-panel");
+  const kpis=(e2||content)?.querySelector(":scope > .kpi-grid");
   const controls=sidebar?.querySelector(":scope > button.run-button");
   if(!sidebar||!content||!nav||!heading||!progress||!topology||!summary||!kpis||!controls){
    throw Error("Missing unified experiment shell element: "+JSON.stringify({sidebar:!!sidebar,content:!!content,nav:!!nav,heading:!!heading,progress:!!progress,topology:!!topology,summary:!!summary,kpis:!!kpis,controls:!!controls}));
@@ -571,7 +572,7 @@ const e1AxisValues=await e1StateAxis.evaluateAll(nodes=>nodes.map(n=>Number(n.da
 if(e1AxisValues[0]!==initialZoom.start||e1AxisValues.at(-1)!==initialZoom.end)throw Error("E1 state axis endpoints incorrect");
 const e1Y=await zoomGrid.evaluate(node=>[+node.dataset.decisionYMin,+node.dataset.decisionYMax]);
 if(!e1Y.every(Number.isFinite)||e1Y[0]>=e1Y[1])throw Error("E1 invalid dynamic decision domain");
-report.e1Presentation={overviewRatio:topologyBox.width/summaryBox.width,equalPairs:4,impactSeparationStack:true,spacing:"10px",matrixPng:true,statePng:true,diagnosticOrder:true,matrixPlayback:true,confusionSquare:true,stateAxisLabels:e1AxisValues.length,decisionDomain:e1Y};
+const e1Presentation={overviewRatio:topologyBox.width/summaryBox.width,equalPairs:4,impactSeparationStack:true,spacing:"10px",matrixPng:true,statePng:true,diagnosticOrder:true,matrixPlayback:true,confusionSquare:true,stateAxisLabels:e1AxisValues.length,decisionDomain:e1Y};
 
 await page.getByRole("spinbutton",{name:"Начальный шаг увеличения"}).fill(String(initialZoom.start+2));
 if(Number(await analyticsPanel.getAttribute("data-analytics-start"))!==initialZoom.start+2)throw Error("E1 analytical range is not synchronized");
@@ -629,11 +630,27 @@ for (let i=0; i<researchTabs.length; i++) {
   await page.getByRole("combobox", { name: "Выбор эксперимента" }).selectOption(researchValues[i]);
   await page.locator("main.r27-experiment-content > .imas-experiment-heading > h2.r27-study-title").waitFor({ timeout: 10000 });
   await assertStandardWorkspace(researchTabs[i]);
-  if(JSON.stringify(await navSignature())!==JSON.stringify(trustNavigation))throw Error(researchTabs[i]+": different experiment navigation markup");
+  const expectedNavigation = [...trustNavigation];
+  if (i === 0) {
+    const index = expectedNavigation.findIndex(part => part.className === "r27-mode-tabs");
+    if (index < 0) throw Error("Missing shared mode tabs");
+    expectedNavigation.splice(index + 1, 0, {tag:"div",className:"e2-study-navigation",role:"group",type:null});
+    const routes = page.locator("nav.r27-experiment-navigation > .e2-study-navigation");
+    for (const name of ["Исследование E2", "Общие службы E2"]) {
+      const select = routes.getByRole("combobox", {name, exact:true});
+      if (!await select.isVisible() || !await select.locator("option").count()) throw Error("Missing E2 selector: "+name);
+    }
+  }
+  if(JSON.stringify(await navSignature())!==JSON.stringify(expectedNavigation))throw Error(researchTabs[i]+": different experiment navigation markup");
   if(i===0){const modes=page.getByRole("group",{name:"Режим эксперимента"});if(await modes.getByRole("button",{name:"Эффективность решений",exact:true}).getAttribute("aria-pressed")!=="true"||await modes.getByRole("button").count()!==6)throw Error("E2 navigation mismatch");}else {if((await page.getByRole("group",{name:"Режим эксперимента"}).getByText("Основной режим").count())!==1)throw Error("Research mode placeholder must preserve the shared navigation");if((await page.getByRole("group",{name:"Режим эксперимента"}).getByRole("button").count())!==0)throw Error("Trust-only modes displayed in unrelated experiment");}
   if(JSON.stringify(await toolbarSignature())!==JSON.stringify(trustToolbar))throw Error(researchTabs[i]+": different toolbar markup");
 
 
+  if (i === 0) {
+    const disclosure = page.locator(".e2-result-layout .e2-disclosure").filter({has:page.locator(".r27-study-topline")});
+    if (await disclosure.getAttribute("data-e2-expanded") === "false") await disclosure.locator(".e2-disclosure-trigger").click();
+    await disclosure.locator(".r27-replay").waitFor({state:"visible"});
+  }
   const currentChrome=await pageChromeSnapshot();
   const comparable=structure=>{
    const {geometry,...rest}=structure;
@@ -644,6 +661,7 @@ for (let i=0; i<researchTabs.length; i++) {
   const base=comparable(baselineChrome),actual=comparable(currentChrome);
   // Compare the common shell, not the intentionally distinct scientific body.
   for(const key of ["overview","mainParts"]){delete base[key];delete actual[key];}
+  if (i === 0) base.kpiCount = 6; // E2 has six primary metrics.
   if(JSON.stringify(base)!==JSON.stringify(actual)){
    const differences=Object.keys(base).filter(k=>JSON.stringify(base[k])!==JSON.stringify(actual[k])).map(k=>({component:k,trust:base[k],research:actual[k]}));
    throw Error("Different markup/design tokens for "+researchTabs[i]+": "+JSON.stringify(differences));
@@ -654,7 +672,7 @@ for (let i=0; i<researchTabs.length; i++) {
     throw Error("Different "+key+" horizontal dimension for "+researchTabs[i]+": "+JSON.stringify({trust:a,research:b}));
    }
   }
-  if(currentChrome.kpiCount!==4)throw Error("Every experiment must show the same four-column KPI grid");
+  if(currentChrome.kpiCount!==(i===0?6:4))throw Error("Unexpected primary KPI count: "+researchTabs[i]);
 
   await assertNavButtonsEqual(researchTabs[i]);
   const authors=(await page.locator("main.r27-experiment-content > .imas-experiment-heading > .r27-kicker").innerText()).trim();
@@ -677,7 +695,7 @@ for (let i=0; i<researchTabs.length; i++) {
   }
   const researchOverview=researchMain.locator(".r27-study-topline > .r27-topology-full");
   const summaryInTopline=researchMain.locator(":scope > .r27-study-topline > section.panel.r27-summary-panel");
-  const summaryBelowTopline=researchMain.locator("section.panel.r27-summary-panel");
+  const summaryBelowTopline=researchMain.locator(i===0 ? ":scope > .e2-result-layout > section.panel.r27-summary-panel" : ":scope > section.panel.r27-summary-panel");
   const petriStudy=researchValues[i]==="study-petri";
   if((await researchOverview.locator(":scope > .r27-replay-compact").count())!==1||
      (await summaryInTopline.count())!==(petriStudy?1:0)||
@@ -969,7 +987,18 @@ for(const name of ["Чувствительность","Робастность","
   await page.getByRole("button",{name:"Скачать выбранный контекст JSON",exact:true}).waitFor();
  }
  if(name==="Оптимизация"){if(payload.tables.rows.length!==2*payload.config.optMethods.length||payload.optimizationAnalyticsSchema!=="optimization-p1-1")throw Error("E2 candidate grid or P1 schema incomplete");await page.getByRole("heading",{name:"Аналитическая панель оптимизации",exact:true}).waitFor();await page.getByRole("button",{name:"Параметры",exact:true}).click();await page.getByRole("heading",{name:"Карта параметров и допустимости",exact:true}).waitFor();await page.getByRole("combobox",{name:"Показатель карты",exact:true}).selectOption("status");await page.getByRole("button",{name:"Парето и методы",exact:true}).click();await page.getByRole("heading",{name:"Сравнение методов при общих требованиях",exact:true}).waitFor();const [view]=await Promise.all([page.waitForEvent("download"),page.getByRole("button",{name:"Экспорт аналитики JSON",exact:true}).click()]);const exported=JSON.parse(fs.readFileSync(await view.path(),"utf8"));if(exported.schema!=="optimization-p1-1"||exported.selection.tab!=="pareto"||exported.analytics.operationalApproval!==false)throw Error("E2 P1 export");}
- if(name==="Динамика"&&payload.tables.rows.length!==3)throw Error("E2 adaptive comparison incomplete");
+ if (name === "Динамика") {
+   const {experiment, reps} = payload.config;
+   const policies = ["Фиксированная", "Скользящее окно", "Перекалибровка по сигналу"];
+   const rows = payload.tables.rows;
+   if (experiment !== "adaptive" || !Number.isInteger(reps) || reps < 1 || rows.length !== reps * policies.length)
+     throw Error("E2 adaptive comparison incomplete: "+JSON.stringify({experiment,reps,rows:rows.length}));
+   for (let rep = 0; rep < reps; rep++) {
+     const sample = rows.filter(row => row.rep === rep);
+     if (sample.length !== 3 || !policies.every(policy => sample.some(row => row.policy === policy)))
+       throw Error("E2 adaptive comparison incomplete for repeat "+rep);
+   }
+ }
  if(name==="СМО"&&payload.tables.rows.length!==1)throw Error("E2 queue replicates incomplete");
  if(name==="Данные"&&(!payload.dataResult.synthetic||payload.dataResult.split.testN!==400||payload.dataResult.certified))throw Error("E2 data split or provenance missing");
  extensionEvidence[name]={rows:payload.tables.rows.length,mode:payload.mode,complete:payload.complete};
@@ -1023,7 +1052,7 @@ const advancedE2=await downloadE2();
 if(advancedE2.records.length!==2||advancedE2.config.groups.length!==4||advancedE2.records.some(r=>r.n!==1000||!r.achieved)||advancedE2.tables.rows.length!==4)throw Error("E2.10 adaptive importance sampling failed");
 if(advancedE2.tables.rows.some(r=>!Number.isFinite(r.exactLoss)||!Number.isFinite(r.exactFn)||!Number.isFinite(r.exactFp)))throw Error("MC P0: missing exact reference");
 if(advancedE2.records.some(r=>r.paired.length!==6||r.pairHist.flat(2).reduce((a,b)=>a+b,0)!==r.n))throw Error("MC P1: pair data incomplete");
-await page.getByRole("combobox",{name:"Решающая политика / алгоритм MC"}).selectOption({label:"2. M7 / Выборка по значимости по классу"});
+await page.getByRole("combobox",{name:"Решающая политика / алгоритм MC"}).selectOption({label:"M7 / Выборка по значимости по классу"});
 await page.getByRole("combobox",{name:"Повтор калибровки"}).selectOption("1");
 await page.getByRole("combobox",{name:"Повтор калибровки"}).selectOption("all");
 await page.getByText("Описательные средние; интервалы не агрегируются",{exact:true}).waitFor();
@@ -1225,13 +1254,16 @@ if(interE2.records.length!==9||interE2.tables.rows.length!==9||interE2.tables.au
 await page.getByRole("heading",{name:"Карта локального взаимодействия",exact:true}).waitFor();
 extensionEvidence["Взаимодействие факторов"]={points:9,pairedCells:4};
 
-await selectE2Mode(page,"Серии экспериментов");
-await page.getByRole("combobox",{name:"План конфигураций"}).selectOption("lhs");
-await page.getByRole("spinbutton",{name:"Число различных конфигураций"}).fill("4");
-await page.getByRole("spinbutton",{name:"Параллельных потоков"}).fill("2");
-await page.getByRole("textbox",{name:"Размеры групп (через запятую)"}).fill("2,2,2");
-await page.getByRole("spinbutton",{name:"M — объём калибровки на закон"}).fill("100");
-await page.getByRole("spinbutton",{name:"R — калибровок на точку"}).fill("2");
+const configureBatch = async () => {
+  await selectE2Mode(page,"Серии экспериментов");
+  await page.getByRole("combobox",{name:"План конфигураций"}).selectOption("lhs");
+  await page.getByRole("spinbutton",{name:"Число различных конфигураций"}).fill("4");
+  await page.getByRole("spinbutton",{name:"Параллельных потоков"}).fill("2");
+  await page.getByRole("textbox",{name:"Размеры групп (через запятую)"}).fill("2,2,2");
+  await page.getByRole("spinbutton",{name:"M — объём калибровки на закон"}).fill("100");
+  await page.getByRole("spinbutton",{name:"R — калибровок на точку"}).fill("2");
+};
+await configureBatch();
 await runE2();
 const batchE2=await downloadE2();
 if(batchE2.mode!=="batch"||batchE2.records.length!==8||batchE2.tables.aux.length!==4||new Set(batchE2.records.map(r=>r.unit.seed)).size!==8)throw Error("E2.31 batch incomplete");
@@ -1254,9 +1286,10 @@ if(patternFile.suggestedFilename()!=="imas_e2_patterns.json")throw Error("E2.32 
 extensionEvidence["Анализ закономерностей"]={discovery:2,confirmation:2,export:true};
 
 // E2.33: actual application checkpoint, legacy migration and integrity failure.
+await configureBatch();
 const checkpointKey=await page.evaluate(async({version,mode,config})=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify([version,mode,config])))),v=>v.toString(16).padStart(2,"0")).join(""),batchE2);
 const checkpointProbe=async(action,key,payload=null)=>page.evaluate(async({action,key,payload})=>{
- const db=await new Promise((ok,no)=>{const r=indexedDB.open("imas-e2-research-v1",2);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});
+ const db=await new Promise((ok,no)=>{const r=indexedDB.open("imas-e2-research-v1");r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});
  try{
   const hash=payload===null?null:Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(payload))),v=>v.toString(16).padStart(2,"0")).join("");
   return await new Promise((ok,no)=>{
@@ -1277,7 +1310,7 @@ const migratedBatchE2=await downloadE2();
 if(JSON.stringify(migratedBatchE2.records)!==JSON.stringify(batchE2.records)||(await checkpointProbe("inspect",checkpointKey)).meta.format!=="append-v2")throw Error("E2.33 legacy migration");
 await checkpointProbe("corrupt",checkpointKey);
 await runE2();
-await page.locator(".error-banner").getByText("Нарушена целостность контрольной точки",{exact:false}).waitFor();
+await page.locator(".error-banner").filter({hasText:"Нарушена целостность контрольной точки"}).waitFor();
 await checkpointProbe("repair",checkpointKey);
 await runE2();
 const recoveredBatchE2=await downloadE2();
@@ -1570,6 +1603,7 @@ await page.getByRole("heading",{name:"Единая справка по эксп�
 
 
 const report = {
+  e1Presentation,
   title: await page.title(),
   researchComparisonEqualWidth:true,
   researchSummaryAfterStudySummary:true,

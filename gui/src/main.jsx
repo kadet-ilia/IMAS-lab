@@ -18,6 +18,9 @@ import {
   YAxis,
 } from "recharts";
 import "./styles.css";
+import {useTraceLinks} from "./useTraceLinks.js";
+import {MotionProvider} from "./E1Motion.jsx";
+import { ModeButton, SettingsToggle, SkipToExperiment, ThemeToggle } from "./Workbench.jsx";
 import { ResearchStudy, ResearchHelp } from "./Research2027.jsx";
 import {MonteCarloPlanner} from "./MonteCarloPlanner.jsx";
 import { TopologyPlayback,baselineReplay } from "./ExperimentVisuals.jsx";
@@ -428,12 +431,12 @@ function DecisionAreas({ hasBands, mode, method="proposed_robust" }) {
  </>;
 }
 
-function TimeRangeSelector({children,start,end,onZoom,onDrag}){
+function TimeRangeSelector({children,start,end,onZoom,onDrag,onPick}){
   const gesture=useRef(null);
   const locate=(event)=>{
     const grid=event.currentTarget.querySelector(".recharts-cartesian-grid");
     const rect=grid?.getBoundingClientRect();
-    if(!rect || rect.width < 10 || event.clientY < rect.top || event.clientY > rect.bottom) return null;
+    if(!rect || rect.width < 10 || event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) return null;
     const fraction=Math.max(0,Math.min(1,(event.clientX-rect.left)/rect.width));
     return Math.round(start+fraction*(end-start));
   };
@@ -463,6 +466,7 @@ function TimeRangeSelector({children,start,end,onZoom,onDrag}){
     gesture.current=null;
     onDrag(null);
     if(b>a)onZoom(a,b);
+    else if(locate(event)===a)onPick(a);
     if(event.currentTarget.hasPointerCapture?.(event.pointerId))event.currentTarget.releasePointerCapture(event.pointerId);
   };
   const cancel=()=>{
@@ -474,6 +478,8 @@ function TimeRangeSelector({children,start,end,onZoom,onDrag}){
   </div>;
 }
 
+const TraceTopology = React.memo(TopologyPlayback);
+
 function SingleRun({ data, config, trajectoryStatistics, onRunBands, running,onExportSvg }) {
   const [bandMode, setBandMode] = useState("none");
   const [trustField,setTrustField]=useState("isolationScore");
@@ -482,9 +488,18 @@ function SingleRun({ data, config, trajectoryStatistics, onRunBands, running,onE
   const [zoomRange, setZoomRange] = useState(null);
   const [dragRange, setDragRange] = useState(null);
   const [selectedTick,setSelectedTick]=useState(null);
+  const links=useTraceLinks(data,setSelectedTick);
   const trustReplay=useMemo(()=>baselineReplay(data,config),[data,config]);
-  useEffect(()=>{setZoomRange(null);setDragRange(null);setSelectedTick(null);setTrustField("isolationScore");},[data]);
-  if (!data) return <><TopologyPlayback replay={trustReplay} compact onExportSvg={onExportSvg}/><div className="empty">Запустите эксперимент для построения трассировки и расчёта показателей.</div></>;
+  useEffect(()=>{setZoomRange(null);setDragRange(null);setTrustField("isolationScore");},[data]);
+  if (!data) return <>
+    <div className="wb-trace-pending" aria-busy={running}>
+      {running ? "Идёт расчёт. Показатели появятся после получения результата."
+        : "Запустите эксперимент для построения трассировки и расчёта показателей."}
+    </div>
+    <div className="trust-overview-grid e1-overview-ratio">
+      <TraceTopology replay={trustReplay} compact onExportSvg={onExportSvg}/>
+    </div>
+  </>;
   const robust = data.metrics.find((item) => item.method === "proposed_robust");
   const totalAgents = data.configuration.effective_agent_count ?? config.n_agents;
   const detection=data.isolation_audit;
@@ -510,7 +525,7 @@ function SingleRun({ data, config, trajectoryStatistics, onRunBands, running,onE
   const startStep = zoomRange ? Math.max(firstStep, Math.min(lastStep, zoomRange[0])) : firstStep;
   const endStep = zoomRange ? Math.max(startStep, Math.min(lastStep, zoomRange[1])) : lastStep;
   const selectedStep=Math.max(startStep,Math.min(endStep,selectedTick??endStep));
-  const selectStep=step=>{if(Number.isFinite(step))setSelectedTick(Math.max(startStep,Math.min(endStep,Math.round(step))));};
+  const selectStep=step=>{if(Number.isFinite(step))links.select(Math.max(startStep,Math.min(endStep,Math.round(step))));};
   const selectedSeries=data.series.filter(row=>row.step>=startStep&&row.step<=endStep);
   const intervalM4=traceMetric(selectedSeries,"proposed_robust",data.configuration.correctness_tolerance);
   const intervalEffect=pairedEffect(selectedSeries,data.configuration.correctness_tolerance);
@@ -522,6 +537,26 @@ function SingleRun({ data, config, trajectoryStatistics, onRunBands, running,onE
     if (!Number.isFinite(from) || !Number.isFinite(to)) return;
     const a = clampStep(from), b = clampStep(to);
     if (a <= b) setZoomRange([a, b]);
+  };
+  const inView=t=>t>=startStep && t<=endStep && links.index.step(t);
+  const methodAvailable=id=>canNormalize && links.index.method(id) && visibleDecision.some(row=>Number.isFinite(row[id]));
+  const activeMethod=links.preview?.method ?? links.method;
+  const highlightedMethod=methodAvailable(activeMethod)?activeMethod:null;
+  const observation=links.preview?.event ?? links.event;
+  const pinned=selectedTick!=null && inView(selectedTick);
+  const cursor=observation && inView(observation.step)?observation.step:selectedStep;
+  const linkedTick=pinned && links.index.detection(selectedTick);
+  const agentId=observation && inView(observation.step) && links.index.observation(cursor,observation.agent,trustField)?observation.agent:null;
+  // The original brush maps a uniform integer axis. Never use it to link a sparse axis.
+  const pickStep=(t,rows,trust=false)=>{
+    if(!inView(t) || (trust&&!links.index.reputation(t,trustField)))return;
+    if(rows.length!==endStep-startStep+1 || !rows.every((row,i)=>row.step===startStep+i))return;
+    links.select(t);
+  };
+  const activateEvent=row=>{
+    if(!links.index.step(row.step))return;
+    if(!inView(row.step))setZoomRange(null);
+    links.select(row.step,row);
   };
   const zoomSelection = dragRange && dragRange[0] !== dragRange[1] ?
     <ReferenceArea x1={Math.min(...dragRange)} x2={Math.max(...dragRange)} strokeOpacity={0.2} fill="#5195cf" fillOpacity={0.22} /> : null;
@@ -535,10 +570,15 @@ function SingleRun({ data, config, trajectoryStatistics, onRunBands, running,onE
   return <>
     {data.analytics&&<div className="kpi-grid" aria-label="Основные показатели E1"><Kpi label="RMSE M4" value={metricNumber(intervalM4.rmse,4)} note={`Выданные оценки; такты ${startStep}–${endStep}`} /><Kpi label="Парный эффект M4/M3" value={metricPercent(intervalEffect.relative,3)} note={`Общие такты: ${intervalEffect.paired_steps}; отрицательное — ухудшение`} /><Kpi label="Выявлено нарушителей" value={currentDetection?currentDetection.tp+" / "+currentDetection.eligible:"Н/Д"} note={"TPR к такту "+selectedStep+": "+metricPercent(currentDetection?.tpr)} /><Kpi label="Ложные изоляции" value={currentDetection?currentDetection.fp+" / "+detection.honest_count:"Н/Д"} note={"FPR к такту "+selectedStep+": "+metricPercent(currentDetection?.fpr)} /></div>}
     <div className="trust-overview-grid e1-overview-ratio">
-      <TopologyPlayback replay={trustReplay} compact onExportSvg={onExportSvg} />
+      <TraceTopology replay={trustReplay} compact onExportSvg={onExportSvg} />
       <Panel title="Сводная таблица результатов расчёта доверия" subtitle="Результаты одного прогона для всех методов агрегирования">
         <div className="table-wrap trust-summary-table"><table><thead><tr><th>Метод</th><th>RMSE</th><th>MAE</th><th>Смещение со знаком</th><th>Правильность (все такты)</th><th>Покрытие</th><th>Точность при выдаче</th></tr></thead>
-        <tbody>{data.metrics.map(item=><tr key={item.method} data-method={item.method}><td>{METHODS[item.method]||item.method}</td><td>{metricNumber(item.rmse,4)}</td><td>{metricNumber(item.mae,4)}</td><td>{metricNumber(item.bias,4)}</td><td>{metricPercent(item.probability_correct)}</td><td>{metricPercent(item.decision_coverage)}</td><td>{metricPercent(item.accuracy_accepted)}</td></tr>)}</tbody></table></div>
+        <tbody>{data.metrics.map(item=><tr key={item.method} data-method={item.method}
+          className={highlightedMethod===item.method?"e1-linked":undefined}
+          onMouseEnter={()=>links.setPreview({method:item.method})} onMouseLeave={()=>links.setPreview(null)}>
+          <td><button type="button" className="e1-link-button" aria-pressed={links.method===item.method}
+            disabled={!methodAvailable(item.method)} onClick={()=>links.chooseMethod(item.method)}>
+            {METHODS[item.method]||item.method}</button></td><td>{metricNumber(item.rmse,4)}</td><td>{metricNumber(item.mae,4)}</td><td>{metricNumber(item.bias,4)}</td><td>{metricPercent(item.probability_correct)}</td><td>{metricPercent(item.decision_coverage)}</td><td>{metricPercent(item.accuracy_accepted)}</td></tr>)}</tbody></table></div>
       </Panel>
     </div>
     {data.partial ? <div className="partial-banner">Отображены частичные результаты: выполнено {data.summary.completed_steps} из {config.n_steps} шагов.</div> : null}
@@ -557,14 +597,24 @@ function SingleRun({ data, config, trajectoryStatistics, onRunBands, running,onE
       <label>По шаг <input type="number" aria-label="Конечный шаг увеличения" min={startStep} max={lastStep} value={endStep} onChange={e=>changeZoom(startStep,Number(e.target.value))} /></label>
       <button type="button" className="trust-zoom-reset" onClick={()=>{setZoomRange(null);setDragRange(null);}} disabled={!zoomRange}>Показать весь интервал</button>
       <label>Такт анализа <input type="number" aria-label="Выбранный такт E1" min={startStep} max={endStep} value={selectedStep} onChange={e=>selectStep(Number(e.target.value))}/></label>
-      <span className="trust-zoom-hint">Масштаб и выбранный такт общие для аналитической панели. Графики решений и доверия поддерживают выделение интервала мышью.</span>
+      <label>Метод <select className="e1-method" value={links.method??""}
+        onChange={e=>links.chooseMethod(e.target.value)}>
+        <option value="">Все методы</option>
+        {Object.keys(METHODS).map(id=><option key={id} value={id} disabled={!methodAvailable(id)}>{SHORT_METHODS[id]}</option>)}
+      </select></label>
+      <button type="button" className="trust-zoom-reset" onClick={links.reset}>Сбросить выбор</button>
+      {agentId!=null&&<span className="e1-link-state">Агент {agentId} · такт {cursor}</span>}
+      <span className="trust-zoom-hint">Щелчок по графику выбирает такт, перетаскивание меняет масштаб. Метод можно выбрать в легенде или сводной таблице. Шаг события выделяет агента. Esc сбрасывает выбор.</span>
     </div>
-    <div className="main-grid trust-synced-grid" data-zoom-from={startStep} data-zoom-to={endStep} data-decision-points={visibleDecision.length} data-reputation-points={visibleReputation.length} data-decision-y-min={decisionYDomain[0]} data-decision-y-max={decisionYDomain[1]} data-decision-relative={canNormalize?"true":"false"}>
-      <Panel title="Динамика решений и оценок" subtitle={(canNormalize?"Отношение x/x*, безразмерное; эталон = 1.":"Относительная шкала не определена при нулевом или отсутствующем эталоне.")+(hasBands?` Межпрогонный разброс (R=${runCount}), не доверительные интервалы.`:" Для разброса выполните Монте-Карло.")} headerAside={<BandControls hasBands={hasBands} runCount={runCount} mode={bandMode} setMode={setBandMode} bandMethod={bandMethod} setBandMethod={setBandMethod} showTolerance={showTolerance} setShowTolerance={setShowTolerance} onRunBands={onRunBands} running={running} />}>
-        {canNormalize?<TimeRangeSelector start={startStep} end={endStep} onZoom={changeZoom} onDrag={setDragRange}><ResponsiveContainer width="100%" height={320}><ComposedChart data={visibleDecision} syncId="e1-analytics" syncMethod="value" margin={{ top: 12, right: 18, left: -10, bottom: 8 }}><CartesianGrid stroke={COLORS.grid} strokeDasharray="3 3" vertical={false} /><XAxis dataKey="step" tick={{ fontSize: 10 }} label={{ value: "Шаг", position: "insideBottom", offset: -4, fontSize: 10 }} /><YAxis domain={decisionYDomain} allowDataOverflow tick={{ fontSize: 10 }} width={76} label={{ value: "Относительная оценка x/x*, безразм.", angle: -90, position: "insideLeft", fontSize: 10 }} /><Tooltip contentStyle={{ fontSize: 11, borderColor: "#d8e0e8" }} formatter={formatChartValue} /><Legend wrapperStyle={{ fontSize: 10, paddingTop: 6 }} />{showTolerance ? <Area dataKey="tolerance_band" name="Допустимое отклонение ±δ" stroke="none" fill="#dff4ea" fillOpacity={0.52} isAnimationActive={false} /> : null}<DecisionAreas hasBands={hasBands} mode={bandMode} method={bandMethod} />{phases.filter(p=>p.intensity>0&&p.end>=startStep&&p.start<=endStep).map(p=><ReferenceArea key={p.start} x1={Math.max(startStep,p.start)} x2={Math.min(endStep,p.end)} fill={COLORS.danger} fillOpacity={.08} strokeOpacity={0}/>)}{data.summary.first_attack_step!=null&&data.summary.first_attack_step>=startStep&&data.summary.first_attack_step<=endStep?<ReferenceLine x={data.summary.first_attack_step} stroke={COLORS.danger} strokeDasharray="4 4" label={{ value: "Начало атаки", fill: COLORS.danger, fontSize: 9, position: "insideTopRight" }} />:null}<Line dataKey="truth" name="Эталон (x/x* = 1)" stroke="#7d8792" strokeDasharray="5 4" dot={false} strokeWidth={1.4} isAnimationActive={false} /><Line dataKey="arithmetic_mean" name={METHODS.arithmetic_mean} stroke={COLORS.arithmetic_mean} strokeDasharray="5 3" dot={false} strokeWidth={1.6} isAnimationActive={false} /><Line dataKey="trust_weighted_mean" name={METHODS.trust_weighted_mean} stroke={COLORS.trust_weighted_mean} dot={false} strokeWidth={1.8} isAnimationActive={false} /><Line dataKey="trimmed_unweighted" name={METHODS.trimmed_unweighted} stroke={COLORS.trimmed_unweighted} dot={false} strokeWidth={1.8} isAnimationActive={false} />{hasBands&&bandMode!=="none" ? <Line dataKey={bandMethod+"_mean"} name={SHORT_METHODS[bandMethod]+": среднее по прогонам"} stroke="#6d8caf" strokeDasharray="4 3" dot={false} strokeWidth={1.5} isAnimationActive={false} /> : null}<Line dataKey="proposed_robust" name={METHODS.proposed_robust} stroke={COLORS.proposed_robust} dot={false} strokeWidth={2.2} isAnimationActive={false} /><ReferenceLine x={selectedStep} stroke="#64748b" strokeDasharray="3 3"/>{zoomSelection}</ComposedChart></ResponsiveContainer></TimeRangeSelector>:<p className="r27-note" role="status">Н/Д: деление на нулевой или отсутствующий эталон невозможно. Задайте ненулевое желаемое действие для отображения относительных оценок.</p>}
+    <div className="main-grid trust-synced-grid" data-linked-tick={linkedTick?selectedTick:undefined} data-zoom-from={startStep} data-zoom-to={endStep} data-decision-points={visibleDecision.length} data-reputation-points={visibleReputation.length} data-decision-y-min={decisionYDomain[0]} data-decision-y-max={decisionYDomain[1]} data-decision-relative={canNormalize?"true":"false"}>
+      <Panel chartFrame title="Динамика решений и оценок" subtitle={(canNormalize?"Отношение x/x*, безразмерное; эталон = 1.":"Относительная шкала не определена при нулевом или отсутствующем эталоне.")+(hasBands?` Межпрогонный разброс (R=${runCount}), не доверительные интервалы.`:" Для разброса выполните Монте-Карло.")} headerAside={<BandControls hasBands={hasBands} runCount={runCount} mode={bandMode} setMode={setBandMode} bandMethod={bandMethod} setBandMethod={setBandMethod} showTolerance={showTolerance} setShowTolerance={setShowTolerance} onRunBands={onRunBands} running={running} />}>
+        {canNormalize?<TimeRangeSelector start={startStep} end={endStep} onZoom={changeZoom} onDrag={setDragRange} onPick={t=>pickStep(t,visibleDecision)}><ResponsiveContainer width="100%" height={320}><ComposedChart data={visibleDecision} syncId="e1-analytics" syncMethod="value" margin={{ top: 12, right: 18, left: -10, bottom: 8 }}><CartesianGrid stroke={COLORS.grid} strokeDasharray="3 3" vertical={false} /><XAxis dataKey="step" tick={{ fontSize: 10 }} label={{ value: "Шаг", position: "insideBottom", offset: -4, fontSize: 10 }} /><YAxis domain={decisionYDomain} allowDataOverflow tick={{ fontSize: 10 }} width={76} label={{ value: "Относительная оценка x/x*, безразм.", angle: -90, position: "insideLeft", fontSize: 10 }} /><Tooltip contentStyle={{ fontSize: 11, borderColor: "#d8e0e8" }} formatter={formatChartValue} /><Legend wrapperStyle={{ fontSize: 10, paddingTop: 6 }}
+          onClick={entry=>{if(methodAvailable(entry.dataKey))links.chooseMethod(entry.dataKey)}}
+          onMouseEnter={entry=>{if(methodAvailable(entry.dataKey))links.setPreview({method:entry.dataKey})}}
+          onMouseLeave={()=>links.setPreview(null)} />{showTolerance ? <Area dataKey="tolerance_band" name="Допустимое отклонение ±δ" stroke="none" fill="#dff4ea" fillOpacity={0.52} isAnimationActive={false} /> : null}<DecisionAreas hasBands={hasBands} mode={bandMode} method={bandMethod} />{phases.filter(p=>p.intensity>0&&p.end>=startStep&&p.start<=endStep).map(p=><ReferenceArea key={p.start} x1={Math.max(startStep,p.start)} x2={Math.min(endStep,p.end)} fill={COLORS.danger} fillOpacity={.08} strokeOpacity={0}/>)}{data.summary.first_attack_step!=null&&data.summary.first_attack_step>=startStep&&data.summary.first_attack_step<=endStep?<ReferenceLine x={data.summary.first_attack_step} stroke={COLORS.danger} strokeDasharray="4 4" label={{ value: "Начало атаки", fill: COLORS.danger, fontSize: 9, position: "insideTopRight" }} />:null}<Line dataKey="truth" name="Эталон (x/x* = 1)" stroke="#7d8792" strokeDasharray="5 4" dot={false} strokeWidth={1.4} isAnimationActive={false} /><Line dataKey="arithmetic_mean" name={METHODS.arithmetic_mean} className={highlightedMethod==="arithmetic_mean"?"e1-selected-series":undefined} stroke={COLORS.arithmetic_mean} strokeDasharray="5 3" dot={false} strokeWidth={1.6} isAnimationActive={false} /><Line dataKey="trust_weighted_mean" name={METHODS.trust_weighted_mean} className={highlightedMethod==="trust_weighted_mean"?"e1-selected-series":undefined} stroke={COLORS.trust_weighted_mean} dot={false} strokeWidth={1.8} isAnimationActive={false} /><Line dataKey="trimmed_unweighted" name={METHODS.trimmed_unweighted} className={highlightedMethod==="trimmed_unweighted"?"e1-selected-series":undefined} stroke={COLORS.trimmed_unweighted} dot={false} strokeWidth={1.8} isAnimationActive={false} />{hasBands&&bandMode!=="none" ? <Line dataKey={bandMethod+"_mean"} name={SHORT_METHODS[bandMethod]+": среднее по прогонам"} stroke="#6d8caf" strokeDasharray="4 3" dot={false} strokeWidth={1.5} isAnimationActive={false} /> : null}<Line dataKey="proposed_robust" name={METHODS.proposed_robust} className={highlightedMethod==="proposed_robust"?"e1-selected-series":undefined} stroke={COLORS.proposed_robust} dot={false} strokeWidth={2.2} isAnimationActive={false} />{links.index.step(cursor)&&<ReferenceLine x={cursor} className="e1-shared-cursor" stroke="#64748b" strokeDasharray="3 3"/>}{zoomSelection}</ComposedChart></ResponsiveContainer></TimeRangeSelector>:<p className="r27-note" role="status">Н/Д: деление на нулевой или отсутствующий эталон невозможно. Задайте ненулевое желаемое действие для отображения относительных оценок.</p>}
       </Panel>
-      <Panel title="Динамика доверия: отдельный показатель" subtitle={trustField==="isolationScore"?"Индекс после обновления свидетельств; порог применим только к нему. Группы включают все идентичности, в том числе изолированные.":"Оценки перед получением свидетельств текущего такта; порог изоляции неприменим. Группы включают все идентичности, в том числе неактивные."} headerAside={<select aria-label="Показатель доверия" value={trustField} onChange={e=>setTrustField(e.target.value)}><option value="isolationScore">Управляющий индекс</option><option value="reputation">Глобальная репутация</option><option value="localTrust">Локальная медиана</option>{data.configuration.trust_model==="T2"?<option value="weightedRecommendation">Взвешенные рекомендации T2</option>:<option value="eigenReputation">EigenTrust</option>}</select>}>
-        <TimeRangeSelector start={startStep} end={endStep} onZoom={changeZoom} onDrag={setDragRange}><ResponsiveContainer width="100%" height={320}><LineChart data={visibleReputation} syncId="e1-analytics" syncMethod="value" margin={{ top: 12, right: 16, left: -10, bottom: 8 }}><CartesianGrid stroke={COLORS.grid} strokeDasharray="3 3" vertical={false} /><XAxis dataKey="step" tick={{ fontSize: 10 }} /><YAxis domain={[0, 1]} tick={{ fontSize: 10 }} /><Tooltip contentStyle={{ fontSize: 10 }} formatter={(value, name) => [Number(value).toFixed(3), name]} />{trustField==="isolationScore"?<ReferenceLine y={data.configuration.isolation_threshold} stroke={COLORS.trust_weighted_mean} strokeDasharray="5 4" label={{ value: "Порог управляющего индекса", fill: COLORS.trust_weighted_mean, fontSize: 9 }} />:null}{rep.agents.map((agent) => <Line key={agent} dataKey={`a${agent}`} name={`Агент ${agent}`} stroke={rep.types.get(agent) === "sybil" ? COLORS.violet : rep.types.get(agent) === "byzantine" ? COLORS.danger : COLORS.trust_weighted_mean} strokeOpacity={0.24} dot={false} strokeWidth={0.8} legendType="none" isAnimationActive={false} />)}<Line dataKey="honestMean" name="Корректные" stroke={COLORS.trust_weighted_mean} dot={false} strokeWidth={2.1} isAnimationActive={false} /><Line dataKey="byzantineMean" name="Византийские" stroke={COLORS.danger} dot={false} strokeWidth={2.1} isAnimationActive={false} />{config.n_sybil_agents > 0 ? <Line dataKey="sybilMean" name="Sybil" stroke={COLORS.violet} dot={false} strokeWidth={2.1} isAnimationActive={false} /> : null}<Legend wrapperStyle={{ fontSize: 10 }} /><ReferenceLine x={selectedStep} stroke="#64748b" strokeDasharray="3 3"/>{zoomSelection}</LineChart></ResponsiveContainer></TimeRangeSelector>
+      <Panel chartFrame title="Динамика доверия: отдельный показатель" subtitle={trustField==="isolationScore"?"Индекс после обновления свидетельств; порог применим только к нему. Группы включают все идентичности, в том числе изолированные.":"Оценки перед получением свидетельств текущего такта; порог изоляции неприменим. Группы включают все идентичности, в том числе неактивные."} headerAside={<select aria-label="Показатель доверия" value={trustField} onChange={e=>setTrustField(e.target.value)}><option value="isolationScore">Управляющий индекс</option><option value="reputation">Глобальная репутация</option><option value="localTrust">Локальная медиана</option>{data.configuration.trust_model==="T2"?<option value="weightedRecommendation">Взвешенные рекомендации T2</option>:<option value="eigenReputation">EigenTrust</option>}</select>}>
+        <TimeRangeSelector start={startStep} end={endStep} onZoom={changeZoom} onDrag={setDragRange} onPick={t=>pickStep(t,visibleReputation,true)}><ResponsiveContainer width="100%" height={320}><LineChart data={visibleReputation} syncId="e1-analytics" syncMethod="value" margin={{ top: 12, right: 16, left: -10, bottom: 8 }}><CartesianGrid stroke={COLORS.grid} strokeDasharray="3 3" vertical={false} /><XAxis dataKey="step" tick={{ fontSize: 10 }} /><YAxis domain={[0, 1]} tick={{ fontSize: 10 }} /><Tooltip contentStyle={{ fontSize: 10 }} formatter={(value, name) => [Number(value).toFixed(3), name]} />{trustField==="isolationScore"?<ReferenceLine y={data.configuration.isolation_threshold} stroke={COLORS.trust_weighted_mean} strokeDasharray="5 4" label={{ value: "Порог управляющего индекса", fill: COLORS.trust_weighted_mean, fontSize: 9 }} />:null}{rep.agents.map((agent) => <Line key={agent} dataKey={`a${agent}`} name={`Агент ${agent}`} stroke={rep.types.get(agent) === "sybil" ? COLORS.violet : rep.types.get(agent) === "byzantine" ? COLORS.danger : COLORS.trust_weighted_mean} className={agent===agentId?"e1-selected-series":undefined} strokeOpacity={agent===agentId?1:0.24} dot={false} strokeWidth={0.8} legendType="none" isAnimationActive={false} />)}<Line dataKey="honestMean" name="Корректные" stroke={COLORS.trust_weighted_mean} dot={false} strokeWidth={2.1} isAnimationActive={false} /><Line dataKey="byzantineMean" name="Византийские" stroke={COLORS.danger} dot={false} strokeWidth={2.1} isAnimationActive={false} />{config.n_sybil_agents > 0 ? <Line dataKey="sybilMean" name="Sybil" stroke={COLORS.violet} dot={false} strokeWidth={2.1} isAnimationActive={false} /> : null}<Legend wrapperStyle={{ fontSize: 10 }} />{links.index.reputation(cursor,trustField)&&<ReferenceLine x={cursor} className="e1-shared-cursor" stroke="#64748b" strokeDasharray="3 3"/>}{zoomSelection}</LineChart></ResponsiveContainer></TimeRangeSelector>
       </Panel>
     </div>
     <TrustAnalyticsPanel data={data} start={startStep} end={endStep} tick={selectedStep} onStep={selectStep} trustField={trustField}/>
@@ -572,7 +622,11 @@ function SingleRun({ data, config, trajectoryStatistics, onRunBands, running,onE
     <div className={data.analytics?"e1-trace-tail":"lower-grid e1-trace-tail"}>
       {!data.analytics&&<Panel title="Сравнение методов (итоговые метрики)"><ResponsiveContainer width="100%" height={405}><BarChart data={metricChart} margin={{ top: 8, right: 8, left: -10, bottom: 30 }} barGap={1}><CartesianGrid stroke={COLORS.grid} strokeDasharray="3 3" vertical={false} /><XAxis dataKey="metric" interval={0} tick={{ fontSize: 8 }} /><YAxis domain={[0, "auto"]} tick={{ fontSize: 9 }} /><Tooltip contentStyle={{ fontSize: 10 }} formatter={(value, name) => [Number(value).toFixed(3), METHODS[name]]} />{Object.keys(METHODS).map((method) => <Bar key={method} dataKey={method} name={method} fill={COLORS[method]} radius={[2, 2, 0, 0]} isAnimationActive={false} />)}<Legend formatter={(value) => SHORT_METHODS[value]} wrapperStyle={{ fontSize: 9 }} /></BarChart></ResponsiveContainer></Panel>}
       {!data.analytics&&<Panel title="Состояния агентов (тепловая карта)" className="heat-panel"><StateHeatmap states={data.states} agents={totalAgents} steps={data.series.length} /></Panel>}
-      <Panel title="События изоляции" subtitle={`Показано событий: ${data.events.length}`}><div className="table-wrap"><table><thead><tr><th>Шаг</th><th>Агент</th><th>Тип</th><th>Индекс/порог</th><th>Подтв.</th><th>Длит.</th></tr></thead><tbody>{data.events.length ? data.events.map((event, index) => <tr key={`${event.agent}-${event.step}-${index}`}><td>{event.step}</td><td>{event.agent}</td><td className={event.type === "false_positive" ? "danger-text" : ""}>{event.prematureByzantineIsolation?"Преждевременная":event.type === "sybil" ? "Sybil" : event.type === "byzantine" ? "Визант." : "Ложная"}</td><td>{metricNumber(event.isolationScore)} / {metricNumber(event.threshold)}</td><td>{event.confirmations}</td><td>{event.duration}</td></tr>) : <tr><td colSpan="6" className="muted-cell">События отсутствуют</td></tr>}</tbody></table></div></Panel>
+      <Panel title="События изоляции" subtitle={`Показано событий: ${data.events.length}`}><div className="table-wrap"><table><thead><tr><th>Шаг</th><th>Агент</th><th>Тип</th><th>Индекс/порог</th><th>Подтв.</th><th>Длит.</th></tr></thead><tbody>{data.events.length ? data.events.map((event, index) => <tr key={`${event.agent}-${event.step}-${index}`} data-step={event.step} data-agent={event.agent}
+        className={inView(event.step)&&event.step===cursor&&(pinned||links.preview?.event)?"e1-linked":undefined}
+        onMouseEnter={()=>{if(inView(event.step))links.setPreview({event})}} onMouseLeave={()=>links.setPreview(null)}>
+        <td><button type="button" className="e1-link-button" aria-label={`Такт ${event.step}, агент ${event.agent}`}
+          aria-pressed={pinned&&links.event===event} disabled={!links.index.step(event.step)} onClick={()=>activateEvent(event)}>{event.step}</button></td><td>{event.agent}</td><td className={event.type === "false_positive" ? "danger-text" : ""}>{event.prematureByzantineIsolation?"Преждевременная":event.type === "sybil" ? "Sybil" : event.type === "byzantine" ? "Визант." : "Ложная"}</td><td>{metricNumber(event.isolationScore)} / {metricNumber(event.threshold)}</td><td>{event.confirmations}</td><td>{event.duration}</td></tr>) : <tr><td colSpan="6" className="muted-cell">События отсутствуют</td></tr>}</tbody></table></div></Panel>
     </div>
   </>;
 }
@@ -810,6 +864,11 @@ function App() {
   };
   const currentSensitivity = currentSensitivityByMode[sensitivityMode];
   const currentLyapunov=lyapunovData&&JSON.stringify(lyapunovData.sourceConfig)===JSON.stringify(config)?lyapunovData.result:null;
+  const displayedResult = activeTab==="stability" ? currentLyapunov
+    : activeTab==="sensitivity" ? currentSensitivity
+    : activeTab==="mc" ? (lastRun?.action==="e1_campaign" ? currentCampaign
+      : lastRun?.action==="e1_pilot" ? currentPilot : currentMonteCarlo)
+    : currentTrace;
   const exportVisibleCharts = () => {
     const charts = [...document.querySelectorAll(".recharts-responsive-container svg, .boxplot svg, .r27-playback-svg")];
     charts.forEach((chart, index) => downloadBlob(`imas-${activeTab}-figure-${String(index + 1).padStart(2, "0")}.svg`, `<?xml version="1.0" encoding="UTF-8"?>\n${new XMLSerializer().serializeToString(chart)}`, "image/svg+xml;charset=utf-8"));
@@ -834,7 +893,7 @@ function App() {
 <div className="r27-mode-tabs" role="group" aria-label="Режим эксперимента">
  {["trace","mc","sensitivity","stability","data"].includes(activeTab)
    ? [["trace","Один прогон"],["mc","Монте-Карло"],["sensitivity","Чувствительность"],["stability","Устойчивость и точность"],["data","Данные"]].map(([id,name])=>
-      <button type="button" key={id} className={"r27-mode-tab"+(activeTab===id?" active":"")} aria-pressed={activeTab===id} onClick={()=>setActiveTab(id)}>{name}</button>)
+      <ModeButton key={id} active={activeTab===id} onClick={()=>setActiveTab(id)}>{name}</ModeButton>)
    : <span className="r27-mode-placeholder">Основной режим</span>}
 </div>
 
@@ -844,14 +903,16 @@ function App() {
 </nav>
   );
 
-  return <div className="app-shell"><header className="topbar"><div className="brand"><h1><span className="brand-line">Лабораторно-исследовательский стенд интеллектуальной мультиагентной системы</span><span className="brand-line">поддержки принятия решений по обеспечению кибербезопасности</span></h1></div><div className="top-meta"><span>Статус:</span><strong className={visibleRunning?"busy-text":"ready-text"}>{visibleRunning?"Выполняется":"Готов к запуску"}</strong><span className="meta-separator"/><span>Последний прогон:</span><strong>{lastTimestamp}</strong><span className="meta-separator"/><span>Сид:</span><strong>{visibleSeed}</strong>{!isResearch&&(activeTab==="stability"?lyapunovRuntime?.cacheHit:lastRun?.cacheHit)?<span className="cache-badge">кэш</span>:null}</div><div className="toolbar">
+  return <div className="app-shell"><SkipToExperiment/><header className="topbar"><div className="brand"><h1><span className="brand-line">Лабораторно-исследовательский стенд интеллектуальной мультиагентной системы</span><span className="brand-line">поддержки принятия решений по обеспечению кибербезопасности</span></h1></div><div className="top-meta"><span>Статус:</span><strong role="status" aria-atomic="true" className={visibleRunning?"busy-text":"ready-text"}>{visibleRunning?"Выполняется":"Готов к запуску"}</strong><span className="meta-separator"/><span>Последний прогон:</span><strong>{lastTimestamp}</strong><span className="meta-separator"/><span>Сид:</span><strong>{visibleSeed}</strong>{!isResearch&&(activeTab==="stability"?lyapunovRuntime?.cacheHit:lastRun?.cacheHit)?<span className="cache-badge">кэш</span>:null}</div><div className="toolbar">
 {activeTab!=="help2027"?<>
 <button onClick={isResearch?()=>researchActionsRef.current?.newSeed():newSeed} disabled={isResearch?(!researchReady||visibleRunning):running}><Icon name="seed"/>Новый сид</button>
 <button className="primary-small" onClick={isResearch?()=>researchActionsRef.current?.start():runForTab} disabled={isResearch?(!researchReady||visibleRunning):(visibleRunning||activeTab==="data")}><Icon name="play"/>Запустить</button>
 <button onClick={isResearch?()=>researchActionsRef.current?.stop():activeTab==="stability"?()=>lyapunovActionsRef.current?.stop():stop} disabled={isResearch?(!researchReady||!visibleRunning):!visibleRunning}><Icon name="stop"/>Остановить</button>
 <button onClick={isResearch?()=>researchActionsRef.current?.reset():reset} disabled={isResearch?(!researchReady||visibleRunning):visibleRunning}><Icon name="reset"/>Сбросить</button>
 </>:null}
+{activeTab!=="help2027" && <SettingsToggle/>}
 <FigureExportPicker activeTab={activeTab}/>
+<ThemeToggle/>
 <button className="icon-button" title="Полноэкранный режим" onClick={toggleFullscreen}><Icon name="fullscreen"/></button>
 <button className="icon-button" title="Справка" onClick={()=>setActiveTab("help2027")}><Icon name="help"/></button>
 </div></header>
@@ -860,7 +921,8 @@ function App() {
         ? <ResearchStudy key={activeTab} studyId={activeTab.slice(6)} navigation={experimentNavigation} ref={researchActionsRef} onRuntimeChange={setResearchRuntime} onExportSvg={exportVisibleCharts}/>
         : activeTab==="help2027"
           ? <main className="content r27-research-content">{experimentNavigation}<ResearchHelp baselineArticle={<TrustHelpArticle/>} baselineSections={HELP_SECTIONS}/></main>
-          : <ExperimentLayout
+          : <MotionProvider active={activeTab!=="data"} view={activeTab} result={visibleRunning?null:displayedResult} running={visibleRunning}>
+            <ExperimentLayout
               sidebar={<Sidebar config={config} setConfig={setConfig} scenario={scenario} setScenario={setScenario} attackLevel={attackLevel} setAttackLevel={setAttackLevel} onRun={runForTab} running={visibleRunning} onManualStepsChange={onManualStepsChange}/>}
               navigation={experimentNavigation}
               studyId="trust"
@@ -871,15 +933,15 @@ function App() {
                  message:lyapunovRuntime?.cacheHit?"Результаты загружены из локального кэша":lyapunovRuntime?.running?"Исследование устойчивости: вычисление траекторий":lyapunovRuntime?.hasResult?"Исследование устойчивости завершено":"Готов к исследованию устойчивости",
                  completed:lyapunovRuntime?.completed??0,total:lyapunovRuntime?.total||1,
                  percent:lyapunovRuntime?.percent??0
-               }} cacheHit={Boolean(lyapunovRuntime?.cacheHit)}/>:<ProgressStrip progress={progress} running={running} cacheHit={cacheHit}/>}
-              error={error?<div className="error-banner">{error}</div>:null}
+               }} cacheHit={Boolean(lyapunovRuntime?.cacheHit)}/>:<ProgressStrip progress={progress} running={running} cacheHit={cacheHit} interrupted={Boolean(error)}/>}
+              error={error?<div role="alert" className="error-banner">{error}</div>:null}
             >
               {activeTab==="stability"?<LyapunovPanel ref={lyapunovActionsRef} config={config} onRuntimeChange={setLyapunovRuntime} onAutoStepsChange={onAutoStepsChange} onStudyResult={setLyapunovData}/>:null}
               {activeTab==="trace"?<SingleRun data={currentTrace} config={config} trajectoryStatistics={currentMonteCarlo?.trajectory_statistics} onRunBands={() => request("monte_carlo")} running={running} onExportSvg={exportVisibleCharts}/>:null}
               {activeTab==="mc"?<MonteCarlo data={currentMonteCarlo} onRun={() => request("monte_carlo")} running={running} config={config} scenario={scenario} campaign={currentCampaign} pilot={currentPilot} onCampaign={protocol=>request("e1_campaign",{protocol})} onPilot={pilotRuns=>request("e1_pilot",{pilotRuns})}/>:null}
               {activeTab==="sensitivity"?<Sensitivity data={currentSensitivity} mode={sensitivityMode} setMode={setSensitivityMode} onRun={mode=>request("sensitivity",{sensitivityMode:mode})} running={running} config={config} options={sensitivityOptions} setOptions={setSensitivityOptions}/>:null}
               {activeTab==="data"?<DataTab trace={currentTrace} monteCarlo={currentMonteCarlo} sensitivityByMode={currentSensitivityByMode} stability={currentLyapunov} campaign={currentCampaign}/>:null}
-            </ExperimentLayout>}
+            </ExperimentLayout></MotionProvider>}
     </div>
     <footer className="statusbar">
       <span>Шаги: {isResearch?(researchReady?(researchRuntime?.steps??"—"):"—"):activeTab==="stability"?(lyapunovRuntime?.completed??0)+" прогонов / "+(lyapunovRuntime?.total??0):(currentTrace?.series?.at(-1)?.step??0)+" / "+config.n_steps}</span>

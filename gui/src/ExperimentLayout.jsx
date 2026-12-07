@@ -1,3 +1,5 @@
+import {MotionProvider, MotionControl, useFrameAccent, useStudyMotion} from "./E1Motion.jsx";
+import {useDisclosureFocus} from "./Workbench.jsx";
 import React, {useId,useRef,useState} from "react";
 import {ResearchPresentation,useResearchView,useResearchDisclosure} from "./automaticDecisions/ResearchPresentation.jsx";
 import {panelRole,panelInitiallyOpen} from "./automaticDecisions/presentationCatalog.js";
@@ -9,7 +11,17 @@ import {useE2ContextHelp} from "./automaticDecisions/E2ContextHelp.jsx";
  * Workspace must have exactly two adjacent children: aside.sidebar and main.content.
  * Experimental differences belong inside the body, not in the page chrome.
  */
-export function ExperimentLayout({sidebar,navigation,authors,title,description=null,progress=null,error=null,studyId,children}){
+const studyScopes = {uncertainty:"E2", probgraph:"E3", petri:"E4", cascade:"E5", misinformation:"E6"};
+
+export function ExperimentLayout({motionResult, motionRunning, ...props}) {
+ const scope = studyScopes[props.studyId];
+ if (!scope || motionRunning === undefined) return <LayoutBody {...props}/>;
+ return <MotionProvider key={scope} scope={scope} active result={motionResult} running={motionRunning}>
+   <LayoutBody {...props}/>
+ </MotionProvider>;
+}
+
+function LayoutBody({sidebar,navigation,authors,title,description=null,progress=null,error=null,studyId,children}){
  const mainRef=useRef(null);useE2ContextHelp(mainRef,studyId);
  return <>
   {sidebar}
@@ -28,8 +40,10 @@ export function ExperimentLayout({sidebar,navigation,authors,title,description=n
 }
 
 /** Common card components: all experiments use the same class names and DOM shape. */
-export function ExperimentPanel({title,subtitle,children,className="",headerAside=null,exportAction=null,researchRole=null}){
+export function ExperimentPanel({title,subtitle,children,className="",headerAside=null,exportAction=null,researchRole=null,chartFrame=false}){
  const root=useRef(null),[open,setOpen]=useState(false),[error,setError]=useState("");
+ const disclosure=useDisclosureFocus(open,setOpen);
+ useFrameAccent(root,chartFrame?"chart":null);
  const view=useResearchView(),nested=useResearchDisclosure(),role=view?panelRole(researchRole,className):null,[expanded,setExpanded]=useState(false),bodyId=useId(),visible=!view||view.detailed||nested||panelInitiallyOpen(role)||expanded;
  const formats=open&&visible?availablePanelFormats(root.current):[];
  const save=format=>{
@@ -39,12 +53,12 @@ export function ExperimentPanel({title,subtitle,children,className="",headerAsid
  return <section ref={root} className={["panel",className].filter(Boolean).join(" ")} data-e2-role={role??undefined} data-e2-expanded={view?String(visible):undefined}>
   <header className="panel-header"><div><h2>{title}</h2>{subtitle?<p>{subtitle}</p>:null}</div>
    <div className="panel-header-actions">{view&&!view.detailed&&!nested&&role==="diagnostic"?<button type="button" className="e2-panel-toggle" aria-label={(visible?"Свернуть: ":"Раскрыть: ")+title} aria-expanded={visible} aria-controls={bodyId} onClick={()=>{setExpanded(v=>!v);setOpen(false);}}>{visible?"Свернуть":"Раскрыть"}</button>:null}{visible?headerAside:null}
-    <div className="panel-export" hidden={!visible}>
-     <button type="button" className="panel-export-trigger"
+    <div className="panel-export" {...disclosure.containerProps} hidden={!visible}>
+     <button type="button" className="panel-export-trigger" {...disclosure.triggerProps}
       aria-label={(exportAction?"Сохранить: ":"Сохранить объект: ")+title}
       aria-expanded={exportAction?undefined:open}
       onClick={exportAction||(()=>setOpen(v=>!v))}>Сохранить</button>
-     {open&&!exportAction?<div className="panel-export-menu" role="group" aria-label={"Форматы экспорта: "+title}>
+     {open&&!exportAction?<div className="panel-export-menu" id={disclosure.panelId} role="group" aria-label={"Форматы экспорта: "+title}>
       {formats.length?formats.map(format=><button type="button" key={format} onClick={()=>save(format)}>{format}</button>)
        :<span>Нет графика или таблицы</span>}
      </div>:null}
@@ -56,7 +70,9 @@ export function ExperimentPanel({title,subtitle,children,className="",headerAsid
  </section>;
 }
 export function ExperimentKpi({label,value,note,tone="blue"}){
- return <div className="kpi"><div className="kpi-label">{label}</div><div className={["kpi-value",tone].filter(Boolean).join(" ")}>{value}</div><div className="kpi-note">{note}</div></div>;
+ const card=useRef(null);
+ useFrameAccent(card,"metric",value);
+ return <div ref={card} className="kpi"><div className="kpi-label">{label}</div><div className={["kpi-value",tone].filter(Boolean).join(" ")}>{value}</div><div className="kpi-note">{note}</div></div>;
 }
 export function ExperimentParameterTooltip({text}){
  if(!text)return null;
@@ -67,20 +83,28 @@ export function ExperimentParameterTooltip({text}){
 }
 
 /** Uniform progress indicator; research workers can flag indeterminate progress. */
-export function ExperimentProgress({progress=null,running=false,cacheHit=false}){
+export function ExperimentProgress({progress=null,running=false,cacheHit=false,interrupted=false}){
+ const motion=useStudyMotion();
+ const unknown=motion && (!progress || interrupted || progress.stage==="queued" || progress.indeterminate || !Number.isFinite(progress.completed) || !Number.isFinite(progress.percent) || !(progress.total>0));
  const data=progress||{message:"Готов к запуску",completed:0,total:1,percent:0};
  const percentage=Math.max(0,Math.min(100,Number(data.percent||0)));
- const seconds=Number(data.eta_seconds);
+ const seconds=data.eta_seconds==null?NaN:Number(data.eta_seconds);
  const remaining=Number.isFinite(seconds)&&seconds>=0
   ? (seconds<60?Math.ceil(seconds)+" с":Math.floor(seconds/60)+" мин "+Math.ceil(seconds%60)+" с")
   : "—";
- return <div className={"progress-strip "+(running?"running":"done")} role="status">
+ return <div className={"progress-strip "+(running?"running":"done")} role={motion?undefined:"status"} data-motion={motion?.mode}>
   <div className="progress-head">
-   <strong>{data.message||(running?"Выполняется":"Готов к запуску")}</strong>
-   <span>{Number(data.completed||0)} / {Number(data.total||1)} · {percentage.toFixed(1)}%</span>
-   {cacheHit?<em>кэш</em>:null}
+   <strong role={motion?"status":undefined}>{motion&&interrupted?"Расчёт прерван":!progress&&running?"Выполняется":data.message||(running?"Выполняется":"Готов к запуску")}</strong>
+   {!unknown&&<span>{Number(data.completed||0)} / {Number(data.total||1)} · {percentage.toFixed(1)}%</span>}
+   {cacheHit&&!unknown?<em>кэш</em>:null}
+   {motion&&<MotionControl/>}
    <span>Осталось: {remaining}</span>
   </div>
-  <div className="progress-track"><i className={data.indeterminate?"r27-progress-indeterminate":""} style={data.indeterminate?undefined:{width:percentage+"%"}}/></div>
+  <div className="progress-track" data-unknown={unknown||undefined}
+    role={motion&&(!unknown||running)?"progressbar":undefined}
+    aria-label={motion&&(!unknown||running)?"Ход расчёта "+motion.scope:undefined}
+    aria-valuenow={motion&&!unknown?percentage:undefined}>
+   {!unknown&&<i className={data.indeterminate?"r27-progress-indeterminate":""} style={data.indeterminate?undefined:{width:percentage+"%"}}/>}
+  </div>
  </div>;
 }
