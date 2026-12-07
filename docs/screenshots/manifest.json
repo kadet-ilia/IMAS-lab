@@ -1,0 +1,34 @@
+{
+  "sourceCommit": "c391e61e3005efacd67d2515d8cf7b4745c84cfc",
+  "browser": "158.0.8127.88",
+  "viewport": {
+    "width": 1600,
+    "height": 1100
+  },
+  "theme": "light",
+  "e2Demo": {
+    "route": "A1.1",
+    "R": 2,
+    "M": 500
+  },
+  "files": [
+    {
+      "file": "e1-trust.png",
+      "title": "E1 — Расчёт доверия: рабочая область и результаты одного прогона",
+      "bytes": 575713,
+      "sha256": "03dfa81bd770030a3fc61a8ea74208fc6cfcc0419d91a7b7e68a3edd6a83a65f"
+    },
+    {
+      "file": "e2-decisions.png",
+      "title": "E2 — Эффективность решений: демонстрационная калибровка",
+      "bytes": 316974,
+      "sha256": "a9b321bdf4e81e0f8ab5964e88571f5a4310feb47fc703cfe3fd3528e6324c84"
+    },
+    {
+      "file": "help.png",
+      "title": "Единая справка: навигация и математическое описание",
+      "bytes": 252224,
+      "sha256": "fe21ab388e83f48465766aaf1ad28645666dffd747ec39a1f25c0fd63e5c06ef"
+    }
+  ]
+}
