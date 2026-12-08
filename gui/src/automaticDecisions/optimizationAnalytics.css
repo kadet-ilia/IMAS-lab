@@ -2,6 +2,30 @@
 
 .oa-heat-value{display:block;padding:4px;border-radius:3px}.oa-panel .oa-chart[role=img]{color:#27374a}
 
+/* The first rectangle is the SVG canvas. Nested rectangles encode data. */
+:root[data-theme="dark"] .oa-panel svg.oa-chart {
+  color: var(--wb-text);
+  background-color: var(--wb-surface);
+  & > rect:first-of-type[fill="white"] { fill: var(--wb-surface); }
+  & :is(g, text)[fill="#27374a"] { fill: var(--wb-text); }
+  & :is(text, tspan)[fill="#426d91"] { fill: #9dc5e6; }
+  & :is(text, tspan)[fill="#138576"] { fill: #78ccbd; }
+  & :is(text, tspan)[fill="#8463a5"] { fill: #c6a9e3; }
+  & :is(text, tspan)[fill="#b65c38"] { fill: #efa78a; }
+  & :is(text, tspan)[fill="#a88a36"] { fill: #e2c47a; }
+  & :is(text, tspan)[fill="#2474a9"] { fill: #83bff0; }
+  & :is(text, tspan)[fill="#64748b"] { fill: var(--wb-secondary); }
+  /* Heatmap cell opacity varies with the measurement. */
+  & rect[fill-opacity] + text {
+    fill: var(--wb-text);
+    paint-order: stroke fill;
+    stroke: var(--wb-surface);
+    stroke-width: 2px;
+    stroke-linejoin: round;
+  }
+  & rect[stroke="#172333"] { stroke: var(--wb-focus); }
+}
+
 /* Large interval forest: cap row count, not the physical height. */
 .oa-forest-scroll{width:100%;overflow-x:auto;min-width:0}.oa-panel svg.oa-forest-chart{width:100%;min-width:900px;height:auto;max-height:none;display:block}.oa-forest .r27-result-tools{align-items:center;flex-wrap:wrap;margin:8px 0}.oa-forest{min-width:0}.oa-forest .oa-note{font-size:13px}
 
