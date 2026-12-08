@@ -16,6 +16,29 @@ export function decisionDomain(rows,methods,{showTolerance=false,hasBands=false,
  const padding=hi>lo?(hi-lo)*.05:Math.max(.05,Math.abs(lo)*.05);
  return [lo-padding,hi+padding];
 }
+
+/** Adaptive relative-axis ticks anchored at the exact unit reference. */
+export function decisionTicks(domain,targetCount=7){
+ const [min,max]=domain;
+ if(!Number.isFinite(min)||!Number.isFinite(max)||min>1||max<1||min>max)return [];
+ if(min===max)return [1];
+ const count=Number.isFinite(targetCount)?Math.max(2,Math.min(12,Math.round(targetCount))):7;
+ const rawStep=(max-min)/(count-1);
+ if(!Number.isFinite(rawStep)||rawStep<=0)return [1];
+ const magnitude=10**Math.floor(Math.log10(rawStep));
+ if(!Number.isFinite(magnitude)||magnitude===0)return [1];
+ const step=([1,2,2.5,5,10].find(v=>v*magnitude>=rawStep)??10)*magnitude;
+ if(!Number.isFinite(step)||step<=0)return [1];
+ const first=Math.ceil((min-1)/step),last=Math.floor((max-1)/step);
+ const ticks=[];
+ for(let k=first;k<=last;k++){
+  const value=k===0?1:1+k*step;
+  const rounded=Number(value.toPrecision(15));
+  const tick=rounded>=min&&rounded<=max?rounded:value;
+  if(tick>=min&&tick<=max&&tick> (ticks.at(-1)??-Infinity))ticks.push(tick);
+ }
+ return ticks;
+}
 export function nearestSnapshotIndex(steps,tick){
  if(!steps.length)return -1;
  let best=0;
@@ -34,7 +57,7 @@ export function stateAxisLabels(columns,maxLabels=9){
 
 /** Normalize only chart values. The signed reference is 1, including for x* < 0.
  * A negative divisor reverses interval endpoints; undefined observations remain null.
- * Do not call for a zero reference; the UI falls back to the original action units.
+ * Do not call for a zero reference; the UI reports that the relative scale is undefined.
  */
 export function relativeDecisionRow(row,methods){
  const ref=row.truth;

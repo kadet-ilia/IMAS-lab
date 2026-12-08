@@ -534,6 +534,8 @@ if(e1Spacing.rows!=="10px"||e1Spacing.pairs.some(g=>g!=="10px"))throw Error("E1 
 if(await zoomGrid.getByRole("checkbox",{name:"Относительная к эталону",exact:true}).count()!==0)throw Error("E1 decision scale toggle must be removed");
 if(await zoomGrid.getAttribute("data-decision-relative")!=="true"||await zoomGrid.getByText("Относительная оценка x/x*, безразм.",{exact:true}).count()!==1)throw Error("E1 mandatory normalized axis missing for nonzero reference");
 if(await zoomGrid.getByText("Эталон (x/x* = 1)",{exact:true}).count()===0)throw Error("E1 unit reference legend missing");
+const decisionUnitTick=pairedPanels.nth(0).locator(".recharts-yAxis .recharts-cartesian-axis-tick-value").filter({hasText:/^1$/});
+if(await decisionUnitTick.count()!==1||!await decisionUnitTick.isVisible())throw Error("E1 relative decision Y-axis must render the exact unit tick");
 for(const title of ["Экспорт абляции CSV","Экспорт критериев CSV","Экспорт полной траектории CSV"]){
  const button=analyticsPanel.getByRole("button",{name:title,exact:true});
  if(await button.count()!==1||!await button.evaluate(n=>n.classList.contains("panel-export-trigger")&&n.type==="button"))throw Error("E1 CSV export control must use standard project style: "+title);
