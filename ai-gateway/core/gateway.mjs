@@ -1,0 +1,88 @@
+// Runtime-neutral foundation. No provider is connected by default.
+export const GATEWAY_VERSION = "0.1.0";
+export const PROVIDERS = Object.freeze(["openrouter", "ollama", "openwebui"]);
+export const LIMITS = Object.freeze({requestBytes: 64 * 1024, responseBytes: 64 * 1024, outputTokens: 4096, timeoutMs: 120000});
+const size = value => new TextEncoder().encode(value).byteLength;
+export class GatewayError extends Error {
+  constructor(code) { super(code); this.name = "GatewayError"; this.code = code; }
+}
+const fail = code => { throw new GatewayError(code); };
+const plain = value => value !== null && typeof value === "object" && !Array.isArray(value);
+const idOk = value => typeof value === "string" && /^[A-Za-z0-9._:/-]{1,200}$/.test(value);
+export function createGateway({runtime, connections = [], reserve} = {}) {
+  if (!["worker", "local"].includes(runtime)) fail("BAD_RUNTIME");
+  const registry = new Map();
+  for (const c of connections) {
+    if (!plain(c) || !PROVIDERS.includes(c.providerId) || !idOk(c.connectionId) ||
+        registry.has(c.connectionId) || typeof c.adapter?.generate !== "function" ||
+        !Array.isArray(c.models)) fail("BAD_CONNECTION");
+    const models = new Map();
+    for (const m of c.models) {
+      if (!plain(m) || !idOk(m.modelId) || models.has(m.modelId) ||
+          !["local", "cloud", "unknown"].includes(m.executionLocation)) fail("BAD_MODEL");
+      models.set(m.modelId, Object.freeze({modelId:m.modelId, executionLocation:m.executionLocation,
+        verifiedLocal:m.verifiedLocal === true, freeVerified:m.freeVerified === true}));
+    }
+    registry.set(c.connectionId, {providerId:c.providerId, adapter:c.adapter, models});
+  }
+  function listProviders() {
+    return PROVIDERS.map(providerId => ({providerId,
+      configured:[...registry.values()].some(c=>c.providerId===providerId)}));
+  }
+  function listModels() {
+    return [...registry].flatMap(([connectionId,c])=>[...c.models.values()].map(m=>({
+      connectionId,providerId:c.providerId, ...m
+    })));
+  }
+  async function generate(request, {subject, signal} = {}) {
+    // Internal API only; no arbitrary messages or addresses exposed via HTTP.
+    if (!plain(request) || !idOk(request.connectionId) || !idOk(request.modelId) ||
+        !["PUBLIC","RESTRICTED","LOCAL_ONLY"].includes(request.dataClass) ||
+        typeof subject !== "string" || !subject || subject.length>200) fail("BAD_REQUEST");
+    if (Object.keys(request).some(k=>!["connectionId","modelId","dataClass","messages","maxOutputTokens","freeOnly","externalConsent"].includes(k))) fail("BAD_REQUEST");
+    const c=registry.get(request.connectionId), m=c?.models.get(request.modelId);
+    if (!m) fail("MODEL_NOT_REGISTERED");
+    // Restricted data remain blocked until explicit policy implementation.
+    if (request.dataClass==="RESTRICTED") fail("DATA_POLICY_DENIED");
+    const trulyLocal=runtime==="local" && m.executionLocation==="local" && m.verifiedLocal;
+    if (request.dataClass==="LOCAL_ONLY" && !trulyLocal) fail("DATA_POLICY_DENIED");
+    if (m.executionLocation==="unknown") fail("DATA_POLICY_DENIED");
+    if (!trulyLocal && request.externalConsent!==true) fail("EXTERNAL_CONSENT_REQUIRED");
+    if (request.freeOnly!==undefined && typeof request.freeOnly!=="boolean") fail("BAD_REQUEST");
+    if (request.freeOnly===true && !m.freeVerified) fail("PRICE_NOT_VERIFIED");
+    const messages=request.messages;
+    if (!Array.isArray(messages) || messages.length<1 || messages.length>16 ||
+      messages.some(x=>!plain(x)||Object.keys(x).some(k=>!["role","content"].includes(k))||
+        !["system","user"].includes(x.role)||typeof x.content!=="string"||!x.content.trim())) fail("BAD_MESSAGES");
+    if (size(JSON.stringify(messages))>LIMITS.requestBytes) fail("REQUEST_TOO_LARGE");
+    const maxOutputTokens=request.maxOutputTokens??2048;
+    if (!Number.isInteger(maxOutputTokens)||maxOutputTokens<1||maxOutputTokens>LIMITS.outputTokens) fail("BAD_OUTPUT_LIMIT");
+    if (signal?.aborted) fail("CANCELLED");
+    // Must be supplied by an authorized runtime with an atomic budget reservation.
+    // No production implementation is provided in v0.1; absent budget fails closed.
+    if (typeof reserve!=="function") fail("QUOTA_UNAVAILABLE");
+    const permit=await reserve({subject,connectionId:request.connectionId,modelId:m.modelId,maxOutputTokens});
+    if (permit!==true) fail("QUOTA_DENIED");
+    if (signal?.aborted) fail("CANCELLED");
+    const controller=new AbortController();
+    let timer, onAbort;
+    const stop=new Promise((_,reject)=>{
+      onAbort=()=>{controller.abort();reject(new GatewayError("CANCELLED"));};
+      signal?.addEventListener("abort",onAbort,{once:true});
+      if(signal?.aborted) onAbort();
+      timer=setTimeout(()=>{controller.abort();reject(new GatewayError("TIMEOUT"));},LIMITS.timeoutMs);
+    });
+    try {
+      const result=await Promise.race([stop, Promise.resolve().then(()=>{
+        if(controller.signal.aborted) fail("CANCELLED");
+        return c.adapter.generate({modelId:m.modelId,messages:messages.map(({role,content})=>({role,content})),maxOutputTokens,signal:controller.signal});
+      })]);
+      if (!plain(result)||typeof result.text!=="string"||!result.text.trim()||size(result.text)>LIMITS.responseBytes) fail("BAD_PROVIDER_RESPONSE");
+      return {providerId:c.providerId,connectionId:request.connectionId,modelId:m.modelId,text:result.text,validationStatus:"unverified"};
+    } catch (e) {
+      if (e instanceof GatewayError) throw e;
+      fail("PROVIDER_FAILED");
+    } finally {clearTimeout(timer);signal?.removeEventListener("abort",onAbort);}
+  }
+  return Object.freeze({listProviders,listModels,generate});
+}

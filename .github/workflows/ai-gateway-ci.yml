@@ -1,0 +1,25 @@
+name: AI Gateway foundation
+on:
+  push:
+    branches: [IMAS_Lab_test_AI]
+    paths:
+      - 'ai-gateway/**'
+      - 'gui/server/**'
+      - 'gui/wrangler.toml'
+      - 'tests/js/aiGateway*.test.mjs'
+      - 'tests/js/cloudflareHosting.test.mjs'
+      - '.github/workflows/ai-gateway-ci.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Offline foundation tests (no secrets or LLM calls)
+        run: node --test tests/js/aiGateway*.test.mjs tests/js/cloudflareHosting.test.mjs

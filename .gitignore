@@ -77,3 +77,7 @@ Desktop.ini
 /research/automatic-decisions/reference/*.csv
 /research/automatic-decisions/reference/checks.txt
 /docs/ui-redesign/
+
+# Cloudflare local secret bindings
+.dev.vars
+.dev.vars.*

@@ -1,0 +1,45 @@
+import {createServer} from "node:http";
+import {readFile,realpath,stat} from "node:fs/promises";
+import {resolve,extname,sep} from "node:path";
+import {fileURLToPath,pathToFileURL} from "node:url";
+import {handleAiRequest,isAiPath} from "../../ai-gateway/core/http.mjs";
+const defaultDist=fileURLToPath(new URL("../dist/",import.meta.url));
+const types={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".css":"text/css; charset=utf-8",".json":"application/json",".svg":"image/svg+xml",".png":"image/png",".woff2":"font/woff2",".ico":"image/x-icon",".webp":"image/webp",".txt":"text/plain; charset=utf-8"};
+const safeHeaders={"X-Content-Type-Options":"nosniff","Cache-Control":"no-store"};
+export function createLocalServer({env=process.env,dist=defaultDist}={}){
+  return createServer(async(req,res)=>{
+    const send=(status,body,headers={})=>{res.writeHead(status,{...safeHeaders,...headers});res.end(req.method==="HEAD"?undefined:body);};
+    try{
+      // Do not trust Host or forwarded headers. The CLI binds to loopback only.
+      const raw=req.url||"/";
+      if(!raw.startsWith("/")||raw.startsWith("//"))return send(400,"Bad request");
+      const url=new URL(raw,"http://127.0.0.1");
+      if(isAiPath(url.pathname)){
+        const headers=new Headers();
+        if(typeof req.headers.authorization==="string")headers.set("authorization",req.headers.authorization);
+        const response=await handleAiRequest(new Request(url,{method:req.method,headers}),{runtime:"local",env});
+        return send(response.status,Buffer.from(await response.arrayBuffer()),Object.fromEntries(response.headers));
+      }
+      if(!["GET","HEAD"].includes(req.method))return send(405,"Method not allowed",{Allow:"GET, HEAD"});
+      const decoded=decodeURIComponent(url.pathname);
+      if(decoded.includes("\\")||decoded.includes("\0")||decoded.split("/").some(part=>part===".."||part.startsWith(".")))return send(400,"Bad path");
+      const root=await realpath(dist);
+      const inside=path=>path.startsWith(root+sep);
+      const existing=async path=>{
+        try{
+          const actual=await realpath(path);
+          return inside(actual)&&(await stat(actual)).isFile()?actual:null;
+        }catch(e){if(e.code==="ENOENT"||e.code==="ENOTDIR")return null;throw e;}
+      };
+      let file=await existing(resolve(root,"."+decoded));
+      if(!file && !extname(decoded))file=await existing(resolve(root,"index.html"));
+      if(!file)return send(404,"Not found");
+      return send(200,await readFile(file),{"Content-Type":types[extname(file)]||"application/octet-stream"});
+    }catch{return send(500,"Internal server error");}
+  });
+}
+if(process.argv[1] && import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
+  const port=Number(process.env.AI_GATEWAY_PORT||4174);
+  if(!Number.isInteger(port)||port<1||port>65535)throw new Error("Invalid AI_GATEWAY_PORT");
+  createLocalServer().listen(port,"127.0.0.1",()=>console.log("IMAS-lab local gateway: http://127.0.0.1:"+port));
+}

@@ -8,13 +8,17 @@ const here=dirname(fileURLToPath(new URL("../../gui/src/cloudflareHosting.test.m
 const gui=resolve(here,"..");
 const file=path=>readFileSync(resolve(gui,path),"utf8");
 
-test("Cloudflare Workers serves Vite build as SPA assets without a server script",()=>{
+test("Cloudflare serves SPA assets and isolates the disabled AI API",()=>{
  const config=file("wrangler.toml");
  assert.match(config,/^name\s*=\s*"imas-lab"\s*$/m);
  assert.match(config,/^\[assets\]\s*$/m);
  assert.match(config,/^directory\s*=\s*"\.\/dist"\s*$/m);
  assert.match(config,/^not_found_handling\s*=\s*"single-page-application"\s*$/m);
- assert.doesNotMatch(config,/^main\s*=|^\[site\]/m);
+ assert.match(config,/^main\s*=\s*"\.\/server\/worker\.mjs"\s*$/m);
+ assert.match(config,/^binding\s*=\s*"ASSETS"\s*$/m);
+ assert.match(config,/^run_worker_first\s*=\s*\["\/api\/ai", "\/api\/ai\/\*"\]\s*$/m);
+ assert.match(config,/^AI_GATEWAY_ENABLED\s*=\s*"false"\s*$/m);
+ assert.doesNotMatch(config,/^\[site\]/m);
 });
 test("Vite build contains the actual application and compiled client workers",()=>{
  const output=resolve(gui,"dist");
