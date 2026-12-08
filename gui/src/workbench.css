@@ -21,14 +21,15 @@
   --wb-easing: ease-out;
 }
 :root[data-theme="dark"] {
-  --wb-bg: #0b1120;
-  --wb-surface: #111827;
-  --wb-elevated: #182235;
-  --wb-border: #334155;
-  --wb-control: #94a3b8;
-  --wb-text: #e2e8f0;
-  --wb-secondary: #a6b6ca;
-  --wb-accent: #60a5fa;
+  color-scheme: dark;
+  --wb-bg: #151e2a;
+  --wb-surface: #1c2837;
+  --wb-elevated: #243345;
+  --wb-border: #394b60;
+  --wb-control: #71859c;
+  --wb-text: #d3deea;
+  --wb-secondary: #aebed0;
+  --wb-accent: #89baf0;
   --wb-on-accent: #0b1120;
   --wb-selection: #c4b5fd;
   --wb-success: #2dd4bf;
@@ -220,7 +221,7 @@
   & .topbar .toolbar .figure-export-picker-trigger:enabled:hover { color: var(--wb-accent); }
 }
 
-/* Text stays readable on the white plot canvas. Series swatches retain their colors. */
+/* Legend text follows the canvas. Series swatches retain their colors. */
 .app-shell .recharts-legend-item .recharts-legend-item-text { color: #334155 !important; }
 .app-shell .r27-playback-aside .r27-note,
 .app-shell .r27-replay-notes :is(summary,p) { color: #475569; }
@@ -232,9 +233,145 @@
   background: var(--wb-surface);
   border-color: var(--wb-border);
 }
-:root[data-theme="dark"] .app-shell .r27-replay-compact :is(.r27-playback-grid,.r27-playback-controls,.r27-replay-notes) {
-  background: white;
-  color: #1b2733;
+:root[data-theme="dark"] .app-shell {
+  & :is(.r27-playback-grid, .r27-playback-controls, .r27-replay-notes, .r27-nav-right),
+  & main[data-study="trust"] :is(.panel, .panel-body, .e1-state-scroll) {
+    background: var(--wb-surface);
+    color: var(--wb-text);
+    border-color: var(--wb-border);
+  }
+  & :is(.r27-playback-figure, .r27-playback-event, .e1-state-axis, .e1-state-corner,
+        .e1-state-agents, .progress-track, .r27-playback-controls button:not(.r27-play-main),
+        .r27-playback-controls select, .panel-header-actions select) {
+    background: var(--wb-elevated);
+    color: var(--wb-text);
+    border-color: var(--wb-border);
+  }
+  & :is(.r27-playback-aside, .r27-replay-notes, .r27-playback-controls)
+      :is(h4, p, b, label, summary, .r27-status-legend, .r27-playback-value) {
+    color: var(--wb-secondary);
+    border-color: var(--wb-border);
+  }
+  & .r27-playback-value strong { color: var(--wb-accent); }
+  & :is(.r27-status-legend span, .e1-matrix-range-labels, .e1-confusion-tick) {
+    color: var(--wb-secondary);
+  }
+  & .advanced-body :is(input:not([type="checkbox"],[type="range"]), select),
+  & main[data-study="trust"] .panel th {
+    background-color: var(--wb-elevated);
+    color: var(--wb-text);
+    border-color: var(--wb-border);
+  }
+  & .e1-state-agents .e1-state-agent-selected {
+    color: var(--wb-text);
+    background: #354c67;
+  }
+  & .meta-separator { background: var(--wb-border); }
+  & .r27-playback-controls input { accent-color: var(--wb-accent); }
+  & .r27-playback-controls button:enabled:hover,
+  & .r27-experiment-navigation .r27-nav-right:hover {
+    background: var(--wb-border);
+    color: var(--wb-text);
+  }
+  & main .recharts-cartesian-grid line { stroke: var(--wb-border); }
+  & main :is(.recharts-cartesian-axis-tick-value, .recharts-label) { fill: var(--wb-secondary); }
+  & main .recharts-legend-item-text { color: var(--wb-text) !important; }
+  & main .recharts-default-tooltip {
+    background-color: var(--wb-elevated) !important;
+    border-color: var(--wb-control) !important;
+    color: var(--wb-text);
+  }
+  & main .recharts-default-tooltip :is(.recharts-tooltip-item, .recharts-tooltip-label) {
+    color: var(--wb-text) !important;
+  }
+  & :is(.e1mc-svg, .e1s-svg) { background: var(--wb-surface); }
+  & .e1mc-svg > rect:first-of-type:is([fill="#fff"], [fill="#ffffff"]) { fill: var(--wb-surface); }
+  & :is(.e1mc-svg, .e1s-svg, .e2a-chart) text:not([fill="#fff"],[fill="#ffffff"]) {
+    fill: var(--wb-text);
+  }
+}
+
+/* Shared research controls and result surfaces, including empty states. */
+:root[data-theme="dark"] .app-shell .workspace {
+  --panel-bg: var(--wb-surface);
+  & :is(.panel, .tab-action, .empty, .lyapunov-inputs, .lyapunov-phase,
+        .r27-empty, .r27-petri-report, .r27-doc-simple, .e2-json-preview) {
+    background-color: var(--wb-surface);
+    color: var(--wb-text);
+    border-color: var(--wb-border);
+  }
+  & :is(.tab-action h2, .tab-action h3, .tab-action-description strong,
+        .e1mc-passport strong, .e1mc-conclusion, .lyapunov-phase-heading strong,
+        .panel-body > details > summary, .e2-comparison-explanation strong,
+        .e2a-metrics dd, .e2a-details summary, .r27-data-checkbox span,
+        .r27-study-summary strong, .r27-study-limits strong, .r27-note strong) {
+    color: var(--wb-text);
+  }
+  & :is(.tab-action p, .empty, .e1mc-control, .e1s-inputs label, .lyapunov-phase label,
+        .lyapunov-phase-heading span, .lyapunov-inputs label, .r27-eq-num, .r27-note,
+        .r27-note p, .r27-matrix-tick, .r27-state-matrix b, .r27-metric,
+        .lyapunov-field-label, .e1mc-passport span, .panel-body > label, .field > span,
+        .panel-body > p, .panel-body > p strong, .r27-summary-empty, .e2-comparison-explanation p,
+        .e2a-metrics dt, .e2a-metrics small, .field-label) {
+    color: var(--wb-secondary);
+  }
+  & .e2-evidence {
+    background-color: var(--wb-elevated);
+    color: var(--wb-text);
+  }
+  & :is(.r27-table-scroll, .table-wrap, .e2-study-navigation, .sidebar details,
+        .sidebar summary, .e1mc-passport > div, .e1s-inputs, .lyapunov-phase-heading) {
+    border-color: var(--wb-border);
+  }
+  & main td[style*="background"] { color: #e2ebf5; }
+  & :is(.e1mc-passport > div, .r27-meta span, .e2-comparison-explanation,
+        .stat-badge, .r27-formula, .r27-theory-full) {
+    background-color: var(--wb-elevated);
+    color: var(--wb-text);
+    border-color: var(--wb-border);
+  }
+  & :is(input:not([type="checkbox"],[type="radio"],[type="range"],[type="color"]),
+        textarea, select, .secondary-button, .r27-manual-return,
+        .r27-result-tools button, .r27-buttons button, .r27-mc-plan-buttons button,
+        .e1mc-controls button, .e1s-inputs button, .e2-figure-nav button,
+        .lyapunov-inputs button, .e2-result-layout button:not([aria-pressed="true"],.primary-small)) {
+    background-color: var(--wb-elevated);
+    color: var(--wb-text);
+    border-color: var(--wb-control);
+  }
+  & :is(input,textarea)::placeholder { color: var(--wb-secondary); opacity: 1; }
+  & :is(.secondary-button, .r27-result-tools button, .r27-buttons button,
+        .r27-mc-plan-buttons button, .e1mc-controls button, .e1s-inputs button,
+        .e2-figure-nav button, .lyapunov-inputs button, .r27-manual-return):enabled:hover {
+    color: var(--wb-accent);
+    border-color: currentColor;
+    background-color: var(--wb-elevated);
+  }
+  & :is(.progress-head em, .cache-badge) {
+    background: #1d3b40;
+    border-color: #48716f;
+    color: #a4d8cf;
+  }
+  & :is(.partial-banner, .error-banner, .r27-error) {
+    background: #3a2a32;
+    color: #f0bfbc;
+    border-color: #88565b;
+  }
+  & .partial-banner { background: #393329; color: #ead09b; border-color: #816b42; }
+  & main :is(table, thead, tbody, tr, th, td) { border-color: var(--wb-border); }
+  & main :is(.r27-table, .e2-result-layout table, .table-wrap table) {
+    color: var(--wb-text);
+    & th { color: var(--wb-text); background-color: var(--wb-elevated); }
+    & tr:nth-child(even) { background-color: #202e3f; }
+    & tbody tr:hover { background-color: #2a3e55; }
+  }
+  & .e2-decision-matrix td[data-outcome] { color: var(--wb-text); }
+  & .e2-decision-matrix td[data-outcome="correct"] { background: #1d403d; }
+  & .e2-decision-matrix td[data-outcome="error"] { background: #493134; }
+  & .e2-decision-matrix td[data-outcome="operator"] { background: #2a394c; }
+  & .e2-result-layout .e2-no-value {
+    background: repeating-linear-gradient(135deg, var(--wb-border) 0 3px, var(--wb-elevated) 3px 7px);
+  }
 }
 
 .app-shell .wb-skip {
