@@ -24,10 +24,10 @@ export function createOpenWebUIAdapter({origin,apiKey,allowHttp=false,apiVersion
   for(const row of r.data)if(idOk(row?.id))counts.set(row.id,(counts.get(row.id)??0)+1);
   // No inference on arbitrary discovered models. Operator attestation refers to the
   // exact allowlist and disabled external connections, tools, filters, pipes and RAG.
-  catalog=r.data.filter(row=>idOk(row?.id)&&counts.get(row.id)===1&&allow.has(row.id)).map(row=>({
-   modelId:row.id,executionLocation:attested===true?"local":"unknown",
-   verifiedLocal:attested===true&&base.startsWith("https:"),freeVerified:attested===true,
-   eligible:attested===true,availability:"listed",structuredOutput:"unknown",capabilities:["completion","streaming"],
+  catalog=r.data.filter(row=>idOk(row?.id)&&counts.get(row.id)===1).map(row=>({
+   modelId:row.id,executionLocation:attested===true&&allow.has(row.id)?"local":"unknown",
+   verifiedLocal:attested===true&&allow.has(row.id)&&base.startsWith("https:"),freeVerified:attested===true&&allow.has(row.id),
+   eligible:attested===true&&allow.has(row.id),availability:"listed",structuredOutput:"unknown",capabilities:["completion","streaming"],
    transportSecurity:base.startsWith("https:")?"tls":"plaintext"
   }));
   checkedAt=clock();return catalog.map(m=>({...m,capabilities:[...m.capabilities]}));

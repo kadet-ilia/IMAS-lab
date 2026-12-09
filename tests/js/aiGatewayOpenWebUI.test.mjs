@@ -23,7 +23,7 @@ test("Open WebUI accepts only explicit private literal origins; plaintext is opt
  assert.throws(()=>openWebUIConfig(env,"worker"),{code:"LOCAL_RUNTIME_REQUIRED"});
 });
 test("Open WebUI authenticates exact routes and disables requested tools and search",async()=>{
- const s=await fixture();assert.equal(s.catalog.length,1);assert.equal(s.catalog[0].verifiedLocal,false);
+ const s=await fixture();assert.equal(s.catalog.length,2);assert.equal(s.catalog.filter(m=>m.eligible).length,1);assert.equal(s.catalog.find(m=>m.modelId==="remote").executionLocation,"unknown");assert.equal(s.catalog[0].verifiedLocal,false);
  const r=await s.gateway.generate(input,{subject:"operator"});assert.equal(r.text,"4");assert.equal(r.usage.outputTokens,1);
  assert.equal(s.reserves(),2);assert.equal(s.calls[0].url,origin+"/api/models");assert.equal(s.calls[1].url,origin+"/api/chat/completions");
  assert.equal(s.calls[1].init.headers.Authorization,"Bearer "+key);assert.equal(s.calls[1].init.redirect,"error");
@@ -47,4 +47,13 @@ test("Open WebUI validates SSE and rejects truncated, tool or wrong-model answer
  for(const [reply,code] of [[{...response,model:"wrong"},"BAD_PROVIDER_RESPONSE"],[{...response,choices:[{finish_reason:"length",message:{role:"assistant",content:"4"}}]},"OUTPUT_TRUNCATED"],[{...response,choices:[{finish_reason:"stop",message:{role:"assistant",content:"4",tool_calls:[{}]}}]},"BAD_PROVIDER_RESPONSE"]]){
   const t=await fixture({reply:()=>Response.json(reply)});await assert.rejects(t.gateway.generate(input,{subject:"operator"}),{code});
  }
+});
+
+test("discovery works before allowlisting but no discovered model can generate",async()=>{
+ const s=await fixture({config:{...env,AI_GATEWAY_OPENWEBUI_MODELS:""}});
+ assert.deepEqual(s.catalog.map(m=>m.modelId),[id,"remote"]);
+ assert.ok(s.catalog.every(m=>!m.eligible&&m.executionLocation==="unknown"));
+ assert.deepEqual(s.gateway.listModels(),[]);
+ await assert.rejects(s.gateway.generate(input,{subject:"operator"}),{code:"MODEL_NOT_REGISTERED"});
+ assert.equal(s.calls.length,1);
 });

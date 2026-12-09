@@ -24,7 +24,8 @@ export function catalogModels(payload){
     return Object.freeze({...entry,executionLocation:"cloud",verifiedLocal:false,freeVerified,
       availability:row?"listed":rows.length>1?"ambiguous":"not_listed",
       eligible:entry.api==="chat"&&freeVerified&&text,
-      capabilities:text?["completion","streaming",...(modalities.input_modalities.includes("image")?["vision"]:[])]:[],
+      capabilities:text?["completion","streaming"]:[],
+      providerVision:text&&modalities.input_modalities.includes("image"),
       structuredOutput:"unknown",
       contextWindow:Number.isSafeInteger(row?.context_length)&&row.context_length>0?row.context_length:null,
       supportedParameters:Object.freeze(Array.isArray(row?.supported_parameters)?row.supported_parameters.filter(x=>typeof x==="string").slice(0,100):[])});

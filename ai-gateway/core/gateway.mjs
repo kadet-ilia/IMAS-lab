@@ -26,7 +26,7 @@ export function createGateway({runtime, connections = [], reserve,audit} = {}) {
         capabilities:Object.freeze(Array.isArray(m.capabilities)?m.capabilities.filter(x=>typeof x==="string"&&/^[a-z_]{1,40}$/.test(x)).slice(0,30):[]),
         contextWindow:Number.isSafeInteger(m.contextWindow)&&m.contextWindow>0?m.contextWindow:null,
         structuredOutput:typeof m.structuredOutput==="string"&&["supported_by_api","unsupported_or_unknown","unknown"].includes(m.structuredOutput)?m.structuredOutput:"unknown",
-        transportSecurity:m.transportSecurity==="plaintext"?"plaintext":"unknown"}));
+        transportSecurity:["plaintext","tls"].includes(m.transportSecurity)?m.transportSecurity:"unknown"}));
     }
     registry.set(c.connectionId, {providerId:c.providerId, adapter:c.adapter, models});
   }
@@ -49,7 +49,7 @@ export function createGateway({runtime, connections = [], reserve,audit} = {}) {
     if (!m) fail("MODEL_NOT_REGISTERED");
     // Restricted data remain blocked until explicit policy implementation.
     if (request.dataClass==="RESTRICTED") fail("DATA_POLICY_DENIED");
-    const trulyLocal=runtime==="local" && m.executionLocation==="local" && m.verifiedLocal;
+    const trulyLocal=runtime==="local" && m.executionLocation==="local" && m.verifiedLocal && m.transportSecurity!=="plaintext";
     if (request.dataClass==="LOCAL_ONLY" && (!trulyLocal||m.transportSecurity==="plaintext")) fail("DATA_POLICY_DENIED");
     if (m.executionLocation==="unknown") fail("DATA_POLICY_DENIED");
     if (!trulyLocal && request.externalConsent!==true) fail("EXTERNAL_CONSENT_REQUIRED");

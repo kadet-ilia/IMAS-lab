@@ -3,8 +3,9 @@ import {localGateway} from "./aiLocalRuntime.mjs";
 import {GatewayError} from "../../ai-gateway/core/gateway.mjs";
 const args=process.argv.slice(2);
 const connections=["openrouter-default","ollama-local","ollama-cloud","ollama-proxy","openwebui-local"];
-if(args.length!==3||args[0]!=="--live"||process.env.AI_GATEWAY_LIVE_CHECK!=="true"){
- console.error("Usage: AI_GATEWAY_LIVE_CHECK=true node gui/server/aiLiveCheck.mjs --live CONNECTION_ID MODEL_ID");
+const listing=args[0]==="--list";
+if((listing?args.length!==2:args.length!==3||args[0]!=="--live")||process.env.AI_GATEWAY_LIVE_CHECK!=="true"){
+ console.error("Usage: AI_GATEWAY_LIVE_CHECK=true node gui/server/aiLiveCheck.mjs --live CONNECTION_ID MODEL_ID (or --list CONNECTION_ID)");
  process.exitCode=2;
 }else{
  let session;
@@ -14,6 +15,9 @@ if(args.length!==3||args[0]!=="--live"||process.env.AI_GATEWAY_LIVE_CHECK!=="tru
   const env={...process.env,AI_GATEWAY_ENABLED:"true",AI_GATEWAY_OPENROUTER_ENABLED:String(args[1]==="openrouter-default"),
    AI_GATEWAY_OLLAMA_LOCAL_ENABLED:String(args[1]==="ollama-local"),AI_GATEWAY_OLLAMA_CLOUD_ENABLED:String(args[1]==="ollama-cloud"),AI_GATEWAY_OLLAMA_PROXY_ENABLED:String(args[1]==="ollama-proxy"),AI_GATEWAY_OPENWEBUI_ENABLED:String(args[1]==="openwebui-local")};
   session=await localGateway({env,subject:"live-check"});
+  if(listing){
+   console.log(JSON.stringify({connectionId:args[1],models:session.catalog.map(m=>({modelId:m.modelId,eligible:m.eligible,executionLocation:m.executionLocation,availability:m.availability}))},null,2));
+  }else{
   const model=session.gateway.listModels().find(m=>m.connectionId===args[1]&&m.modelId===args[2]);
   if(!model){
    console.error(JSON.stringify({eligibleModels:session.gateway.listModels().filter(m=>m.connectionId===args[1]).map(m=>m.modelId)}));
@@ -21,10 +25,11 @@ if(args.length!==3||args[0]!=="--live"||process.env.AI_GATEWAY_LIVE_CHECK!=="tru
   }
   const ollama=args[1].startsWith("ollama-");
   const result=await session.gateway.generate({connectionId:args[1],modelId:args[2],dataClass:"PUBLIC",externalConsent:true,
-   freeOnly:args[1]==="openrouter-default",maxOutputTokens:ollama||args[1]==="openwebui-local"?1024:256,messages:[{role:"user",content:"Synthetic arithmetic test. What is 2 + 2? Return only the digit 4 as your answer, with no explanation."}]},{subject:"live-check",...(ollama?{thinking:false}:{})});
+   freeOnly:args[1]==="openrouter-default",maxOutputTokens:ollama||args[1]==="openwebui-local"?1024:256,messages:[{role:"user",content:"Synthetic arithmetic test. What is 2 + 2? Return only one digit as your answer, with no explanation."}]},{subject:"live-check",...(ollama?{thinking:false}:{})});
   const correct=/^4[.!]?$/.test(result.text.trim());
   console.log(JSON.stringify({modelId:result.modelId,connectionId:result.connectionId,nonEmpty:!!result.text,arithmeticCorrect:correct,usage:result.usage??null,validationStatus:result.validationStatus}));
   if(!correct)throw new GatewayError("SYNTHETIC_ANSWER_MISMATCH");
+  }
  }catch(e){console.error("Live check failed:",typeof e.code==="string"&&/^[A-Z_]+$/.test(e.code)?e.code:"CHECK_FAILED");process.exitCode=1;}
  finally{session?.close();}
 }
