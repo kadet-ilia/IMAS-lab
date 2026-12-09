@@ -1,3 +1,4 @@
+import {randomBytes} from "node:crypto";
 // Explicitly opt-in, single-operator loopback API. Never imported by Cloudflare.
 import {operatorAuthorized} from "../../ai-gateway/security/authorization.mjs";
 import {GatewayError,LIMITS,GATEWAY_VERSION} from "../../ai-gateway/core/gateway.mjs";
@@ -27,13 +28,13 @@ export function operatorProviderEnv(env,connectionId){
   AI_GATEWAY_OLLAMA_LOCAL_ENABLED:connectionId==="ollama-local"?"true":"false",
   AI_GATEWAY_OPENWEBUI_ENABLED:connectionId==="openwebui-local"?"true":"false"};
 }
-async function readBody(req,signal){
+async function readBody(req,signal,limit=OPERATOR_BODY_LIMIT){
  const raw=req.headers["content-length"];
- if(raw!==undefined&&(!/^\d+$/.test(raw)||Number(raw)>OPERATOR_BODY_LIMIT))fail("PAYLOAD_TOO_LARGE");
+ if(raw!==undefined&&(!/^\d+$/.test(raw)||Number(raw)>limit))fail("PAYLOAD_TOO_LARGE");
  let n=0;const chunks=[];
  for await(const chunk of req){
   if(signal.aborted)fail("CANCELLED");
-  n+=chunk.length;if(n>OPERATOR_BODY_LIMIT)fail("PAYLOAD_TOO_LARGE");chunks.push(chunk);
+  n+=chunk.length;if(n>limit)fail("PAYLOAD_TOO_LARGE");chunks.push(chunk);
  }
  try{return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(Buffer.concat(chunks)));}catch{fail("INVALID_JSON_SOURCE");}
 }
@@ -49,25 +50,29 @@ function jsonSend(res,status,body){
 }
 export function createOperatorAnalysisHandler({env,dist,openGateway=localGateway,discover=discoverLocalCatalog}){
  let busy=false,catalogBusy=false,lastCatalog=-Infinity;
+ const trust=env.AI_GATEWAY_TRUSTED_LOCAL_SESSION==="true";
+ const localSession=trust?randomBytes(32).toString("hex"):null;
  return async function handle(req,res,path){
   const origin="http://127.0.0.1:"+req.socket.localPort;
   // Reject remote bind/proxy, DNS rebinding, foreign Origin and browser cross-site requests.
   if(req.socket.remoteAddress!=="127.0.0.1"||req.socket.localAddress!=="127.0.0.1"||req.headers.host!==origin.slice(7)||req.headers.origin!==undefined&&req.headers.origin!==origin||req.headers["sec-fetch-site"]!==undefined&&!["same-origin","none"].includes(req.headers["sec-fetch-site"]))return jsonSend(res,403,{error:"LOCAL_ORIGIN_REQUIRED"});
   if(path==="/api/ai/local/status"){
    if(req.method!=="GET")return jsonSend(res,405,{error:"METHOD_NOT_ALLOWED"});
-   return jsonSend(res,200,{runtime:"local",version:GATEWAY_VERSION,enabled:enabled(env),generationEnabled:enabled(env),policy:"LOCAL_ONLY",bodyLimit:OPERATOR_BODY_LIMIT,maxContextBytes:LIMITS.requestBytes-4096,maxOutputTokens:LIMITS.outputTokens,temperature:0});
+   const sessionIssued=trust&&enabled(env)&&req.headers["sec-fetch-site"]==="same-origin"&&req.headers["x-imas-local-session"]==="1";
+   if(sessionIssued)res.setHeader("Set-Cookie","imas_ai_session="+localSession+"; HttpOnly; SameSite=Strict; Path=/api/ai/local");
+   return jsonSend(res,200,{trustedLocalSession:sessionIssued,runtime:"local",version:GATEWAY_VERSION,enabled:enabled(env),generationEnabled:enabled(env),policy:"LOCAL_ONLY",bodyLimit:OPERATOR_BODY_LIMIT,maxContextBytes:LIMITS.requestBytes-4096,maxOutputTokens:LIMITS.outputTokens,temperature:0});
   }
   if(req.method!=="POST")return jsonSend(res,405,{error:"METHOD_NOT_ALLOWED"});
   if(path==="/api/ai/local/catalog"){
    if(req.headers.origin!==origin||!/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(req.headers["content-type"]??""))return jsonSend(res,403,{error:"LOCAL_JSON_ORIGIN_REQUIRED"});
    if(catalogBusy||Date.now()-lastCatalog<5000)return jsonSend(res,429,{error:"CATALOG_RATE_LIMIT"});
    // Do not accept source data, credentials, origins or arbitrary request fields.
-   if(req.headers["content-length"]!=="2")return jsonSend(res,400,{error:"BAD_REQUEST"});
+   if(req.headers["content-length"]!==undefined&&Number(req.headers["content-length"])>64)return jsonSend(res,400,{error:"BAD_REQUEST"});
    catalogBusy=true;lastCatalog=Date.now();
    const controller=new AbortController(),cancel=()=>{if(!res.writableEnded)controller.abort();};
    res.once("close",cancel);
    try{
-    const body=await readBody(req,controller.signal);
+    const body=await readBody(req,controller.signal,64);
     if(!plain(body)||Object.keys(body).length)return jsonSend(res,400,{error:"BAD_REQUEST"});
     const result=await discover({env,signal:controller.signal});
     if(!controller.signal.aborted)jsonSend(res,200,result);
@@ -77,7 +82,9 @@ export function createOperatorAnalysisHandler({env,dist,openGateway=localGateway
   }
   if(!enabled(env))return jsonSend(res,503,{error:"LOCAL_ANALYSIS_DISABLED"});
   const authorization=new Headers();if(typeof req.headers.authorization==="string")authorization.set("authorization",req.headers.authorization);
-  if(!await operatorAuthorized({headers:authorization},env.AI_GATEWAY_OPERATOR_TOKEN))return jsonSend(res,401,{error:"UNAUTHORIZED"});
+  const cookie=String(req.headers.cookie??"").split(";").map(x=>x.trim()).filter(x=>x.startsWith("imas_ai_session="));
+  const sessionAuth=trust&&req.headers["sec-fetch-site"]==="same-origin"&&req.headers["x-imas-local-session"]==="1"&&cookie.length===1&&await operatorAuthorized({headers:new Headers({authorization:"Bearer "+cookie[0].slice("imas_ai_session=".length)})},localSession);
+  if(!sessionAuth&&!await operatorAuthorized({headers:authorization},env.AI_GATEWAY_OPERATOR_TOKEN))return jsonSend(res,401,{error:"UNAUTHORIZED"});
   if(req.headers.origin!==origin||!/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(req.headers["content-type"]??""))return jsonSend(res,403,{error:"LOCAL_JSON_ORIGIN_REQUIRED"});
   if(busy)return jsonSend(res,409,{error:"OPERATOR_BUSY"});
   busy=true;

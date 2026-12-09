@@ -70,10 +70,11 @@ export function openRouterTransport({apiKey,fetchImpl}){
  return fixedTransport({apiKey,fetchImpl,ops:operations});
 }
 // Local access deliberately limited to exact loopback origin. No DNS, LAN or arbitrary URLs.
-export function ollamaTransport({mode,apiKey,fetchImpl}){
+export function ollamaTransport({mode,apiKey,fetchImpl,localOrigin="http://127.0.0.1:11434"}){
  if(!["local","proxy","cloud"].includes(mode))fail("BAD_PROVIDER_CONFIG");
  if(mode==="cloud"&&(apiKey===null||apiKey===undefined))fail("BAD_PROVIDER_SECRET");
- const origin=mode==="cloud"?"https://ollama.com":"http://127.0.0.1:11434";
+ if(mode!=="cloud"&&(typeof localOrigin!=="string"||!/^http:\/\/127\.0\.0\.1:[1-9][0-9]{0,4}$/.test(localOrigin)||Number(localOrigin.split(":").at(-1))>65535))fail("NETWORK_POLICY_DENIED");
+ const origin=mode==="cloud"?"https://ollama.com":localOrigin;
  return fixedTransport({apiKey:mode==="cloud"?apiKey:null,fetchImpl,ops:{
   models:{url:origin+"/api/tags",method:"GET",bytes:8*1024*1024,timeout:15000},
   chat:{url:origin+"/api/chat",method:"POST",bytes:256*1024,timeout:120000},

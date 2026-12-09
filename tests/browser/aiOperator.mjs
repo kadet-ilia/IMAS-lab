@@ -33,7 +33,9 @@ try{
  assert.equal(requests.length,0,"AI requests must be explicitly initiated");
  await page.getByTestId("ai-settings-button").click();
  const dialog=page.getByRole("dialog",{name:"AI Gateway"});
+ const catalogResponse=page.waitForResponse(r=>new URL(r.url()).pathname==="/api/ai/local/catalog");
  await dialog.getByRole("button",{name:"Обновить каталог моделей"}).click();
+ const cr=await catalogResponse;assert.equal(cr.status(),200,await cr.text());
  const select=dialog.getByLabel("Модель AI");
  await select.locator('option[value="ollama-local|fixture:local"]').waitFor({state:"attached"});
  assert.equal(await select.locator('option[value="openrouter-default|fixture:free"]').getAttribute("disabled"),"");

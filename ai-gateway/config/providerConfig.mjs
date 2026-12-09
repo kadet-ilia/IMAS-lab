@@ -27,7 +27,7 @@ export function ollamaConfigs(env={},runtime){
   if(typeof raw!=="string"||raw.length>10000)throw new GatewayError("BAD_PROVIDER_CONFIG");
   const allowedModels=raw.split(",").map(s=>s.trim()).filter(Boolean);
   if(new Set(allowedModels).size!==allowedModels.length||allowedModels.some(m=>!/^[A-Za-z0-9._:/-]{1,200}$/.test(m)))throw new GatewayError("BAD_PROVIDER_CONFIG");
-  return Object.freeze({mode,apiKey:key,allowedModels:Object.freeze(allowedModels),verifiedLocal:mode==="local"&&env.AI_GATEWAY_OLLAMA_LOCAL_ATTESTED==="true",limits:quotaConfig(env)});
+  return Object.freeze({mode,apiKey:key,localOrigin:env.AI_GATEWAY_OLLAMA_LOCAL_ORIGIN??"http://127.0.0.1:11434",allowedModels:Object.freeze(allowedModels),verifiedLocal:mode==="local"&&env.AI_GATEWAY_OLLAMA_LOCAL_ATTESTED==="true",limits:quotaConfig(env)});
  });
 }
 export function gatewayConfigured(env,runtime){

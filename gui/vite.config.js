@@ -4,5 +4,5 @@ export default defineConfig({
   plugins:[react()],
   base:"/",
   build:{outDir:"dist",rollupOptions:{output:{manualChunks:{charts:["recharts"]}}}},
-  server:{host:"127.0.0.1",port:5173}
+  server:{host:"127.0.0.1",port:5173,fs:{deny:[".env",".env.*","*.{crt,pem}","**/.git/**","**/ai-secrets.local*","**/*.sqlite*"]}}
 });

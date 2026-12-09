@@ -5,8 +5,8 @@ import {localOllamaQueue} from "../../core/localQueue.mjs";
 const fail=code=>{throw new GatewayError(code);};
 const idOk=x=>typeof x==="string"&&/^[A-Za-z0-9._:/-]{1,200}$/.test(x);
 const remote=m=>Boolean(m?.remote_model||m?.remote_host||m?.details?.remote_model||m?.details?.remote_host)||/(?:[-:]cloud)(?::|$)/i.test(m?.name??m?.model??"");
-export function createOllamaAdapter({mode,apiKey,verifiedLocal=false,allowedModels=[],fetchImpl,clock=Date.now,queue=localOllamaQueue}){
- const request=ollamaTransport({mode,apiKey,fetchImpl});
+export function createOllamaAdapter({mode,apiKey,localOrigin,verifiedLocal=false,allowedModels=[],fetchImpl,clock=Date.now,queue=localOllamaQueue}){
+ const request=ollamaTransport({mode,apiKey,fetchImpl,localOrigin});
  if(!Array.isArray(allowedModels)||allowedModels.some(m=>!idOk(m)))fail("BAD_PROVIDER_CONFIG");
  const allow=new Set(allowedModels);
  let catalog=null,checkedAt=null,busy=false;

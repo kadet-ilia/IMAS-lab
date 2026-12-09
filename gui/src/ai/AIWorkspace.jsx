@@ -52,8 +52,8 @@ function AISettingsDialog({initialTab,onClose}){
   <header className="ai-row"><h2>AI Gateway</h2><button type="button" onClick={onClose}>Закрыть</button></header>
   <div className="ai-row ai-tabs"><button type="button" aria-pressed={tab==="settings"} onClick={()=>setTab("settings")}>Настройки</button><button type="button" aria-pressed={tab==="archive"} onClick={()=>setTab("archive")}>Архив заключений</button></div>
   {!local?<p className="ai-note">Публичный контур не принимает данные исследований и токены оператора. Используйте локальный сервер.</p>:tab==="archive"?<ArchiveView/>:<>
-   <p className="ai-note">Для обнаружения Ollama токен не нужен. Токен оператора требуется только для подготовки и запуска анализа; он не является ключом Ollama. API-ключ Open WebUI и адрес настраиваются на сервере.</p>
-   <label className="ai-field">Токен оператора<input aria-label="Токен оператора AI" type="password" autoComplete="off" maxLength={512} value={ai.token} onChange={e=>ai.changeToken(e.target.value)}/></label>
+   <p className="ai-note">Ключи и адреса хранятся в ai-secrets.local.json. Для обнаружения Ollama токен не нужен. В доверенном локальном режиме повторный ввод токена оператора не требуется.</p>
+   {ai.status?.trustedLocalSession?<p role="status">Доверенная локальная сессия активна. Токен вводить не требуется.</p>:null}<label className="ai-field">Токен оператора (если локальная сессия отключена)<input aria-label="Токен оператора AI" type="password" autoComplete="off" maxLength={512} value={ai.token} onChange={e=>ai.changeToken(e.target.value)}/></label>
    <div className="ai-row"><button type="button" disabled={ai.busy} onClick={()=>ai.refresh(false)}>Проверить локальный сервер</button><button type="button" disabled={ai.busy} onClick={()=>ai.refresh(true)}>Обновить каталог моделей</button><button type="button" onClick={ai.clear}>Очистить сеанс</button></div>
    <p className="ai-note">Обновление проверяет локальный Ollama и настроенный Open WebUI независимо, без отправки экспериментальных данных. OpenRouter и облачные модели в этом режиме не проверяются; для них сохраняется отдельный авторизованный серверный API метаданных.</p>
    {ai.busy?<p role="status">Запрос метаданных выполняется…</p>:null}
@@ -114,7 +114,7 @@ function AnalysisBody({experiment,result,sourceFactory,sourceIdentity,running}){
  const invalidate=()=>{pending.current?.abort();pending.current=null;setStage("");setSnapshot(null);setPrepared(null);setGroups([]);setRecord(null);setConfirmed(false);setError("");};
  useEffect(()=>{invalidate();return()=>pending.current?.abort();},[sourceIdentity,running,experiment,ai.token]);
  useEffect(()=>{pending.current?.abort();pending.current=null;setStage("");setConfirmed(false);setRecord(null);},[ai.selection,ai.maxBytes,ai.maxOutputTokens]);
- const ready=local&&ai.status?.enabled&&ai.token.length>=32;
+ const ready=local&&ai.status?.enabled&&(ai.token.length>=32||ai.status.trustedLocalSession===true);
  const run=async(name,fn)=>{
   if(pending.current)return;
   const controller=new AbortController();pending.current=controller;setStage(name);setError("");
@@ -127,14 +127,14 @@ function AnalysisBody({experiment,result,sourceFactory,sourceIdentity,running}){
    const value=file?JSON.parse((await file.text()).replace(/^\uFEFF/,"")):sourceFactory?sourceFactory():result;
    if(signal.aborted)return;
    const source=snapshotSource(experiment,value,runId,commit.trim());
-   const p=await aiRequest("/api/ai/local/prepare",{token:ai.token,body:{source},signal});
+   const p=await aiRequest("/api/ai/local/prepare",{token:ai.token,trustedLocalSession:ai.status?.trustedLocalSession===true,body:{source},signal});
    if(signal.aborted)return;
    if(p.experiment!==experiment||p.runId!==source.runId||p.sourceCommit!==source.sourceCommit||!Array.isArray(p.groups)||!p.groups.length||!p.packetSha256)throw Error("BAD_API_RESPONSE");
    setSnapshot(source);setPrepared(p);setGroups([]);setQuery("");setPage(0);
   });
  };
  const analyze=()=>{setRecord(null);return run("Выполняется локальный анализ",async signal=>{
-  const r=await aiRequest("/api/ai/local/analyze",{token:ai.token,signal,body:{source:snapshot,packetSha256:prepared.packetSha256,groupIds:groups,connectionId:ai.model.connectionId,modelId:ai.model.modelId,maxBytes:ai.maxBytes,maxOutputTokens:ai.maxOutputTokens}});
+  const r=await aiRequest("/api/ai/local/analyze",{token:ai.token,trustedLocalSession:ai.status?.trustedLocalSession===true,signal,body:{source:snapshot,packetSha256:prepared.packetSha256,groupIds:groups,connectionId:ai.model.connectionId,modelId:ai.model.modelId,maxBytes:ai.maxBytes,maxOutputTokens:ai.maxOutputTokens}});
   await verifyArchiveRecord(r);
   if(r.report.packetSha256!==prepared.packetSha256||r.modelId!==ai.model.modelId||r.connectionId!==ai.model.connectionId||r.runId!==snapshot.runId)throw Error("BAD_API_RESPONSE");
   if(!signal.aborted)setRecord(r);
@@ -151,7 +151,7 @@ function AnalysisBody({experiment,result,sourceFactory,sourceIdentity,running}){
  <p className="ai-note">Указывайте фактическую ревизию выполнения эксперимента. Ревизия без встроенного подтверждения остаётся декларацией оператора. Выбранный файл имеет приоритет над текущим результатом.</p>
  {file?<button type="button" onClick={()=>{invalidate();setFile(null);}}>Использовать текущий результат вместо файла</button>:null}
  <div className="ai-row"><button type="button" disabled={!canPrepare} onClick={prepare}>Подготовить доказательный пакет</button>{stage?<button type="button" onClick={()=>{pending.current?.abort();pending.current=null;setStage("");setError("Запрос отменён");}}>Отменить AI-запрос</button>:null}</div>
- {!ready?<p className="ai-note">Проверьте локальный сервер и задайте токен в настройках.</p>:null}
+ {!ready?<p className="ai-note">Проверьте локальный сервер. Для анализа необходима доверенная локальная сессия или токен оператора.</p>:null}
  {stage?<p role="status" data-testid="ai-stage">{stage}…</p>:null}{error?<p role="alert" className="ai-error">{error}</p>:null}
  {prepared?<div data-testid="ai-prepared"><h3>Доказательный пакет</h3><div className="ai-grid"><div className="ai-tile"><strong>{prepared.factCount}</strong><span>Зарегистрировано фактов</span></div><div className="ai-tile"><strong>{prepared.groups.length}</strong><span>Экспериментальных групп</span></div><div className="ai-tile"><strong>{prepared.sourceAudit}</strong><span>Уровень проверки источника</span></div></div>
  <details><summary>Хеши и ограничения источника</summary><pre>{JSON.stringify({packetSha256:prepared.packetSha256,sourceSha256:prepared.sourceSha256,modelVersion:prepared.modelVersion,limitations:prepared.limitations,sourceInventory:prepared.sourceInventory},null,2)}</pre></details>

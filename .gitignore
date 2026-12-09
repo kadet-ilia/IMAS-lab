@@ -90,3 +90,8 @@ Desktop.ini
 .wrangler/
 
 .ai-operator-quota.sqlite*
+
+# Private AI operator configuration (never commit, including backups)
+ai-secrets.local.json
+ai-secrets.local.json.*
+ai-secrets.local.*
