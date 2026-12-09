@@ -5,6 +5,7 @@ export function proxyPublicEnabled(env){
  return env.AI_GATEWAY_ENABLED==="true"&&env.AI_GATEWAY_OLLAMA_PROXY_ENABLED==="true"&&env.AI_GATEWAY_OLLAMA_PROXY_PUBLIC_ANALYSIS_ENABLED==="true";
 }
 export function approvedProxySource(env,sourceSha256){
+ if(!proxyPublicEnabled(env))return false;
  const raw=env.AI_GATEWAY_OLLAMA_PROXY_PUBLIC_SHA256??"";
  if(typeof raw!=="string"||raw.length>10000)fail("BAD_PROVIDER_CONFIG");
  const hashes=raw.split(",").map(s=>s.trim()).filter(Boolean);

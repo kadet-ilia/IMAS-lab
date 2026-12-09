@@ -25,7 +25,7 @@ const server=createLocalServer({env,dist:join(gui,"dist"),discoverLocal:async()=
 await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
 let browser;
 try{
- browser=await playwright.launch({executablePath,args:system?["--no-sandbox","--disable-dev-shm-usage"]:chromiumPackage.args,headless:true,env:system?process.env:{...process.env,FONTCONFIG_PATH:join(runtime,"fonts"),LD_LIBRARY_PATH:[join(runtime,"lib"),process.env.LD_LIBRARY_PATH].filter(Boolean).join(":")}});
+ browser=await playwright.launch({executablePath,args:system?["--no-sandbox","--disable-dev-shm-usage"]:chromiumPackage.args.filter(arg=>!["--disable-web-security","--allow-running-insecure-content"].includes(arg)),headless:true,env:system?process.env:{...process.env,FONTCONFIG_PATH:join(runtime,"fonts"),LD_LIBRARY_PATH:[join(runtime,"lib"),process.env.LD_LIBRARY_PATH].filter(Boolean).join(":")}});
  const context=await browser.newContext({viewport:{width:1491,height:1023},acceptDownloads:true}),page=await context.newPage(),errors=[],requests=[];
  page.on("pageerror",e=>errors.push(e.message));page.on("request",r=>{if(new URL(r.url()).pathname.startsWith("/api/"))requests.push(r.url());});
  await page.goto("http://127.0.0.1:"+server.address().port,{waitUntil:"domcontentloaded"});
@@ -35,7 +35,9 @@ try{
  const dialog=page.getByRole("dialog",{name:"AI Gateway"});
  const catalogResponse=page.waitForResponse(r=>new URL(r.url()).pathname==="/api/ai/local/catalog");
  await dialog.getByRole("button",{name:"Обновить каталог моделей"}).click();
- const cr=await catalogResponse;assert.equal(cr.status(),200,await cr.text());
+ const cr=await catalogResponse;const headers=await cr.request().allHeaders();
+ assert.equal(headers.origin,"http://127.0.0.1:"+server.address().port,"real browser same-origin POST must include Origin");
+ assert.equal(cr.status(),200,await cr.text());
  const select=dialog.getByLabel("Модель AI");
  await select.locator('option[value="ollama-local|fixture:local"]').waitFor({state:"attached"});
  assert.equal(await select.locator('option[value="openrouter-default|fixture:free"]').getAttribute("disabled"),"");
