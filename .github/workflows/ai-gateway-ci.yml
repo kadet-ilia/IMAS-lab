@@ -4,6 +4,7 @@ on:
     branches: [IMAS_Lab_test_AI]
     paths:
       - 'ai-gateway/**'
+      - 'gui/src/**'
       - 'gui/server/**'
       - 'gui/wrangler.toml'
       - 'tests/js/aiGateway*.test.mjs'
