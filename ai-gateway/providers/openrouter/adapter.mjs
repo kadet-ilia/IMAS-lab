@@ -14,7 +14,7 @@ export function createOpenRouterAdapter({apiKey,fetchImpl,clock=Date.now}){
     try{catalog=catalogModels(payload);checkedAt=clock();return catalog.slice();}
     catch{fail("BAD_PROVIDER_CATALOG");}
   }
-  async function generate({modelId,messages,maxOutputTokens,signal,onDelta}){
+  async function generate({modelId,messages,maxOutputTokens,signal,onDelta,temperature}){
     if(!OPENROUTER_MODELS.some(m=>m.modelId===modelId&&m.api==="chat"))fail("MODEL_NOT_REGISTERED");
     const elapsed=clock()-checkedAt;
     if(!catalog||checkedAt===null||!Number.isFinite(elapsed)||elapsed<0||elapsed>60000)fail("PRICE_VERIFICATION_EXPIRED");
@@ -26,7 +26,7 @@ export function createOpenRouterAdapter({apiKey,fetchImpl,clock=Date.now}){
     if(bytes(JSON.stringify(messages))>LIMITS.requestBytes)fail("REQUEST_TOO_LARGE");
     if(!Number.isInteger(maxOutputTokens)||maxOutputTokens<1||maxOutputTokens>LIMITS.outputTokens)fail("BAD_OUTPUT_LIMIT");
     const body={
-      model:modelId,messages:messages.map(({role,content})=>({role,content})),max_tokens:maxOutputTokens,stream:typeof onDelta==="function",
+      model:modelId,messages:messages.map(({role,content})=>({role,content})),max_tokens:maxOutputTokens,...(temperature!==undefined?{temperature}:{}),stream:typeof onDelta==="function",
       provider:{allow_fallbacks:false,require_parameters:true,max_price:{prompt:0,completion:0,request:0,image:0}},
       plugins:[],tool_choice:"none"
     };

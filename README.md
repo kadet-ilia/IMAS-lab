@@ -126,7 +126,7 @@ npm --prefix gui run preview
 
 ![Единая справка: навигация и математическое описание](docs/screenshots/help.png)
 
-[Протокол и контрольные суммы](docs/screenshots/README.md)
+[Протокол и контрольные суммы](docs/screenshots/SCREENSHOTS.md)
 <!-- screenshots:end -->
 
 ## Эксперименты

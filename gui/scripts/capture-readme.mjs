@@ -66,7 +66,7 @@ try {
   if ([...readme.matchAll(marker)].length !== 1) throw Error("README screenshot marker missing or duplicated");
   const lines = ["<!-- screenshots:start -->", "Снимки реального интерфейса Chromium, полученные из ревизии " + sourceCommit.slice(0, 12) + ". E2 использует демонстрационную серию, а не научный результат.", ""];
   for (const s of shots) lines.push("**" + s.title + "**", "", "![" + s.title + "](docs/screenshots/" + s.file + ")", "");
-  lines.push("[Протокол и контрольные суммы](docs/screenshots/README.md)", "<!-- screenshots:end -->");
+  lines.push("[Протокол и контрольные суммы](docs/screenshots/SCREENSHOTS.md)", "<!-- screenshots:end -->");
   mkdirSync(output, { recursive: true });
   for (const s of shots) copyFileSync(join(temp, s.file), join(output, s.file));
   writeFileSync(join(output, "manifest.json"), JSON.stringify(metadata, null, 2) + "\n");

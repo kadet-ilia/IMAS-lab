@@ -32,14 +32,14 @@ export function createOpenWebUIAdapter({origin,apiKey,allowHttp=false,apiVersion
   }));
   checkedAt=clock();return catalog.map(m=>({...m,capabilities:[...m.capabilities]}));
  }
- async function generate({modelId,messages,maxOutputTokens,signal,onDelta}){
+ async function generate({modelId,messages,maxOutputTokens,signal,onDelta,temperature}){
   eligible(modelId);
   if(!Array.isArray(messages)||!messages.length||messages.length>16||messages.some(m=>!m||!["system","user"].includes(m.role)||typeof m.content!=="string"||!m.content.trim()||Object.keys(m).some(k=>!["role","content"].includes(k))))fail("BAD_MESSAGES");
   if(new TextEncoder().encode(JSON.stringify(messages)).length>LIMITS.requestBytes)fail("REQUEST_TOO_LARGE");
   if(!Number.isInteger(maxOutputTokens)||maxOutputTokens<1||maxOutputTokens>LIMITS.outputTokens)fail("BAD_OUTPUT_LIMIT");
   return queue.run(async()=>{
    eligible(modelId);
-   const body={model:modelId,messages:messages.map(({role,content})=>({role,content})),max_tokens:maxOutputTokens,
+   const body={model:modelId,messages:messages.map(({role,content})=>({role,content})),max_tokens:maxOutputTokens,...(temperature!==undefined?{temperature}:{}),
     stream:typeof onDelta==="function",tools:[],tool_choice:"none",tool_ids:[],filter_ids:[],files:[],
     features:{web_search:false,code_interpreter:false,image_generation:false,memory:false}};
    if(body.stream){body.stream_options={include_usage:true};return transport("chat",{body,signal,consume:(r,limit,s)=>readStream(r,limit,s,modelId,onDelta)});}

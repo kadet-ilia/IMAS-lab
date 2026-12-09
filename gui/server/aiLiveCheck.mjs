@@ -1,6 +1,7 @@
 // Explicit operator-only synthetic smoke test. Never import into the web application.
 import {localGateway} from "./aiLocalRuntime.mjs";
 import {GatewayError} from "../../ai-gateway/core/gateway.mjs";
+import {SMOKE_PROMPT,validateSmokeModel,smokeVerdict} from "../../ai-gateway/core/smoke.mjs";
 const args=process.argv.slice(2);
 const connections=["openrouter-default","ollama-local","ollama-cloud","ollama-proxy","openwebui-local"];
 const listing=args[0]==="--list";
@@ -11,7 +12,7 @@ if((listing?args.length!==2:args.length!==3||args[0]!=="--live")||process.env.AI
  let session;
  try{
   if(!connections.includes(args[1]))throw new GatewayError("BAD_CONNECTION");
-  if(args[2]==="MODEL_ID")throw new GatewayError("MODEL_ID_PLACEHOLDER");
+  if(!listing)validateSmokeModel(args[2]);
   const env={...process.env,AI_GATEWAY_ENABLED:"true",AI_GATEWAY_OPENROUTER_ENABLED:String(args[1]==="openrouter-default"),
    AI_GATEWAY_OLLAMA_LOCAL_ENABLED:String(args[1]==="ollama-local"),AI_GATEWAY_OLLAMA_CLOUD_ENABLED:String(args[1]==="ollama-cloud"),AI_GATEWAY_OLLAMA_PROXY_ENABLED:String(args[1]==="ollama-proxy"),AI_GATEWAY_OPENWEBUI_ENABLED:String(args[1]==="openwebui-local")};
   session=await localGateway({env,subject:"live-check"});
@@ -25,10 +26,11 @@ if((listing?args.length!==2:args.length!==3||args[0]!=="--live")||process.env.AI
   }
   const ollama=args[1].startsWith("ollama-");
   const result=await session.gateway.generate({connectionId:args[1],modelId:args[2],dataClass:"PUBLIC",externalConsent:true,
-   freeOnly:args[1]==="openrouter-default",maxOutputTokens:ollama||args[1]==="openwebui-local"?1024:256,messages:[{role:"user",content:"Synthetic arithmetic test. What is 2 + 2? Return only one digit as your answer, with no explanation."}]},{subject:"live-check",...(ollama?{thinking:false}:{})});
-  const correct=/^4[.!]?$/.test(result.text.trim());
-  console.log(JSON.stringify({modelId:result.modelId,connectionId:result.connectionId,nonEmpty:!!result.text,arithmeticCorrect:correct,usage:result.usage??null,validationStatus:result.validationStatus}));
-  if(!correct)throw new GatewayError("SYNTHETIC_ANSWER_MISMATCH");
+   freeOnly:args[1]==="openrouter-default",maxOutputTokens:ollama||args[1]==="openwebui-local"?1024:256,messages:[{role:"user",content:SMOKE_PROMPT}]},{subject:"live-check",temperature:0,...(ollama?{thinking:false}:{})});
+  const verdict=smokeVerdict(result.text);
+  console.log(JSON.stringify({modelId:result.modelId,connectionId:result.connectionId,nonEmpty:!!result.text,...verdict,usage:result.usage??null,validationStatus:result.validationStatus}));
+  if(!verdict.formatCorrect)throw new GatewayError("SYNTHETIC_FORMAT_MISMATCH");
+  if(!verdict.arithmeticCorrect)throw new GatewayError("SYNTHETIC_ANSWER_MISMATCH");
   }
  }catch(e){console.error("Live check failed:",typeof e.code==="string"&&/^[A-Z_]+$/.test(e.code)?e.code:"CHECK_FAILED");process.exitCode=1;}
  finally{session?.close();}

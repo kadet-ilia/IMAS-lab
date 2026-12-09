@@ -29,7 +29,7 @@ export function createOllamaAdapter({mode,apiKey,verifiedLocal=false,allowedMode
   });
   checkedAt=clock();return catalog.map(m=>({...m}));
  }
- async function generate({modelId,messages,maxOutputTokens,signal,onDelta,responseSchema,nativeGenerate=false,thinking}){
+ async function generate({modelId,messages,maxOutputTokens,signal,onDelta,responseSchema,nativeGenerate=false,thinking,temperature}){
   eligible(modelId);
   if(!Array.isArray(messages)||!messages.length||messages.length>16||messages.some(m=>!m||!["system","user"].includes(m.role)||typeof m.content!=="string"||!m.content.trim()||Object.keys(m).some(k=>!["role","content"].includes(k))))fail("BAD_MESSAGES");
   if(new TextEncoder().encode(JSON.stringify(messages)).length>LIMITS.requestBytes)fail("REQUEST_TOO_LARGE");
@@ -38,7 +38,7 @@ export function createOllamaAdapter({mode,apiKey,verifiedLocal=false,allowedMode
    eligible(modelId);
    if(busy)fail("PROVIDER_BUSY");busy=true;
    try{
-   const body={model:modelId,messages:messages.map(({role,content})=>({role,content})),stream:typeof onDelta==="function",options:{num_predict:maxOutputTokens},tools:[]};
+   const body={model:modelId,messages:messages.map(({role,content})=>({role,content})),stream:typeof onDelta==="function",options:{num_predict:maxOutputTokens,...(temperature!==undefined?{temperature}:{})},tools:[]};
    // Default to the provider's reasoning policy except for explicitly supported opt-out.
    const descriptor=catalog.find(m=>m.modelId===modelId);
    if(thinking===false&&descriptor.capabilities.includes("thinking"))body.think=false;
