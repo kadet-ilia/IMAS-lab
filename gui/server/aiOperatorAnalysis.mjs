@@ -7,6 +7,7 @@ import {evidenceGroups,planNarrativeContext,validateNarrative} from "../../ai-ga
 import {hashJSON} from "../../ai-gateway/analysis/canonical.mjs";
 import {localGateway} from "./aiLocalRuntime.mjs";
 import {discoverLocalCatalog} from "./aiLocalCatalog.mjs";
+import {approvedProxySource,proxyPublicEnabled,proxyProviderEnv} from "./aiProxyPolicy.mjs";
 export const OPERATOR_BODY_LIMIT=16*1024*1024;
 const RESPONSE_LIMIT=8*1024*1024;
 const paths=new Set(["/api/ai/local/status","/api/ai/local/catalog","/api/ai/local/prepare","/api/ai/local/analyze"]);
@@ -17,7 +18,7 @@ const plain=x=>x!==null&&typeof x==="object"&&!Array.isArray(x);
 const keys=(x,allowed,required=allowed)=>plain(x)&&Object.keys(x).every(k=>allowed.includes(k))&&required.every(k=>Object.hasOwn(x,k));
 const hash=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
 const id=x=>typeof x==="string"&&/^[A-Za-z0-9._:/-]{1,200}$/.test(x);
-const statusFor=code=>code==="CANCELLED"?499:code==="QUOTA_DENIED"?429:code==="DATA_POLICY_DENIED"?403:code==="OPERATOR_BUSY"?409:code==="PAYLOAD_TOO_LARGE"||code==="RESPONSE_TOO_LARGE"?413:code==="TIMEOUT"?504:["PROVIDER_FAILED","DISCOVERY_UNAVAILABLE","QUOTA_UNAVAILABLE","BAD_PROVIDER_RESPONSE","EMPTY_PROVIDER_RESPONSE","THINKING_ONLY","OUTPUT_TRUNCATED","MODEL_CATALOG_EXPIRED","PROVIDER_BUSY"].includes(code)?503:400;
+const statusFor=code=>code==="CANCELLED"?499:code==="QUOTA_DENIED"?429:["DATA_POLICY_DENIED","PROXY_PUBLIC_ANALYSIS_DISABLED","PROXY_SOURCE_NOT_APPROVED","EXTERNAL_CONSENT_REQUIRED","PROVIDER_FORBIDDEN"].includes(code)?403:code==="PROVIDER_PAYMENT_REQUIRED"?402:code==="PROVIDER_AUTH_FAILED"?401:code==="PROVIDER_RATE_LIMIT"?429:code==="OPERATOR_BUSY"?409:code==="PAYLOAD_TOO_LARGE"||code==="RESPONSE_TOO_LARGE"?413:code==="TIMEOUT"?504:["PROVIDER_FAILED","DISCOVERY_UNAVAILABLE","QUOTA_UNAVAILABLE","BAD_PROVIDER_RESPONSE","EMPTY_PROVIDER_RESPONSE","THINKING_ONLY","OUTPUT_TRUNCATED","MODEL_CATALOG_EXPIRED","PROVIDER_BUSY"].includes(code)?503:400;
 const safeError=e=>e instanceof GatewayError&&/^[A-Z_]{1,80}$/.test(e.code)?e.code:"ANALYSIS_FAILED";
 // No URL, provider key, arbitrary messages, or data classification is accepted from a browser.
 export function operatorProviderEnv(env,connectionId){
@@ -60,7 +61,7 @@ export function createOperatorAnalysisHandler({env,dist,openGateway=localGateway
    if(req.method!=="GET")return jsonSend(res,405,{error:"METHOD_NOT_ALLOWED"});
    const sessionIssued=trust&&enabled(env)&&req.headers["sec-fetch-site"]==="same-origin"&&req.headers["x-imas-local-session"]==="1";
    if(sessionIssued)res.setHeader("Set-Cookie","imas_ai_session="+localSession+"; HttpOnly; SameSite=Strict; Path=/api/ai/local");
-   return jsonSend(res,200,{trustedLocalSession:sessionIssued,runtime:"local",version:GATEWAY_VERSION,enabled:enabled(env),generationEnabled:enabled(env),policy:"LOCAL_ONLY",bodyLimit:OPERATOR_BODY_LIMIT,maxContextBytes:LIMITS.requestBytes-4096,maxOutputTokens:LIMITS.outputTokens,temperature:0});
+   return jsonSend(res,200,{trustedLocalSession:sessionIssued,runtime:"local",version:GATEWAY_VERSION,enabled:enabled(env),generationEnabled:enabled(env),policy:"LOCAL_ONLY",proxyPublicEnabled:proxyPublicEnabled(env),bodyLimit:OPERATOR_BODY_LIMIT,maxContextBytes:LIMITS.requestBytes-4096,maxOutputTokens:LIMITS.outputTokens,temperature:0});
   }
   if(req.method!=="POST")return jsonSend(res,405,{error:"METHOD_NOT_ALLOWED"});
   if(path==="/api/ai/local/catalog"){
@@ -95,28 +96,30 @@ export function createOperatorAnalysisHandler({env,dist,openGateway=localGateway
   try{
    const body=await readBody(req,controller.signal);
    const fields=path==="/api/ai/local/prepare"?["source"]:["source","packetSha256","groupIds","connectionId","modelId","maxBytes","maxOutputTokens"];
-   if(!keys(body,fields))fail("BAD_REQUEST");
+   const proxy=path==="/api/ai/local/analyze"&&body?.connectionId==="ollama-proxy";
+   if(!keys(body,proxy?[...fields,"externalConsent"]:fields))fail("BAD_REQUEST");
    const source=checkSource(body.source);
    if(controller.signal.aborted)fail("CANCELLED");
    if(path==="/api/ai/local/analyze"&&(!hash(body.packetSha256)||!id(body.connectionId)||!id(body.modelId)||!Array.isArray(body.groupIds)||!body.groupIds.length||body.groupIds.length>10000||body.groupIds.some(g=>typeof g!=="string"||!/^G\d{5}$/.test(g))||!Number.isSafeInteger(body.maxBytes)||body.maxBytes<1024||body.maxBytes>LIMITS.requestBytes-4096||!Number.isSafeInteger(body.maxOutputTokens)||body.maxOutputTokens<1||body.maxOutputTokens>LIMITS.outputTokens))fail("BAD_REQUEST");
    const packet=await buildExperimentPacket(source);
    if(controller.signal.aborted)fail("CANCELLED");
    if(path==="/api/ai/local/prepare"){
-    return jsonSend(res,200,{experiment:packet.experiment,mode:packet.mode,runId:packet.runId,sourceCommit:packet.sourceCommit,modelVersion:packet.modelVersion,sourceAudit:packet.sourceAudit,sourceSha256:packet.sourceSha256,packetSha256:packet.packetSha256,factCount:packet.facts.length,groups:evidenceGroups(packet),sourceInventory:packet.sourceInventory,limitations:packet.limitations,scientificAcceptance:false});
+    return jsonSend(res,200,{experiment:packet.experiment,mode:packet.mode,runId:packet.runId,sourceCommit:packet.sourceCommit,modelVersion:packet.modelVersion,sourceAudit:packet.sourceAudit,sourceSha256:packet.sourceSha256,packetSha256:packet.packetSha256,factCount:packet.facts.length,groups:evidenceGroups(packet),sourceInventory:packet.sourceInventory,limitations:packet.limitations,proxyPublicApproved:approvedProxySource(env,packet.sourceSha256),scientificAcceptance:false});
    }
    if(packet.packetSha256!==body.packetSha256)fail("PACKET_HASH_MISMATCH");
    const prepared=await planNarrativeContext(packet,{groupIds:body.groupIds,maxBytes:body.maxBytes});
    // Reconstruct source and context before any provider discovery or inference.
-   const localEnv=operatorProviderEnv(env,body.connectionId);
+   const localEnv=proxy?proxyProviderEnv(env,{sourceSha256:packet.sourceSha256,externalConsent:body.externalConsent}):operatorProviderEnv(env,body.connectionId);
    if(controller.signal.aborted)fail("CANCELLED");
    session=await openGateway({env:localEnv,dist,subject:"operator",signal:controller.signal});
    const model=session.gateway.listModels().find(m=>m.connectionId===body.connectionId&&m.modelId===body.modelId);
-   if(!model||model.executionLocation!=="local"||model.verifiedLocal!==true||model.transportSecurity==="plaintext")fail("DATA_POLICY_DENIED");
+   if(!model||(proxy?(model.executionLocation!=="cloud"||model.verifiedLocal===true||model.providerId!=="ollama"):(model.executionLocation!=="local"||model.verifiedLocal!==true||model.transportSecurity==="plaintext")))fail("DATA_POLICY_DENIED");
+   const dataClass=proxy?"PUBLIC":"LOCAL_ONLY";
    // Byte limit is not a token counter. The provider may reject a small context window.
-   const generated=await session.gateway.generate({connectionId:body.connectionId,modelId:body.modelId,dataClass:"LOCAL_ONLY",externalConsent:false,freeOnly:false,messages:prepared.messages,maxOutputTokens:body.maxOutputTokens},{subject:"operator",signal:controller.signal,temperature:0,...(model.providerId==="ollama"?{thinking:false}:{})});
+   const generated=await session.gateway.generate({connectionId:body.connectionId,modelId:body.modelId,dataClass,externalConsent:proxy,freeOnly:false,messages:prepared.messages,maxOutputTokens:body.maxOutputTokens},{subject:"operator",signal:controller.signal,temperature:0,...(model.providerId==="ollama"?{thinking:false}:{})});
    if(controller.signal.aborted)fail("CANCELLED");
    const report=await validateNarrative(packet,prepared,generated.text);
-   const record={schemaVersion:"imas-ai-archive-v1",id:crypto.randomUUID(),createdAt:new Date().toISOString(),experiment:packet.experiment,mode:packet.mode,runId:packet.runId,sourceCommit:packet.sourceCommit,modelVersion:packet.modelVersion,sourceAudit:packet.sourceAudit,gatewayVersion:GATEWAY_VERSION,providerId:generated.providerId,connectionId:generated.connectionId,modelId:generated.modelId,dataClass:"LOCAL_ONLY",groupIds:prepared.context.groupIds,contextBytes:prepared.contextBytes,maxContextBytes:body.maxBytes,maxOutputTokens:body.maxOutputTokens,temperature:0,elapsedMs:Math.max(0,Date.now()-started),usage:generated.usage??null,report};
+   const record={schemaVersion:"imas-ai-archive-v1",id:crypto.randomUUID(),createdAt:new Date().toISOString(),experiment:packet.experiment,mode:packet.mode,runId:packet.runId,sourceCommit:packet.sourceCommit,modelVersion:packet.modelVersion,sourceAudit:packet.sourceAudit,gatewayVersion:GATEWAY_VERSION,providerId:generated.providerId,connectionId:generated.connectionId,modelId:generated.modelId,dataClass,...(proxy?{externalConsent:true,executionLocation:"cloud",sourceApproval:"server_sha256_allowlist"}:{}),groupIds:prepared.context.groupIds,contextBytes:prepared.contextBytes,maxContextBytes:body.maxBytes,maxOutputTokens:body.maxOutputTokens,temperature:0,elapsedMs:Math.max(0,Date.now()-started),usage:generated.usage??null,report};
    const recordSha256=await hashJSON(record);
    if(!controller.signal.aborted)jsonSend(res,200,{...record,recordSha256});
   }catch(e){const code=safeError(e);jsonSend(res,statusFor(code),{error:code});}

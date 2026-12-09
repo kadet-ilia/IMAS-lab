@@ -7,14 +7,18 @@ let settings;try{settings=loadLocalSecrets();}catch(e){console.error("Local conf
 const args=process.argv.slice(2);
 const connections=["openrouter-default","ollama-local","ollama-cloud","ollama-proxy","openwebui-local"];
 const listing=args[0]==="--list";
-if((listing?args.length!==2:args.length!==3||args[0]!=="--live")||settings.AI_GATEWAY_LIVE_CHECK!=="true"){
- console.error("Usage: AI_GATEWAY_LIVE_CHECK=true node gui/server/aiLiveCheck.mjs --live CONNECTION_ID MODEL_ID (or --list CONNECTION_ID)");
+if((listing?args.length!==2:args.length!==3||args[0]!=="--live")){
+ console.error("Usage: node gui/server/aiLiveCheck.mjs --live CONNECTION_ID MODEL_ID (or --list CONNECTION_ID)");
  process.exitCode=2;
 }else{
  let session;
  try{
   if(!connections.includes(args[1]))throw new GatewayError("BAD_CONNECTION");
-  if(!listing)validateSmokeModel(args[2]);
+  if(!listing){
+   if(settings.AI_GATEWAY_LIVE_CHECK!=="true")throw new GatewayError("LIVE_CHECK_DISABLED");
+   if(args[1]==="ollama-local"&&settings.AI_GATEWAY_OLLAMA_PROXY_ENABLED==="true")throw new GatewayError("LOCAL_ATTESTATION_CONFLICT");
+   validateSmokeModel(args[2]);
+  }
   const env={...settings,AI_GATEWAY_ENABLED:"true",AI_GATEWAY_OPENROUTER_ENABLED:String(args[1]==="openrouter-default"),
    AI_GATEWAY_OLLAMA_LOCAL_ENABLED:String(args[1]==="ollama-local"),AI_GATEWAY_OLLAMA_CLOUD_ENABLED:String(args[1]==="ollama-cloud"),AI_GATEWAY_OLLAMA_PROXY_ENABLED:String(args[1]==="ollama-proxy"),AI_GATEWAY_OPENWEBUI_ENABLED:String(args[1]==="openwebui-local")};
   session=await localGateway({env,subject:"live-check"});

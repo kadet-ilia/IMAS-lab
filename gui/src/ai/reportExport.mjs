@@ -18,7 +18,7 @@ function zip(entries){
 }
 const xml=s=>Array.from(String(s)).filter(c=>{const n=c.codePointAt(0);return n===9||n===10||n===13||n>=32&&n<=0xd7ff||n>=0xe000&&n<=0xfffd||n>=0x10000&&n<=0x10ffff;}).join("").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
 const header='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
-const details=r=>["Модель: "+r.providerId+" / "+r.modelId,"Дата: "+r.createdAt,"Исходная ревизия: "+r.sourceCommit,"Хеш записи: "+r.recordSha256,"Научная и эксплуатационная приёмка не установлены.",r.report.text].join("\n");
+const details=r=>["Модель: "+r.providerId+" / "+r.modelId,"Подключение: "+r.connectionId+"; класс данных: "+r.dataClass,"Дата: "+r.createdAt,"Исходная ревизия: "+r.sourceCommit,"Хеш записи: "+r.recordSha256,"Научная и эксплуатационная приёмка не установлены.",r.report.text].join("\n");
 export function makeDocx(text){
  const paragraphs=String(text).split(/\r?\n/).map(line=>'<w:p><w:r><w:t xml:space="preserve">'+xml(line)+'</w:t></w:r></w:p>').join("");
  return zip([
