@@ -81,3 +81,10 @@ Desktop.ini
 # Cloudflare local secret bindings
 .dev.vars
 .dev.vars.*
+
+# AI Gateway local SQLite quota state
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite-journal
+.wrangler/

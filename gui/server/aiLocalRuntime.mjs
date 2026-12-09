@@ -1,0 +1,25 @@
+import {createConfiguredGateway} from "../../ai-gateway/core/configuredGateway.mjs";
+import {openRouterConfig} from "../../ai-gateway/config/providerConfig.mjs";
+import {openLocalQuota} from "../../ai-gateway/security/quotaLocal.mjs";
+import {GatewayError} from "../../ai-gateway/core/gateway.mjs";
+import {realpath,lstat} from "node:fs/promises";
+import {isAbsolute,dirname,basename,join,relative,sep} from "node:path";
+async function quotaPath(path,dist){
+  if(typeof path!=="string"||!isAbsolute(path))throw new GatewayError("QUOTA_PATH_REQUIRED");
+  const actual=join(await realpath(dirname(path)),basename(path));
+  if(dist){
+    const rel=relative(await realpath(dist),actual);
+    if(!rel||(!isAbsolute(rel)&&rel!==".."&&!rel.startsWith(".."+sep)))throw new GatewayError("QUOTA_PATH_DENIED");
+  }
+  try{const info=await lstat(actual);if(!info.isFile()||info.isSymbolicLink())throw new GatewayError("QUOTA_PATH_DENIED");}
+  catch(e){if(e.code!=="ENOENT")throw e;}
+  return actual;
+}
+export async function localGateway({env=process.env,subject,signal,fetchImpl,dist}){
+  const config=openRouterConfig(env);
+  const quota=config?openLocalQuota({path:await quotaPath(env.AI_GATEWAY_QUOTA_DB,dist),limits:config.limits}):null;
+  try{
+    const result=await createConfiguredGateway({runtime:"local",env,subject,signal,fetchImpl,reserve:quota?quota.reserve:undefined});
+    return {...result,close:()=>quota?.close()};
+  }catch(e){quota?.close();throw e;}
+}

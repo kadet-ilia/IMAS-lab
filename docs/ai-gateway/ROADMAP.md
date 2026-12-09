@@ -1,16 +1,16 @@
-# IMAS-lab AI Gateway — v0.1 foundation
+# IMAS-lab AI Gateway - v0.2.0-dev P0
 
 Target branch: IMAS_Lab_test_AI. Baseline: 7ba2b7748785d7d7e2b7af2cd7d1ae6fc25c1041.
 Separate from the scientific model versions. No numerical or experimental code changes.
-This iteration introduces a disabled-by-default foundation, not a released analysis feature.
+The P0 code is disabled by default; live inference and scientific release remain blocked.
 
 | Stage | Status after foundation commit | Remaining acceptance |
 |---|---|---|
 | AI-01 | baseline and integration audit recorded | regression CI, inherited failures |
 | AI-02 | internal core, registry, normalized errors, generation contract | streaming, discovery and concrete adapters |
 | AI-03 | Worker and loopback Node runtime | real deployment smoke test |
-| AI-04 | fail-closed bootstrap authorization and data policy | user sessions/roles, durable quotas, network policy, secret provisioning, security review |
-| AI-05 | planned | OpenRouter (six chat models + separate Decider adapter), free-only verification |
+| AI-04 | bootstrap authorization, data policy, durable quota adapters, fixed OpenRouter network policy and server config implemented | runtime deployment acceptance, user sessions/roles, secret provisioning, security review |
+| AI-05 | P0 text adapter, seven-ID allowlist, catalog discovery and free-only checks implemented | live contract acceptance; P1 streaming, fallback, Decisions API |
 | AI-06 | planned | Ollama local, cloud direct and cloud proxy |
 | AI-07 | planned | Open WebUI API, approved LAN route or private tunnel |
 | AI-08 | planned | discovery, capabilities, routing and bounded fallback |
@@ -28,14 +28,14 @@ Inherited CI failures on baseline: E2 documentation integrity run 48150018144 (b
 ## Runtime contract
 
 Three provider IDs: openrouter, ollama, openwebui. Ollama must distinguish local, cloud direct and cloud via local proxy. Open WebUI may itself route to cloud models; unknown execution locality is denied. Provider URLs and credentials will be administrative configuration only. No private server address is committed.
-Internal generate contract takes registered connection/model IDs, messages, dataClass, explicit external consent, freeOnly and output limit. A budget reservation callback is required. No runtime wires it in this release. No generation endpoint exists; no requests leave the system. Production quota management must be persistent and atomic across instances. No automatic fallback or retries.
+Internal generate contract takes registered connection/model IDs, messages, dataClass, explicit external consent, freeOnly and output limit. A budget reservation callback is required. SQLite local and a singleton SQLite-backed Durable Object implement persistent atomic reservations. The authenticated models route can discover OpenRouter only when both enable flags are set and quota is available. No generation endpoint exists. No automatic fallback or retries.
 PUBLIC is not a trusted client assertion for future public inference; a server-side authorization/data policy is still required. RESTRICTED is denied in this foundation. LOCAL_ONLY requires verified local inference and local runtime; Cloudflare transit is not local-only. Free verification is a server registry attribute, not a client assertion.
 The bootstrap bearer is an operator-only credential, not a user account mechanism. Do not embed it in GUI or localStorage. No LLM output is marked scientifically validated. Real AI calls stay blocked until acceptance.
 
 ## HTTP endpoints
 
 GET /api/ai/health: minimal public status, including generationEnabled=false.
-GET /api/ai/providers and /api/ai/models: disabled unless AI_GATEWAY_ENABLED=true, then require server-side AI_GATEWAY_OPERATOR_TOKEN (minimum 32 characters). Registry is empty. Other methods rejected. No CORS access.
+GET /api/ai/providers and /api/ai/models: disabled unless AI_GATEWAY_ENABLED=true, then require server-side AI_GATEWAY_OPERATOR_TOKEN (minimum 32 characters). Registry is empty by default; explicitly enabled OpenRouter discovery is available on /models. Other methods rejected. No CORS access.
 
 ## Local check
 
@@ -46,4 +46,23 @@ To test protected read-only endpoints, supply AI_GATEWAY_ENABLED=true and a stro
 
 ## Next steps
 
-Close inherited regressions with separate reviewed changes; implement durable quotas/authorization and provider network policy before wiring any live adapter. Implement real contract tests using fixtures, then explicitly authorized live tests with synthetic public input. Keep all seven requested OpenRouter IDs in the next provider allowlist; verify API availability and cost at runtime. Ollama and Open WebUI discovery must not pull/delete models or permit tool execution. Do not route protected operational datasets into any cloud provider.
+Close inherited regressions with separate reviewed changes; complete user authorization, deployment checks and security acceptance before exposing any live inference route. Implement real contract tests using fixtures, then explicitly authorized live tests with synthetic public input. Keep all seven requested OpenRouter IDs in the next provider allowlist; verify API availability and cost at runtime. Ollama and Open WebUI discovery must not pull/delete models or permit tool execution. Do not route protected operational datasets into any cloud provider.
+
+
+## P0 implementation and acceptance
+
+- AI-04.1: SQLite BEGIN IMMEDIATE (local) and Durable Object transactionSync (Cloudflare); one global named object per Worker environment. Atomic limits for fixed UTC day/minute, per subject/day and requested output tokens/day. Failed or cancelled calls are not refunded. Catalog calls also count conservatively. Budgets are per deployment; multiple deployments or other clients sharing a provider key can exceed the upstream account quota. Fixed minute buckets are not a sliding-window limiter. Protect database state from deletion, rollback or manipulation.
+- AI-04.2: fixed HTTPS origin and two exact operations; no caller URLs or redirects, bounded bodies and timeouts, sanitized errors. P0 covers OpenRouter only; private Ollama/Open WebUI routes need separate policies.
+- AI-04.3: strict server-side flags, secret binding, bounded quotas; no client-controlled API key or URL. Local quota path is absolute and must be outside served assets. Keep separate accounts/keys and provider-side cost guardrails; use synthetic public data only.
+- AI-05.1-05.4: six chat model IDs and one Decisions model registered; the latter cannot enter chat. Catalog presence is not a health probe. Missing, duplicate, nonzero or malformed pricing and unknown text capabilities are excluded. Catalog validity for internal generation is 60 seconds; fresh catalog and zero provider price caps plus no model fallback. A response with unexpected cost or model is rejected; rejection cannot reverse charges already incurred. Dedicated provider-side spending safeguards and live tests are still required.
+- P0 adds authenticated discovery only, no HTTP inference. Internal factories are callable by trusted server code with explicit subject and consent checks; no automatic execution and no external experimental data transfer from the GUI.
+- Test command: node --test tests/js/aiGateway*.test.mjs tests/js/cloudflareHosting.test.mjs (Node 22.13+). Real local SQLite, concurrent processes, simulated Cloudflare storage interface and deterministic HTTP fixtures; no real API calls in CI. Actual Workers deployment and live OpenRouter contract acceptance are still pending.
+
+### Operator configuration (not enabled in committed defaults)
+
+AI_GATEWAY_ENABLED=true; AI_GATEWAY_OPENROUTER_ENABLED=true; AI_GATEWAY_OPERATOR_TOKEN and OPENROUTER_API_KEY are server secrets, never Vite variables. AI_GATEWAY_QUOTA_DB is a dedicated absolute path on local Node only, with existing private parent directory and outside gui/dist. Default limits: 50 calls/day, 20/minute, 50/subject/day, 204800 reserved output tokens/day. Overrides: AI_GATEWAY_DAILY_CALLS (1..1000), AI_GATEWAY_MINUTE_CALLS (1..20), AI_GATEWAY_SUBJECT_DAILY_CALLS, AI_GATEWAY_DAILY_OUTPUT_TOKENS. The 1000 cap is not an entitlement. The database is shared by all local processes using the same path. Do not copy it between deployments as a reset.
+Cloudflare: AI_QUOTA binding and ai-quota-v1 SQLite migration. Do not deploy the test branch to the production Worker without approval. Use separately configured test environment/key; validate the migration and binding before enabling discovery.
+
+### Existing CI problems
+
+On d94f14e, Verify IMAS_Lab run 48154464533 failed frontend smoke (E1 relative decision Y-axis exact unit tick) and existing-python (encoding audit and documentation inventory); e2-parity passed. The later Windows GUI launcher run 48156898135 passed. P0 does not change scientific algorithms or weaken regression checks.

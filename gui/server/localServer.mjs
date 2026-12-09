@@ -17,7 +17,11 @@ export function createLocalServer({env=process.env,dist=defaultDist}={}){
       if(isAiPath(url.pathname)){
         const headers=new Headers();
         if(typeof req.headers.authorization==="string")headers.set("authorization",req.headers.authorization);
-        const response=await handleAiRequest(new Request(url,{method:req.method,headers}),{runtime:"local",env});
+        const response=await handleAiRequest(new Request(url,{method:req.method,headers}),{runtime:"local",env,discover:async()=>{
+          const {localGateway}=await import("./aiLocalRuntime.mjs");
+          const session=await localGateway({env,subject:"operator",dist});
+          try{return session.catalog;}finally{session.close();}
+        }});
         return send(response.status,Buffer.from(await response.arrayBuffer()),Object.fromEntries(response.headers));
       }
       if(!["GET","HEAD"].includes(req.method))return send(405,"Method not allowed",{Allow:"GET, HEAD"});

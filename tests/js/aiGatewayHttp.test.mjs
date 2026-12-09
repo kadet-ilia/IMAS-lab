@@ -46,3 +46,18 @@ test("local runtime serves built assets and the same API",async(t)=>{
  assert.equal((await fetch(base+"/api/ai/providers",auth)).status,200);
  assert.equal((await fetch(base+"/api/ai/jobs",{method:"POST"})).status,405);
 });
+
+test("discovery is authenticated and explicitly enabled; error responses do not leak secrets",async()=>{
+ const e={...env,AI_GATEWAY_OPENROUTER_ENABLED:"true"};let calls=0;
+ const discover=async()=>{calls++;return [{modelId:"fixture:free",eligible:true}];};
+ const unauthorized=await handleAiRequest(req("/api/ai/models"),{runtime:"worker",env:e,discover});
+ assert.equal(unauthorized.status,401);assert.equal(calls,0);
+ const disabled=await handleAiRequest(req("/api/ai/models",auth),{runtime:"worker",env,discover});
+ assert.deepEqual(await disabled.json(),{models:[]});assert.equal(calls,0);
+ const ok=await handleAiRequest(req("/api/ai/models",auth),{runtime:"worker",env:e,discover});
+ assert.equal((await ok.json()).models[0].modelId,"fixture:free");assert.equal(calls,1);
+ const denied=await handleAiRequest(req("/api/ai/models",auth),{runtime:"worker",env:e,discover:async()=>{throw Object.assign(new Error("secret upstream"),{code:"QUOTA_DENIED"});}});
+ assert.equal(denied.status,429);assert.deepEqual(await denied.json(),{error:"QUOTA_DENIED"});
+ const failed=await handleAiRequest(req("/api/ai/models",auth),{runtime:"worker",env:e,discover:async()=>{throw new Error("secret upstream");}});
+ assert.equal(failed.status,503);assert.deepEqual(await failed.json(),{error:"DISCOVERY_UNAVAILABLE"});
+});

@@ -1,5 +1,5 @@
 // Runtime-neutral foundation. No provider is connected by default.
-export const GATEWAY_VERSION = "0.1.0";
+export const GATEWAY_VERSION = "0.2.0-dev";
 export const PROVIDERS = Object.freeze(["openrouter", "ollama", "openwebui"]);
 export const LIMITS = Object.freeze({requestBytes: 64 * 1024, responseBytes: 64 * 1024, outputTokens: 4096, timeoutMs: 120000});
 const size = value => new TextEncoder().encode(value).byteLength;
@@ -49,7 +49,7 @@ export function createGateway({runtime, connections = [], reserve} = {}) {
     if (m.executionLocation==="unknown") fail("DATA_POLICY_DENIED");
     if (!trulyLocal && request.externalConsent!==true) fail("EXTERNAL_CONSENT_REQUIRED");
     if (request.freeOnly!==undefined && typeof request.freeOnly!=="boolean") fail("BAD_REQUEST");
-    if (request.freeOnly===true && !m.freeVerified) fail("PRICE_NOT_VERIFIED");
+    if ((request.freeOnly===true || c.providerId==="openrouter") && !m.freeVerified) fail("PRICE_NOT_VERIFIED");
     const messages=request.messages;
     if (!Array.isArray(messages) || messages.length<1 || messages.length>16 ||
       messages.some(x=>!plain(x)||Object.keys(x).some(k=>!["role","content"].includes(k))||
@@ -59,9 +59,10 @@ export function createGateway({runtime, connections = [], reserve} = {}) {
     if (!Number.isInteger(maxOutputTokens)||maxOutputTokens<1||maxOutputTokens>LIMITS.outputTokens) fail("BAD_OUTPUT_LIMIT");
     if (signal?.aborted) fail("CANCELLED");
     // Must be supplied by an authorized runtime with an atomic budget reservation.
-    // No production implementation is provided in v0.1; absent budget fails closed.
     if (typeof reserve!=="function") fail("QUOTA_UNAVAILABLE");
-    const permit=await reserve({subject,connectionId:request.connectionId,modelId:m.modelId,maxOutputTokens});
+    let permit;
+    try { permit=await reserve({subject,connectionId:request.connectionId,modelId:m.modelId,maxOutputTokens}); }
+    catch { fail("QUOTA_UNAVAILABLE"); }
     if (permit!==true) fail("QUOTA_DENIED");
     if (signal?.aborted) fail("CANCELLED");
     const controller=new AbortController();
