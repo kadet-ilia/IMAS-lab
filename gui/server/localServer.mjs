@@ -3,17 +3,20 @@ import {readFile,realpath,stat} from "node:fs/promises";
 import {resolve,extname,sep} from "node:path";
 import {fileURLToPath,pathToFileURL} from "node:url";
 import {handleAiRequest,isAiPath} from "../../ai-gateway/core/http.mjs";
+import {createOperatorAnalysisHandler,isOperatorAnalysisPath} from "./aiOperatorAnalysis.mjs";
 const defaultDist=fileURLToPath(new URL("../dist/",import.meta.url));
 const types={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".css":"text/css; charset=utf-8",".json":"application/json",".svg":"image/svg+xml",".png":"image/png",".woff2":"font/woff2",".ico":"image/x-icon",".webp":"image/webp",".txt":"text/plain; charset=utf-8"};
 const safeHeaders={"X-Content-Type-Options":"nosniff","Cache-Control":"no-store"};
-export function createLocalServer({env=process.env,dist=defaultDist}={}){
-  return createServer(async(req,res)=>{
+export function createLocalServer({env=process.env,dist=defaultDist,openAnalysisGateway}={}){
+  const operatorAnalysis=createOperatorAnalysisHandler({env,dist,openGateway:openAnalysisGateway});
+  return createServer({requestTimeout:30000,headersTimeout:10000},async(req,res)=>{
     const send=(status,body,headers={})=>{res.writeHead(status,{...safeHeaders,...headers});res.end(req.method==="HEAD"?undefined:body);};
     try{
       // Do not trust Host or forwarded headers. The CLI binds to loopback only.
       const raw=req.url||"/";
       if(!raw.startsWith("/")||raw.startsWith("//"))return send(400,"Bad request");
       const url=new URL(raw,"http://127.0.0.1");
+      if(isOperatorAnalysisPath(url.pathname))return await operatorAnalysis(req,res,url.pathname);
       if(isAiPath(url.pathname)){
         const headers=new Headers();
         if(typeof req.headers.authorization==="string")headers.set("authorization",req.headers.authorization);

@@ -1,3 +1,4 @@
+import {AIAnalysisPanel} from "./ai/AIWorkspace.jsx";
 import {MotionProvider, MotionControl, useFrameAccent, useStudyMotion} from "./E1Motion.jsx";
 import {useDisclosureFocus} from "./Workbench.jsx";
 import React, {useId,useRef,useState} from "react";
@@ -21,7 +22,7 @@ export function ExperimentLayout({motionResult, motionRunning, ...props}) {
  </MotionProvider>;
 }
 
-function LayoutBody({sidebar,navigation,authors,title,description=null,progress=null,error=null,studyId,children}){
+function LayoutBody({sidebar,navigation,authors,title,description=null,progress=null,error=null,studyId,children,aiResult=null,aiSourceFactory,aiSourceIdentity=aiResult,aiRunning=false}){
  const mainRef=useRef(null);useE2ContextHelp(mainRef,studyId);
  return <>
   {sidebar}
@@ -35,6 +36,7 @@ function LayoutBody({sidebar,navigation,authors,title,description=null,progress=
    {progress}
    {error}
    {studyId==="uncertainty"?<ResearchPresentation>{children}</ResearchPresentation>:children}
+   {studyId==="trust"||studyScopes[studyId]?<AIAnalysisPanel experiment={studyId==="trust"?"E1":studyScopes[studyId]} result={aiResult} sourceFactory={aiSourceFactory} sourceIdentity={aiSourceIdentity} running={aiRunning}/>:null}
   </main>
  </>;
 }

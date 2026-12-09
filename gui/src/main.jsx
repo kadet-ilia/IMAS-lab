@@ -1,3 +1,4 @@
+import {AIProvider,AISettingsButton} from "./ai/AIWorkspace.jsx";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -912,6 +913,7 @@ function App() {
 <button onClick={isResearch?()=>researchActionsRef.current?.reset():reset} disabled={isResearch?(!researchReady||visibleRunning):visibleRunning}><Icon name="reset"/>Сбросить</button>
 </>:null}
 {activeTab!=="help2027" && <SettingsToggle/>}
+<AISettingsButton/>
 <FigureExportPicker activeTab={activeTab}/>
 <ThemeToggle/>
 <button className="icon-button" title="Полноэкранный режим" onClick={toggleFullscreen}><Icon name="fullscreen"/></button>
@@ -927,6 +929,8 @@ function App() {
               sidebar={<Sidebar config={config} setConfig={setConfig} scenario={scenario} setScenario={setScenario} attackLevel={attackLevel} setAttackLevel={setAttackLevel} onRun={runForTab} running={visibleRunning} onManualStepsChange={onManualStepsChange}/>}
               navigation={experimentNavigation}
               studyId="trust"
+              aiResult={!visibleRunning&&["trace","mc","sensitivity"].includes(activeTab)&&displayedResult&&!displayedResult.partial?displayedResult:null}
+              aiRunning={visibleRunning}
               authors="Авторы · ктн Ушаков И.А. · Трофимова Н.А."
               title="Математическая модель интеллектуальной мультиагентной системы поддержки принятия решений для защищенных информационных систем специального назначения"
               description="Моделирование динамики доверия, репутации и устойчивости коллективного решения при кибервоздействиях."
@@ -954,4 +958,4 @@ function App() {
   </div>;
 }
 
-createRoot(document.getElementById("root")).render(<App />);
+createRoot(document.getElementById("root")).render(<AIProvider><App /></AIProvider>);

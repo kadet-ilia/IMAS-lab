@@ -179,7 +179,7 @@ const LegacyResearchStudy=forwardRef(function LegacyResearchStudy({studyId,navig
  const summaryPanel=<ExperimentPanel chartFrame title="Сводная таблица результатов" subtitle="Показатели расчётов по сценариям и методам" className="r27-summary-panel">
   {result?<ResultTable rows={result.rows}/>:<div className="r27-summary-empty">Таблица формируется после запуска вычислительного эксперимента.</div>}
  </ExperimentPanel>;
- return <ExperimentLayout motionResult={running?null:result} motionRunning={running}
+ return <ExperimentLayout aiResult={running?null:result} aiRunning={running} motionResult={running?null:result} motionRunning={running}
   sidebar={<ResearchSettings studyId={studyId} config={config} onChange={update} onStart={start} onStop={stop} onReset={resetStudy} running={running}/>}
   navigation={navigation}
   studyId={studyId}

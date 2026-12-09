@@ -1,0 +1,24 @@
+// No external endpoints or persisted credentials. A local operator explicitly
+// initiates each request; loading an experiment never invokes AI.
+export function operatorOrigin(location=globalThis.location){
+ return location?.protocol==="http:"&&location.hostname==="127.0.0.1"&&/^http:\/\/127\.0\.0\.1(?::\d+)?$/.test(location.origin)?location.origin:null;
+}
+export async function aiRequest(path,{token,body,signal,fetchImpl=globalThis.fetch,location=globalThis.location}={}){
+ const origin=operatorOrigin(location);
+ if(!origin)throw Error("LOCAL_ORIGIN_REQUIRED");
+ if(!["/api/ai/local/status","/api/ai/providers","/api/ai/models","/api/ai/local/prepare","/api/ai/local/analyze"].includes(path))throw Error("BAD_REQUEST");
+ if(path!=="/api/ai/local/status"&&(typeof token!=="string"||token.length<32||token.length>512))throw Error("UNAUTHORIZED");
+ const headers={Accept:"application/json",...(token&&path!=="/api/ai/local/status"?{Authorization:"Bearer "+token}:{}),...(body===undefined?{}:{"Content-Type":"application/json"})};
+ const response=await fetchImpl(origin+path,{method:body===undefined?"GET":"POST",headers,body:body===undefined?undefined:JSON.stringify(body),signal,credentials:"omit",cache:"no-store",redirect:"error",referrerPolicy:"no-referrer"});
+ if(!response.headers.get("content-type")?.includes("application/json"))throw Error("LOCAL_RUNTIME_REQUIRED");
+ let data;try{data=await response.json();}catch{throw Error("BAD_API_RESPONSE");}
+ if(!response.ok)throw Error(typeof data?.error==="string"&&/^[A-Z_]{1,80}$/.test(data.error)?data.error:"BAD_API_RESPONSE");
+ return data;
+}
+export const eligibleLocal=m=>m?.eligible===true&&m.executionLocation==="local"&&m.verifiedLocal===true&&m.transportSecurity!=="plaintext"&&["ollama-local","openwebui-local"].includes(m.connectionId);
+export function snapshotSource(experiment,result,runId,sourceCommit){
+ if(!/^E[1-6]$/.test(experiment)||!/^[A-Za-z0-9._:/-]{1,200}$/.test(runId)||! /^[a-f0-9]{40}$/i.test(sourceCommit)||!result||typeof result!=="object"||Array.isArray(result))throw Error("INVALID_SOURCE_IDENTITY");
+ const json=JSON.stringify({experiment,runId,sourceCommit,result});
+ if(new TextEncoder().encode(json).length>16*1024*1024-4096)throw Error("PAYLOAD_TOO_LARGE");
+ return JSON.parse(json);
+}

@@ -88,3 +88,5 @@ Desktop.ini
 *.sqlite-shm
 *.sqlite-journal
 .wrangler/
+
+.ai-operator-quota.sqlite*
