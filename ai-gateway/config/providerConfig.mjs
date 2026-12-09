@@ -17,6 +17,7 @@ export function ollamaConfigs(env={},runtime){
   if(env[key]!==undefined&&!["true","false"].includes(env[key]))throw new GatewayError("BAD_PROVIDER_CONFIG");
  }
  if(env.AI_GATEWAY_ENABLED!=="true")return [];
+ if(env.AI_GATEWAY_OLLAMA_LOCAL_ENABLED==="true"&&env.AI_GATEWAY_OLLAMA_PROXY_ENABLED==="true"&&env.AI_GATEWAY_OLLAMA_LOCAL_ATTESTED==="true")throw new GatewayError("LOCAL_ATTESTATION_CONFLICT");
  return modes.filter(mode=>env["AI_GATEWAY_OLLAMA_"+mode.toUpperCase()+"_ENABLED"]==="true").map(mode=>{
   if(mode!=="cloud"&&runtime!=="local")throw new GatewayError("LOCAL_RUNTIME_REQUIRED");
   const key=mode==="cloud"?env.OLLAMA_API_KEY:null;

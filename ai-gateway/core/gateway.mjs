@@ -1,3 +1,4 @@
+import {checkedSchema,parseStructured} from "./structured.mjs";
 // Runtime-neutral foundation. No provider is connected by default.
 export const GATEWAY_VERSION = "0.3.0-dev";
 export const PROVIDERS = Object.freeze(["openrouter", "ollama", "openwebui"]);
@@ -34,7 +35,7 @@ export function createGateway({runtime, connections = [], reserve,audit} = {}) {
       connectionId,providerId:c.providerId, ...m
     })));
   }
-  async function generate(request, {subject, signal, onDelta} = {}) {
+  async function generate(request, {subject, signal, onDelta,responseSchema,nativeGenerate=false,correction=false} = {}) {
     // Internal API only; no arbitrary messages or addresses exposed via HTTP.
     if (!plain(request) || !idOk(request.connectionId) || !idOk(request.modelId) ||
         !["PUBLIC","RESTRICTED","LOCAL_ONLY"].includes(request.dataClass) ||
@@ -50,10 +51,18 @@ export function createGateway({runtime, connections = [], reserve,audit} = {}) {
     if (!trulyLocal && request.externalConsent!==true) fail("EXTERNAL_CONSENT_REQUIRED");
     if (request.freeOnly!==undefined && typeof request.freeOnly!=="boolean") fail("BAD_REQUEST");
     if ((request.freeOnly===true || c.providerId==="openrouter") && !m.freeVerified) fail("PRICE_NOT_VERIFIED");
-    const messages=request.messages;
+    let messages=request.messages;
     if (!Array.isArray(messages) || messages.length<1 || messages.length>16 ||
       messages.some(x=>!plain(x)||Object.keys(x).some(k=>!["role","content"].includes(k))||
         !["system","user"].includes(x.role)||typeof x.content!=="string"||!x.content.trim())) fail("BAD_MESSAGES");
+    const schema=responseSchema===undefined?null:checkedSchema(responseSchema);
+    if(schema&&c.providerId!=="ollama")fail("STRUCTURED_PROVIDER_UNSUPPORTED");
+    if(nativeGenerate&&c.providerId!=="ollama")fail("BAD_NATIVE_GENERATION");
+    if(schema){
+      if(onDelta)fail("STRUCTURED_STREAM_UNSUPPORTED");
+      messages=[...messages,{role:"system",content:(correction?"Previous output failed structural validation. ":"")+"Return only valid JSON matching this schema: "+JSON.stringify(schema)}];
+      if(messages.length>16)fail("BAD_MESSAGES");
+    }
     if (size(JSON.stringify(messages))>LIMITS.requestBytes) fail("REQUEST_TOO_LARGE");
     const maxOutputTokens=request.maxOutputTokens??2048;
     if (!Number.isInteger(maxOutputTokens)||maxOutputTokens<1||maxOutputTokens>LIMITS.outputTokens) fail("BAD_OUTPUT_LIMIT");
@@ -78,14 +87,15 @@ export function createGateway({runtime, connections = [], reserve,audit} = {}) {
     try {
       const result=await Promise.race([stop, Promise.resolve().then(()=>{
         if(controller.signal.aborted) fail("CANCELLED");
-        return c.adapter.generate({modelId:m.modelId,messages:messages.map(({role,content})=>({role,content})),maxOutputTokens,signal:controller.signal,...(typeof onDelta==="function"?{onDelta:delta=>{if(!controller.signal.aborted)onDelta(delta);}}:{})});
+        return c.adapter.generate({modelId:m.modelId,messages:messages.map(({role,content})=>({role,content})),maxOutputTokens,signal:controller.signal,...(schema?{responseSchema:schema}:{}),...(nativeGenerate?{nativeGenerate:true}:{}),...(typeof onDelta==="function"?{onDelta:delta=>{if(!controller.signal.aborted)onDelta(delta);}}:{})});
       })]);
       if (!plain(result)||typeof result.text!=="string"||!result.text.trim()||size(result.text)>LIMITS.responseBytes) fail("BAD_PROVIDER_RESPONSE");
       const u=result.usage;
       if(u&&Number.isSafeInteger(u.outputTokens)&&u.outputTokens>maxOutputTokens)fail("OUTPUT_BUDGET_EXCEEDED");
       usage=u?{inputTokens:Number.isSafeInteger(u.inputTokens)&&u.inputTokens>=0?u.inputTokens:null,outputTokens:Number.isSafeInteger(u.outputTokens)&&u.outputTokens>=0?u.outputTokens:null,cost:typeof u.cost==="number"&&Number.isFinite(u.cost)&&u.cost>=0?u.cost:null}:null;
+      const structured=schema?parseStructured(result.text,schema):undefined;
       outcome="completed";
-      return {providerId:c.providerId,connectionId:request.connectionId,modelId:m.modelId,text:result.text,validationStatus:"unverified",...(u?{usage}:{})};
+      return {providerId:c.providerId,connectionId:request.connectionId,modelId:m.modelId,text:result.text,validationStatus:"unverified",...(u?{usage}:{}),...(schema?{structured}:{})};
     } catch (e) {
       outcome=e instanceof GatewayError?e.code:"PROVIDER_FAILED";
       if (e instanceof GatewayError) throw e;

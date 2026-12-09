@@ -76,6 +76,8 @@ export function ollamaTransport({mode,apiKey,fetchImpl}){
  return fixedTransport({apiKey:mode==="cloud"?apiKey:null,fetchImpl,ops:{
   models:{url:origin+"/api/tags",method:"GET",bytes:8*1024*1024,timeout:15000},
   chat:{url:origin+"/api/chat",method:"POST",bytes:256*1024,timeout:120000},
-  show:{url:origin+"/api/show",method:"POST",bytes:2*1024*1024,timeout:15000}
+  show:{url:origin+"/api/show",method:"POST",bytes:2*1024*1024,timeout:15000},
+  ps:{url:origin+"/api/ps",method:"GET",bytes:2*1024*1024,timeout:15000},
+  generate:{url:origin+"/api/generate",method:"POST",bytes:256*1024,timeout:120000}
  }});
 }

@@ -33,5 +33,14 @@ export async function createConfiguredGateway({runtime,env,subject,reserve,fetch
   }
  }
  if(!connections.length)throw new GatewayError("DISCOVERY_UNAVAILABLE");
- return {gateway:createGateway({runtime,reserve,connections,audit}),catalog,discoveryErrors};
+ async function inspectOllama({connectionId,modelId,operation},options={}){
+  const c=connections.find(x=>x.providerId==="ollama"&&x.connectionId===connectionId);
+  if(!c||!["show","ps"].includes(operation)||operation==="show"&&!c.models.some(m=>m.modelId===modelId))throw new GatewayError("MODEL_NOT_REGISTERED");
+  if(options.signal?.aborted)throw new GatewayError("CANCELLED");
+  let permit;try{permit=await reserve({subject,connectionId,modelId:operation==="show"?modelId:"running-models",maxOutputTokens:0});}catch{throw new GatewayError("QUOTA_UNAVAILABLE");}
+  if(permit!==true)throw new GatewayError("QUOTA_DENIED");
+  if(options.signal?.aborted)throw new GatewayError("CANCELLED");
+  return operation==="show"?c.adapter.showModel(modelId,options):c.adapter.runningModels(options);
+ }
+ return {gateway:createGateway({runtime,reserve,connections,audit}),catalog,discoveryErrors,inspectOllama};
 }
