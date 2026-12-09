@@ -615,7 +615,7 @@ await page.screenshot({ path: dashboardScreenshot, fullPage: false });
 
 await page.locator(".r27-experiment-navigation").getByRole("button", { name: "Справка", exact: true }).click();
 await page.getByRole("heading", { name: "Единая справка по экспериментальному комплексу IMAS-lab" }).waitFor();
-await page.locator(".r27-help-branch").count().then(count=>{if(count!==7)throw Error("Expected seven documentation tree groups");});
+await page.locator(".r27-help-branch").count().then(count=>{if(count!==3)throw Error("Expected three public documentation tree groups");});
 await page.getByRole("searchbox", {name:"Поиск по содержанию справки"}).fill("Модель доверия");
 if(!(await page.getByRole("link", {name:"Модель доверия"}).count()))throw Error("Baseline mathematical help not indexed");
 await page.getByRole("searchbox", {name:"Поиск по содержанию справки"}).fill("");
@@ -627,8 +627,18 @@ await page.screenshot({ path: helpScreenshot, fullPage: false });
 
 const legacyHelpSections = await page.locator(".help-toc a").count();
 
-const researchTabs = ["Автоматические решения", "Коллективное решение", "Опасные состояния", "Каскадные последствия", "Нарушение коллективного решения"];
-const researchValues = ["study-uncertainty","study-probgraph","study-petri","study-cascade","study-misinformation"];
+const researchTabs = ["Автоматические решения"];
+const researchValues = ["study-uncertainty"];
+const unavailable = ["probgraph","petri","cascade","misinformation"];
+const publicSelect = page.getByRole("combobox",{name:"Выбор эксперимента"});
+const publicOptions = await publicSelect.locator("option").evaluateAll(options=>options.map(o=>o.value));
+if(JSON.stringify(publicOptions)!==JSON.stringify(["trace","study-uncertainty"]))throw Error("Unpublished experiment exposed in public selector");
+for(const id of unavailable){
+ if(await page.locator(`[id^="manual-${id}"]`).count())throw Error("Unpublished manual exposed");
+}
+// Even a synthetic change event with an injected option must fail closed.
+await publicSelect.evaluate((select)=>{const option=new Option("blocked","study-probgraph");select.add(option);select.value=option.value;select.dispatchEvent(new Event("change",{bubbles:true}));option.remove();});
+await page.locator("main[data-study=trust]").waitFor();
 for (let i=0; i<researchTabs.length; i++) {
   await page.getByRole("combobox", { name: "Выбор эксперимента" }).selectOption(researchValues[i]);
   await page.locator("main.r27-experiment-content > .imas-experiment-heading > h2.r27-study-title").waitFor({ timeout: 10000 });
@@ -1601,9 +1611,9 @@ await page.getByRole("combobox",{name:"Режим исследования"}).wa
 
 await page.locator(".r27-experiment-navigation").getByRole("button", { name: "Справка", exact: true }).click();
 await page.getByRole("heading", { name: "Единая справка по экспериментальному комплексу IMAS-lab" }).waitFor();
-if((await page.locator(".r27-module-article").count())!==6)throw Error("Missing exactly six experiment manual articles");
+if((await page.locator(".r27-module-article").count())!==2)throw Error("Missing exactly two public experiment manual articles");
 if((await page.locator(".r27-manual-equation").count())<25)throw Error("Missing mathematical equations");
-if((await page.locator(".r27-doc-simple").count())!==6)throw Error("UI-help: all six plain-language guides must appear");
+if((await page.locator(".r27-doc-simple").count())!==2)throw Error("UI-help: two public plain-language guides must appear");
 if((await page.locator(".r27-experiment-navigation .r27-manual-return").count())!==1 ||
    (await page.locator(".r27-manual-body .r27-manual-return").count())!==0)
  throw Error("UI-help: return button must be inside navigation, not help body");
@@ -1620,7 +1630,7 @@ const report = {
   researchComparisonEqualWidth:true,
   researchSummaryAfterStudySummary:true,
   helpReturnToExperiment:true,
-  helpSimpleExplanations:6,
+  helpSimpleExplanations:2,
   url: page.url(),
   browser: usingSystemBrowser ? executablePath : "bundled @sparticuz/chromium",
   bodyLength: (await page.locator("body").innerText()).trim().length,
@@ -1639,65 +1649,8 @@ const report = {
   screenshots: { dashboard: dashboardScreenshot, help: helpScreenshot, research: researchScreenshot },
 };
 
-// NZ-13: execute all remaining research kernels through the real React/Worker UI,
-// not merely their module-level unit tests or the static presence of controls.
-report.researchRuns={};
-for(const [studyId,name] of [
- ["study-probgraph","probgraph"],["study-petri","petri"],
- ["study-cascade","cascade"],["study-misinformation","misinformation"]
-]){
- await page.getByRole("combobox",{name:"Выбор эксперимента"}).selectOption(studyId);
- if(name!=="petri")await page.getByRole("spinbutton",{name:"R — число прогонов"}).fill("10");
- await page.locator(".topbar").getByRole("button",{name:"Запустить",exact:true}).click();
- await page.locator(".r27-study-summary").waitFor({timeout:45000});
- const button=page.locator(".r27-result-tools").getByRole("button",{name:"Скачать JSON"});
- const [download]=await Promise.all([page.waitForEvent("download",{timeout:15000}),button.click()]);
- const result=JSON.parse(fs.readFileSync(await download.path(),"utf8"));
- if(result.id!==name||!result.metricIntegrity?.valid||result.rows?.length<2)
-  throw Error("NZ-13: invalid end-to-end result for "+name);
- if(name!=="petri"&&result.config.runs!==10)
-  throw Error("NZ-13: requested sample size not reflected in "+name);
- if(name==="petri"&&!["reachable","unreachable_within_bound","inconclusive"].includes(result.verdict))
-  throw Error("NZ-13: Petri failed to expose formal verdict");
- if((name==="probgraph"||name==="cascade")&&(!result.replay?.runId||!result.replaySample))
-  throw Error("NZ-11: actual paired trace is not exported for "+name);
- if(name==="probgraph"&&result.replay.frames.at(-1).value!==result.pairedRuns[0].methods[0].finalFraction)
-  throw Error("NZ-11: graph replay does not reproduce baseline paired outcome");
- if(name==="cascade"&&result.replay.frames.at(-1).value!==result.pairedRuns[0].methods[0].loss)
-  throw Error("NZ-11: cascade replay does not reproduce baseline paired loss");
- if(name!=="petri"){
-  const widths=await page.locator(".r27-study-topline").evaluate(grid=>[...grid.children].map(x=>x.getBoundingClientRect().width));
-  if(widths.length!==2||Math.abs(widths[0]-widths[1])>3)
-   throw Error("UI: unequal graph and matrix widths for "+name+": "+JSON.stringify(widths));
-  if((await page.locator("main[data-study='"+name+"'] > section.r27-summary-panel").count())!==1)
-   throw Error("UI: relocated summary absent for "+name);
-  const positioned=await page.locator("main[data-study='"+name+"']").evaluate(el=>
-   el.querySelector(":scope > .r27-study-summary")?.nextElementSibling===
-   el.querySelector(":scope > .r27-summary-panel"));
-  if(!positioned)throw Error("UI: summary must follow study summary for "+name);
- }else{
-  const petriTopline=page.locator("main[data-study='petri'] > .r27-study-topline");
-  const graphBox=await petriTopline.locator(":scope > .r27-topology-full").boundingBox();
-  const tablePanel=petriTopline.locator(":scope > .r27-summary-panel");
-  const tableBox=await tablePanel.boundingBox();
-  const actualRows=await tablePanel.locator("tbody tr").count();
-  if(!graphBox||!tableBox||actualRows!==result.rows.length||
-     Math.abs(graphBox.y-tableBox.y)>3||
-     Math.abs(graphBox.width-tableBox.width)>3||
-     Math.abs(tableBox.x-graphBox.x-graphBox.width-12)>5)
-    throw Error("E4: summary must remain beside the Petri graph and show all "+result.rows.length+" rows: "+JSON.stringify({graphBox,tableBox,actualRows}));
-  if((await page.locator("main[data-study='petri'] > section.r27-summary-panel").count())!==0)
-    throw Error("E4: duplicate results table left below Petri graph");
-  if((await page.locator(".r27-study-topline .r27-comparison-matrix").count())!==0)
-   throw Error("E4 must not invent a probabilistic comparison matrix");
-  const widths=await page.locator(".r27-analytics").evaluate(root=>[...root.children].slice(0,2).map(x=>x.getBoundingClientRect().width));
-  if(widths.length!==2||Math.abs(widths[0]-widths[1])>3)
-   throw Error("E4: formal history and agent state matrix must have equal widths");
- }
-
- report.researchRuns[name]={rows:result.rows.length,modelVersion:result.modelVersion,
-  verified:result.metricIntegrity.valid,runId:result.replay?.runId||null};
-}
+// E3–E6 are not accessible through the published application.
+report.publicationBoundaryVerified=true;
 
 // NZ-14: prove real Chromium IndexedDB persistence across navigation AND reload,
 // not merely an in-process mock, using the same validated E2 configuration.
@@ -1726,83 +1679,7 @@ if(!report.researchCacheAfterNavigation||!report.researchCacheAfterReload)
 // with observations and hidden ground truth strictly separated.
 report.e2ExtendedModes=extensionEvidence;
 report.researchSourceArchives={uncertainty:{runs:e2Result.records.length,agents:21,schema:"E2-calibration",modelVersion:e2Result.modelVersion}};
-for(const [studyId,name,N] of [
- ["study-misinformation","misinformation",7]
-]){
- await page.getByRole("combobox",{name:"Выбор эксперимента"}).selectOption(studyId);
- await page.getByRole("spinbutton",{name:"R — число прогонов"}).fill("10");
- const advanced=page.locator("aside.r27-unified-settings details.advanced").first();
- await advanced.locator("summary").click();
- await page.getByRole("combobox",{name:"Архивировать исходные прогоны"}).selectOption("1");
- await page.locator(".topbar").getByRole("button",{name:"Запустить",exact:true}).click();
- const sourceButton=page.locator(".r27-result-tools").getByRole("button",{name:"Скачать исходные прогоны"});
- await sourceButton.waitFor({timeout:45000});
- const [download]=await Promise.all([page.waitForEvent("download",{timeout:20000}),sourceButton.click()]);
- const exported=JSON.parse(fs.readFileSync(await download.path(),"utf8"));
- if(exported.config.record_source_runs!==1||exported.journal?.complete!==true||
-    exported.journal.entries?.length!==40||exported.journal.studyId!==name)
-  throw Error("NZ-15 incomplete raw journal: "+name);
- for(const entry of exported.journal.entries){
-  const messages=name==="uncertainty"?entry.messages:entry.observations;
-  if(messages?.length!==N||!entry.methodEstimates||![-1,1].includes(entry.truth))
-   throw Error("NZ-15 malformed agent-level observations: "+name);
- }
- report.researchSourceArchives[name]={runs:exported.journal.entries.length,agents:N,
-  schema:exported.journal.schemaVersion,modelVersion:exported.modelVersion};
-}
-
-// NZ-15: browser exports the complete paired source graph tapes for E3/E5
-// and the bounded BFS marking journal for E4 (not a display-only mock).
-report.graphSourceArchives={};
-for(const [studyId,id,mult] of [
- ["study-probgraph","probgraph",4],["study-cascade","cascade",8]
-]){
- await page.getByRole("combobox",{name:"Выбор эксперимента"}).selectOption(studyId);
- await page.getByRole("spinbutton",{name:"R — число прогонов"}).fill("3");
- const advanced=page.locator("aside.r27-unified-settings details.advanced").first();
- await advanced.locator("summary").click();
- await page.getByRole("combobox",{name:"Архивировать исходные прогоны"}).selectOption("1");
- await page.locator(".topbar").getByRole("button",{name:"Запустить",exact:true}).click();
- const button=page.locator(".r27-result-tools").getByRole("button",{name:"Скачать исходные прогоны"});
- await button.waitFor({timeout:45000});
- const [download]=await Promise.all([page.waitForEvent("download",{timeout:20000}),button.click()]);
- const exported=JSON.parse(fs.readFileSync(await download.path(),"utf8"));
- if(exported.journal?.schemaVersion!==2||exported.journal?.complete!==true||
-    exported.journal.entries?.length!==mult*3||exported.journal.studyId!==id)
-  throw Error("NZ-15 incomplete E3/E5 graph event tape: "+id);
- if(!exported.journal.entries.every(e=>e.eventTape.length===(id==="probgraph"?exported.config.steps:8)&&
-  e.eventTape.every(t=>t.length===e.edges.length)))
-  throw Error("NZ-15 incomplete edge events in "+id);
- report.graphSourceArchives[id]={runs:exported.journal.entries.length,
-  events:exported.journal.edgeEventCount};
-}
-await page.getByRole("combobox",{name:"Выбор эксперимента"}).selectOption("study-petri");
-const petriAdvanced=page.locator("aside.r27-unified-settings details.advanced").first();
-await petriAdvanced.locator("summary").click();
-await page.getByRole("combobox",{name:"Полный журнал маркировок"}).selectOption("1");
-await page.locator(".topbar").getByRole("button",{name:"Запустить",exact:true}).click();
-const markingButton=page.locator(".r27-result-tools").getByRole("button",{name:"Скачать журнал маркировок"});
-await markingButton.waitFor({timeout:45000});
-const [markingsDownload]=await Promise.all([page.waitForEvent("download",{timeout:20000}),markingButton.click()]);
-const markings=JSON.parse(fs.readFileSync(await markingsDownload.path(),"utf8"));
-if(markings.journal?.studyId!=="petri"||!markings.journal?.complete||
-   !markings.journal.records?.length||
-   markings.journal.records.length!==markings.journal.processed)
- throw Error("NZ-15 invalid E4 bounded-search evidence");
-report.markingSourceArchive={processed:markings.journal.processed,enqueued:markings.journal.enqueued,
- verdict:markings.journal.verdict};
-
-// UP-35: the toolbar must export a real SVG generated by the active chart,
-// not just display an SVG-labelled button.
-const svgExport=page.locator('main[data-study="petri"] .r27-replay-compact button.r27-export-control');
-if(await svgExport.isDisabled())throw Error("UP-35 SVG export unexpectedly disabled for E4");
-const [svgDownload]=await Promise.all([page.waitForEvent("download",{timeout:20000}),svgExport.click()]);
-const svgXml=fs.readFileSync(await svgDownload.path(),"utf8");
-if(!svgDownload.suggestedFilename().endsWith(".svg")||
-   !svgXml.includes("<svg")||!svgXml.includes("</svg>")||
-   /\bNaN\b|undefined/.test(svgXml))
- throw Error("UP-35: invalid exported research SVG");
-report.researchSvgExport={file:svgDownload.suggestedFilename(),bytes:svgXml.length,valid:true};
+// Unpublished research archives and replay UI are intentionally excluded.
 
 // UP-35: exercise the full Vite/React → Worker pool → four-arm ablation
 // route, not merely the mode dropdown. Keep the run deliberately small.

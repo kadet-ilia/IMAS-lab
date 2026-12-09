@@ -21,7 +21,9 @@ import "./styles.css";
 import {useTraceLinks} from "./useTraceLinks.js";
 import {MotionProvider} from "./E1Motion.jsx";
 import { ModeButton, SettingsToggle, SkipToExperiment, ThemeToggle } from "./Workbench.jsx";
-import { ResearchStudy, ResearchHelp } from "./Research2027.jsx";
+import { AutomaticDecisions } from "./automaticDecisions/AutomaticDecisions.jsx";
+import { UnifiedHelp } from "./UnifiedHelp.jsx";
+import { isPublicResearchTab, normalizePublicTab } from "./publicResearch.js";
 import {MonteCarloPlanner} from "./MonteCarloPlanner.jsx";
 import { TopologyPlayback,baselineReplay } from "./ExperimentVisuals.jsx";
 import LyapunovPanel from "./LyapunovPanel.jsx";
@@ -763,7 +765,8 @@ function App() {
   const onAutoStepsChange=(value)=>setConfig(current=>({...current,n_steps:value}));
   const [scenario, setScenario] = useState("collusion");
   const [attackLevel, setAttackLevel] = useState("high");
-  const [activeTab, setActiveTab] = useState("trace");
+  const [activeTab, setActiveTabState] = useState("trace");
+  const setActiveTab = (next) => setActiveTabState(normalizePublicTab(next));
   const lastExperimentRef=useRef("trace");
   const [trace, setTrace] = useState(null);
   const [monteCarlo, setMonteCarlo] = useState(null);
@@ -875,7 +878,7 @@ function App() {
     charts.forEach((chart, index) => downloadBlob(`imas-${activeTab}-figure-${String(index + 1).padStart(2, "0")}.svg`, `<?xml version="1.0" encoding="UTF-8"?>\n${new XMLSerializer().serializeToString(chart)}`, "image/svg+xml;charset=utf-8"));
   };
   const toggleFullscreen = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
-  const isResearch=activeTab.startsWith("study-");
+  const isResearch=isPublicResearchTab(activeTab);
   const researchReady=isResearch&&researchRuntime?.studyId===activeTab.slice(6);
   const visibleRunning=isResearch?(researchReady&&Boolean(researchRuntime.running)):activeTab==="stability"?Boolean(lyapunovRuntime?.running):running;
   const visibleSeed=isResearch?(researchReady?researchRuntime.seed:"—"):config.seed;
@@ -883,13 +886,9 @@ function App() {
   const experimentNavigation = (
 <nav className={"r27-experiment-navigation"+(activeTab==="help2027"?" r27-help-navigation":"")} aria-label="Выбор эксперимента">
 <label htmlFor="imas-experiment-select">Эксперимент
-<select id="imas-experiment-select" aria-label="Выбор эксперимента" value={activeTab.startsWith("study-")?activeTab:"trace"} onChange={e=>setActiveTab(e.target.value)}>
+<select id="imas-experiment-select" aria-label="Выбор эксперимента" value={isPublicResearchTab(activeTab)?activeTab:"trace"} onChange={e=>setActiveTab(e.target.value)}>
 <option value="trace">Расчет доверия</option>
 <option value="study-uncertainty">Автоматические решения</option>
-<option value="study-probgraph">Коллективное решение</option>
-<option value="study-petri">Опасные состояния</option>
-<option value="study-cascade">Каскадные последствия</option>
-<option value="study-misinformation">Нарушение коллективного решения</option>
 </select></label>
 <div className="r27-mode-tabs" role="group" aria-label="Режим эксперимента">
  {["trace","mc","sensitivity","stability","data"].includes(activeTab)
@@ -919,9 +918,9 @@ function App() {
 </div></header>
     <div className={"workspace"+(activeTab==="help2027"?" research-2027-workspace":"")}>
       {isResearch
-        ? <ResearchStudy key={activeTab} studyId={activeTab.slice(6)} navigation={experimentNavigation} ref={researchActionsRef} onRuntimeChange={setResearchRuntime} onExportSvg={exportVisibleCharts}/>
+        ? <AutomaticDecisions key={activeTab} studyId="uncertainty" navigation={experimentNavigation} ref={researchActionsRef} onRuntimeChange={setResearchRuntime} onExportSvg={exportVisibleCharts}/>
         : activeTab==="help2027"
-          ? <main className="content r27-research-content">{experimentNavigation}<ResearchHelp baselineArticle={<TrustHelpArticle/>} baselineSections={HELP_SECTIONS}/></main>
+          ? <main className="content r27-research-content">{experimentNavigation}<UnifiedHelp baselineArticle={<TrustHelpArticle/>} baselineSections={HELP_SECTIONS}/></main>
           : <MotionProvider active={activeTab!=="data"} view={activeTab} result={visibleRunning?null:displayedResult} running={visibleRunning}>
             <ExperimentLayout
               sidebar={<Sidebar config={config} setConfig={setConfig} scenario={scenario} setScenario={setScenario} attackLevel={attackLevel} setAttackLevel={setAttackLevel} onRun={runForTab} running={visibleRunning} onManualStepsChange={onManualStepsChange}/>}
@@ -949,7 +948,7 @@ function App() {
       <span>Время: {isResearch?(researchReady&&researchRuntime?.elapsedMs!=null?formatSeconds(researchRuntime.elapsedMs/1000):"—"):(lastRun?formatSeconds(lastRun.seconds):"—")}</span>
       <span>{isResearch?(visibleRunning?"Вычисляется":researchRuntime?.hasResult?"Завершено":"—"):(progress?String(progress.completed??0)+" / "+String(progress.total??0):"—")}</span>
       <span>Сид: {activeTab==="help2027"?"—":visibleSeed}</span>
-      <span className="status-log">{isResearch?"Синтетическая модель — результаты требуют независимой валидации":activeTab==="help2027"?"Единая справка по шести экспериментам":lastRun?.log?"Лог: "+lastRun.log:""}</span>
+      <span className="status-log">{isResearch?"Синтетическая модель — результаты требуют независимой валидации":activeTab==="help2027"?"Единая справка по доступным экспериментам":lastRun?.log?"Лог: "+lastRun.log:""}</span>
     </footer>
   </div>;
 }
