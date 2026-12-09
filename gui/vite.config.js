@@ -19,7 +19,7 @@ const publicationBoundary = () => ({
 export default defineConfig({
   plugins:[publicationBoundary(),react()],
   worker:{plugins:()=>[publicationBoundary()]},
-  resolve:{alias:[{find:/(?:^|\/)metricPassport\.js$/,replacement:fileURLToPath(new URL("./src/publicMetricPassport.js",import.meta.url))}]},
+  resolve:{alias:[{find:/^(?:.*\/)?metricPassport\.js$/,replacement:fileURLToPath(new URL("./src/publicMetricPassport.js",import.meta.url))}]},
   base:"/",
   build:{outDir:"dist",rollupOptions:{output:{manualChunks:{charts:["recharts"]}}}},
   server:{host:"127.0.0.1",port:5173}
