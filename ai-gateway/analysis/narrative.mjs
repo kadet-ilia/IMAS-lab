@@ -24,11 +24,11 @@ const labels={
  reductionDanger:"Разность частоты опасного состояния",reductionDamage:"Разность среднего ущерба",riskReduction:"Разность риска",
  theorem_violations:"Число обнаруженных нарушений проверяемого условия",primary_status:"Статус первичного критерия"
 };
-const units={fraction:"доля",probability:"доля",count:"шт.",ticks:"тактов",messages:"сообщений",ms:"мс",native_action:"ед. шкалы решения",synthetic_loss:"условные ед. потерь","cost/request":"условные ед./запрос",p_value:"p",enum:"статус",native:"единица исходной таблицы"};
+const units={fraction:"доля",probability:"доля",count:"шт.",ticks:"тактов",messages:"сообщений",ms:"мс",native_action:"ед. шкалы решения",synthetic_loss:"условные ед. потерь","cost/request":"условные ед./запрос",p_value:"p",enum:"статус",dimensionless_index:"безразмерный индекс",fraction_difference:"разность долей",relative_difference:"относительная разность",native:"единица исходной таблицы"};
 const value=v=>v===null?"не определено":typeof v==="number"?String(v).replace(".",","):String(v);
 const label=f=>labels[f.metric]??f.metric;
 const isContrast=f=>/^(reductionDanger|reductionDamage|riskReduction)(?:_recomputed)?$/.test(f.metric)&&f.scope.group==="paired_effect"||
- /_contrast$/.test(f.metric)&&["ablation_contrasts","main_effects","interaction_effects"].includes(f.scope.group)||
+ /_contrast$/.test(f.metric)&&["ablation_contrasts","main_effects","interaction_effects","contrasts"].includes(f.scope.group)||
  f.metric==="loss_difference"&&f.scope.group==="paired"||
  ["operator_rmse_difference","pilot_rmse_difference"].includes(f.metric);
 const isAdjustedP=f=>f.kind==="adjusted_p"&&f.unit==="p_value"&&finite(f.value)&&f.value>=0&&f.value<=1&&finite(f.alpha)&&f.alpha>0&&f.alpha<1&&f.assumptions.length>0;
@@ -72,7 +72,7 @@ export async function planNarrativeContext(packet,{groupIds,maxBytes=48000}={}){
  const facts=packet.facts.filter(f=>ids.has(f.id));
  if(!facts.length)fail("BAD_CONTEXT_SELECTION");
  const context={schemaVersion:"imas-narrative-context-v1",packetSha256:packet.packetSha256,experiment:packet.experiment,mode:packet.mode,
-  sourceAudit:packet.sourceAudit,configuration:packet.configuration,limitations:packet.limitations,groupIds:chosen.map(g=>g.id),
+  sourceAudit:packet.sourceAudit,configuration:packet.configuration,limitations:packet.limitations,sourceInventory:packet.sourceInventory?{summarySections:packet.sourceInventory.summarySections.length,sectionsWithoutFactReference:packet.sourceInventory.sectionsWithoutFactReference,completeSourceCoverage:false}:null,groupIds:chosen.map(g=>g.id),
   allGroupCount:groups.length,allFactCount:packet.facts.length,omittedFactCount:packet.facts.length-facts.length,
   mandatoryIds:[...required],facts:facts.map(f=>({...f,allowedInterpretation:interpretationFor(f,packet.experiment)}))};
  const contextSha256=await hashJSON(context);
@@ -128,12 +128,14 @@ export async function validateNarrative(packet,prepared,output){
  const coverage={packetFacts:packet.facts.length,selectedFacts:facts.length,renderedFacts:facts.length,omittedFacts:packet.facts.length-facts.length,
   modelHighlights:seen.size,mandatoryFacts:mandatoryIds.length,mandatoryMissedByModel:missed.length,mandatorySupplemented:missed.length,
   selectedGroups:coveredGroups.length,packetGroups:expected.context.allGroupCount,groupsWithoutModelHighlight:unhighlighted,
+  unadaptedSourceSections:packet.sourceInventory?.sectionsWithoutFactReference??[],completeSourceCoverage:false,
   scopeCoverage:facts.length/packet.facts.length,selectedEvidenceCoverage:1};
  const limitations=[...packet.limitations,"Все включённые факты перечислены в приложении; существенность определяется явными правилами, а не доказанной экспертной полнотой.","Научная и эксплуатационная приёмка не установлены; причинные выводы вне формализованной модели не генерируются."];
  const lines=["Научное заключение по эксперименту "+packet.experiment,"1. Объект, методика и область применимости",
   "Режим: "+packet.mode+". Версия модели: "+packet.modelVersion+". Статус проверки источника: "+packet.sourceAudit+".",
   "Пакет: "+packet.packetSha256+". Источник: "+packet.sourceSha256+".",
   "Охвачено "+coverage.selectedFacts+" из "+coverage.packetFacts+" зарегистрированных фактов; вне выбранной области "+coverage.omittedFacts+".",
+  "Полнота исходной научной базы не утверждается. Разделы сводных данных без прямых ссылок на факты: "+(coverage.unadaptedSourceSections.length?coverage.unadaptedSourceSections.map(cleanText).join(", "):"в выбранном перечне отсутствуют")+".",
   "2. Основные результаты (выбор модели)",...draft.highlights.map(h=>line(lookup.get(h.evidenceId),packet.experiment)),
   "3. Обязательное дополнение: результаты, пропущенные моделью",...(missed.length?missed.map(id=>line(lookup.get(id),packet.experiment)):["По установленным правилам пропусков обязательных фактов нет."]),
   "4. Статистическая и методологическая интерпретация",

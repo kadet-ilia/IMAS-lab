@@ -64,3 +64,23 @@ for(const [mode,expected,extra] of extended)test("E2 native "+mode+" accepts com
  const bad=exported(r);bad.records.pop();
  await assert.rejects(buildExperimentPacket(source("E2",bad)),{code:"INCOMPLETE_SOURCE"});
 });
+
+test("E2 global sensitivity maps indices without probability clamping and inventories auxiliary sections",async()=>{
+ const mode="sensitivity",config=validateStudy(mode,{...EXTRA_DEFAULTS,groups:[2,2,2],m:40,reps:2,seed:20261125,experiment:"sobol",sobolN:4}),plan=studyPlan(mode,config);
+ const records=plan.map(u=>evaluateUnit(mode,config,u,plan.length)),tables=summarizeStudy(mode,config,records);
+ const r={version:STUDY_VERSION,mode,config,complete:true,records,tables,seriesProtocol:seriesProtocol({mode,planned:plan.length,completed:records.length,complete:true})};
+ const p=await buildExperimentPacket(source("E2",r));
+ assert.ok(p.facts.some(f=>f.metric==="sensitivity_first"&&f.unit==="dimensionless_index"));
+ assert.ok(p.sourceInventory.summarySections.some(s=>s.path==="/tables/globalComparison"&&s.referencedRows>0));
+ assert.equal(p.sourceInventory.completeSourceCoverage,false);
+ const bad=exported(r);bad.tables.globalComparison[0].first=123;
+ await assert.rejects(buildExperimentPacket(source("E2",bad)),{code:"SOURCE_AUDIT_FAILED"});
+});
+test("E2 source inventory discloses unmapped table rows and numeric columns",async()=>{
+ const config=validate({...DEFAULTS,mode:"custom",groups:[2,2,2],m:40,reps:2,series:"matched",scenario:3});
+ const records=units(config).map(u=>compute(config,u)),audit=runEvidence(config,records,"complete");
+ const r={id:"uncertainty",modelVersion:VERSION,config,records,runEvidence:audit,complete:true,metricIntegrity:{valid:true},...presentationResults(records,config.alpha,audit)};
+ const p=await buildExperimentPacket(source("E2",r)),s=p.sourceInventory.summarySections.find(x=>x.path==="/tables/matched");
+ assert.ok(s.referencedRows>0);assert.equal(s.rowsWithoutFactReference,0);assert.ok(s.unlinkedNumericOrNullColumns.some(x=>x.field==="scenario"||x.field==="method"));
+ assert.equal(p.sourceInventory.registeredFactCount,p.facts.length);
+});

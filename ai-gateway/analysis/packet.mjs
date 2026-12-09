@@ -1,3 +1,4 @@
+import {buildExtractionInventory} from "./inventory.mjs";
 import {extractExtendedE1} from "./nativeE1.mjs";
 import {isNativeE2,extractNativeE2} from "./nativeE2.mjs";
 import {GatewayError} from "../core/gateway.mjs";
@@ -161,7 +162,7 @@ export async function buildExperimentPacket({experiment,runId,sourceCommit,resul
  const packet={schemaVersion:PACKET_SCHEMA,experiment,studyId:STUDIES[experiment],mode,runId,sourceCommit,sourceSha256:await sha256(source),
   modelVersion:r.modelVersion??r.version??r.runs[0].modelVersion,metricPassportVersion:r.metricPassportVersion??null,
   configuration:r.configuration??r.config??{},sourceAudit:experiment==="E2"?(isNativeE2(r)?"native_reconstructed":"contract_only"):"internal_rechecked",
-  scientificAcceptance:false,limitations:[...new Set(limitations)],
+  scientificAcceptance:false,limitations:[...new Set(limitations)],sourceInventory:buildExtractionInventory(experiment,r,facts),
   facts:facts.map((f,i)=>({id:"F"+String(i+1).padStart(5,"0"),...f}))};
  return {...packet,packetSha256:await hashJSON(packet)};
 }

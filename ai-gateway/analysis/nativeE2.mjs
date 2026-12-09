@@ -13,29 +13,38 @@ const same=(a,b)=>canonicalJSON(a)===canonicalJSON(b);
 const esc=k=>String(k).replaceAll("~","~0").replaceAll("/","~1");
 const modes={mcExtended:"A1",sensitivity:"A2",robustness:"A3",optimization:"A4",dynamics:"A5",queue:"A6"};
 const probabilities=new Set(["coverage","miss","false","fn","fp","correctAuto","autoError","violation","escalation","correct_auto","error_given_auto","miss_given_threat","false_given_no_threat","true_positive","true_negative","detectionRate","falseAlarm","failureAll","failureOperator","rejectOperator","timeoutOperator","slaSuccess","timelyCorrect","operatorRate","servedRate","autoFN","autoFP","endFN","endFP"]);
-const nativeFields=["coverage","loss","miss","false","fn","fp","correctAuto","autoError","violation","escalation","correct_auto","error_given_auto","miss_given_threat","false_given_no_threat","true_positive","true_negative","detectionRate","falseAlarm","alarmDelay","failureAll","failureOperator","rejectOperator","timeoutOperator","slaSuccess","timelyCorrect","operatorRate","servedRate","autoFN","autoFP","endFN","endFP","Lq","Wq","W","meanWait","meanQueue","wait","delay","expectedLoss","stressLoss","stressCoverage"];
+const nativeFields=["coverage","loss","miss","false","fn","fp","correctAuto","autoError","violation","escalation","correct_auto","error_given_auto","miss_given_threat","false_given_no_threat","true_positive","true_negative","detectionRate","falseAlarm","alarmDelay","failureAll","failureOperator","rejectOperator","timeoutOperator","slaSuccess","timelyCorrect","operatorRate","servedRate","autoFN","autoFP","endFN","endFP","Lq","Wq","W","meanWait","meanQueue","wait","delay","expectedLoss","stressLoss","stressCoverage","nomCoverage","nomLoss","tight","upperRisk","nominalTight","nominalUpperRisk","fnUpper","fpUpper","posteriorMass","width","testCoverage","testLoss","testFN","testFP","testTight","testUpperRisk","testFNUpper","testFPUpper","robustRadius","gain","testGain","gainPercent"];
 function emit(out,{metric,scope,value,source,kind="reported_value",unit,denominator,lower=null,upper=null,alpha=null,assumptions=[]}){
- if(value!==null&&!finite(value))fail("INVALID_METRIC_VALUE");
+ if(value!==null&&!finite(value)&&!(unit==="enum"&&typeof value==="string"&&value.length<=200))fail("INVALID_METRIC_VALUE");
  if(lower!==null&&!finite(lower)||upper!==null&&!finite(upper)||lower!==null&&upper!==null&&lower>upper)fail("INVALID_INTERVAL");
  out.push({metric,scope,unit,denominator,kind:value===null&&lower===null&&upper===null?"undefined":kind,value,lower,upper,alpha,assumptions,sources:Array.isArray(source)?source:[source]});
 }
 function scopeOf(row,area,group,i){
  const coords={};
- for(const k of ["x","y","B","n","N","rep","reps","cost","family","stress","shift","phase","policy","algorithm","decisionMethod","load","sla","roster","status","assumptionsValid","certificateScope","complete","kind","factor","metric"])if(Object.hasOwn(row,k)&&(row[k]===null||["string","number","boolean"].includes(typeof row[k])))coords[k]=row[k];
+ for(const k of ["x","y","B","n","N","rep","reps","cost","family","stress","shift","phase","policy","algorithm","decisionMethod","load","sla","roster","status","assumptionsValid","certificateScope","complete","kind","factor","metric","profile","policyMode","policyScope","methodScope","modelFamily","variantId","candidate","composition","gainScope","testStatus"])if(Object.hasOwn(row,k)&&(row[k]===null||["string","number","boolean"].includes(typeof row[k])))coords[k]=row[k];
  return {group,area,scenario:row.scenario===undefined?area+":"+group:String(row.scenario),method:row.method===undefined?typeof row.policy==="string"?row.policy:null:String(row.method),baseline:row.baseline===undefined?null:String(row.baseline),runs:Number.isSafeInteger(row.reps)?row.reps:null,row:i,coordinates:coords};
 }
-function rows(out,table,area,group,path,{general=false}={}){
+function rows(out,table,area,group,path,{general=false,global=false,alpha=null}={}){
  if(!Array.isArray(table))fail("INVALID_SOURCE");
  table.forEach((row,i)=>{
   if(!row||typeof row!=="object"||Array.isArray(row))fail("INVALID_SOURCE");
   const scope=scopeOf(row,area,group,i);
   for(const k of nativeFields){
-   if(!Object.hasOwn(row,k)||!(row[k]===null||finite(row[k])))continue;
+   if(!Object.hasOwn(row,k))continue;
+   if(!(row[k]===null||finite(row[k])))fail("INVALID_METRIC_VALUE");
    const descriptor=METRIC_CATALOG[METRIC_ALIASES[k]??k];
    const unit=general?descriptor?.unit??"native":probabilities.has(k)||k==="stressCoverage"?"fraction":"native";
    const denominator=general?descriptor?.denominator??"native table row":"native row and configured sub-study; no cross-mode equivalence";
    if((unit==="fraction"||unit==="probability")&&finite(row[k])&&(row[k]<-1e-8||row[k]>1+1e-8))fail("INVALID_METRIC_VALUE");
-   emit(out,{metric:k,scope,value:row[k],source:path+"/"+i+"/"+esc(k),unit,denominator,kind:general?"estimate":"reported_value",assumptions:general?["Synthetic test law; no operational certificate."]:["Native table value, no independent estimator or confidence interpretation assigned."]});
+   const assumptions=general?["Synthetic test law; no operational certificate."]:["Native table value, no independent estimator or confidence interpretation assigned."];
+   if(["tight","upperRisk","nominalTight","nominalUpperRisk","fnUpper","fpUpper","testTight","testUpperRisk","testFNUpper","testFPUpper"].includes(k))assumptions.push("Reported bound diagnostic; applicability and simultaneous guarantee are not inferred.");
+   emit(out,{metric:k,scope,value:row[k],source:path+"/"+i+"/"+esc(k),unit,denominator,kind:general?"estimate":"reported_value",assumptions});
+   if(alpha!==null&&["coverage","loss","miss","false","fn","fp","correctAuto","autoError","violation"].includes(k)&&finite(row[k+"Low"])&&finite(row[k+"High"]))emit(out,{metric:k,scope,value:null,lower:row[k+"Low"],upper:row[k+"High"],alpha,source:[path+"/"+i+"/"+k+"Low",path+"/"+i+"/"+k+"High"],kind:"confidence_interval",unit,denominator,assumptions:["Native pointwise Student approximation; not a simultaneous guarantee."]});
+  }
+  if(global&&typeof row.metric==="string"&&typeof row.factor==="string")for(const k of ["first","total","shapley","mu","muStar","sigma","variance"]){
+   if(!Object.hasOwn(row,k))continue;
+   const unit=["first","total","shapley"].includes(k)?"dimensionless_index":k==="variance"?"native_response_squared":"native_response_per_normalized_increment";
+   emit(out,{metric:"sensitivity_"+k,scope,value:row[k],source:path+"/"+i+"/"+k,unit,denominator:"native factor design and defined response blocks",assumptions:["Response: "+row.metric+". Native global sensitivity estimator; no truncation to [0,1] and no automatic ranking claim."]});
   }
  });
 }
@@ -91,8 +100,36 @@ export function extractNativeE2(r,out,limitations){
  let table=rebuilt.rows;
  if(r.mode==="mcExtended")table=table.map(v=>normalizeMCRow(r.config.mcVariant==="standard"?{...v,policy:r.config.mcImportance?"Выборка по значимости по классу":"Прямой MC"}:v,r.config.prior,r.config.mcVariant??"standard"));
  if(!same(table,r.tables?.rows))fail("SOURCE_AUDIT_FAILED");
- rows(out,table,area,r.mode,"/tables/rows");
+ const global=r.mode==="sensitivity"&&table.some(row=>typeof row.factor==="string"&&typeof row.metric==="string");
+ const pointwise=r.mode==="sensitivity"&&["grid","two","families"].includes(r.config.experiment)||r.mode==="robustness"&&r.config.stress!=="compoundP2";
+ rows(out,table,area,r.mode,"/tables/rows",{global,alpha:pointwise?r.config.alpha:null});
+ // Explicitly registered additional tables; compare each against its reconstructed source.
+ for(const key of ["comparison","globalComparison","contrasts"]){
+  if(!Array.isArray(rebuilt[key]))continue;
+  if(!same(rebuilt[key],r.tables[key]))fail("SOURCE_AUDIT_FAILED");
+  if(key!=="contrasts"){
+   rows(out,rebuilt[key],area,key,"/tables/"+key,{global:key==="globalComparison",alpha:pointwise&&key==="comparison"?r.config.alpha:null});
+   continue;
+  }
+  if(!["sensitivity","robustness"].includes(r.mode))continue;
+  rebuilt[key].forEach((row,i)=>{
+   if(typeof row.metric!=="string"||!["method_minus_M6","point_minus_baseline","interaction","point_minus_baseline_relative","contaminated_minus_clean"].includes(row.kind)||!Object.hasOwn(row,"effect"))return;
+   const scope=scopeOf(row,area,key,i),path="/tables/"+key+"/"+i;
+   const unit=probabilities.has(row.metric)?"fraction_difference":row.metric==="lossRelative"?"relative_difference":"native";
+   const assumptions=["Native contrast "+row.kind+"; response "+row.metric+"; complete pairs: "+String(row.complete===true)+". No causal extrapolation."];
+   emit(out,{metric:row.metric+"_contrast",scope,value:row.effect,source:path+"/effect",kind:"estimate",unit,denominator:"defined matched calibration pairs",assumptions});
+   if(finite(row.low)&&finite(row.high)&&row.complete===true)emit(out,{metric:row.metric+"_contrast",scope,value:null,lower:row.low,upper:row.high,alpha:r.config.alpha,source:[path+"/low",path+"/high"],kind:"confidence_interval",unit,denominator:"defined matched calibration pairs",assumptions:[...assumptions,"Native pointwise interval, not simultaneous."]});
+  });
+ }
+ if(r.mode==="optimization"&&rebuilt.optimization&&["grid","heterogeneous"].includes(r.config.experiment)){
+  if(!same(rebuilt.optimization,r.tables.optimization)||rebuilt.optimization.complete!==true)fail("SOURCE_AUDIT_FAILED");
+  const scope={group:"optimization_summary",area,scenario:area+":optimization",method:null,baseline:null,runs:null};
+  for(const key of ["objective","objectiveGap","trueRiskGap","missingPolicies","invalidRecords","duplicateUnits","status"])if(Object.hasOwn(rebuilt.optimization,key)){
+   const unit=key==="status"?"enum":["missingPolicies","invalidRecords","duplicateUnits"].includes(key)?"count":"native";
+   emit(out,{metric:"optimization_"+key,scope,value:rebuilt.optimization[key],source:"/tables/optimization/"+key,unit,denominator:"native finite library and fixed criteria",assumptions:["Finite-library objective; no global real-system optimality claim."]});
+  }
+ }
  // Explicit P2/auxiliary field coverage is not implied by accepting a primary table.
- limitations.push("E2 "+area+" "+r.mode+": native planned records and primary table reconstruction checked; only registered primary row fields included. No claim of independent simulation replay, universal bound, or complete coverage of specialized auxiliary reports.");
+ limitations.push("E2 "+area+" "+r.mode+": native planned records and primary table reconstruction checked; registered primary and explicitly supported comparison/contrast/global fields included. No claim of independent simulation replay, universal bound, or complete coverage of specialized auxiliary reports.");
  return area+"_"+r.mode;
 }
