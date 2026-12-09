@@ -1,4 +1,5 @@
 import {GatewayError} from "../core/gateway.mjs";
+import {openWebUIOrigin} from "./openWebUIOrigin.mjs";
 
 const operations=Object.freeze({
   models:Object.freeze({url:"https://openrouter.ai/api/v1/models",method:"GET",bytes:8*1024*1024,timeout:15000}),
@@ -79,5 +80,15 @@ export function ollamaTransport({mode,apiKey,fetchImpl}){
   show:{url:origin+"/api/show",method:"POST",bytes:2*1024*1024,timeout:15000},
   ps:{url:origin+"/api/ps",method:"GET",bytes:2*1024*1024,timeout:15000},
   generate:{url:origin+"/api/generate",method:"POST",bytes:256*1024,timeout:120000}
+ }});
+}
+
+export function openWebUITransport({origin,apiKey,allowHttp=false,apiVersion="api",fetchImpl}){
+ if(apiKey===null||apiKey===undefined)fail("BAD_PROVIDER_SECRET");
+ const base=openWebUIOrigin(origin,{allowHttp});
+ if(!["api","api/v1"].includes(apiVersion))fail("BAD_PROVIDER_CONFIG");
+ return fixedTransport({apiKey,fetchImpl,ops:{
+  models:{url:base+"/"+apiVersion+"/models",method:"GET",bytes:4*1024*1024,timeout:15000},
+  chat:{url:base+"/"+apiVersion+"/chat/completions",method:"POST",bytes:256*1024,timeout:120000}
  }});
 }

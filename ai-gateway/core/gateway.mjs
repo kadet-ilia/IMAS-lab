@@ -1,6 +1,6 @@
 import {checkedSchema,parseStructured} from "./structured.mjs";
 // Runtime-neutral foundation. No provider is connected by default.
-export const GATEWAY_VERSION = "0.3.1-dev";
+export const GATEWAY_VERSION = "0.4.0-dev";
 export const PROVIDERS = Object.freeze(["openrouter", "ollama", "openwebui"]);
 export const LIMITS = Object.freeze({requestBytes: 64 * 1024, responseBytes: 64 * 1024, outputTokens: 4096, timeoutMs: 120000});
 const size = value => new TextEncoder().encode(value).byteLength;
@@ -22,7 +22,11 @@ export function createGateway({runtime, connections = [], reserve,audit} = {}) {
       if (!plain(m) || !idOk(m.modelId) || models.has(m.modelId) ||
           !["local", "cloud", "unknown"].includes(m.executionLocation)) fail("BAD_MODEL");
       models.set(m.modelId, Object.freeze({modelId:m.modelId, executionLocation:m.executionLocation,
-        verifiedLocal:m.verifiedLocal === true, freeVerified:m.freeVerified === true}));
+        verifiedLocal:m.verifiedLocal === true, freeVerified:m.freeVerified === true,
+        capabilities:Object.freeze(Array.isArray(m.capabilities)?m.capabilities.filter(x=>typeof x==="string"&&/^[a-z_]{1,40}$/.test(x)).slice(0,30):[]),
+        contextWindow:Number.isSafeInteger(m.contextWindow)&&m.contextWindow>0?m.contextWindow:null,
+        structuredOutput:typeof m.structuredOutput==="string"&&["supported_by_api","unsupported_or_unknown","unknown"].includes(m.structuredOutput)?m.structuredOutput:"unknown",
+        transportSecurity:m.transportSecurity==="plaintext"?"plaintext":"unknown"}));
     }
     registry.set(c.connectionId, {providerId:c.providerId, adapter:c.adapter, models});
   }
@@ -46,7 +50,7 @@ export function createGateway({runtime, connections = [], reserve,audit} = {}) {
     // Restricted data remain blocked until explicit policy implementation.
     if (request.dataClass==="RESTRICTED") fail("DATA_POLICY_DENIED");
     const trulyLocal=runtime==="local" && m.executionLocation==="local" && m.verifiedLocal;
-    if (request.dataClass==="LOCAL_ONLY" && !trulyLocal) fail("DATA_POLICY_DENIED");
+    if (request.dataClass==="LOCAL_ONLY" && (!trulyLocal||m.transportSecurity==="plaintext")) fail("DATA_POLICY_DENIED");
     if (m.executionLocation==="unknown") fail("DATA_POLICY_DENIED");
     if (!trulyLocal && request.externalConsent!==true) fail("EXTERNAL_CONSENT_REQUIRED");
     if (request.freeOnly!==undefined && typeof request.freeOnly!=="boolean") fail("BAD_REQUEST");

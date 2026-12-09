@@ -13,7 +13,7 @@ export async function handleAiRequest(request,{runtime,env={},discover}){
   if(!await operatorAuthorized(request,env.AI_GATEWAY_OPERATOR_TOKEN))return json({error:"UNAUTHORIZED"},401,{"WWW-Authenticate":"Bearer"});
   const gateway=createGateway({runtime});
   // Discovery is an explicitly enabled, authenticated metadata operation; no inference route.
-  if(path==="/api/ai/models"&&[env.AI_GATEWAY_OPENROUTER_ENABLED,env.AI_GATEWAY_OLLAMA_LOCAL_ENABLED,env.AI_GATEWAY_OLLAMA_CLOUD_ENABLED,env.AI_GATEWAY_OLLAMA_PROXY_ENABLED].includes("true")){
+  if(path==="/api/ai/models"&&[env.AI_GATEWAY_OPENROUTER_ENABLED,env.AI_GATEWAY_OLLAMA_LOCAL_ENABLED,env.AI_GATEWAY_OLLAMA_CLOUD_ENABLED,env.AI_GATEWAY_OLLAMA_PROXY_ENABLED,env.AI_GATEWAY_OPENWEBUI_ENABLED].includes("true")){
     if(typeof discover!=="function")return json({error:"DISCOVERY_UNAVAILABLE"},503);
     try{return json({models:await discover()});}
     catch(e){return json({error:e?.code==="QUOTA_DENIED"?"QUOTA_DENIED":"DISCOVERY_UNAVAILABLE"},e?.code==="QUOTA_DENIED"?429:503);}

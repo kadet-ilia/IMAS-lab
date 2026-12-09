@@ -12,8 +12,8 @@ The P0 code is disabled by default; live inference and scientific release remain
 | AI-04 | bootstrap authorization, data policy, durable quota adapters, fixed OpenRouter network policy and server config implemented | runtime deployment acceptance, user sessions/roles, secret provisioning, security review |
 | AI-05 | P0 text adapter, seven-ID allowlist, catalog discovery and free-only checks implemented | live contract acceptance; P1 streaming, fallback, Decisions API |
 | AI-06 | planned | Ollama local, cloud direct and cloud proxy |
-| AI-07 | planned | Open WebUI API, approved LAN route or private tunnel |
-| AI-08 | planned | discovery, capabilities, routing and bounded fallback |
+| AI-07 | local Open WebUI adapter, authorized discovery, chat/SSE and bounded FIFO | real server acceptance, version/TLS setup, private tunnel, server load telemetry |
+| AI-08 | unified registry, deterministic policies and bounded cross-provider fallback | measured model-quality benchmarks, role orchestration, real comparative trials |
 | AI-09–AI-12 | planned | E1–E6 adapters, evidence, profiles, validation |
 | AI-13–AI-15 | planned | UI, history and export |
 | AI-16–AI-18 | planned | agents, persistent jobs, comparison and research assistant |
@@ -93,3 +93,12 @@ AI-06.5: registered-model /api/show and local /api/ps, whitelisted metadata only
 ## AI-06 live smoke correction (v0.3.1-dev)
 
 User Windows log: 44/44 offline tests passed; Ollama 0.40.4 / qwen3:1.7b discovered with thinking capability; live check failed BAD_PROVIDER_RESPONSE after 31.593 s with 256-token reservation. Actual response not captured, so truncation during reasoning is a hypothesis, not confirmed. Add explicit think=false for smoke only when advertised by catalog, 1024-token Ollama budget, precise errors for length/empty/thinking-only/incomplete output, explicit placeholder and missing model errors, and deterministic arithmetic check. Do not accept reasoning as final answer or truncated output. No automatic retry or live test run. Real local acceptance still requires user rerun.
+
+
+## AI-07 / AI-08 (v0.4.0-dev)
+
+Open WebUI local Node only: operator config AI_GATEWAY_OPENWEBUI_ENABLED=true, AI_GATEWAY_OPENWEBUI_ORIGIN (exact RFC1918 or loopback IPv4 HTTP(S) origin), OPENWEBUI_API_KEY, AI_GATEWAY_OPENWEBUI_MODELS (comma-separated exact IDs), AI_GATEWAY_OPENWEBUI_API_VERSION=api or api/v1. HTTP is denied unless AI_GATEWAY_OPENWEBUI_HTTP_ALLOWED=true; plaintext is not eligible for LOCAL_ONLY. API keys in plaintext are exposed on the network; use TLS with a trusted certificate or an isolated trusted test LAN and a dedicated revocable service credential. Never disable TLS verification. Local inference requires explicit AI_GATEWAY_OPENWEBUI_ATTESTED=true after server-side review of the allowlisted base models, external connectors, functions/pipes, global filters, tools and RAG. Client flags cannot prove what server executes. Use synthetic data only for initial checks. Do not commit the real origin or credentials. Unknown models cannot generate. No Worker access to LAN, no port forwarding. Tunnel/VPC and actual server health/load measurements remain open. No server API generation exposed via HTTP.
+
+Operator-only smoke: node gui/server/aiLiveCheck.mjs --live openwebui-local EXACT_MODEL_ID (with AI_GATEWAY_LIVE_CHECK=true and configured secret/allowlist/quota DB). Uses a fixed arithmetic prompt and checks answer. Model list endpoint requires operator bearer and explicit provider flags. For model ID discovery use /api/models (or version-specific /api/v1/models) from trusted local operator environment, without exposing keys in logs.
+
+AI-08 internal router selects by explicit role/manual assignment, LOCAL_ONLY, LOCAL_FIRST, FREE_ONLY, CLOUD_ONLY, HYBRID and optional ranked candidates, required capabilities and minimum known context. Same trust/cost/location class fallback only on unavailable errors before output, max 3 total attempts, separate reservations. No local-to-cloud failover. HYBRID is an explicit per-role selection primitive, not a workflow. Quality scores and comparative evaluation not invented. Actual provider availability remains unverified; offline fixture tests are not live trials.
