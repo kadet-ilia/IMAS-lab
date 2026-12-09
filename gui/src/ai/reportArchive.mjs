@@ -1,8 +1,8 @@
 import {hashJSON} from "../../../ai-gateway/analysis/canonical.mjs";
-const DB="imas-ai-archive-v1",STORE="reports",LIMIT=100;
+const DB="imas-ai-archive-v1",STORE="reports",LIMIT=100,TOTAL_BYTES=64*1024*1024;
 const sha=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
 export async function verifyArchiveRecord(record){
- if(!record||record.schemaVersion!=="imas-ai-archive-v1"||!sha(record.recordSha256)||typeof record.id!=="string"||!/^[a-f0-9-]{36}$/i.test(record.id)||record.dataClass!=="LOCAL_ONLY"||record.report?.schemaVersion!=="imas-narrative-report-v1"||record.report.status!=="evidence_checked_scoped"||record.report.scientificAcceptance!==false||record.report.operationalApproval!==false||!sha(record.report.packetSha256)||!sha(record.report.contextSha256)||!sha(record.report.sourceSha256)||typeof record.report.text!=="string"||!Array.isArray(record.report.facts)||!Array.isArray(record.report.highlights))throw Error("ARCHIVE_INVALID");
+ if(!record||record.schemaVersion!=="imas-ai-archive-v1"||!sha(record.recordSha256)||typeof record.id!=="string"||!/^[a-f0-9-]{36}$/i.test(record.id)||record.dataClass!=="LOCAL_ONLY"||!/^E[1-6]$/.test(record.experiment)||typeof record.createdAt!=="string"||!Number.isFinite(Date.parse(record.createdAt))||typeof record.modelId!=="string"||typeof record.connectionId!=="string"||!record.report?.coverage||record.report?.schemaVersion!=="imas-narrative-report-v1"||record.report.status!=="evidence_checked_scoped"||record.report.scientificAcceptance!==false||record.report.operationalApproval!==false||!sha(record.report.packetSha256)||!sha(record.report.contextSha256)||!sha(record.report.sourceSha256)||typeof record.report.text!=="string"||!Array.isArray(record.report.facts)||!Array.isArray(record.report.highlights))throw Error("ARCHIVE_INVALID");
  const {recordSha256,...body}=record;if(await hashJSON(body)!==recordSha256)throw Error("ARCHIVE_HASH_MISMATCH");
  return record;
 }
@@ -24,7 +24,14 @@ export async function saveArchive(record){
  await verifyArchiveRecord(record);
  if(new TextEncoder().encode(JSON.stringify(record)).length>8*1024*1024)throw Error("ARCHIVE_TOO_LARGE");
  await transact("readwrite",(store,done,abort)=>{
-  const count=store.count();count.onsuccess=()=>{if(count.result>=LIMIT){abort("ARCHIVE_FULL");return;}const add=store.add(record);add.onsuccess=()=>done(record.id);};
+  let count=0,total=new TextEncoder().encode(JSON.stringify(record)).length;
+  const cursor=store.openCursor();
+  cursor.onsuccess=()=>{
+   const c=cursor.result;
+   if(c){count++;total+=new TextEncoder().encode(JSON.stringify(c.value)).length;if(count>=LIMIT||total>TOTAL_BYTES){abort("ARCHIVE_FULL");return;}c.continue();return;}
+   if(total>TOTAL_BYTES){abort("ARCHIVE_FULL");return;}
+   const add=store.add(record);add.onsuccess=()=>done(record.id);
+  };
  });
  return record.id;
 }

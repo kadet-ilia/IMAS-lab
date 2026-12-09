@@ -7,7 +7,7 @@ import {createOperatorAnalysisHandler,isOperatorAnalysisPath} from "./aiOperator
 const defaultDist=fileURLToPath(new URL("../dist/",import.meta.url));
 const types={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".css":"text/css; charset=utf-8",".json":"application/json",".svg":"image/svg+xml",".png":"image/png",".woff2":"font/woff2",".ico":"image/x-icon",".webp":"image/webp",".txt":"text/plain; charset=utf-8"};
 const safeHeaders={"X-Content-Type-Options":"nosniff","Cache-Control":"no-store"};
-export function createLocalServer({env=process.env,dist=defaultDist,openAnalysisGateway}={}){
+export function createLocalServer({env=process.env,dist=defaultDist,openAnalysisGateway,discoverCatalog}={}){
   const operatorAnalysis=createOperatorAnalysisHandler({env,dist,openGateway:openAnalysisGateway});
   return createServer({requestTimeout:30000,headersTimeout:10000},async(req,res)=>{
     const send=(status,body,headers={})=>{res.writeHead(status,{...safeHeaders,...headers});res.end(req.method==="HEAD"?undefined:body);};
@@ -21,6 +21,7 @@ export function createLocalServer({env=process.env,dist=defaultDist,openAnalysis
         const headers=new Headers();
         if(typeof req.headers.authorization==="string")headers.set("authorization",req.headers.authorization);
         const response=await handleAiRequest(new Request(url,{method:req.method,headers}),{runtime:"local",env,discover:async()=>{
+          if(discoverCatalog)return discoverCatalog();
           const {localGateway}=await import("./aiLocalRuntime.mjs");
           const session=await localGateway({env,subject:"operator",dist});
           try{return session.catalog;}finally{session.close();}

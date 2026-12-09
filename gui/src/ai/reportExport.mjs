@@ -31,7 +31,7 @@ export async function exportReport(record,format){
  await verifyArchiveRecord(record);
  if(format==="json")return {data:JSON.stringify(record,null,2),mime:"application/json;charset=utf-8",ext:"json"};
  if(format==="md"){
-  const text=details(record),fence="`".repeat(Math.max(3,1+Math.max(0,...(text.match(/`+/g)??[]).map(x=>x.length))));
+  const text=details(record);let longest=2;for(const m of text.matchAll(/`+/g))longest=Math.max(longest,m[0].length);const fence="`".repeat(longest+1);
   return {data:"# Научное заключение "+record.experiment+"\n\n"+fence+"text\n"+text+"\n"+fence+"\n",mime:"text/markdown;charset=utf-8",ext:"md"};
  }
  if(format==="docx")return {data:makeDocx(details(record)),mime:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",ext:"docx"};

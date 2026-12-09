@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {mkdtemp,writeFile,rm} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
+import {request as rawRequest} from "node:http";
 import {createLocalServer} from "../../gui/server/localServer.mjs";
 import {operatorProviderEnv} from "../../gui/server/aiOperatorAnalysis.mjs";
 import {createGateway} from "../../ai-gateway/core/gateway.mjs";
@@ -47,8 +48,15 @@ test("operator server disabled by default; Worker never exposes local analysis",
 });
 test("local operator rejects unauthorized, foreign origin, cross-site, DNS rebinding and arbitrary prompts",async t=>{
  const s=await setup(t);
+ // Fetch implementations may normalize Host/Origin/Sec-Fetch headers.
+ // Send the exact adversarial HTTP bytes with Node's lower-level client.
  for(const headers of [{Authorization:"Bearer wrong"},{Origin:"https://evil.example"},{"Sec-Fetch-Site":"cross-site"},{Host:"evil.example"},{"Content-Type":"text/plain"}]){
-  assert.ok([401,403].includes((await s.call("prepare",{source},headers)).status));
+  const body=JSON.stringify({source});
+  const status=await new Promise((resolve,reject)=>{
+   const q=rawRequest(s.base+"/api/ai/local/prepare",{method:"POST",headers:{Authorization:"Bearer "+token,Origin:s.base,"Content-Type":"application/json","Content-Length":Buffer.byteLength(body),...headers}},r=>{r.resume();r.on("end",()=>resolve(r.statusCode));});
+   q.on("error",reject);q.end(body);
+  });
+  assert.equal(status,headers.Authorization?401:403,JSON.stringify(headers));
  }
  assert.equal((await s.call("prepare",{source,messages:[{role:"user",content:"arbitrary"}]})).status,400);
  assert.equal(s.counters.opened,0);

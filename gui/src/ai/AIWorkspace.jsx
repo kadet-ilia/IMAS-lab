@@ -45,7 +45,7 @@ export function AIProvider({children}){
  </AIContext.Provider>;
 }
 export function AISettingsButton(){
- const ai=useAI();return ai?<button type="button" onClick={ai.openSettings} data-testid="ai-settings-button">AI Gateway</button>:null;
+ const ai=useAI();return ai?<button type="button" onClick={ai.openSettings} className="icon-button" title="AI Gateway" aria-label="AI Gateway" data-testid="ai-settings-button">AI</button>:null;
 }
 function AISettingsDialog({initialTab,onClose}){
  const ref=useRef(null),[tab,setTab]=useState(initialTab),ai=useAI(),local=Boolean(operatorOrigin());
@@ -115,6 +115,7 @@ function AnalysisBody({experiment,result,sourceFactory,sourceIdentity,running}){
  const pending=useRef(null);
  const invalidate=()=>{pending.current?.abort();pending.current=null;setStage("");setSnapshot(null);setPrepared(null);setGroups([]);setRecord(null);setConfirmed(false);setError("");};
  useEffect(()=>{invalidate();return()=>pending.current?.abort();},[sourceIdentity,running,experiment,ai.token]);
+ useEffect(()=>{pending.current?.abort();pending.current=null;setStage("");setConfirmed(false);setRecord(null);},[ai.selection,ai.maxBytes,ai.maxOutputTokens]);
  const ready=local&&ai.status?.enabled&&ai.token.length>=32;
  const run=async(name,fn)=>{
   if(pending.current)return;
