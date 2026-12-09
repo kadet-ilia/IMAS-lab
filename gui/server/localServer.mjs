@@ -7,8 +7,8 @@ import {createOperatorAnalysisHandler,isOperatorAnalysisPath} from "./aiOperator
 const defaultDist=fileURLToPath(new URL("../dist/",import.meta.url));
 const types={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".css":"text/css; charset=utf-8",".json":"application/json",".svg":"image/svg+xml",".png":"image/png",".woff2":"font/woff2",".ico":"image/x-icon",".webp":"image/webp",".txt":"text/plain; charset=utf-8"};
 const safeHeaders={"X-Content-Type-Options":"nosniff","Cache-Control":"no-store"};
-export function createLocalServer({env=process.env,dist=defaultDist,openAnalysisGateway,discoverCatalog}={}){
-  const operatorAnalysis=createOperatorAnalysisHandler({env,dist,openGateway:openAnalysisGateway});
+export function createLocalServer({env=process.env,dist=defaultDist,openAnalysisGateway,discoverCatalog,discoverLocal}={}){
+  const operatorAnalysis=createOperatorAnalysisHandler({env,dist,openGateway:openAnalysisGateway,discover:discoverLocal});
   return createServer({requestTimeout:30000,headersTimeout:10000},async(req,res)=>{
     const send=(status,body,headers={})=>{res.writeHead(status,{...safeHeaders,...headers});res.end(req.method==="HEAD"?undefined:body);};
     try{

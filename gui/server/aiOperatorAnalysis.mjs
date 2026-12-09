@@ -5,9 +5,10 @@ import {buildExperimentPacket} from "../../ai-gateway/analysis/packet.mjs";
 import {evidenceGroups,planNarrativeContext,validateNarrative} from "../../ai-gateway/analysis/narrative.mjs";
 import {hashJSON} from "../../ai-gateway/analysis/canonical.mjs";
 import {localGateway} from "./aiLocalRuntime.mjs";
+import {discoverLocalCatalog} from "./aiLocalCatalog.mjs";
 export const OPERATOR_BODY_LIMIT=16*1024*1024;
 const RESPONSE_LIMIT=8*1024*1024;
-const paths=new Set(["/api/ai/local/status","/api/ai/local/prepare","/api/ai/local/analyze"]);
+const paths=new Set(["/api/ai/local/status","/api/ai/local/catalog","/api/ai/local/prepare","/api/ai/local/analyze"]);
 export const isOperatorAnalysisPath=path=>paths.has(path);
 const fail=code=>{throw new GatewayError(code);};
 const enabled=env=>env.AI_GATEWAY_ENABLED==="true"&&env.AI_GATEWAY_LOCAL_ANALYSIS_ENABLED==="true";
@@ -46,8 +47,8 @@ function jsonSend(res,status,body){
  if(Buffer.byteLength(text)>RESPONSE_LIMIT){status=413;text='{"error":"RESPONSE_TOO_LARGE"}';}
  res.writeHead(status,{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer"});res.end(text);
 }
-export function createOperatorAnalysisHandler({env,dist,openGateway=localGateway}){
- let busy=false;
+export function createOperatorAnalysisHandler({env,dist,openGateway=localGateway,discover=discoverLocalCatalog}){
+ let busy=false,catalogBusy=false,lastCatalog=-Infinity;
  return async function handle(req,res,path){
   const origin="http://127.0.0.1:"+req.socket.localPort;
   // Reject remote bind/proxy, DNS rebinding, foreign Origin and browser cross-site requests.
@@ -57,6 +58,23 @@ export function createOperatorAnalysisHandler({env,dist,openGateway=localGateway
    return jsonSend(res,200,{runtime:"local",version:GATEWAY_VERSION,enabled:enabled(env),generationEnabled:enabled(env),policy:"LOCAL_ONLY",bodyLimit:OPERATOR_BODY_LIMIT,maxContextBytes:LIMITS.requestBytes-4096,maxOutputTokens:LIMITS.outputTokens,temperature:0});
   }
   if(req.method!=="POST")return jsonSend(res,405,{error:"METHOD_NOT_ALLOWED"});
+  if(path==="/api/ai/local/catalog"){
+   if(req.headers.origin!==origin||!/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(req.headers["content-type"]??""))return jsonSend(res,403,{error:"LOCAL_JSON_ORIGIN_REQUIRED"});
+   if(catalogBusy||Date.now()-lastCatalog<5000)return jsonSend(res,429,{error:"CATALOG_RATE_LIMIT"});
+   // Do not accept source data, credentials, origins or arbitrary request fields.
+   if(req.headers["content-length"]!=="2")return jsonSend(res,400,{error:"BAD_REQUEST"});
+   catalogBusy=true;lastCatalog=Date.now();
+   const controller=new AbortController(),cancel=()=>{if(!res.writableEnded)controller.abort();};
+   res.once("close",cancel);
+   try{
+    const body=await readBody(req,controller.signal);
+    if(!plain(body)||Object.keys(body).length)return jsonSend(res,400,{error:"BAD_REQUEST"});
+    const result=await discover({env,signal:controller.signal});
+    if(!controller.signal.aborted)jsonSend(res,200,result);
+   }catch(e){jsonSend(res,503,{error:safeError(e)});}
+   finally{catalogBusy=false;res.removeListener("close",cancel);}
+   return;
+  }
   if(!enabled(env))return jsonSend(res,503,{error:"LOCAL_ANALYSIS_DISABLED"});
   const authorization=new Headers();if(typeof req.headers.authorization==="string")authorization.set("authorization",req.headers.authorization);
   if(!await operatorAuthorized({headers:authorization},env.AI_GATEWAY_OPERATOR_TOKEN))return jsonSend(res,401,{error:"UNAUTHORIZED"});

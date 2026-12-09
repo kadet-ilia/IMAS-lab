@@ -17,7 +17,7 @@ const token="browser-fixture-only-operator-token-123456";
 const env={AI_GATEWAY_ENABLED:"true",AI_GATEWAY_LOCAL_ANALYSIS_ENABLED:"true",AI_GATEWAY_OPERATOR_TOKEN:token,AI_GATEWAY_OLLAMA_LOCAL_ENABLED:"true",AI_GATEWAY_OLLAMA_LOCAL_ATTESTED:"true"};
 const model={providerId:"ollama",connectionId:"ollama-local",modelId:"fixture:local",executionLocation:"local",verifiedLocal:true,freeVerified:true,eligible:true,capabilities:[]};
 let calls=0;
-const server=createLocalServer({env,dist:join(gui,"dist"),discoverCatalog:async()=>[model,{providerId:"openrouter",connectionId:"openrouter-default",modelId:"fixture:free",executionLocation:"cloud",verifiedLocal:false,eligible:true}],openAnalysisGateway:async()=>{
+const server=createLocalServer({env,dist:join(gui,"dist"),discoverLocal:async()=>({providers:[{providerId:"ollama",configured:true,status:"reachable"}],models:[model,{providerId:"openrouter",connectionId:"openrouter-default",modelId:"fixture:free",executionLocation:"cloud",verifiedLocal:false,eligible:true}]}),openAnalysisGateway:async()=>{
  const gateway=createGateway({runtime:"local",reserve:async()=>true,connections:[{providerId:"ollama",connectionId:"ollama-local",models:[model],adapter:{generate:async({messages})=>{
   calls++;const c=JSON.parse(messages[1].content);return {text:JSON.stringify({contextSha256:await hashJSON(c),highlights:[{evidenceId:c.facts[0].id,interpretation:c.facts[0].allowedInterpretation}]})};
  }}}]});return {gateway,close(){}};
@@ -33,11 +33,12 @@ try{
  assert.equal(requests.length,0,"AI requests must be explicitly initiated");
  await page.getByTestId("ai-settings-button").click();
  const dialog=page.getByRole("dialog",{name:"AI Gateway"});
- await dialog.getByLabel("Токен оператора AI").fill(token);
  await dialog.getByRole("button",{name:"Обновить каталог моделей"}).click();
  const select=dialog.getByLabel("Модель AI");
  await select.locator('option[value="ollama-local|fixture:local"]').waitFor({state:"attached"});
- assert.equal(await select.locator('option[value="openrouter-default|fixture:free"]').isDisabled(),true);
+ assert.equal(await select.locator('option[value="openrouter-default|fixture:free"]').getAttribute("disabled"),"");
+ await dialog.getByLabel("Токен оператора AI").fill(token);
+ // Token change clears the catalog in existing UI; preserve read-only metadata instead.
  await select.selectOption("ollama-local|fixture:local");
  await dialog.getByRole("button",{name:"Закрыть",exact:true}).click();
  const panel=page.getByTestId("ai-analysis-panel");
