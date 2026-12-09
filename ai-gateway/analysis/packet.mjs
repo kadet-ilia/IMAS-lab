@@ -1,3 +1,5 @@
+import {extractExtendedE1} from "./nativeE1.mjs";
+import {isNativeE2,extractNativeE2} from "./nativeE2.mjs";
 import {GatewayError} from "../core/gateway.mjs";
 import {canonicalJSON,hashJSON,sha256} from "./canonical.mjs";
 import {passportForStudy,auditResultMetrics,METRIC_PASSPORT_VERSION} from "../../gui/src/metricPassport.js";
@@ -151,14 +153,14 @@ export async function buildExperimentPacket({experiment,runId,sourceCommit,resul
  if(!Object.hasOwn(STUDIES,experiment)||!text(runId)||! /^[a-f0-9]{40}$/i.test(sourceCommit??""))fail("INVALID_SOURCE_IDENTITY");
  // Input must be an exported JSON object, not live mutable UI state.
  const source=canonicalJSON(result),r=JSON.parse(source);
- if(!r||!text(r.modelVersion)&&!(experiment==="E1"&&text(r.runs?.[0]?.modelVersion)))fail("INVALID_SOURCE");
- if(experiment==="E2"&&r.provenance?.commit!==sourceCommit)fail("SOURCE_COMMIT_MISMATCH");
+ if(!r||!text(r.modelVersion)&&!(experiment==="E1"&&text(r.runs?.[0]?.modelVersion))&&!(experiment==="E2"&&isNativeE2(r)))fail("INVALID_SOURCE");
+ if(experiment==="E2"&&!isNativeE2(r)&&r.provenance?.commit!==sourceCommit)fail("SOURCE_COMMIT_MISMATCH");
  const facts=[],limitations=["Synthetic/model-bounded study; no operational certification or external scientific acceptance."];
- const mode=experiment==="E1"?e1(r,facts,limitations):experiment==="E2"?e2(r,facts,limitations):legacy(STUDIES[experiment],r,facts,limitations);
+ let mode;try{mode=experiment==="E1"?(Array.isArray(r.raw_tasks)||Array.isArray(r.raw_runs)&&r.mode?extractExtendedE1(r,facts,limitations):e1(r,facts,limitations)):experiment==="E2"?(isNativeE2(r)?extractNativeE2(r,facts,limitations):e2(r,facts,limitations)):legacy(STUDIES[experiment],r,facts,limitations);}catch(e){if(e instanceof GatewayError)throw e;fail("SOURCE_AUDIT_FAILED");}
  if(!facts.length||facts.length>10000)fail("INVALID_EVIDENCE_COUNT");
  const packet={schemaVersion:PACKET_SCHEMA,experiment,studyId:STUDIES[experiment],mode,runId,sourceCommit,sourceSha256:await sha256(source),
-  modelVersion:r.modelVersion??r.runs[0].modelVersion,metricPassportVersion:r.metricPassportVersion??null,
-  configuration:r.configuration??r.config??{},sourceAudit:experiment==="E2"?"contract_only":"internal_rechecked",
+  modelVersion:r.modelVersion??r.version??r.runs[0].modelVersion,metricPassportVersion:r.metricPassportVersion??null,
+  configuration:r.configuration??r.config??{},sourceAudit:experiment==="E2"?(isNativeE2(r)?"native_reconstructed":"contract_only"):"internal_rechecked",
   scientificAcceptance:false,limitations:[...new Set(limitations)],
   facts:facts.map((f,i)=>({id:"F"+String(i+1).padStart(5,"0"),...f}))};
  return {...packet,packetSha256:await hashJSON(packet)};
