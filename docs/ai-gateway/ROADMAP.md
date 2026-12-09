@@ -66,3 +66,7 @@ Cloudflare: AI_QUOTA binding and ai-quota-v1 SQLite migration. Do not deploy the
 ### Existing CI problems
 
 On d94f14e, Verify IMAS_Lab run 48154464533 failed frontend smoke (E1 relative decision Y-axis exact unit tick) and existing-python (encoding audit and documentation inventory); e2-parity passed. The later Windows GUI launcher run 48156898135 passed. P0 does not change scientific algorithms or weaken regression checks.
+
+### P0 cross-platform test correction
+
+Windows PowerShell / Node 24.15.0 user run on ccb35c2: 27/28 passed; concurrent SQLite test returned NaN when converting child stdout. The exact unexpected stdout was not captured in the original test, so the precise cause is unconfirmed. Replace inline Node -e with a standalone .mjs fixture, isolate the inherited NODE_TEST_CONTEXT, strictly validate each child's output, and independently verify committed global, per-subject and output-token counters in SQLite. Retain three processes and 30 reservation attempts with exactly 10 accepted. CI matrix: Ubuntu and Windows, Node 22 and 24.15.0. No production quota logic change. Acceptance depends on CI and local rerun.

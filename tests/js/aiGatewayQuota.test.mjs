@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {mkdtemp,rm} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
+import {fileURLToPath} from "node:url";
 import {DatabaseSync} from "node:sqlite";
 import {execFile} from "node:child_process";
 import {promisify} from "node:util";
@@ -45,13 +46,32 @@ test("SQLite reservations survive restart; limits are atomic and reset at UTC wi
 });
 test("concurrent processes share the same durable global SQLite budget",async t=>{
  const path=await fixture(t);
- const moduleUrl=new URL("../../ai-gateway/security/quotaLocal.mjs",import.meta.url).href;
+ const script=fileURLToPath(new URL("./fixtures/aiQuotaChild.mjs",import.meta.url));
  const q={dailyCalls:10,minuteCalls:20,subjectDailyCalls:10,dailyOutputTokens:100};
  const init=openLocalQuota({path,limits:q});init.close();
- const script="import {openLocalQuota} from "+JSON.stringify(moduleUrl)+";const q=openLocalQuota({path:process.argv[1],limits:"+JSON.stringify(q)+",clock:()=>"+start+"});let n=0;for(let i=0;i<10;i++){if(await q.reserve({subject:process.argv[2],maxOutputTokens:1}))n++;}q.close();console.log(n);";
  const exec=promisify(execFile);
- const results=await Promise.all(["a","b","c"].map(s=>exec(process.execPath,["--input-type=module","-e",script,path,s])));
- assert.equal(results.reduce((n,r)=>n+Number(r.stdout.trim()),0),10);
+ const subjects=["a","b","c"];
+ // Use an actual .mjs entry point, not -e: Node 24 test-runner environment
+ // and platform-specific command-line parsing must not affect the child protocol.
+ const env={...process.env};
+ delete env.NODE_TEST_CONTEXT;
+ const results=await Promise.allSettled(subjects.map(subject=>exec(process.execPath,[script,path,subject],{env,timeout:15000,windowsHide:true})));
+ const counts=results.map((result,i)=>{
+  assert.equal(result.status,"fulfilled",result.reason?.message);
+  const stdout=result.value.stdout.trim();
+  assert.match(stdout,/^(?:[0-9]|10)$/, "Unexpected child stdout for "+subjects[i]+": "+JSON.stringify(stdout)+"; stderr: "+result.value.stderr);
+  return Number(stdout);
+ });
+ assert.equal(counts.reduce((sum,n)=>sum+n,0),10);
+ // Check persistent state independently of the child output.
+ const db=new DatabaseSync(path,{readOnly:true});
+ try{
+  const total=db.prepare("SELECT used FROM ai_quota WHERE kind='day-calls' AND scope='global' AND bucket=?").get(Math.floor(start/86400000));
+  assert.equal(total?.used,10);
+  const individual=db.prepare("SELECT scope,used FROM ai_quota WHERE kind='subject-calls' AND bucket=? ORDER BY scope").all(Math.floor(start/86400000));
+  for(let i=0;i<subjects.length;i++)assert.equal(individual.find(row=>row.scope===subjects[i])?.used??0,counts[i]);
+  assert.equal(db.prepare("SELECT used FROM ai_quota WHERE kind='day-output' AND scope='global' AND bucket=?").get(Math.floor(start/86400000))?.used,10);
+ }finally{db.close();}
 });
 test("Durable Object adapter executes real SQL inside one transaction; singleton binding",async()=>{
  // Real SQLite, but the Cloudflare storage/binding interfaces are emulated.

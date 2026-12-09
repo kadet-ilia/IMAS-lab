@@ -7,6 +7,7 @@ on:
       - 'gui/server/**'
       - 'gui/wrangler.toml'
       - 'tests/js/aiGateway*.test.mjs'
+      - 'tests/js/fixtures/aiQuotaChild.mjs'
       - 'tests/js/cloudflareHosting.test.mjs'
       - '.github/workflows/ai-gateway-ci.yml'
   workflow_dispatch:
@@ -14,12 +15,17 @@ permissions:
   contents: read
 jobs:
   contracts:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: ['22', '24.15.0']
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: ${{ matrix.node }}
       - name: Offline foundation tests (no secrets or LLM calls)
         run: node --test tests/js/aiGateway*.test.mjs tests/js/cloudflareHosting.test.mjs
