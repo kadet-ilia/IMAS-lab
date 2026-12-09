@@ -14,6 +14,9 @@ run_worker_first = ["/api/ai", "/api/ai/*"]
 AI_GATEWAY_ENABLED = "false"
 
 AI_GATEWAY_OPENROUTER_ENABLED = "false"
+AI_GATEWAY_OLLAMA_LOCAL_ENABLED = "false"
+AI_GATEWAY_OLLAMA_CLOUD_ENABLED = "false"
+AI_GATEWAY_OLLAMA_PROXY_ENABLED = "false"
 
 [[durable_objects.bindings]]
 name = "AI_QUOTA"

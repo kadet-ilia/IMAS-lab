@@ -29,12 +29,12 @@ async function readJson(response,maxBytes){
     fail("BAD_PROVIDER_RESPONSE");
   }finally{reader.releaseLock();}
 }
-export function openRouterTransport({apiKey,fetchImpl=globalThis.fetch}){
-  if(typeof apiKey!=="string"||!apiKey||apiKey.length>512||!/^[!-~]+$/.test(apiKey))fail("BAD_PROVIDER_SECRET");
+function fixedTransport({apiKey,fetchImpl=globalThis.fetch,ops}){
+  if(apiKey!==null&&(typeof apiKey!=="string"||!apiKey||apiKey.length>512||!/^[!-~]+$/.test(apiKey)))fail("BAD_PROVIDER_SECRET");
   if(typeof fetchImpl!=="function")fail("NETWORK_UNAVAILABLE");
-  return async function request(operation,{body,signal}={}){
-    if(!Object.hasOwn(operations,operation))fail("NETWORK_POLICY_DENIED");
-    const spec=operations[operation];
+  return async function request(operation,{body,signal,consume}={}){
+    if(!Object.hasOwn(ops,operation))fail("NETWORK_POLICY_DENIED");
+    const spec=ops[operation];
     if(spec.method==="GET"&&body!==undefined)fail("NETWORK_POLICY_DENIED");
     if(signal?.aborted)fail("CANCELLED");
     const controller=new AbortController(),onAbort=()=>controller.abort();
@@ -43,7 +43,7 @@ export function openRouterTransport({apiKey,fetchImpl=globalThis.fetch}){
     const timer=setTimeout(()=>controller.abort(),spec.timeout);
     try{
       const response=await fetchImpl(spec.url,{method:spec.method,redirect:"error",cache:"no-store",
-        headers:{Authorization:"Bearer "+apiKey,Accept:"application/json",...(spec.method==="POST"?{"Content-Type":"application/json"}:{})},
+        headers:{...(apiKey===null?{}:{Authorization:"Bearer "+apiKey}),Accept:consume?"text/event-stream, application/x-ndjson":"application/json",...(spec.method==="POST"?{"Content-Type":"application/json"}:{})},
         ...(spec.method==="POST"?{body:JSON.stringify(body)}:{}),signal:controller.signal});
       if(response.redirected||(response.url&&response.url!==spec.url)||response.status>=300&&response.status<400){
         await response.body?.cancel().catch(()=>{});fail("NETWORK_POLICY_DENIED");
@@ -53,7 +53,7 @@ export function openRouterTransport({apiKey,fetchImpl=globalThis.fetch}){
         fail(({401:"PROVIDER_AUTH_FAILED",403:"PROVIDER_FORBIDDEN",402:"PROVIDER_PAYMENT_REQUIRED",429:"PROVIDER_RATE_LIMIT",404:"PROVIDER_NOT_AVAILABLE"})[response.status]||
           (response.status>=500?"PROVIDER_UNAVAILABLE":"PROVIDER_REQUEST_FAILED"));
       }
-      const result=await readJson(response,spec.bytes);
+      const result=consume?await consume(response,1024*1024,controller.signal):await readJson(response,spec.bytes);
       if(controller.signal.aborted)fail(signal?.aborted?"CANCELLED":"TIMEOUT");
       return result;
     }catch(e){
@@ -62,4 +62,20 @@ export function openRouterTransport({apiKey,fetchImpl=globalThis.fetch}){
       fail("PROVIDER_NETWORK_FAILED");
     }finally{clearTimeout(timer);signal?.removeEventListener("abort",onAbort);}
   };
+}
+
+export function openRouterTransport({apiKey,fetchImpl}){
+ if(apiKey===null||apiKey===undefined)fail("BAD_PROVIDER_SECRET");
+ return fixedTransport({apiKey,fetchImpl,ops:operations});
+}
+// Local access deliberately limited to exact loopback origin. No DNS, LAN or arbitrary URLs.
+export function ollamaTransport({mode,apiKey,fetchImpl}){
+ if(!["local","proxy","cloud"].includes(mode))fail("BAD_PROVIDER_CONFIG");
+ if(mode==="cloud"&&(apiKey===null||apiKey===undefined))fail("BAD_PROVIDER_SECRET");
+ const origin=mode==="cloud"?"https://ollama.com":"http://127.0.0.1:11434";
+ return fixedTransport({apiKey:mode==="cloud"?apiKey:null,fetchImpl,ops:{
+  models:{url:origin+"/api/tags",method:"GET",bytes:8*1024*1024,timeout:15000},
+  chat:{url:origin+"/api/chat",method:"POST",bytes:256*1024,timeout:120000},
+  show:{url:origin+"/api/show",method:"POST",bytes:2*1024*1024,timeout:15000}
+ }});
 }

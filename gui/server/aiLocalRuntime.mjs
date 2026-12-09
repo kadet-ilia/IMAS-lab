@@ -1,5 +1,6 @@
 import {createConfiguredGateway} from "../../ai-gateway/core/configuredGateway.mjs";
-import {openRouterConfig} from "../../ai-gateway/config/providerConfig.mjs";
+import {gatewayConfigured} from "../../ai-gateway/config/providerConfig.mjs";
+import {quotaConfig} from "../../ai-gateway/security/quota.mjs";
 import {openLocalQuota} from "../../ai-gateway/security/quotaLocal.mjs";
 import {GatewayError} from "../../ai-gateway/core/gateway.mjs";
 import {realpath,lstat} from "node:fs/promises";
@@ -16,10 +17,10 @@ async function quotaPath(path,dist){
   return actual;
 }
 export async function localGateway({env=process.env,subject,signal,fetchImpl,dist}){
-  const config=openRouterConfig(env);
-  const quota=config?openLocalQuota({path:await quotaPath(env.AI_GATEWAY_QUOTA_DB,dist),limits:config.limits}):null;
+  const configured=gatewayConfigured(env,"local");
+  const quota=configured?openLocalQuota({path:await quotaPath(env.AI_GATEWAY_QUOTA_DB,dist),limits:quotaConfig(env)}):null;
   try{
-    const result=await createConfiguredGateway({runtime:"local",env,subject,signal,fetchImpl,reserve:quota?quota.reserve:undefined});
+    const result=await createConfiguredGateway({runtime:"local",env,subject,signal,fetchImpl,reserve:quota?quota.reserve:undefined,audit:event=>console.info("ai-gateway",JSON.stringify(event))});
     return {...result,close:()=>quota?.close()};
   }catch(e){quota?.close();throw e;}
 }

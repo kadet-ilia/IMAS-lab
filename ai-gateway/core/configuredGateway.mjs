@@ -1,22 +1,37 @@
 import {createGateway,GatewayError} from "./gateway.mjs";
-import {openRouterConfig} from "../config/providerConfig.mjs";
+import {openRouterConfig,ollamaConfigs} from "../config/providerConfig.mjs";
 import {createOpenRouterAdapter} from "../providers/openrouter/adapter.mjs";
+import {createOllamaAdapter} from "../providers/ollama/adapter.mjs";
 
-// Internal trusted-server factory. Public generation routes are deliberately absent.
-// A catalog call itself consumes a quota reservation, conservatively.
-export async function createConfiguredGateway({runtime,env,subject,reserve,fetchImpl,signal}={}){
-  if(!["worker","local"].includes(runtime))throw new GatewayError("BAD_RUNTIME");
-  const config=openRouterConfig(env);
-  if(!config)return {gateway:createGateway({runtime}),catalog:[]};
-  if(typeof subject!=="string"||!subject||subject.length>200)throw new GatewayError("BAD_SUBJECT");
-  if(typeof reserve!=="function")throw new GatewayError("QUOTA_UNAVAILABLE");
+// Catalog calls count toward the same conservative global reservation budget.
+// Provider discovery failures are isolated; no stale metadata is retained.
+export async function createConfiguredGateway({runtime,env,subject,reserve,fetchImpl,signal,audit}={}){
+ if(!["worker","local"].includes(runtime))throw new GatewayError("BAD_RUNTIME");
+ const config=openRouterConfig(env),ollama=ollamaConfigs(env,runtime);
+ if(!config&&!ollama.length)return {gateway:createGateway({runtime}),catalog:[],discoveryErrors:[]};
+ if(typeof subject!=="string"||!subject||subject.length>200)throw new GatewayError("BAD_SUBJECT");
+ if(typeof reserve!=="function")throw new GatewayError("QUOTA_UNAVAILABLE");
+ const specs=[
+  ...(config?[{providerId:"openrouter",connectionId:"openrouter-default",adapter:createOpenRouterAdapter({apiKey:config.apiKey,fetchImpl})}]:[]),
+  ...ollama.map(c=>({providerId:"ollama",connectionId:"ollama-"+c.mode,adapter:createOllamaAdapter({...c,fetchImpl})}))
+ ];
+ const connections=[],catalog=[],discoveryErrors=[];
+ for(const spec of specs){
   if(signal?.aborted)throw new GatewayError("CANCELLED");
-  const adapter=createOpenRouterAdapter({apiKey:config.apiKey,fetchImpl});
-  if(await reserve({subject,connectionId:"openrouter-default",modelId:"catalog",maxOutputTokens:0})!==true)
-    throw new GatewayError("QUOTA_DENIED");
+  let permit;
+  try{permit=await reserve({subject,connectionId:spec.connectionId,modelId:"catalog",maxOutputTokens:0});}catch{throw new GatewayError("QUOTA_UNAVAILABLE");}
+  if(permit!==true)throw new GatewayError("QUOTA_DENIED");
   if(signal?.aborted)throw new GatewayError("CANCELLED");
-  const catalog=await adapter.listModels({signal});
-  const gateway=createGateway({runtime,reserve,connections:[{providerId:"openrouter",connectionId:"openrouter-default",
-    adapter,models:catalog.filter(m=>m.eligible)}]});
-  return {gateway,catalog};
+  try{
+   const models=await spec.adapter.listModels({signal});
+   catalog.push(...models.map(m=>({...m,providerId:spec.providerId,connectionId:spec.connectionId})));
+   connections.push({...spec,models:models.filter(m=>m.eligible)});
+  }catch(e){
+   if(signal?.aborted||e.code==="CANCELLED")throw new GatewayError("CANCELLED");
+   discoveryErrors.push({providerId:spec.providerId,connectionId:spec.connectionId,code:e instanceof GatewayError?e.code:"DISCOVERY_UNAVAILABLE"});
+   if(specs.length===1)throw e;
+  }
+ }
+ if(!connections.length)throw new GatewayError("DISCOVERY_UNAVAILABLE");
+ return {gateway:createGateway({runtime,reserve,connections,audit}),catalog,discoveryErrors};
 }

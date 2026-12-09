@@ -1,5 +1,5 @@
 // Runtime-neutral foundation. No provider is connected by default.
-export const GATEWAY_VERSION = "0.2.0-dev";
+export const GATEWAY_VERSION = "0.3.0-dev";
 export const PROVIDERS = Object.freeze(["openrouter", "ollama", "openwebui"]);
 export const LIMITS = Object.freeze({requestBytes: 64 * 1024, responseBytes: 64 * 1024, outputTokens: 4096, timeoutMs: 120000});
 const size = value => new TextEncoder().encode(value).byteLength;
@@ -9,7 +9,7 @@ export class GatewayError extends Error {
 const fail = code => { throw new GatewayError(code); };
 const plain = value => value !== null && typeof value === "object" && !Array.isArray(value);
 const idOk = value => typeof value === "string" && /^[A-Za-z0-9._:/-]{1,200}$/.test(value);
-export function createGateway({runtime, connections = [], reserve} = {}) {
+export function createGateway({runtime, connections = [], reserve,audit} = {}) {
   if (!["worker", "local"].includes(runtime)) fail("BAD_RUNTIME");
   const registry = new Map();
   for (const c of connections) {
@@ -34,7 +34,7 @@ export function createGateway({runtime, connections = [], reserve} = {}) {
       connectionId,providerId:c.providerId, ...m
     })));
   }
-  async function generate(request, {subject, signal} = {}) {
+  async function generate(request, {subject, signal, onDelta} = {}) {
     // Internal API only; no arbitrary messages or addresses exposed via HTTP.
     if (!plain(request) || !idOk(request.connectionId) || !idOk(request.modelId) ||
         !["PUBLIC","RESTRICTED","LOCAL_ONLY"].includes(request.dataClass) ||
@@ -65,6 +65,8 @@ export function createGateway({runtime, connections = [], reserve} = {}) {
     catch { fail("QUOTA_UNAVAILABLE"); }
     if (permit!==true) fail("QUOTA_DENIED");
     if (signal?.aborted) fail("CANCELLED");
+    const started=Date.now();
+    let outcome="failed",usage=null;
     const controller=new AbortController();
     let timer, onAbort;
     const stop=new Promise((_,reject)=>{
@@ -76,14 +78,21 @@ export function createGateway({runtime, connections = [], reserve} = {}) {
     try {
       const result=await Promise.race([stop, Promise.resolve().then(()=>{
         if(controller.signal.aborted) fail("CANCELLED");
-        return c.adapter.generate({modelId:m.modelId,messages:messages.map(({role,content})=>({role,content})),maxOutputTokens,signal:controller.signal});
+        return c.adapter.generate({modelId:m.modelId,messages:messages.map(({role,content})=>({role,content})),maxOutputTokens,signal:controller.signal,...(typeof onDelta==="function"?{onDelta:delta=>{if(!controller.signal.aborted)onDelta(delta);}}:{})});
       })]);
       if (!plain(result)||typeof result.text!=="string"||!result.text.trim()||size(result.text)>LIMITS.responseBytes) fail("BAD_PROVIDER_RESPONSE");
-      return {providerId:c.providerId,connectionId:request.connectionId,modelId:m.modelId,text:result.text,validationStatus:"unverified"};
+      const u=result.usage;
+      if(u&&Number.isSafeInteger(u.outputTokens)&&u.outputTokens>maxOutputTokens)fail("OUTPUT_BUDGET_EXCEEDED");
+      usage=u?{inputTokens:Number.isSafeInteger(u.inputTokens)&&u.inputTokens>=0?u.inputTokens:null,outputTokens:Number.isSafeInteger(u.outputTokens)&&u.outputTokens>=0?u.outputTokens:null,cost:typeof u.cost==="number"&&Number.isFinite(u.cost)&&u.cost>=0?u.cost:null}:null;
+      outcome="completed";
+      return {providerId:c.providerId,connectionId:request.connectionId,modelId:m.modelId,text:result.text,validationStatus:"unverified",...(u?{usage}:{})};
     } catch (e) {
+      outcome=e instanceof GatewayError?e.code:"PROVIDER_FAILED";
       if (e instanceof GatewayError) throw e;
       fail("PROVIDER_FAILED");
-    } finally {clearTimeout(timer);signal?.removeEventListener("abort",onAbort);}
+    } finally {clearTimeout(timer);signal?.removeEventListener("abort",onAbort);
+      if(typeof audit==="function"){try{audit({providerId:c.providerId,connectionId:request.connectionId,modelId:m.modelId,outcome,elapsedMs:Math.max(0,Date.now()-started),reservedOutputTokens:maxOutputTokens,usage});}catch{/* telemetry cannot change the generation outcome */}}
+    }
   }
   return Object.freeze({listProviders,listModels,generate});
 }
