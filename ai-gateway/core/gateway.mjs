@@ -1,6 +1,6 @@
 import {checkedSchema,parseStructured} from "./structured.mjs";
 // Runtime-neutral foundation. No provider is connected by default.
-export const GATEWAY_VERSION = "0.3.0-dev";
+export const GATEWAY_VERSION = "0.3.1-dev";
 export const PROVIDERS = Object.freeze(["openrouter", "ollama", "openwebui"]);
 export const LIMITS = Object.freeze({requestBytes: 64 * 1024, responseBytes: 64 * 1024, outputTokens: 4096, timeoutMs: 120000});
 const size = value => new TextEncoder().encode(value).byteLength;
@@ -35,7 +35,7 @@ export function createGateway({runtime, connections = [], reserve,audit} = {}) {
       connectionId,providerId:c.providerId, ...m
     })));
   }
-  async function generate(request, {subject, signal, onDelta,responseSchema,nativeGenerate=false,correction=false} = {}) {
+  async function generate(request, {subject, signal, onDelta,responseSchema,nativeGenerate=false,correction=false,thinking} = {}) {
     // Internal API only; no arbitrary messages or addresses exposed via HTTP.
     if (!plain(request) || !idOk(request.connectionId) || !idOk(request.modelId) ||
         !["PUBLIC","RESTRICTED","LOCAL_ONLY"].includes(request.dataClass) ||
@@ -57,6 +57,7 @@ export function createGateway({runtime, connections = [], reserve,audit} = {}) {
         !["system","user"].includes(x.role)||typeof x.content!=="string"||!x.content.trim())) fail("BAD_MESSAGES");
     const schema=responseSchema===undefined?null:checkedSchema(responseSchema);
     if(schema&&c.providerId!=="ollama")fail("STRUCTURED_PROVIDER_UNSUPPORTED");
+    if(thinking!==undefined&&(typeof thinking!=="boolean"||thinking!==false||c.providerId!=="ollama"))fail("BAD_THINKING_POLICY");
     if(nativeGenerate&&c.providerId!=="ollama")fail("BAD_NATIVE_GENERATION");
     if(schema){
       if(onDelta)fail("STRUCTURED_STREAM_UNSUPPORTED");
@@ -87,7 +88,7 @@ export function createGateway({runtime, connections = [], reserve,audit} = {}) {
     try {
       const result=await Promise.race([stop, Promise.resolve().then(()=>{
         if(controller.signal.aborted) fail("CANCELLED");
-        return c.adapter.generate({modelId:m.modelId,messages:messages.map(({role,content})=>({role,content})),maxOutputTokens,signal:controller.signal,...(schema?{responseSchema:schema}:{}),...(nativeGenerate?{nativeGenerate:true}:{}),...(typeof onDelta==="function"?{onDelta:delta=>{if(!controller.signal.aborted)onDelta(delta);}}:{})});
+        return c.adapter.generate({modelId:m.modelId,messages:messages.map(({role,content})=>({role,content})),maxOutputTokens,signal:controller.signal,...(schema?{responseSchema:schema}:{}),...(nativeGenerate?{nativeGenerate:true}:{}),...(thinking===false?{thinking:false}:{}),...(typeof onDelta==="function"?{onDelta:delta=>{if(!controller.signal.aborted)onDelta(delta);}}:{})});
       })]);
       if (!plain(result)||typeof result.text!=="string"||!result.text.trim()||size(result.text)>LIMITS.responseBytes) fail("BAD_PROVIDER_RESPONSE");
       const u=result.usage;
