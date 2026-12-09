@@ -3,6 +3,7 @@ import {canonicalJSON,hashJSON,sha256} from "./canonical.mjs";
 import {passportForStudy,auditResultMetrics,METRIC_PASSPORT_VERSION} from "../../gui/src/metricPassport.js";
 import {auditResearchInference} from "../../gui/src/researchStatisticalAudit.js";
 import {auditTrace} from "../../gui/src/trustTraceDiagnostics.js";
+import {TRUST_METHOD_IDS} from "../../gui/src/trustMethods.js";
 import {createResearchResult,RESULT_SCHEMA} from "../../gui/src/automaticDecisions/resultContract.js";
 export const PACKET_SCHEMA="imas-experiment-analysis-v1";
 export const STUDIES=Object.freeze({E1:"trust",E2:"automatic-decisions",E3:"probgraph",E4:"petri",E5:"cascade",E6:"misinformation"});
@@ -39,7 +40,7 @@ function e1(result,out,limitations){
  if(trace){
   if(!result.configuration||!arr(result.agents)||!result.trace_integrity?.valid||result.series.length!==result.configuration.n_steps)fail("INCOMPLETE_SOURCE");
   const methods=result.metrics.map(r=>r.method);
-  if(new Set(methods).size!==methods.length||methods.some(m=>!text(m)))fail("INVALID_SOURCE");
+  if(methods.length!==TRUST_METHOD_IDS.length||new Set(methods).size!==methods.length||TRUST_METHOD_IDS.some(m=>!methods.includes(m)))fail("INVALID_SOURCE");
   auditOK(auditTrace(result,methods));
   result.metrics.forEach((row,i)=>{
    const scope={...scopeFor(row,"trace"),scenario:result.scenario,run:result.run_index,runs:1};
@@ -53,7 +54,7 @@ function e1(result,out,limitations){
  }else{
   if(!Number.isSafeInteger(result.completed_runs)||result.completed_runs<1||result.completed_runs!==result.requested_runs)fail("INCOMPLETE_SOURCE");
   const methods=new Set(result.summary.map(r=>r.method));
-  if(methods.size!==result.summary.length||result.runs.length!==result.completed_runs*methods.size)fail("INCOMPLETE_SOURCE");
+  if(methods.size!==TRUST_METHOD_IDS.length||TRUST_METHOD_IDS.some(m=>!methods.has(m))||methods.size!==result.summary.length||result.runs.length!==result.completed_runs*methods.size)fail("INCOMPLETE_SOURCE");
   for(const method of methods){
    const rows=result.runs.filter(r=>r.method===method);
    if(rows.length!==result.completed_runs||new Set(rows.map(r=>r.run)).size!==rows.length)fail("INCOMPLETE_SOURCE");
@@ -111,6 +112,9 @@ function legacy(id,r,out,limitations){
   return "bounded_reachability";
  }
  if(!Number.isSafeInteger(r.config.runs)||r.config.runs<1||r.rows.some(row=>row.runs!==r.config.runs||!text(row.scenario)||!text(row.method)))fail("INCOMPLETE_SOURCE");
+ const expected={probgraph:[4,3,8],cascade:[8,2,8],misinformation:[4,3,8]}[id];
+ const groups=new Map();for(const row of r.rows)groups.set(row.scenario,(groups.get(row.scenario)??0)+1);
+ if(groups.size!==expected[0]||[...groups.values()].some(n=>n!==expected[1])||!Array.isArray(r.pairedEffects)||r.pairedEffects.length!==expected[2])fail("INCOMPLETE_SOURCE");
  const rowKey=(s,m)=>JSON.stringify([s,m]);
  const index=new Map();
  r.rows.forEach((row,i)=>{
@@ -123,7 +127,9 @@ function legacy(id,r,out,limitations){
   }
   putPoint(out,descriptor("runs","count","scenario/method"),scope,row,"runs","/rows/"+i,"exact");
  });
+ const effectKeys=new Set();
  for(const [i,row] of (r.pairedEffects??[]).entries()){
+  const key=JSON.stringify([row.scenario,row.baseline,row.method]);if(effectKeys.has(key)||row.baseline===row.method)fail("INVALID_SOURCE");effectKeys.add(key);
   const scope=scopeFor(row,"paired_effect"),a=index.get(rowKey(row.scenario,row.baseline)),b=index.get(rowKey(row.scenario,row.method));
   if(!a||!b||row.paired!==true||row.runs!==r.config.runs)fail("INVALID_SOURCE");
   for(const [metric,source,lo,hi,adjusted,raw] of effects[id]){

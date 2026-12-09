@@ -1,11 +1,16 @@
 import {GatewayError} from "../core/gateway.mjs";
 import {verifyPacketHash} from "../analysis/packet.mjs";
+import {buildAnalysisContext} from "../analysis/context.mjs";
+import {canonicalJSON} from "../analysis/canonical.mjs";
 const fail=code=>{throw new GatewayError(code);};
 const keys=["evidenceId","metric","unit","kind","value","lower","upper","alpha"];
 const same=(a,b)=>a===b;
 export async function validateScientificReport(packet,context,output){
  await verifyPacketHash(packet);
  if(context?.context?.packetSha256!==packet.packetSha256||!Array.isArray(context.evidenceIds))fail("CONTEXT_PACKET_MISMATCH");
+ const expected=await buildAnalysisContext(packet,{scenarios:context.context.selection??undefined,maxBytes:61440});
+ if(canonicalJSON(context.context)!==canonicalJSON(expected.context)||canonicalJSON(context.evidenceIds)!==canonicalJSON(expected.evidenceIds))fail("CONTEXT_PACKET_MISMATCH");
+ if(typeof output!=="string"||new TextEncoder().encode(output).length>65536)fail("REPORT_SCHEMA_INVALID");
  let report;try{report=JSON.parse(output);}catch{fail("REPORT_JSON_INVALID");}
  if(!report||Object.keys(report).sort().join(",")!=="claims,packetSha256"||report.packetSha256!==packet.packetSha256||
   !Array.isArray(report.claims)||!report.claims.length||report.claims.length>24)fail("REPORT_SCHEMA_INVALID");

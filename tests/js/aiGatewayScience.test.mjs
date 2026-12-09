@@ -87,3 +87,15 @@ test("analysis engine invokes gateway only after packet validation and returns e
  await assert.rejects(analyzeExperiment(gateway,{...options,source:{...src,result:{...src.result,completeness:{status:"partial"}}}}));
  assert.equal(calls,1);
 });
+
+test("partial legacy result and altered context membership fail closed",async()=>{
+ const r=executeStudy("probgraph",{runs:4,agents:8,steps:3}),p=await buildExperimentPacket(source("E3",r));
+ await assert.rejects(buildExperimentPacket(source("E3",{...r,rows:r.rows.slice(1)})));
+ const c=await buildAnalysisContext(p,{scenarios:[r.rows[0].scenario]});
+ const other=p.facts.find(f=>!c.evidenceIds.includes(f.id));
+ await assert.rejects(validateScientificReport(p,{...c,evidenceIds:[...c.evidenceIds,other.id]},output(p,other)),{code:"CONTEXT_PACKET_MISMATCH"});
+});
+test("missing E1 method cannot be disguised as a complete trace",async()=>{
+ const r=runActionSync({action:"trace",config:cfg,scenario:"collusion"});
+ await assert.rejects(buildExperimentPacket(source("E1",{...r,metrics:r.metrics.slice(1)})),{code:"INVALID_SOURCE"});
+});
