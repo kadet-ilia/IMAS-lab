@@ -95,3 +95,8 @@ Desktop.ini
 ai-secrets.local.json
 ai-secrets.local.json.*
 ai-secrets.local.*
+
+# Operator local benchmark and smoke evidence
+/openwebui-smoke-results.json
+/ai-benchmark-*.json
+/ai-benchmark-*.jsonl

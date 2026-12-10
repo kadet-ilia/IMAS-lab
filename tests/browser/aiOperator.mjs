@@ -49,7 +49,9 @@ try{
  await panel.getByRole("button",{name:"Открыть AI-анализ"}).click();
  await panel.getByText("Доступен текущий результат поддерживаемого режима.",{exact:true}).waitFor({timeout:60000});
  await panel.getByLabel("Ревизия источника AI").fill("a".repeat(40));
+ const prepareResponse=page.waitForResponse(r=>new URL(r.url()).pathname==="/api/ai/local/prepare");
  await panel.getByRole("button",{name:"Подготовить доказательный пакет"}).click();
+ const pr=await prepareResponse;assert.equal(pr.status(),200,await pr.text());
  await panel.getByTestId("ai-prepared").waitFor({timeout:30000});
  assert.equal(calls,0);
  await panel.locator(".ai-group-list input").first().check();

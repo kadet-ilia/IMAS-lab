@@ -3,6 +3,10 @@ import {checkedSchema,parseStructured} from "./structured.mjs";
 export const GATEWAY_VERSION = "0.4.1-dev";
 export const PROVIDERS = Object.freeze(["openrouter", "ollama", "openwebui"]);
 export const LIMITS = Object.freeze({requestBytes: 64 * 1024, responseBytes: 64 * 1024, outputTokens: 4096, timeoutMs: 120000});
+export function checkedLocalTimeout(value=LIMITS.timeoutMs){
+ if(!Number.isSafeInteger(value)||value<120000||value>600000)throw new GatewayError("BAD_LOCAL_TIMEOUT");
+ return value;
+}
 const size = value => new TextEncoder().encode(value).byteLength;
 export class GatewayError extends Error {
   constructor(code) { super(code); this.name = "GatewayError"; this.code = code; }
@@ -10,8 +14,10 @@ export class GatewayError extends Error {
 const fail = code => { throw new GatewayError(code); };
 const plain = value => value !== null && typeof value === "object" && !Array.isArray(value);
 const idOk = value => typeof value === "string" && /^[A-Za-z0-9._:/-]{1,200}$/.test(value);
-export function createGateway({runtime, connections = [], reserve,audit} = {}) {
+export function createGateway({runtime, connections = [], reserve,audit,localTimeoutMs=LIMITS.timeoutMs} = {}) {
   if (!["worker", "local"].includes(runtime)) fail("BAD_RUNTIME");
+  checkedLocalTimeout(localTimeoutMs);
+  if(runtime!=="local"&&localTimeoutMs!==LIMITS.timeoutMs)fail("BAD_LOCAL_TIMEOUT");
   const registry = new Map();
   for (const c of connections) {
     if (!plain(c) || !PROVIDERS.includes(c.providerId) || !idOk(c.connectionId) ||
@@ -88,7 +94,8 @@ export function createGateway({runtime, connections = [], reserve,audit} = {}) {
       onAbort=()=>{controller.abort();reject(new GatewayError("CANCELLED"));};
       signal?.addEventListener("abort",onAbort,{once:true});
       if(signal?.aborted) onAbort();
-      timer=setTimeout(()=>{controller.abort();reject(new GatewayError("TIMEOUT"));},LIMITS.timeoutMs);
+      const localBudget=runtime==="local"&&m.executionLocation==="local"&&["ollama-local","openwebui-local"].includes(request.connectionId);
+      timer=setTimeout(()=>{controller.abort();reject(new GatewayError("TIMEOUT"));},localBudget?localTimeoutMs:LIMITS.timeoutMs);
     });
     try {
       const result=await Promise.race([stop, Promise.resolve().then(()=>{

@@ -1,4 +1,4 @@
-import {GatewayError} from "../core/gateway.mjs";
+import {GatewayError,LIMITS,checkedLocalTimeout} from "../core/gateway.mjs";
 import {openWebUIOrigin} from "./openWebUIOrigin.mjs";
 
 const operations=Object.freeze({
@@ -70,26 +70,29 @@ export function openRouterTransport({apiKey,fetchImpl}){
  return fixedTransport({apiKey,fetchImpl,ops:operations});
 }
 // Local access deliberately limited to exact loopback origin. No DNS, LAN or arbitrary URLs.
-export function ollamaTransport({mode,apiKey,fetchImpl,localOrigin="http://127.0.0.1:11434"}){
+export function ollamaTransport({mode,apiKey,fetchImpl,localOrigin="http://127.0.0.1:11434",localTimeoutMs=LIMITS.timeoutMs}){
  if(!["local","proxy","cloud"].includes(mode))fail("BAD_PROVIDER_CONFIG");
  if(mode==="cloud"&&(apiKey===null||apiKey===undefined))fail("BAD_PROVIDER_SECRET");
  if(mode!=="cloud"&&(typeof localOrigin!=="string"||!/^http:\/\/127\.0\.0\.1:[1-9][0-9]{0,4}$/.test(localOrigin)||Number(localOrigin.split(":").at(-1))>65535))fail("NETWORK_POLICY_DENIED");
+ checkedLocalTimeout(localTimeoutMs);
+ const timeout=mode==="local"?localTimeoutMs:LIMITS.timeoutMs;
  const origin=mode==="cloud"?"https://ollama.com":localOrigin;
  return fixedTransport({apiKey:mode==="cloud"?apiKey:null,fetchImpl,ops:{
   models:{url:origin+"/api/tags",method:"GET",bytes:8*1024*1024,timeout:15000},
-  chat:{url:origin+"/api/chat",method:"POST",bytes:256*1024,timeout:120000},
+  chat:{url:origin+"/api/chat",method:"POST",bytes:256*1024,timeout:timeout},
   show:{url:origin+"/api/show",method:"POST",bytes:2*1024*1024,timeout:15000},
   ps:{url:origin+"/api/ps",method:"GET",bytes:2*1024*1024,timeout:15000},
-  generate:{url:origin+"/api/generate",method:"POST",bytes:256*1024,timeout:120000}
+  generate:{url:origin+"/api/generate",method:"POST",bytes:256*1024,timeout:timeout}
  }});
 }
 
-export function openWebUITransport({origin,apiKey,allowHttp=false,apiVersion="api",fetchImpl}){
+export function openWebUITransport({origin,apiKey,allowHttp=false,apiVersion="api",fetchImpl,localTimeoutMs=LIMITS.timeoutMs}){
  if(apiKey===null||apiKey===undefined)fail("BAD_PROVIDER_SECRET");
+ checkedLocalTimeout(localTimeoutMs);
  const base=openWebUIOrigin(origin,{allowHttp});
  if(!["api","api/v1"].includes(apiVersion))fail("BAD_PROVIDER_CONFIG");
  return fixedTransport({apiKey,fetchImpl,ops:{
   models:{url:base+"/"+apiVersion+"/models",method:"GET",bytes:4*1024*1024,timeout:15000},
-  chat:{url:base+"/"+apiVersion+"/chat/completions",method:"POST",bytes:256*1024,timeout:120000}
+  chat:{url:base+"/"+apiVersion+"/chat/completions",method:"POST",bytes:256*1024,timeout:localTimeoutMs}
  }});
 }

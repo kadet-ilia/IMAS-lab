@@ -1,5 +1,6 @@
 import {createServer} from "node:http";
 import {loadLocalSecrets} from "./aiSecrets.mjs";
+import {localTimeoutConfig} from "./aiLocalRuntime.mjs";
 import {readFile,realpath,stat} from "node:fs/promises";
 import {resolve,extname,sep} from "node:path";
 import {fileURLToPath,pathToFileURL} from "node:url";
@@ -51,6 +52,7 @@ export function createLocalServer({env=process.env,dist=defaultDist,openAnalysis
 if(process.argv[1] && import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
   try{
     const env=loadLocalSecrets();
+    localTimeoutConfig(env);
     const port=Number(env.AI_GATEWAY_PORT||4174);
     if(!Number.isInteger(port)||port<1||port>65535)throw Error("BAD_LOCAL_PORT");
     createLocalServer({env}).listen(port,"127.0.0.1",()=>console.log("IMAS-lab local gateway: http://127.0.0.1:"+port));

@@ -6,9 +6,9 @@ import {createLocalQueue} from "../../core/localQueue.mjs";
 const sharedQueue=createLocalQueue();
 const fail=code=>{throw new GatewayError(code);};
 const idOk=x=>typeof x==="string"&&/^[A-Za-z0-9._:/-]{1,200}$/.test(x);
-export function createOpenWebUIAdapter({origin,apiKey,allowHttp=false,apiVersion="api",attested=false,allowedModels=[],fetchImpl,clock=Date.now,queue=sharedQueue}){
+export function createOpenWebUIAdapter({origin,apiKey,allowHttp=false,apiVersion="api",localTimeoutMs,attested=false,allowedModels=[],fetchImpl,clock=Date.now,queue=sharedQueue}){
  const base=openWebUIOrigin(origin,{allowHttp});
- const transport=openWebUITransport({origin:base,apiKey,allowHttp,apiVersion,fetchImpl});
+ const transport=openWebUITransport({origin:base,apiKey,allowHttp,apiVersion,fetchImpl,localTimeoutMs});
  if(!Array.isArray(allowedModels)||allowedModels.some(m=>!idOk(m)))fail("BAD_PROVIDER_CONFIG");
  const allow=new Set(allowedModels);
  let catalog=null,checkedAt=null;

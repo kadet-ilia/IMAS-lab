@@ -1,4 +1,4 @@
-import {createGateway,GatewayError} from "./gateway.mjs";
+import {createGateway,GatewayError,LIMITS,checkedLocalTimeout} from "./gateway.mjs";
 import {openRouterConfig,ollamaConfigs,openWebUIConfig} from "../config/providerConfig.mjs";
 import {createOpenRouterAdapter} from "../providers/openrouter/adapter.mjs";
 import {createOllamaAdapter} from "../providers/ollama/adapter.mjs";
@@ -6,16 +6,18 @@ import {createOpenWebUIAdapter} from "../providers/openwebui/adapter.mjs";
 
 // Catalog calls count toward the same conservative global reservation budget.
 // Provider discovery failures are isolated; no stale metadata is retained.
-export async function createConfiguredGateway({runtime,env,subject,reserve,fetchImpl,signal,audit}={}){
+export async function createConfiguredGateway({runtime,env,subject,reserve,fetchImpl,signal,audit,localTimeoutMs=LIMITS.timeoutMs}={}){
  if(!["worker","local"].includes(runtime))throw new GatewayError("BAD_RUNTIME");
+ checkedLocalTimeout(localTimeoutMs);
+ if(runtime!=="local"&&localTimeoutMs!==LIMITS.timeoutMs)throw new GatewayError("BAD_LOCAL_TIMEOUT");
  const config=openRouterConfig(env),ollama=ollamaConfigs(env,runtime),webui=openWebUIConfig(env,runtime);
  if(!config&&!ollama.length&&!webui)return {gateway:createGateway({runtime}),catalog:[],discoveryErrors:[]};
  if(typeof subject!=="string"||!subject||subject.length>200)throw new GatewayError("BAD_SUBJECT");
  if(typeof reserve!=="function")throw new GatewayError("QUOTA_UNAVAILABLE");
  const specs=[
   ...(config?[{providerId:"openrouter",connectionId:"openrouter-default",adapter:createOpenRouterAdapter({apiKey:config.apiKey,fetchImpl})}]:[]),
-  ...ollama.map(c=>({providerId:"ollama",connectionId:"ollama-"+c.mode,adapter:createOllamaAdapter({...c,fetchImpl})})),
-  ...(webui?[{providerId:"openwebui",connectionId:"openwebui-local",adapter:createOpenWebUIAdapter({...webui,fetchImpl})}]:[])
+  ...ollama.map(c=>({providerId:"ollama",connectionId:"ollama-"+c.mode,adapter:createOllamaAdapter({...c,fetchImpl,...(c.mode==="local"?{localTimeoutMs}:{})})})),
+  ...(webui?[{providerId:"openwebui",connectionId:"openwebui-local",adapter:createOpenWebUIAdapter({...webui,fetchImpl,localTimeoutMs})}]:[])
  ];
  const connections=[],catalog=[],discoveryErrors=[];
  for(const spec of specs){
@@ -44,5 +46,5 @@ export async function createConfiguredGateway({runtime,env,subject,reserve,fetch
   if(options.signal?.aborted)throw new GatewayError("CANCELLED");
   return operation==="show"?c.adapter.showModel(modelId,options):c.adapter.runningModels(options);
  }
- return {gateway:createGateway({runtime,reserve,connections,audit}),catalog,discoveryErrors,inspectOllama};
+ return {gateway:createGateway({runtime,reserve,connections,audit,localTimeoutMs}),catalog,discoveryErrors,inspectOllama};
 }

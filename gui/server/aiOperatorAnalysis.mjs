@@ -5,7 +5,7 @@ import {GatewayError,LIMITS,GATEWAY_VERSION} from "../../ai-gateway/core/gateway
 import {buildExperimentPacket} from "../../ai-gateway/analysis/packet.mjs";
 import {evidenceGroups,planNarrativeContext,validateNarrative} from "../../ai-gateway/analysis/narrative.mjs";
 import {hashJSON} from "../../ai-gateway/analysis/canonical.mjs";
-import {localGateway} from "./aiLocalRuntime.mjs";
+import {localGateway,localTimeoutConfig} from "./aiLocalRuntime.mjs";
 import {discoverLocalCatalog} from "./aiLocalCatalog.mjs";
 import {approvedProxySource,proxyPublicEnabled,proxyProviderEnv} from "./aiProxyPolicy.mjs";
 export const OPERATOR_BODY_LIMIT=16*1024*1024;
@@ -61,7 +61,7 @@ export function createOperatorAnalysisHandler({env,dist,openGateway=localGateway
    if(req.method!=="GET")return jsonSend(res,405,{error:"METHOD_NOT_ALLOWED"});
    const sessionIssued=trust&&enabled(env)&&req.headers["sec-fetch-site"]==="same-origin"&&req.headers["x-imas-local-session"]==="1";
    if(sessionIssued)res.setHeader("Set-Cookie","imas_ai_session="+localSession+"; HttpOnly; SameSite=Strict; Path=/api/ai/local");
-   return jsonSend(res,200,{trustedLocalSession:sessionIssued,runtime:"local",version:GATEWAY_VERSION,enabled:enabled(env),generationEnabled:enabled(env),policy:"LOCAL_ONLY",proxyPublicEnabled:proxyPublicEnabled(env),bodyLimit:OPERATOR_BODY_LIMIT,maxContextBytes:LIMITS.requestBytes-4096,maxOutputTokens:LIMITS.outputTokens,temperature:0});
+   return jsonSend(res,200,{trustedLocalSession:sessionIssued,runtime:"local",version:GATEWAY_VERSION,enabled:enabled(env),generationEnabled:enabled(env),policy:"LOCAL_ONLY",proxyPublicEnabled:proxyPublicEnabled(env),bodyLimit:OPERATOR_BODY_LIMIT,maxContextBytes:LIMITS.requestBytes-4096,maxOutputTokens:LIMITS.outputTokens,localTimeoutMs:localTimeoutConfig(env),temperature:0});
   }
   if(req.method!=="POST")return jsonSend(res,405,{error:"METHOD_NOT_ALLOWED"});
   if(path==="/api/ai/local/catalog"){
