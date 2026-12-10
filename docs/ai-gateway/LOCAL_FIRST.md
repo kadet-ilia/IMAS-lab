@@ -39,3 +39,7 @@ TLS Open WebUI omits --allow-http-synthetic. Per trial one catalog reservation p
 ## Plan
 
 LOC-01/03: real operator smoke confirmed on Open WebUI. LOC-02: timeout validation and local benchmark scope isolation; general diagnostics still partial. LOC-04: TLS and server-side local placement review pending. LOC-05: existing local catalog. LOC-06: deterministic synthetic benchmark CLI implemented; live execution pending. LOC-07: deeper E1–E6 evaluation pending. LOC-08 / AI-16.1: initial role taxonomy and candidate gates; full role registry, assignment UI, coordination, critic reconciliation and persistent jobs pending.
+
+## Local diagnostics
+
+`node gui/server/aiLocalDiagnose.mjs` makes only explicit read-only local catalog requests, no quota reservation or model generation. It reports configuration conflicts, missing model IDs, attestation, transport and local-only eligibility separately, and does not probe any cloud reserve. The command does not print IP addresses, API keys or secrets. Plain HTTP catalog still transmits the key to the server; use only the trusted LAN or TLS. It is not a proof of inference or model placement. Benchmark stops on timeout/network failure as well as policy and quota errors, since backend cancellation is not independently established.

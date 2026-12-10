@@ -2,7 +2,7 @@ import {GatewayError} from "../../ai-gateway/core/gateway.mjs";
 import {benchmarkMessages,scoreBenchmark,summarizeBenchmark} from "../../ai-gateway/analysis/localBenchmark.mjs";
 import {localGateway} from "./aiLocalRuntime.mjs";
 const fail=code=>{throw new GatewayError(code);};
-const blocked=new Set(["QUOTA_DENIED","QUOTA_UNAVAILABLE","PROVIDER_AUTH_FAILED","PROVIDER_FORBIDDEN","PROVIDER_PAYMENT_REQUIRED","PROVIDER_RATE_LIMIT","DATA_POLICY_DENIED","BAD_PROVIDER_CONFIG","BAD_PROVIDER_SECRET","NETWORK_POLICY_DENIED","MODEL_NOT_REGISTERED","CANCELLED","BENCHMARK_HTTP_CONSENT_REQUIRED","LOCAL_ATTESTATION_CONFLICT"]);
+const blocked=new Set(["QUOTA_DENIED","QUOTA_UNAVAILABLE","PROVIDER_AUTH_FAILED","PROVIDER_FORBIDDEN","PROVIDER_PAYMENT_REQUIRED","PROVIDER_RATE_LIMIT","DATA_POLICY_DENIED","BAD_PROVIDER_CONFIG","BAD_PROVIDER_SECRET","NETWORK_POLICY_DENIED","MODEL_NOT_REGISTERED","CANCELLED","BENCHMARK_HTTP_CONSENT_REQUIRED","LOCAL_ATTESTATION_CONFLICT","TIMEOUT","PROVIDER_NETWORK_FAILED","PROVIDER_UNAVAILABLE"]);
 export function benchmarkEnv(env,connectionId){
  if(env.AI_GATEWAY_ENABLED!=="true")fail("LOCAL_ANALYSIS_DISABLED");
  if(!["ollama-local","openwebui-local"].includes(connectionId))fail("DATA_POLICY_DENIED");
