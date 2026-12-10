@@ -43,3 +43,15 @@ LOC-01/03: real operator smoke confirmed on Open WebUI. LOC-02: timeout validati
 ## Local diagnostics
 
 `node gui/server/aiLocalDiagnose.mjs` makes only explicit read-only local catalog requests, no quota reservation or model generation. It reports configuration conflicts, missing model IDs, attestation, transport and local-only eligibility separately, and does not probe any cloud reserve. The command does not print IP addresses, API keys or secrets. Plain HTTP catalog still transmits the key to the server; use only the trusted LAN or TLS. It is not a proof of inference or model placement. Benchmark stops on timeout/network failure as well as policy and quota errors, since backend cancellation is not independently established.
+
+## Resume interrupted benchmark
+
+A complete paired JSON report and JSONL journal (including summary record) are required. No replay of completed trials. Check canonical SHA-256, exact reconstructed plan, suite, original row prefix, journal equality, summary, timeout, transport category and Gateway version. Explicit resume only after operator verifies backend idle; timeout does not prove cancellation. No automatic retry. By default keep the previous failed trial as an observation and run remaining trials; optional --retry-stopped replaces only the terminal failed transport observation in the scoring set, while preserving it in provenance and leaving the parent files unchanged. Never retries a completed malformed or incorrect answer. Child report gets fresh UUID and references parent hash; restart requires same model IDs, repeat, token limit, suite, timeout and transport, though actual backend revisions/loads are not independently verified. Do not merge unrelated runs. JSONL-only crash recovery not supported. New coverage section distinguishes attempted/received/format/exact/planned denominators; old passRate retains its original definition. No qualification gate relaxed.
+
+Example (substitute original report path; companion .jsonl must be adjacent):
+
+```powershell
+node gui/server/aiLocalBenchmark.mjs --resume .\results\ai-benchmark-UUID.json --allow-http-synthetic
+```
+
+Optional explicit --retry-stopped only after reviewing the previous failure and verifying server idle. Do not change timeout or transport for the resumed series. Use a fresh series for protocol changes. Resume writes new report/journal; original untouched. Current operator observations: Qwen3.8 27B 12/12 individual; Qwen Coder 10/12 (B04 twice incorrect), Gemma 11/12; shared series 23/96 attempts with terminal timeout, Ollama unavailable. No real data sent or local-only authorization established by HTTP. These are preliminary synthetic results.

@@ -147,3 +147,5 @@ Correct browser test environment: prior Verify run 48297813766 failed at LOCAL_J
 ## LOCAL-FIRST initial implementation
 
 See [LOCAL_FIRST.md](LOCAL_FIRST.md). Operator evidence: 8/8 Open WebUI direct and Gateway synthetic smoke passes; 120 s limit was exceeded on one direct trial. Add bounded local-only timeout 300 s default and versioned six-case synthetic benchmark with durable per-trial quota, JSONL checkpoint, deterministic scoring and preliminary role candidate gates. No live calls by CI, no scientific qualification or automatic assignment. HTTP benchmark explicit synthetic-only; TLS acceptance pending. AI-16 coordination and AI-17 persistent jobs remain open.
+
+LOCAL-FIRST corrective: verify paired benchmark report/journal and resume exact remaining prefix, optional explicit retry of terminal failed transport with preserved provenance, separate coverage and accuracy denominators. No automated retry; backend idle verification required, no change to LOCAL_ONLY policy. AI-17 crash journal-only recovery and scientific role registry remain pending.

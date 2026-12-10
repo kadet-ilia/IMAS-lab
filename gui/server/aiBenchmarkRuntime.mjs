@@ -1,5 +1,6 @@
 import {GatewayError} from "../../ai-gateway/core/gateway.mjs";
 import {benchmarkMessages,scoreBenchmark,summarizeBenchmark} from "../../ai-gateway/analysis/localBenchmark.mjs";
+import {checkPrefix} from "../../ai-gateway/analysis/benchmarkResume.mjs";
 import {localGateway} from "./aiLocalRuntime.mjs";
 const fail=code=>{throw new GatewayError(code);};
 const blocked=new Set(["QUOTA_DENIED","QUOTA_UNAVAILABLE","PROVIDER_AUTH_FAILED","PROVIDER_FORBIDDEN","PROVIDER_PAYMENT_REQUIRED","PROVIDER_RATE_LIMIT","DATA_POLICY_DENIED","BAD_PROVIDER_CONFIG","BAD_PROVIDER_SECRET","NETWORK_POLICY_DENIED","MODEL_NOT_REGISTERED","CANCELLED","BENCHMARK_HTTP_CONSENT_REQUIRED","LOCAL_ATTESTATION_CONFLICT","TIMEOUT","PROVIDER_NETWORK_FAILED","PROVIDER_UNAVAILABLE"]);
@@ -20,15 +21,15 @@ export function benchmarkModelIds(env,connectionId){
  if(!ids.length||new Set(ids).size!==ids.length||ids.some(x=>! /^[A-Za-z0-9._:/-]{1,200}$/.test(x)))fail("BAD_PROVIDER_CONFIG");
  return ids;
 }
-export async function runLocalBenchmark({env,plan,allowHttpSynthetic=false,signal,openGateway=localGateway,onRow=async()=>{}}){
+export async function runLocalBenchmark({env,plan,allowHttpSynthetic=false,signal,openGateway=localGateway,onRow=async()=>{},priorRows=[]}){
  if(env.AI_GATEWAY_LIVE_CHECK!=="true")fail("LIVE_CHECK_DISABLED");
  const allowed=benchmarkModelIds(env,plan.connectionId);
  if(plan.models.some(m=>!allowed.includes(m)))fail("MODEL_NOT_REGISTERED");
  const scoped=benchmarkEnv(env,plan.connectionId);
  const http=plan.connectionId==="openwebui-local"&&String(scoped.AI_GATEWAY_OPENWEBUI_ORIGIN).startsWith("http:");
  if(http&&(!allowHttpSynthetic||scoped.AI_GATEWAY_OPENWEBUI_HTTP_ALLOWED!=="true"))fail("BENCHMARK_HTTP_CONSENT_REQUIRED");
- const rows=[];let stopCode=null;
- for(const trial of plan.trials){
+ const rows=checkPrefix(plan,priorRows).slice();let stopCode=null;
+ for(const trial of plan.trials.slice(rows.length)){
   if(signal?.aborted){stopCode="CANCELLED";break;}
   let session,started=Date.now(),localOnlyTransportVerified=false,row;
   try{
