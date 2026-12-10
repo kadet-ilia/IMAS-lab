@@ -6,6 +6,8 @@ if ! command -v npm >/dev/null 2>&1; then
   exit 1
 fi
 cd "$ROOT/gui"
-if [ ! -d node_modules ]; then npm ci; fi
+if [ ! -x node_modules/.bin/vite ] || ! node -e "for(const id of ['vite','@vitejs/plugin-react','react','react-dom','recharts']) require.resolve(id)" 2>/dev/null; then
+  npm ci --include=dev
+fi
 printf 'IMAS_LaB_test: browser-only http://127.0.0.1:5173\n'
 npm start

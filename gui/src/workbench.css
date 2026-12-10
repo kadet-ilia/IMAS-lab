@@ -286,6 +286,13 @@
   }
   & :is(.e1mc-svg, .e1s-svg) { background: var(--wb-surface); }
   & .e1mc-svg > rect:first-of-type:is([fill="#fff"], [fill="#ffffff"]) { fill: var(--wb-surface); }
+  & svg[data-dynamics-chart] {
+    color: var(--wb-text);
+    fill: currentColor;
+    & > rect:first-of-type[fill="white"] { fill: var(--wb-surface); }
+    & :is(g, text)[fill="#27374a"] { fill: var(--wb-text); }
+    & text[fill="#9c4c30"] { fill: #efa78a; }
+  }
   & :is(.e1mc-svg, .e1s-svg, .e2a-chart) text:not([fill="#fff"],[fill="#ffffff"]) {
     fill: var(--wb-text);
   }

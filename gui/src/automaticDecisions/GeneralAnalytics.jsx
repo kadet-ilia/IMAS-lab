@@ -42,11 +42,60 @@ function Intervals({rows,axis,metric,alpha,complete=true}){
  const points=[...new Set(data.map(r=>r.point))],methods=[...new Set(data.map(r=>r.method))],lo=Math.min(...data.map(r=>r.lower??r.mean)),hi=Math.max(...data.map(r=>r.upper??r.mean)),span=Math.max(1e-9,hi-lo),ys=v=>190-(v-lo)/span*155,xs=p=>68+(points.length===1?.5:(p-points[0])/(points.at(-1)-points[0]))*510;
  return <><svg viewBox="0 0 640 230" className="e2a-chart" role="img" aria-label={complete?"Средние и точечные доверительные интервалы":"Предварительные средние без доверительных интервалов"}><line x1="60" x2="600" y1="190" y2="190" stroke="#8795a7"/>{[lo,(lo+hi)/2,hi].map((v,i)=><g key={i}><line x1="60" x2="600" y1={ys(v)} y2={ys(v)} stroke="#8795a7" strokeOpacity=".2"/><text x="55" y={ys(v)+4} textAnchor="end">{display(v,metric)}</text></g>)}{points.map((p,i)=><text key={p} x={xs(p)} y={213+i%2*12} textAnchor="middle">{f(p,3)}</text>)}{methods.map(m=>{const a=data.filter(r=>r.method===m),c=colors[m];return <g key={m}><polyline points={a.map(r=>xs(r.point)+","+ys(r.mean)).join(" ")} stroke={c} strokeWidth="1.5" fill="none"/>{a.map(r=><g key={r.point}>{r.lower!==null?<line x1={xs(r.point)} x2={xs(r.point)} y1={ys(r.lower)} y2={ys(r.upper)} stroke={c} strokeWidth="2"/>:null}<circle cx={xs(r.point)} cy={ys(r.mean)} r="3" fill={c}/><title>M{m}; n={r.n}; среднее {display(r.mean,metric)}; ДИ [{display(r.lower,metric)}; {display(r.upper,metric)}]</title></g>)}</g>})}</svg><Legend parts={methods.map(m=>({label:"M"+m,color:colors[m]}))}/><p className="r27-note">{complete?<>Точечные приближённые ДИ среднего Стьюдента ({pct(1-alpha)}), без поправки на множественность и без интерпретации как гарантии политики. При n=1 только среднее; границы ДИ не обрезаются до [0,1].</>:"Показаны предварительные средние по завершённым единицам; ДИ доступны после полного расчёта плана."}</p></>;
 }
+// Keep the target and every method (including the oracle) inside the same linear scale.
+function coverageAxis(points,target){
+ const values=points.map(r=>r.coverage);
+ if(Number.isFinite(target))values.push(target);
+ const min=Math.min(...values),max=Math.max(...values);
+ const pad=Math.max((max-min)*.08,min===max ? .025 : .00005);
+ const left=Math.max(0,min-pad),right=Math.min(1,max+pad);
+ const rough=(right-left)/6,unit=10**Math.floor(Math.log10(rough));
+ const step=([1,2,2.5,5].find(n=>n*unit>=rough)??10)*unit;
+ const lo=Math.max(0,Math.floor(left/step)*step),hi=Math.min(1,Math.ceil(right/step)*step);
+ const count=Math.round((hi-lo)/step);
+ return {x:v=>67+(v-lo)/(hi-lo)*525,ticks:Array.from({length:count+1},(_,i)=>lo+i*step)};
+}
+// Reserve space for annotations without moving coincident observations.
+function methodLabels(points,x,y){
+ const markers=points.map(r=>({px:x(r.coverage),py:y(r.loss)}));
+ const placed=[];
+ for(const {px,py} of markers){
+  const slots=[];
+  for(const dy of [0,-19,19,-38,38,-57,57,-76,76]){
+   for(const dx of [21,-21,50,-50]){
+    const cx=px+dx,cy=py+dy;
+    if(cx<82||cx>616||cy<34||cy>200)continue;
+    if(markers.some(m=>Math.abs(m.px-cx)<20&&Math.abs(m.py-cy)<13))continue;
+    if(placed.some(m=>Math.abs(m.cx-cx)<30&&Math.abs(m.cy-cy)<18))continue;
+    slots.push({cx,cy,distance:Math.hypot(dx,dy)});
+   }
+  }
+  placed.push(slots.sort((a,b)=>a.distance-b.distance)[0]??{cx:px+20,cy:py-12});
+ }
+ return placed;
+}
 function Pareto({raw,rows,target,complete}){
  const {points,comparable}=paretoRows(raw,rows,target,complete);
  if(!points.length)return empty;
- const min=Math.min(...points.map(r=>r.loss)),max=Math.max(...points.map(r=>r.loss)),pad=Math.max(1e-6,(max-min)*.12),lo=Math.max(0,min-pad),hi=max+pad,x=v=>67+v*525,y=v=>205-(v-lo)/(hi-lo)*175,front=points.filter(r=>r.frontier).sort((a,b)=>a.coverage-b.coverage||a.loss-b.loss);
- return <><svg className="e2a-chart" viewBox="0 0 640 260" role="img" aria-label="Автоматизация и потери, фронт Парето"><line x1="67" x2="592" y1="205" y2="205" stroke="#8795a7"/>{[0,.25,.5,.75,1].map(v=><g key={v}><line x1={x(v)} x2={x(v)} y1="30" y2="205" stroke="#8795a7" strokeOpacity=".15"/><text x={x(v)} y="222" textAnchor="middle">{pct(v)}</text></g>)}{[lo,(lo+hi)/2,hi].map(v=><text key={v} x="61" y={y(v)+4} textAnchor="end">{f(v,3)}</text>)}<line x1={x(target)} x2={x(target)} y1="30" y2="205" stroke="#7955a8" strokeDasharray="4 3"/><text x={x(target)} y="19" textAnchor="middle">Цель γ</text>{points.map((r,i)=><g key={r.method}>{r.oracle?<rect x={x(r.coverage)-4} y={y(r.loss)-4} width="8" height="8" stroke={colors[r.method]} fill="none"/>:<circle cx={x(r.coverage)} cy={y(r.loss)} r={r.frontier?5:3.5} fill={colors[r.method]}/>}<text x={x(r.coverage)+(r.coverage>.88?-6:6)} y={y(r.loss)-7-(i%3)*8} textAnchor={r.coverage>.88?"end":"start"}>M{r.method}</text><title>M{r.method}: γ {pct(r.coverage)}; R {f(r.loss)}; {r.oracle?"идеализированный эталон":!comparable?"фронт не определён":r.frontier?"недоминируемый":"не на фронте"}</title></g>)}<text x="330" y="249" textAnchor="middle">Доля автоматизации</text><text transform="translate(12 118) rotate(-90)" textAnchor="middle">Потери, усл. ед.</text></svg><p className="r27-note">{comparable?"Недоминируемые точки: "+(front.map(r=>"M"+r.method).join(", ")||"—"):!complete?"Предварительные точки; итоговый фронт до завершения плана не определяется.":"Фронт не строится: наборы калибровок несопоставимы."} M10 исключён из фронта. Показаны дискретные точки, промежуточные решения не предполагаются. Цель относится к фактической автоматизации; диаграмма не подтверждает безопасность или сертифицируемость.</p></>;
+ const {x,ticks}=coverageAxis(points,target);
+ const min=Math.min(...points.map(r=>r.loss)),max=Math.max(...points.map(r=>r.loss)),pad=Math.max(1e-6,(max-min)*.12),lo=Math.max(0,min-pad),hi=max+pad,y=v=>205-(v-lo)/(hi-lo)*175,front=points.filter(r=>r.frontier).sort((a,b)=>a.coverage-b.coverage||a.loss-b.loss);
+ const labels=methodLabels(points,x,y);
+ return <><div className="e2a-pareto-scroll"><svg className="e2a-chart e2a-pareto" viewBox="0 0 640 260" role="img" aria-label="Автоматизация и потери, фронт Парето">
+  <line x1="67" x2="592" y1="205" y2="205" stroke="#8795a7"/>
+  {ticks.map(v=><g key={v}><line x1={x(v)} x2={x(v)} y1="30" y2="205" stroke="#8795a7" strokeOpacity=".15"/><text x={x(v)} y="227" textAnchor="middle">{pct(v)}</text></g>)}
+  {[lo,(lo+hi)/2,hi].map(v=><text key={v} x="61" y={y(v)+4} textAnchor="end">{f(v,3)}</text>)}
+  {Number.isFinite(target)&&<><line x1={x(target)} x2={x(target)} y1="30" y2="205" stroke="#7955a8" strokeDasharray="4 3"/><text x={x(target)} y="17" textAnchor="middle">Цель γ {pct(target)}</text></>}
+  {points.map((r,i)=>{
+   const px=x(r.coverage),py=y(r.loss),{cx,cy,distance}=labels[i];
+   return <g key={r.method}>
+    {distance>21&&<line x1={px} y1={py} x2={cx+Math.sign(px-cx)*13} y2={cy} stroke={colors[r.method]} strokeOpacity=".65"/>}
+    {r.oracle?<rect x={px-4} y={py-4} width="8" height="8" stroke={colors[r.method]} fill="none"/>:<circle cx={px} cy={py} r={r.frontier?5:3.5} fill={colors[r.method]}/>}
+    <text x={cx} y={cy+4} textAnchor="middle">M{r.method}</text>
+    <title>M{r.method}: γ {pct(r.coverage)}; R {f(r.loss)}; {r.oracle?"идеализированный эталон":!comparable?"фронт не определён":r.frontier?"недоминируемый":"не на фронте"}</title>
+   </g>;
+  })}
+  <text x="330" y="249" textAnchor="middle">Доля автоматизации</text><text transform="translate(12 118) rotate(-90)" textAnchor="middle">Потери, усл. ед.</text>
+ </svg></div><p className="r27-note">{comparable?"Недоминируемые точки: "+(front.map(r=>"M"+r.method).join(", ")||"—"):!complete?"Предварительные точки; итоговый фронт до завершения плана не определяется.":"Фронт не строится: наборы калибровок несопоставимы."} M10 исключён из фронта. Показаны дискретные точки, промежуточные решения не предполагаются. Цель относится к фактической автоматизации; диаграмма не подтверждает безопасность или сертифицируемость.</p></>;
 }
 function Bounds({active,config}){
  const c=active.certificate,k=active.kpi;if(!c||!k)return empty;

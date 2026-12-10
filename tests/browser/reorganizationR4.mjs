@@ -151,10 +151,17 @@ try{
    const forest=page.getByTestId("optimization-test-gain");
    if(await forest.count()){
     const chart=forest.getByRole("img",{name:"Парные выигрыши относительно базовой конфигурации"});
-    await chart.waitFor();const bounds=await chart.boundingBox();assert.ok(bounds&&bounds.width>=900,"Gain forest too narrow");
+    const margins=page.getByRole("img",{name:"Нормированные запасы ограничений",exact:true});
+    const checkSize=async()=>{
+      await chart.waitFor();
+      const [a,b]=await Promise.all([chart.boundingBox(),margins.boundingBox()]);
+      assert.ok(a && b && a.width>0 && a.height>0 && Math.abs(a.width-b.width)<1 && Math.abs(a.height-b.height)<1,
+        "Gain and margins charts must have equal dimensions");
+    };
+    await checkSize();
     const total=Number(await forest.getAttribute("data-total"));
     assert.equal(await chart.locator("[data-gain-row]").count(),Math.min(10,total));
-    if(total>10){await forest.getByRole("button",{name:"Следующие оценки"}).click();assert.equal(await forest.getAttribute("data-page"),"2");await forest.getByRole("button",{name:"Предыдущие оценки"}).click();}
+    if(total>10){await forest.getByRole("button",{name:"Следующие оценки"}).click();assert.equal(await forest.getAttribute("data-page"),"2");await checkSize();await forest.getByRole("button",{name:"Предыдущие оценки"}).click();}
    }
   }
   evidence.push(await checkView(name));
