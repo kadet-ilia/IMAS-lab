@@ -57,3 +57,43 @@ test("configured local Gateway reserves discovery and generation, isolates restr
  assert.equal(result.text,"four");assert.equal(n,2);assert.equal(calls,2);
  await assert.rejects(gateway.generate({...req,connectionId:"ollama-local",dataClass:"RESTRICTED"},{subject:"operator"}),{code:"DATA_POLICY_DENIED"});
 });
+
+
+test("Node loopback Ollama transport handles delayed headers, uses operation signal and rejects redirects",async()=>{
+ const {createServer}=await import("node:http");
+ const {localOllamaHttpFetch}=await import("../../gui/server/aiOllamaHttp.mjs");
+ const {ollamaTransport}=await import("../../ai-gateway/security/networkPolicy.mjs");
+ let chat=0,redirect=false,hold=false,aborted=false;
+ const server=createServer((req,res)=>{
+  req.resume();
+  if(req.url==="/api/tags"){res.setHeader("content-type","application/json");res.end(JSON.stringify({models:[local]}));return;}
+  if(req.url!=="/api/chat"){res.writeHead(404);res.end();return;}
+  chat++;
+  if(redirect){res.writeHead(302,{Location:"http://127.0.0.1:1/forbidden"});res.end();return;}
+  if(hold){res.on("close",()=>{aborted=true;});return;}
+  setTimeout(()=>{if(!res.destroyed){res.setHeader("content-type","application/json");res.end(JSON.stringify(response()));}},80);
+ });
+ await new Promise((resolve,reject)=>{server.once("error",reject);server.listen(0,"127.0.0.1",resolve);});
+ const origin="http://127.0.0.1:"+server.address().port;
+ try{
+  const c=await createConfiguredGateway({runtime:"local",env:{...env,AI_GATEWAY_OLLAMA_LOCAL_ORIGIN:origin},subject:"operator",
+   reserve:async()=>true,localOllamaFetch:localOllamaHttpFetch,fetchImpl:async()=>{throw Error("unexpected default fetch");},localTimeoutMs:600000});
+  const payload={...req,connectionId:"ollama-local",dataClass:"LOCAL_ONLY"};
+  assert.equal((await c.gateway.generate(payload,{subject:"operator"})).text,"four");
+  redirect=true;await assert.rejects(c.gateway.generate(payload,{subject:"operator"}),{code:"NETWORK_POLICY_DENIED"});
+  redirect=false;hold=true;
+  const abort=new AbortController();
+  const t=ollamaTransport({mode:"local",localOrigin:origin,fetchImpl:localOllamaHttpFetch,localTimeoutMs:600000});
+  // Cancel only after server has received the third request, not a race with connect.
+  const before=chat;
+  const pending=t("chat",{body:{model:local.name},signal:abort.signal});
+  const check=setInterval(()=>{if(chat>before)abort.abort();},10);
+  const guard=setTimeout(()=>abort.abort(),2000);
+  try{await assert.rejects(pending,{code:"CANCELLED"});}finally{clearInterval(check);clearTimeout(guard);}
+  assert.equal(chat,3);
+  for(let i=0;i<50&&!aborted;i++)await new Promise(r=>setTimeout(r,10));
+  assert.equal(aborted,true);
+  await assert.rejects(localOllamaHttpFetch("http://localhost:11434/api/tags",{method:"GET",redirect:"error",signal:new AbortController().signal}),{code:"NETWORK_POLICY_DENIED"});
+  await assert.rejects(localOllamaHttpFetch(origin+"/api/tags?x=1",{method:"GET",redirect:"error",signal:new AbortController().signal}),{code:"NETWORK_POLICY_DENIED"});
+ }finally{server.closeAllConnections();await new Promise(r=>server.close(r));}
+});

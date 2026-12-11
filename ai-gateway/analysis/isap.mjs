@@ -73,7 +73,7 @@ export function validateIsapDraft(request,output){
  }
  return d;
 }
-export async function analyzeIsap(gateway,{source,connectionId,modelId,subject="isap-operator",signal,maxBytes=24000,maxOutputTokens=2048,expectedPlanSha256,openGateway,journal}){
+export async function analyzeIsap(gateway,{source,connectionId,modelId,subject="isap-operator",signal,maxBytes=24000,maxOutputTokens=2048,expectedPlanSha256,openGateway,journal,onStage}){
  // Only internal callers; no new HTTP endpoint. Rebuild source and server-owned messages.
  if(!["ollama-local","openwebui-local"].includes(connectionId))fail("DATA_POLICY_DENIED");
  if(!Number.isSafeInteger(maxOutputTokens)||maxOutputTokens<1||maxOutputTokens>LIMITS.outputTokens)fail("BAD_OUTPUT_LIMIT");
@@ -104,6 +104,7 @@ export async function analyzeIsap(gateway,{source,connectionId,modelId,subject="
   // A new configured session re-discovers the same explicit model and reserves
   // its catalog call before each generation. No cached eligibility or fallback.
   let session,response;
+  onStage?.({blockId:request.blockId,index:i,planned:plan.requests.length,contextBytes:request.contextBytes});
   try{
    session=openGateway?await openGateway({subject,signal}):null;
    const active=session?.gateway??gateway;

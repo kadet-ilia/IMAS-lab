@@ -5,6 +5,7 @@ import {openLocalQuota} from "../../ai-gateway/security/quotaLocal.mjs";
 import {GatewayError,checkedLocalTimeout} from "../../ai-gateway/core/gateway.mjs";
 import {realpath,lstat} from "node:fs/promises";
 import {isAbsolute,dirname,basename,join,relative,sep} from "node:path";
+import {localOllamaHttpFetch} from "./aiOllamaHttp.mjs";
 async function quotaPath(path,dist){
   if(typeof path!=="string"||!isAbsolute(path))throw new GatewayError("QUOTA_PATH_REQUIRED");
   const actual=join(await realpath(dirname(path)),basename(path));
@@ -25,7 +26,7 @@ export async function localGateway({env=process.env,subject,signal,fetchImpl,dis
   const configured=gatewayConfigured(env,"local");
   const quota=configured?openLocalQuota({path:await quotaPath(env.AI_GATEWAY_QUOTA_DB,dist),limits:quotaConfig(env)}):null;
   try{
-    const result=await createConfiguredGateway({runtime:"local",env,subject,signal,fetchImpl,localTimeoutMs,reserve:quota?quota.reserve:undefined,audit:event=>console.info("ai-gateway",JSON.stringify(event))});
+    const result=await createConfiguredGateway({runtime:"local",env,subject,signal,fetchImpl,localOllamaFetch:fetchImpl??localOllamaHttpFetch,localTimeoutMs,reserve:quota?quota.reserve:undefined,audit:event=>console.info("ai-gateway",JSON.stringify(event))});
     return {...result,close:()=>quota?.close()};
   }catch(e){quota?.close();throw e;}
 }

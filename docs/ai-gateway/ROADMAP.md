@@ -185,3 +185,7 @@ plan hashes and source identity are unchanged. This is a local CLI pilot, not
 general job scheduling or exactly-once inference; no semantic acceptance.
 Regression exercises a real adapter with simulated elapsed time and transport
 failure, model becoming ineligible, resume, exclusive lock and altered entry.
+
+### AI-17.1 transport deadline correction
+
+Operator confirmed stage 0 persisted and resume succeeded; stage trust failed PROVIDER_NETWORK_FAILED at 300757 ms despite a verified 600000 ms local budget. Replace default Node fetch only for configured local Ollama with bounded, abortable node:http loopback requests, avoiding the independent Undici header/body deadlines. Keep local-only model checks, per-call quotas, 60s discovery freshness, absolute deadline, plan and checkpoint schema. Add loopback HTTP regression with delayed headers, redirect refusal and cancellation; log block start. Real 600s model acceptance remains pending.

@@ -66,3 +66,7 @@ Offline tests:
     node --test tests/js/aiGatewayIsap.test.mjs
 
 The provider fixture tests actual Gateway contract dispatch, not real LLM quality.
+
+## Long local Ollama requests
+
+Node local runtime now uses a dedicated node:http loopback transport for ollama-local only. It has no independent 300-second header timeout; fixedTransport and Gateway retain the configured absolute time limit (120–600 s), bounded response size and cancellation. The URL and method allowlists, no redirect, no credentials and no cloud fallback remain enforced. The CLI logs stage_started with the block and time budget before generation. Existing plans and checkpoints remain compatible. The suspected cause of the operator's 300757 ms failure at a configured 600000 ms is the Undici default timeout; the original low-level exception was not recorded. The correction does not establish that the model can finish every block within 600 s. No automatic retries or new quota allowances.

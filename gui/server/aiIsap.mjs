@@ -33,6 +33,7 @@ try{
   journal=await openIsapJournal(outputPath+".checkpoints");
   const report=await analyzeIsap(null,{source,connectionId,modelId,expectedPlanSha256:planSha256,signal:controller.signal,
    openGateway:({subject,signal})=>localGateway({env:localEnv,subject,signal}),
+   onStage:stage=>console.log(JSON.stringify({isap:"stage_started",...stage,timeoutMs:Number(localEnv.AI_GATEWAY_LOCAL_TIMEOUT_MS??"300000")})),
    journal:{
     load:async(...a)=>{const saved=await journal.load(...a);console.log(JSON.stringify({isap:"resume",completed:saved.length,planned:plan.requests.length}));return saved;},
     append:async entry=>{await journal.append(entry);console.log(JSON.stringify({isap:"checkpoint",blockId:entry.blockId,completed:entry.index+1,planned:plan.requests.length}));}
