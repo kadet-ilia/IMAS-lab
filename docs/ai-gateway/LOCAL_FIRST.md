@@ -71,3 +71,13 @@ node gui/server/aiRoleRegistry.mjs .\results\ai-benchmark-UUID.json
 ```
 
 Pass one or more JSON reports with their matching JSONL files alongside them. The command works offline and verifies each pair before emitting a versioned registry keyed by connection and model. Each passport records the protocol, report hash, per-case results, coverage, observed transport and preliminary role candidates for each series. Parent and resumed reports remain separate observations because they overlap. Role assignment requires manual review. Synthetic observations alone grant neither scientific qualification nor permission to process `LOCAL_ONLY` data.
+
+## Explicit offline role plan (AI-16.2)
+
+After a complete benchmark, choose model IDs manually for all five roles from that single report. The CLI verifies the report and matching journal through the competence registry and rejects any model not preliminarily eligible for its chosen role. It requires the critic to have a distinct model ID from all four other LLM roles. Reusing an ID for other roles is allowed; different IDs do not prove independent weights. Example with fictional IDs:
+
+```powershell
+node gui/server/aiRolePlan.mjs .\results\ai-benchmark-UUID.json analyst=example:a statistician=example:a domain-expert=example:c critic=example:b editor=example:a
+```
+
+The result is a hash-bound candidate role plan with per-role evidence and a proposed deterministic stage dependency graph. This is offline only; it performs no inference, does not persist assignments automatically and does not authorize any actual research processing. HTTP benchmark data may support preliminary role planning, but never LOCAL_ONLY eligibility. Future coordinator must rebuild/verify the source evidence, revalidate live transport, model identity and policy and apply independent scientific validation. Multi-connection assignments and execution remain open.
