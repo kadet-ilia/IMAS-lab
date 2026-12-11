@@ -36,6 +36,7 @@ try{
    onStage:stage=>console.log(JSON.stringify({isap:"stage_started",...stage,timeoutMs:Number(localEnv.AI_GATEWAY_LOCAL_TIMEOUT_MS??"300000")})),
    journal:{
     load:async(...a)=>{const saved=await journal.load(...a);console.log(JSON.stringify({isap:"resume",completed:saved.length,planned:plan.requests.length}));return saved;},
+    recordAttempt:async event=>{await journal.recordAttempt(event);const {rejectedText,...meta}=event;console.log(JSON.stringify({isap:"attempt",...meta}));},
     append:async entry=>{await journal.append(entry);console.log(JSON.stringify({isap:"checkpoint",blockId:entry.blockId,completed:entry.index+1,planned:plan.requests.length}));}
    }});
 
@@ -43,7 +44,7 @@ try{
   console.log(JSON.stringify({status:report.status,blocks:report.blockCount,reportSha256:report.reportSha256,scientificAcceptance:false},null,2));
  }
 }catch(e){
- console.error("ISAP failed:",typeof e.code==="string"&&/^[A-Z_]{1,80}$/.test(e.code)?e.code:"ISAP_FAILED");
+ console.error("ISAP failed:",typeof e.code==="string"&&/^[A-Z_]{1,80}$/.test(e.code)?e.code:"ISAP_FAILED",typeof e.reason==="string"&&/^[A-Z_]{1,80}$/.test(e.reason)?e.reason:"");
  console.error("Usage: node gui/server/aiIsap.mjs --prepare TRACE_JSON RUN_ID SOURCE_COMMIT PLAN_JSON");
  console.error("       node gui/server/aiIsap.mjs --live TRACE_JSON RUN_ID SOURCE_COMMIT REPORT_JSON CONNECTION_ID MODEL_ID PLAN_SHA256");
  process.exitCode=1;

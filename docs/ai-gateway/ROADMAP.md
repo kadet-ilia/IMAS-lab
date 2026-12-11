@@ -189,3 +189,7 @@ failure, model becoming ineligible, resume, exclusive lock and altered entry.
 ### AI-17.1 transport deadline correction
 
 Operator confirmed stage 0 persisted and resume succeeded; stage trust failed PROVIDER_NETWORK_FAILED at 300757 ms despite a verified 600000 ms local budget. Replace default Node fetch only for configured local Ollama with bounded, abortable node:http loopback requests, avoiding the independent Undici header/body deadlines. Keep local-only model checks, per-call quotas, 60s discovery freshness, absolute deadline, plan and checkpoint schema. Add loopback HTTP regression with delayed headers, redirect refusal and cancellation; log block start. Real 600s model acceptance remains pending.
+
+### AI-17.2 / AI-18.4 corrective: structured ISAP generation
+
+Operator on 40a2b6e2 confirmed 13 tests, successful 390288 ms trust stage, then HTTP success but ISAP_DRAFT_INVALID on attack. Use the existing Ollama constrained schema and strict ISAP semantic-reference checks, distinguish structural reasons, allow one bounded corrective regeneration, and persist local diagnostic attempt records separately from accepted checkpoints. No transport retry, quota bypass, source or plan changes. The rejected historical answer is unavailable. Tests cover schema propagation, evidence reference rejection, correction, persistent attempt records and exhausted retry. Live scientific acceptance pending.

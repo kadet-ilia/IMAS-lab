@@ -114,3 +114,62 @@ test("ISAP rejects modified checkpoint before opening provider",async()=>{
  await assert.rejects(analyzeIsap(null,{source,connectionId:"ollama-local",modelId:"fixture",expectedPlanSha256:p.planSha256,journal,openGateway:async()=>{opened++;throw Error("unexpected");}}),{code:"ISAP_CHECKPOINT_INVALID"});
  assert.equal(opened,0);
 });
+
+
+test("ISAP schema-constrained Ollama generation retries a wrong evidence reference once, retaining diagnostics",async()=>{
+ const p=await prepareIsap(source),events=[],formats=[],prompts=[];
+ const {createOllamaAdapter}=await import("../../ai-gateway/providers/ollama/adapter.mjs");
+ let calls=0,reservations=0,opened=0,closed=0;
+ const openGateway=async()=>{
+  opened++;
+  const adapter=createOllamaAdapter({mode:"local",verifiedLocal:true,allowedModels:["fixture"],fetchImpl:async(url,init)=>{
+   if(url.endsWith("/tags"))return Response.json({models:[{name:"fixture",digest:"a".repeat(64)}]});
+   const body=JSON.parse(init.body);formats.push(body.format);prompts.push(body.messages);
+   calls++;const c=JSON.parse(body.messages[1].content),d=JSON.parse(draft(c));
+   if(calls===1)d.conclusion.evidenceIds=["foreign"];
+   return Response.json({model:"fixture",message:{role:"assistant",content:JSON.stringify(d)},done:true,done_reason:"stop",prompt_eval_count:5,eval_count:1});
+  }});
+  reservations++;const models=(await adapter.listModels()).filter(m=>m.eligible);
+  return {gateway:createGateway({runtime:"local",reserve:async()=>{reservations++;return true;},connections:[{providerId:"ollama",connectionId:"ollama-local",models,adapter}]}),close(){closed++;}};
+ };
+ const saved=[];
+ const report=await analyzeIsap(null,{source,connectionId:"ollama-local",modelId:"fixture",expectedPlanSha256:p.planSha256,openGateway,
+  journal:{load:async()=>[],append:async e=>saved.push(e),recordAttempt:async e=>events.push(e)}});
+ assert.equal(calls,22);assert.equal(opened,22);assert.equal(closed,22);assert.equal(reservations,44);
+ assert.equal(report.providerCallsThisRun,21);assert.equal(report.generationAttemptsThisRun,22);
+ assert.equal(saved.length,21);assert.equal(events.length,22);
+ assert.equal(events[0].reason,"UNKNOWN_EVIDENCE_REF");assert.equal(events[0].outcome,"ISAP_DRAFT_INVALID");
+ assert.ok(events[0].rejectedText.includes("foreign"));
+ assert.equal(events[1].outcome,"validated");assert.equal(events[1].attempt,2);
+ assert.ok(formats.every(s=>s.type==="object"&&s.additionalProperties===false));
+ assert.ok(prompts[1].some(m=>m.content.includes("UNKNOWN_EVIDENCE_REF")));
+ assert.ok(!prompts[1].some(m=>m.content.includes('"foreign"')));
+ assert.equal((await prepareIsap(source)).planSha256,p.planSha256);
+});
+test("ISAP stops after two structural failures without accepting or fabricating a draft",async()=>{
+ const p=await prepareIsap(source),events=[];let calls=0,accepted=0;
+ const gateway=createGateway({runtime:"local",reserve:async()=>true,connections:[{
+  providerId:"ollama",connectionId:"ollama-local",models:[{modelId:"fixture",executionLocation:"local",verifiedLocal:true}],
+  adapter:{generate:async()=>{calls++;return {text:"not JSON"};}}
+ }]});
+ await assert.rejects(analyzeIsap(gateway,{source,connectionId:"ollama-local",modelId:"fixture",expectedPlanSha256:p.planSha256,
+  journal:{load:async()=>[],append:async()=>accepted++,recordAttempt:async e=>events.push(e)}}),{code:"STRUCTURED_RESPONSE_INVALID"});
+ assert.equal(calls,2);assert.equal(accepted,0);assert.equal(events.length,2);
+ assert.ok(events.every(e=>e.outcome==="STRUCTURED_RESPONSE_INVALID"&&e.rejectedText===null));
+});
+test("ISAP durable attempt files do not advance stage prefix",async()=>{
+ const {openIsapJournal}=await import("../../gui/server/aiIsapJournal.mjs");
+ const {mkdtemp,rm,readdir,readFile}=await import("node:fs/promises");
+ const {tmpdir}=await import("node:os");const {join}=await import("node:path");
+ const root=await mkdtemp(join(tmpdir(),"imas-attempt-"));const dir=join(root,"job");let j;
+ try{
+  const job={schemaVersion:"test"},hash=await hashJSON(job);
+  j=await openIsapJournal(dir);assert.deepEqual(await j.load(hash,job),[]);
+  await j.recordAttempt({jobSha256:hash,index:0,attempt:1,outcome:"ISAP_DRAFT_INVALID",rejectedText:"unverified"});
+  await j.close();j=null;
+  const files=(await readdir(dir)).filter(n=>n.startsWith("attempt-"));assert.equal(files.length,1);
+  const {attemptSha256,...body}=JSON.parse(await readFile(join(dir,files[0]),"utf8"));
+  assert.equal(attemptSha256,await hashJSON(body));
+  j=await openIsapJournal(dir);assert.deepEqual(await j.load(hash,job),[]);
+ }finally{await j?.close();await rm(root,{recursive:true,force:true});}
+});

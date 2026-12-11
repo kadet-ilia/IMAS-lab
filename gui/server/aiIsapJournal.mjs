@@ -45,6 +45,12 @@ export async function openIsapJournal(dir){
    const entries=[];for(const name of names)entries.push(await read(join(dir,name)));
    jobHash=hash;next=entries.length;return entries;
   },
+  async recordAttempt(event){
+   check();
+   if(jobHash===null||event.jobSha256!==jobHash||event.index!==next)fail("ISAP_CHECKPOINT_INVALID");
+   const body={...event,recordedAt:new Date().toISOString()};
+   await publish(dir,"attempt-"+String(next).padStart(5,"0")+"-"+randomUUID()+".json",{...body,attemptSha256:await hashJSON(body)});
+  },
   async append(entry){
    check();if(jobHash===null||entry.jobSha256!==jobHash||entry.index!==next)fail("ISAP_CHECKPOINT_INVALID");
    const {entrySha256,...body}=entry;if(entrySha256!==await hashJSON(body))fail("ISAP_CHECKPOINT_INVALID");
