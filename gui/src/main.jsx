@@ -584,11 +584,8 @@ function SingleRun({ data, config, trajectoryStatistics, onRunBands, running,onE
       </Panel>
     </div>
     {data.partial ? <div className="partial-banner">Отображены частичные результаты: выполнено {data.summary.completed_steps} из {config.n_steps} шагов.</div> : null}
-    <Panel title="Паспорт эксперимента E1" subtitle={(data.experiment_passport?.trust_model||"T1")+"; общий контроллер изоляции для M1–M4. T2 — математическое ядро, не полная модель статьи."}>
-      <p>Версия: {data.modelVersion}; seed: {data.configuration.seed}; сценарий: {data.scenario}; прогон: {data.run_index}; схема ГСЧ: {data.experiment_passport?.rng_scheme||"не указана"}. Начало воздействия: {data.summary.first_attack_step??"нет"}. Контроль трассы: {data.trace_integrity?.valid?"выполнен":"не доступен"}.</p>
-    </Panel>
     {!data.analytics&&<div className="kpi-grid"><Kpi label="RMSE M4" value={metricNumber(robust.rmse)} note="По выданным оценкам за весь прогон" /><Kpi label="Эффект M4 относительно M3" value={metricPercent(effect,3)} note="Отрицательное значение — ухудшение" /><Kpi label="Выявлено нарушителей" value={detection?detection.detected_count+" / "+detection.attack_eligible_count:"—"} note={detection?"Полнота: "+metricPercent(detection.detection_rate)+"; без возможности атаки: "+detection.unexposed_count:"Нет диагностики"} /><Kpi label="Ложная изоляция корректных" value={detection?detection.false_honest_count+" / "+detection.honest_count:"—"} note={detection?"FPR: "+metricPercent(detection.false_honest_rate)+"; преждевременные: "+detection.premature_byzantine_count:"Нет диагностики"} /></div>}
-    <Panel title="Контроль предпосылок усечения" subtitle="Истинные классы доступны только исследователю. Условия относятся к ограниченным значениям до выходной проекции, а не к гарантии точности или безопасности.">
+    <Panel className="e1-trim-assumptions" title="Контроль предпосылок усечения" subtitle="Истинные классы доступны только исследователю. Условия относятся к ограниченным значениям до выходной проекции, а не к гарантии точности или безопасности.">
       <p>Средняя задержка (только выявленные): {metricNumber(detection?.mean_detection_delay_steps,2)} тактов; невыявлено (цензурировано): {detection?.right_censored_count??"—"}. Правильность M4 по всем тактам: {metricPercent(robust.probability_correct)}; покрытие M4: {metricPercent(robust.decision_coverage)}; активны корректные на последнем такте: {metricPercent(data.summary.preserved_functionality)}; изолировано сейчас (все): {detection?.isolated_current??"—"}.</p>
       <p>Нарушение хотя бы одного достаточного условия: {failures} тактов; без доступных предложений / не определено: {missing}. Полное выявление (от первого воздействия): {detection?.all_detected_delay_steps??"не наблюдалось"}.</p>
       <details><summary>Пошаговая диагностика условий и номинальной полосы</summary><div className="table-wrap large"><table><thead><tr><th>Такт</th><th>n доступных</th><th>f доступных</th><th>k факт.</th><th>Остаток</th><th>n&gt;2f</th><th>k≥f</th><th>n&gt;2k</th></tr></thead><tbody>{data.series.map(row=>{const r=row.robustness;const fmt=x=>x==null?"—":x?"Да":"Нет";return <tr key={row.step}><td>{row.step}</td><td>{r?.available_count??"—"}</td><td>{r?.byzantine_available??"—"}</td><td>{r?.effective_trim_each_side??"—"}</td><td>{r?.retained_count??"—"}</td><td>{fmt(r?.honest_majority)}</td><td>{fmt(r?.sufficient_trim)}</td><td>{fmt(r?.nonempty_remainder)}</td></tr>})}</tbody></table></div><p>Номинальная полоса ±1,96σ/√n — диагностическая, не доверительный интервал: {data.metrics.map(m=>SHORT_METHODS[m.method]+": "+metricPercent(m.nominal_band_rate)).join("; ")}.</p></details>
@@ -913,11 +910,11 @@ function App() {
 <button onClick={isResearch?()=>researchActionsRef.current?.reset():reset} disabled={isResearch?(!researchReady||visibleRunning):visibleRunning}><Icon name="reset"/>Сбросить</button>
 </>:null}
 {activeTab!=="help2027" && <SettingsToggle/>}
-<AISettingsButton/>
 <FigureExportPicker activeTab={activeTab}/>
 <ThemeToggle/>
 <button className="icon-button" title="Полноэкранный режим" onClick={toggleFullscreen}><Icon name="fullscreen"/></button>
 <button className="icon-button" title="Справка" onClick={()=>setActiveTab("help2027")}><Icon name="help"/></button>
+<AISettingsButton/>
 </div></header>
     <div className={"workspace"+(activeTab==="help2027"?" research-2027-workspace":"")}>
       {isResearch
@@ -929,8 +926,10 @@ function App() {
               sidebar={<Sidebar config={config} setConfig={setConfig} scenario={scenario} setScenario={setScenario} attackLevel={attackLevel} setAttackLevel={setAttackLevel} onRun={runForTab} running={visibleRunning} onManualStepsChange={onManualStepsChange}/>}
               navigation={experimentNavigation}
               studyId="trust"
-              aiResult={!visibleRunning&&["trace","mc","sensitivity"].includes(activeTab)&&displayedResult&&!displayedResult.partial?displayedResult:null}
+              aiResult={!visibleRunning&&displayedResult&&!displayedResult.partial?displayedResult:null}
               aiRunning={visibleRunning}
+              aiSectionVisible={activeTab!=="data"}
+              aiTitle={{trace:"Один прогон",mc:"Монте-Карло",sensitivity:"Чувствительность",stability:"Устойчивость и точность"}[activeTab]}
               authors="Авторы · ктн Ушаков И.А. · Трофимова Н.А."
               title="Математическая модель интеллектуальной мультиагентной системы поддержки принятия решений для защищенных информационных систем специального назначения"
               description="Моделирование динамики доверия, репутации и устойчивости коллективного решения при кибервоздействиях."

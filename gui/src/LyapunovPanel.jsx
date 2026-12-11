@@ -235,7 +235,7 @@ const LyapunovPanel=forwardRef(function LyapunovPanel({config,onRuntimeChange,on
     <Kpi label="RMSE коллективной оценки" value={n(proposed?.decision_rmse.mean,4)} note="Комбинированный метод, только принятые решения"/>
     <Kpi label="RMSE состояния объекта" value={n(proposed?.state_rmse.mean,4)} note="Относительно x*, все шаги"/>
    </div>
-   <Panel title="Сравнение показателей достижения цели исследования" subtitle={"R="+result.runs.length+"; средние по независимым прогонам, интервалы ±1,96·s/√R (без поправки на множественность)." }>
+   <Panel title="Сравнение показателей достижения цели исследования" aiAnalysis={!running&&{result,section:{id:"stabilityAccuracy"}}} subtitle={"R="+result.runs.length+"; средние по независимым прогонам, интервалы ±1,96·s/√R (без поправки на множественность)." }>
     <div className="table-wrap large"><table><thead><tr>
      <th>Метод</th><th>P(прав.)</th><th>При атаке</th><th>При паузе</th><th>RMSE решения</th><th>RMSE состояния</th><th>|e(T)|</th><th>ΔV&gt;0 (доля)</th><th>Отказы</th>
     </tr></thead><tbody>{metrics.map(row=><tr key={row.method}>
@@ -245,7 +245,7 @@ const LyapunovPanel=forwardRef(function LyapunovPanel({config,onRuntimeChange,on
      <td>{percent(row.positive_delta_v_fraction.mean)}</td><td>{n(row.missing_decisions.mean,1)}</td>
     </tr>)}</tbody></table></div>
    </Panel>
-   <Panel title="Диагностика устойчивости и ограниченности отклонений" subtitle="Описательные показатели выбранного горизонта; оценка ISS не доказывает устойчивость динамики доверия и всех компонентов ИМАС.">
+   <Panel title="Диагностика устойчивости и ограниченности отклонений" aiAnalysis={!running&&{result,section:{id:"stabilityBounds"}}} subtitle="Описательные показатели выбранного горизонта; оценка ISS не доказывает устойчивость динамики доверия и всех компонентов ИМАС.">
     <div className="table-wrap large"><table><thead><tr><th>Метод</th><th>max ΔV</th><th>max |δ|</th><th>Радиус по выборке</th><th>Граница |e(T)|</th><th>Шаг установления</th></tr></thead><tbody>{metrics.map(row=><tr key={row.method}>
      <td>{METHODS.find(x=>x[0]===row.method)?.[1]}</td>
      <td>{n(row.max_delta_v.mean,5)}</td>
@@ -255,19 +255,19 @@ const LyapunovPanel=forwardRef(function LyapunovPanel({config,onRuntimeChange,on
      <td>{row.settling_step.n?n(row.settling_step.mean,1):"Не достигнуто"}</td>
     </tr>)}</tbody></table></div>
    </Panel>
-   <Panel title="Точность коллективных решений в динамике" subtitle="RMSE на каждом шаге по R прогонам с выданными решениями. Пропуски означают, что решения не формировались.">
+   <Panel title="Точность коллективных решений в динамике" aiAnalysis={!running&&{result,section:{id:"stabilityDecisionCurve"}}} subtitle="RMSE на каждом шаге по R прогонам с выданными решениями. Пропуски означают, что решения не формировались.">
     <ResponsiveContainer width="100%" height={315}><LineChart data={result.series.slice(1)}><CartesianGrid strokeDasharray="3 3" vertical={false}/><XAxis dataKey="step" tick={{fontSize:10}}/><YAxis tick={{fontSize:10}}/><Tooltip/><Legend/>{METHODS.map(([id,label,color])=><Line key={id} name={label} type="monotone" dataKey={id+"_decision_rmse"} stroke={color} dot={false} connectNulls={false} strokeWidth={2} isAnimationActive={false}/>)}</LineChart></ResponsiveContainer>
    </Panel>
-   <Panel title="Функция Ляпунова по методам" subtitle="Средняя V(t)=e(t)² по R прогонам; логарифмическая шкала, нулевые значения отображаются на уровне 10⁻¹⁶.">
+   <Panel title="Функция Ляпунова по методам" aiAnalysis={!running&&{result,section:{id:"stabilityVCurve"}}} subtitle="Средняя V(t)=e(t)² по R прогонам; логарифмическая шкала, нулевые значения отображаются на уровне 10⁻¹⁶.">
     <ResponsiveContainer width="100%" height={360}><LineChart data={meanGraph}><CartesianGrid strokeDasharray="3 3" vertical={false}/><XAxis dataKey="step" tick={{fontSize:10}}/><YAxis scale="log" domain={[1e-16,"auto"]} tick={{fontSize:10}}/><Tooltip formatter={v=>n(v,8)}/><Legend/>{METHODS.map(([id,label,color])=><Line key={id} name={label} type="monotone" dataKey={id+"_V_mean"} stroke={color} dot={false} strokeWidth={2} isAnimationActive={false}/>)}</LineChart></ResponsiveContainer>
    </Panel>
-   <Panel title="Отклонение состояния от целевого равновесия" subtitle="Первый прогон: положительное/отрицательное отклонение; пунктиром показан заданный допуск ±ε.">
+   <Panel title="Отклонение состояния от целевого равновесия" aiAnalysis={!running&&{result,section:{id:"stabilityDeviation"}}} subtitle="Первый прогон: положительное/отрицательное отклонение; пунктиром показан заданный допуск ±ε.">
     <ResponsiveContainer width="100%" height={315}><LineChart data={traceForGraph}><CartesianGrid strokeDasharray="3 3" vertical={false}/><XAxis dataKey="step" tick={{fontSize:10}}/><YAxis tick={{fontSize:10}}/><Tooltip/><Legend/><ReferenceLine y={tolerance} stroke="#8898a8" strokeDasharray="4 4"/><ReferenceLine y={-tolerance} stroke="#8898a8" strokeDasharray="4 4"/>{METHODS.map(([id,label,color])=><Line key={id} name={label} type="monotone" dataKey={id+"_e"} stroke={color} dot={false} strokeWidth={2} isAnimationActive={false}/>)}</LineChart></ResponsiveContainer>
    </Panel>
-   <Panel title="Одношаговое изменение функции Ляпунова ΔV" subtitle="Первый прогон. Положительное ΔV указывает на рост V на данном шаге, но само по себе не является доказательством неустойчивости.">
+   <Panel title="Одношаговое изменение функции Ляпунова ΔV" aiAnalysis={!running&&{result,section:{id:"stabilityChange"}}} subtitle="Первый прогон. Положительное ΔV указывает на рост V на данном шаге, но само по себе не является доказательством неустойчивости.">
     <ResponsiveContainer width="100%" height={310}><LineChart data={traceForGraph.slice(1)}><CartesianGrid strokeDasharray="3 3" vertical={false}/><XAxis dataKey="step" tick={{fontSize:10}}/><YAxis tick={{fontSize:10}}/><Tooltip/><Legend/><ReferenceLine y={0} stroke="#54677b"/>{METHODS.map(([id,label,color])=><Line key={id} name={label} type="monotone" dataKey={id+"_deltaV"} stroke={color} dot={false} strokeWidth={1.8} isAnimationActive={false}/>)}</LineChart></ResponsiveContainer>
    </Panel>
-   <Panel title="Парные эффекты комбинированного метода относительно альтернатив" subtitle="Разность внутри одинаковых случайных реализаций; положительное значение соответствует улучшению.">
+   <Panel title="Парные эффекты комбинированного метода относительно альтернатив" aiAnalysis={!running&&{result,section:{id:"stabilityEffects"}}} subtitle="Разность внутри одинаковых случайных реализаций; положительное значение соответствует улучшению.">
     <div className="table-wrap large"><table><thead><tr><th>Базовый метод</th><th>Показатель</th><th>Средний эффект</th><th>95%-й интервал</th><th>Пар</th></tr></thead><tbody>{result.comparison.map((x,i)=><tr key={i}>
      <td>{METHODS.find(m=>m[0]===x.baseline)?.[1]}</td><td>{x.metric}</td><td>{n(x.benefit.mean,5)}</td>
      <td>{x.benefit.ci95_half_width===null?"Не определён":n(x.benefit.mean-x.benefit.ci95_half_width,5)+" … "+n(x.benefit.mean+x.benefit.ci95_half_width,5)}</td>

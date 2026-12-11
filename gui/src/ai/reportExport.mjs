@@ -18,7 +18,7 @@ function zip(entries){
 }
 const xml=s=>Array.from(String(s)).filter(c=>{const n=c.codePointAt(0);return n===9||n===10||n===13||n>=32&&n<=0xd7ff||n>=0xe000&&n<=0xfffd||n>=0x10000&&n<=0x10ffff;}).join("").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
 const header='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
-const details=r=>["Модель: "+r.providerId+" / "+r.modelId,"Подключение: "+r.connectionId+"; класс данных: "+r.dataClass,"Дата: "+r.createdAt,"Исходная ревизия: "+r.sourceCommit,"Хеш записи: "+r.recordSha256,"Научная и эксплуатационная приёмка не установлены.",r.report.text].join("\n");
+const details=r=>["Модель: "+r.providerId+" / "+r.modelId,"Подключение: "+r.connectionId+"; класс данных: "+r.dataClass,"Дата: "+r.createdAt,...(r.sourceCommit?["Исходная ревизия: "+r.sourceCommit]:[]),"Хеш записи: "+r.recordSha256,"Научная и эксплуатационная приёмка не установлены.",r.report.text].join("\n");
 export function makeDocx(text){
  const paragraphs=String(text).split(/\r?\n/).map(line=>'<w:p><w:r><w:t xml:space="preserve">'+xml(line)+'</w:t></w:r></w:p>').join("");
  return zip([
@@ -39,5 +39,8 @@ export async function exportReport(record,format){
 }
 export async function downloadReport(record,format){
  const {data,mime,ext}=await exportReport(record,format);
- const url=URL.createObjectURL(new Blob([data],{type:mime})),a=document.createElement("a");a.href=url;a.download="imas-ai-"+record.experiment+"-"+record.id+"."+ext;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ downloadFile("imas-ai-"+record.experiment+"-"+record.id+"."+ext,data,mime);
+}
+export function downloadFile(filename,data,mime){
+ const url=URL.createObjectURL(new Blob([data],{type:mime})),a=document.createElement("a");a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }

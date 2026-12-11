@@ -15,7 +15,7 @@ import {verifyArchiveRecord,compareArchives} from "../../gui/src/ai/reportArchiv
 import {exportReport,makeDocx} from "../../gui/src/ai/reportExport.mjs";
 const token="fixture-local-operator-token-0123456789";
 const env={AI_GATEWAY_ENABLED:"true",AI_GATEWAY_LOCAL_ANALYSIS_ENABLED:"true",AI_GATEWAY_OPERATOR_TOKEN:token,AI_GATEWAY_OLLAMA_LOCAL_ENABLED:"true",AI_GATEWAY_OLLAMA_LOCAL_ATTESTED:"true",AI_GATEWAY_OPENROUTER_ENABLED:"true",AI_GATEWAY_OLLAMA_CLOUD_ENABLED:"true"};
-const source=snapshotSource("E4",executeStudy("petri",{runs:1,agents:7,steps:1,criticalCount:7}),"operator-fixture","a".repeat(40));
+const source=snapshotSource("E4",executeStudy("petri",{runs:1,agents:7,steps:1,criticalCount:7}),"operator-fixture");
 const model={modelId:"fixture",executionLocation:"local",verifiedLocal:true,freeVerified:true,eligible:true,capabilities:[]};
 async function setup(t,overrides={},behavior={}){
  const dist=await mkdtemp(join(tmpdir(),"imas-ai-op-"));await writeFile(join(dist,"index.html"),"<html>fixture</html>");

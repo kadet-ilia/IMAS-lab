@@ -61,6 +61,13 @@ for(const [mode,expected,extra] of extended)test("E2 native "+mode+" accepts com
  const tables=mode==="mcExtended"?{rows:table.rows.map(v=>normalizeMCRow(config.mcVariant==="standard"?{...v,policy:config.mcImportance?"Выборка по значимости по классу":"Прямой MC"}:v,config.prior,config.mcVariant)),aux:table.aux}:table;
  const r={version:STUDY_VERSION,mode,config,complete:true,records,tables,seriesProtocol:seriesProtocol({mode,planned:plan.length,completed:records.length,complete:true})};
  const p=await buildExperimentPacket(source("E2",r));assert.equal(p.mode,expected);assert.ok(p.facts.length>0);assert.equal(p.sourceAudit,"native_reconstructed");
+ if(mode==="dynamics"){
+  const summary=await buildExperimentPacket(source("E2",{...r,analysisView:"dynamics_summary"}));
+  assert.ok(summary.facts.length<p.facts.length);
+  const policies=await buildExperimentPacket({...source("E2",r),section:{id:"dynamicsPolicies"}});
+  assert.equal(policies.section.id,"dynamicsPolicies");
+  assert.ok(policies.facts.some(f=>f.metric==="loss"));
+ }
  const bad=exported(r);bad.records.pop();
  await assert.rejects(buildExperimentPacket(source("E2",bad)),{code:"INCOMPLETE_SOURCE"});
 });

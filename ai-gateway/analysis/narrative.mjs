@@ -22,7 +22,20 @@ const labels={
  wrongProbability:"Безусловная доля ошибок",correctProbability:"Безусловная доля правильных решений",abstentionProbability:"Доля отказов",
  risk:"Нормированная цена ошибок и отказов",meanDeviation:"Средний модуль смещения",meanExposedFraction:"Доля агентов под воздействием",
  reductionDanger:"Разность частоты опасного состояния",reductionDamage:"Разность среднего ущерба",riskReduction:"Разность риска",
- theorem_violations:"Число обнаруженных нарушений проверяемого условия",primary_status:"Статус первичного критерия"
+ theorem_violations:"Число обнаруженных нарушений проверяемого условия",primary_status:"Статус первичного критерия",
+ mean_absolute_error:"Средняя абсолютная погрешность",maximum_absolute_error:"Максимальная абсолютная погрешность",
+ defined_error_steps:"Такты с определённой погрешностью",paired_absolute_error_gain:"Парный выигрыш M4 по абсолютной погрешности",
+ improved_ticks:"Такты с улучшением",worsened_ticks:"Такты с ухудшением",
+ bad_before_mean:"Среднее число предложений нарушителей до усечения",bad_after_mean:"Среднее число предложений нарушителей после усечения",
+ honest_removed_mean:"Среднее число усечённых предложений корректных агентов",
+ bad_before_max:"Максимум предложений нарушителей до усечения",bad_after_max:"Максимум предложений нарушителей после усечения",
+ honest_removed_max:"Максимум усечённых предложений корректных агентов",
+ center:"Медиана предложений",clip_low:"Нижняя граница ограничения",clip_high:"Верхняя граница ограничения",
+ k:"Усечение с каждой стороны",m3:"Значение M3 после проекции",m4:"Значение M4 после проекции",
+ m3_before_projection:"Значение M3 до проекции",m4_before_projection:"Значение M4 до проекции",
+ correct_probability:"Доля правильных решений",decision_rmse:"RMSE коллективной оценки",
+ state_rmse:"RMSE состояния",final_abs_error:"Конечное абсолютное отклонение",
+ max_delta_v:"Максимальный прирост функции Ляпунова",settling_step:"Шаг установления"
 };
 const units={fraction:"доля",probability:"доля",count:"шт.",ticks:"тактов",messages:"сообщений",ms:"мс",native_action:"ед. шкалы решения",synthetic_loss:"условные ед. потерь","cost/request":"условные ед./запрос",p_value:"p",enum:"статус",dimensionless_index:"безразмерный индекс",fraction_difference:"разность долей",relative_difference:"относительная разность",native:"единица исходной таблицы"};
 const value=v=>v===null?"не определено":typeof v==="number"?String(v).replace(".",","):String(v);
@@ -71,7 +84,7 @@ export async function planNarrativeContext(packet,{groupIds,maxBytes=48000}={}){
  const ids=new Set(chosen.flatMap(g=>g.factIds)),required=new Set(chosen.flatMap(g=>g.mandatoryIds));
  const facts=packet.facts.filter(f=>ids.has(f.id));
  if(!facts.length)fail("BAD_CONTEXT_SELECTION");
- const context={schemaVersion:"imas-narrative-context-v1",packetSha256:packet.packetSha256,experiment:packet.experiment,mode:packet.mode,
+ const context={schemaVersion:"imas-narrative-context-v1",packetSha256:packet.packetSha256,experiment:packet.experiment,mode:packet.mode,...(packet.section?{section:packet.section}:{}),
   sourceAudit:packet.sourceAudit,configuration:packet.configuration,limitations:packet.limitations,sourceInventory:packet.sourceInventory?{summarySections:packet.sourceInventory.summarySections.length,sectionsWithoutFactReference:packet.sourceInventory.sectionsWithoutFactReference,completeSourceCoverage:false}:null,groupIds:chosen.map(g=>g.id),
   allGroupCount:groups.length,allFactCount:packet.facts.length,omittedFactCount:packet.facts.length-facts.length,
   mandatoryIds:[...required],facts:facts.map(f=>({...f,allowedInterpretation:interpretationFor(f,packet.experiment)}))};

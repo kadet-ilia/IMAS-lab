@@ -40,7 +40,7 @@ async function readBody(req,signal,limit=OPERATOR_BODY_LIMIT){
  try{return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(Buffer.concat(chunks)));}catch{fail("INVALID_JSON_SOURCE");}
 }
 function checkSource(source){
- if(!keys(source,["experiment","runId","sourceCommit","result"])||!/^E[1-6]$/.test(source.experiment)||!id(source.runId)||typeof source.sourceCommit!=="string"||! /^[a-f0-9]{40}$/i.test(source.sourceCommit)||!plain(source.result))fail("INVALID_SOURCE_IDENTITY");
+ if(!keys(source,["experiment","runId","sourceCommit","result","section"],["experiment","runId","result"])||!/^E[1-6]$/.test(source.experiment)||!id(source.runId)||source.sourceCommit!=null&&(typeof source.sourceCommit!=="string"||! /^[a-f0-9]{40}$/i.test(source.sourceCommit))||!plain(source.result))fail("INVALID_SOURCE_IDENTITY");
  return source;
 }
 function jsonSend(res,status,body){

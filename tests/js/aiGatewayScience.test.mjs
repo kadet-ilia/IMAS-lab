@@ -5,6 +5,10 @@ import {runActionSync} from "../../gui/src/trustEngine.js";
 import {createResearchResult} from "../../gui/src/automaticDecisions/resultContract.js";
 import {METHOD_CATALOG} from "../../gui/src/automaticDecisions/methodCatalog.js";
 import {buildExperimentPacket,verifyPacketHash} from "../../ai-gateway/analysis/packet.mjs";
+import {compactE1Result} from "../../ai-gateway/analysis/e1Sections.mjs";
+import {compactE2Stability} from "../../ai-gateway/analysis/e2Stability.mjs";
+import {runLyapunovStudy} from "../../gui/src/lyapunovStudy.js";
+import {runStability} from "../../gui/src/automaticDecisions/lyapunov.js";
 import {buildAnalysisContext} from "../../ai-gateway/analysis/context.mjs";
 import {validateScientificReport} from "../../ai-gateway/validation/scientific.mjs";
 import {analyzeExperiment} from "../../ai-gateway/analysis/engine.mjs";
@@ -33,12 +37,40 @@ test("native E1 Monte Carlo means are recomputed and incomplete runs rejected",a
  const bad=exported(r);bad.summary[0].probability_correct_mean=.12345;
  await assert.rejects(buildExperimentPacket(source("E1",bad)),{code:"SOURCE_AUDIT_FAILED"});
 });
+test("E1 subsection evidence follows the chosen interval and remains separate from the experiment summary",async()=>{
+ const trace=runActionSync({action:"trace",config:cfg,scenario:"collusion"});
+ const baseline=await buildExperimentPacket(source("E1",compactE1Result(trace)));
+ const section={id:"robustness",start:3,end:8,tick:5};
+ const scoped=await buildExperimentPacket({...source("E1",compactE1Result(trace,section)),section});
+ assert.equal(scoped.section.id,"robustness");
+ assert.notEqual(scoped.packetSha256,baseline.packetSha256);
+ assert.ok(scoped.facts.every(f=>f.scope.start===3&&f.scope.end===8&&f.scope.group==="robustness"));
+ const counts=scoped.facts.filter(f=>f.metric.startsWith("conditional_trim_guarantee_"));
+ assert.equal(counts.reduce((sum,f)=>sum+f.value,0),6);
+ assert.equal(await verifyPacketHash(scoped),true);
+ await assert.rejects(buildExperimentPacket({...source("E1",trace),section:{...section,end:19}}),{code:"BAD_ANALYSIS_SECTION"});
+});
+test("E1 and E2 stability sections aggregate their own runs or trajectory",async()=>{
+ const stability=runLyapunovStudy(cfg,{runs:3});
+ const section={id:"stabilityBounds"};
+ const scoped=await buildExperimentPacket({...source("E1",compactE1Result(stability,section)),section});
+ assert.equal(scoped.mode,"stability");
+ assert.ok(scoped.facts.some(f=>f.metric==="max_delta_v"));
+ assert.ok(scoped.facts.every(f=>f.metric!=="decision_rmse"));
+ const result=runStability({target:[[.6,.4]],initial:[[.2,.8]]});
+ const trajectory=await buildExperimentPacket({...source("E2",compactE2Stability(result)),section:{id:"stabilityTrajectory"}});
+ assert.equal(trajectory.sourceAudit,"trajectory_recomputed");
+ assert.equal(trajectory.facts.find(f=>f.metric==="finalNorm").value,result.summary.finalNorm);
+ assert.ok(trajectory.facts.every(f=>f.scope.group==="trajectory"));
+});
 test("E2 native contract preserves undefined and analytical bounds without claiming independent validation",async()=>{
  const p=await buildExperimentPacket(source("E2",e2()));
  assert.equal(p.sourceAudit,"contract_only");
  assert.equal(p.facts[1].value,null);assert.equal(p.facts[2].kind,"analytical_bound");
  assert.deepEqual(p.facts[2].assumptions,["fixed cost"]);
  await assert.rejects(buildExperimentPacket({...source("E2",e2()),sourceCommit:"b".repeat(40)}),{code:"SOURCE_COMMIT_MISMATCH"});
+ const {sourceCommit: embeddedCommit,...unannotated}=source("E2",e2());
+ assert.equal((await buildExperimentPacket(unannotated)).sourceCommit,embeddedCommit);
 });
 for(const [experiment,[study,config]] of Object.entries(studies)){
  test(experiment+" packet consumes an actual completed experiment",async()=>{

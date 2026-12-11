@@ -1,5 +1,10 @@
 import {buildExtractionInventory} from "./inventory.mjs";
 import {extractExtendedE1} from "./nativeE1.mjs";
+import {e1TraceSection,e1StabilityEvidence,e1MonteCarloSection} from "./e1Sections.mjs";
+import {e2StabilityFacts} from "./e2Stability.mjs";
+import {summarizeDynamics} from "./e2Dynamics.mjs";
+import {LYAPUNOV_STUDY_VERSION} from "../../gui/src/lyapunovStudy.js";
+import {STABILITY_VERSION} from "../../gui/src/automaticDecisions/lyapunov.js";
 import {isNativeE2,extractNativeE2} from "./nativeE2.mjs";
 import {GatewayError} from "../core/gateway.mjs";
 import {canonicalJSON,hashJSON,sha256} from "./canonical.mjs";
@@ -150,18 +155,54 @@ function legacy(id,r,out,limitations){
  if(id==="misinformation")for(const [i,row] of (r.scenarioMetrics??[]).entries())putPoint(out,ds.get("meanExposedFraction"),scopeFor(row,"scenario"),row,"meanExposedFraction","/scenarioMetrics/"+i);
  return "monte_carlo";
 }
-export async function buildExperimentPacket({experiment,runId,sourceCommit,result}){
- if(!Object.hasOwn(STUDIES,experiment)||!text(runId)||! /^[a-f0-9]{40}$/i.test(sourceCommit??""))fail("INVALID_SOURCE_IDENTITY");
+const gitCommit=x=>typeof x==="string"&&/^[a-f0-9]{40}$/i.test(x);
+export async function buildExperimentPacket({experiment,runId,sourceCommit=null,result,section}){
+ if(!Object.hasOwn(STUDIES,experiment)||!text(runId)||sourceCommit!==null&&!gitCommit(sourceCommit))fail("INVALID_SOURCE_IDENTITY");
+ if(section!==undefined&&(!["E1","E2"].includes(experiment)||!section||typeof section!=="object"||Array.isArray(section)||
+    typeof section.id!=="string"||Object.keys(section).some(key=>!["id","start","end","tick","relative","metric","method","shift"].includes(key))||
+    ["metric","method"].some(key=>Object.hasOwn(section,key)&&(typeof section[key]!=="string"||!/^[a-z][a-z0-9_]{0,40}$/i.test(section[key])))))fail("BAD_ANALYSIS_SECTION");
  // Input must be an exported JSON object, not live mutable UI state.
  const source=canonicalJSON(result),r=JSON.parse(source);
- if(!r||!text(r.modelVersion)&&!(experiment==="E1"&&text(r.runs?.[0]?.modelVersion))&&!(experiment==="E2"&&isNativeE2(r)))fail("INVALID_SOURCE");
- if(experiment==="E2"&&!isNativeE2(r)&&r.provenance?.commit!==sourceCommit)fail("SOURCE_COMMIT_MISMATCH");
- const facts=[],limitations=["Synthetic/model-bounded study; no operational certification or external scientific acceptance."];
- let mode;try{mode=experiment==="E1"?(Array.isArray(r.raw_tasks)||Array.isArray(r.raw_runs)&&r.mode?extractExtendedE1(r,facts,limitations):e1(r,facts,limitations)):experiment==="E2"?(isNativeE2(r)?extractNativeE2(r,facts,limitations):e2(r,facts,limitations)):legacy(STUDIES[experiment],r,facts,limitations);}catch(e){if(e instanceof GatewayError)throw e;fail("SOURCE_AUDIT_FAILED");}
+ const e2Stability=experiment==="E2"&&r?.version===STABILITY_VERSION;
+ if(!r||!text(r.modelVersion)&&!(experiment==="E1"&&text(r.runs?.[0]?.modelVersion))&&!(experiment==="E2"&&isNativeE2(r))&&!e2Stability)fail("INVALID_SOURCE");
+ if(experiment==="E2"&&!isNativeE2(r)&&!e2Stability){
+  const embeddedCommit=r.provenance?.commit;
+  if(!gitCommit(embeddedCommit)||sourceCommit!==null&&embeddedCommit!==sourceCommit)fail("SOURCE_COMMIT_MISMATCH");
+  sourceCommit=embeddedCommit;
+ }
+ let facts=[],mode,sectionTitle;
+ const limitations=["Synthetic/model-bounded study; no operational certification or external scientific acceptance."];
+ try{
+  if(experiment==="E1"&&r.studyVersion===LYAPUNOV_STUDY_VERSION){
+   ({facts,sectionTitle}=e1StabilityEvidence(r,section));
+   mode="stability";
+   limitations.push("Sampled scalar feedback study. Observed disturbance bounds do not prove stability of the full multi-agent system.");
+  }else if(experiment==="E1"){
+   mode=Array.isArray(r.raw_tasks)||Array.isArray(r.raw_runs)&&r.mode?extractExtendedE1(r,facts,limitations):e1(r,facts,limitations);
+   if(section){
+    if(mode==="trace")({facts,sectionTitle}=e1TraceSection(r,section));
+    else if(mode==="monte_carlo")({facts,sectionTitle}=e1MonteCarloSection(r,section,facts));
+    else fail("BAD_ANALYSIS_SECTION");
+   }
+  }else if(e2Stability){
+   ({facts,sectionTitle}=e2StabilityFacts(r,section));
+   mode="stability";
+   limitations.push("The result describes the reference trajectory and its declared mathematical conditions. For P2 the packet includes deterministic certificates, with stochastic summaries outside this evidence scope.");
+  }else{
+   mode=experiment==="E2"?(isNativeE2(r)?extractNativeE2(r,facts,limitations):e2(r,facts,limitations)):legacy(STUDIES[experiment],r,facts,limitations);
+   if(mode==="A5_dynamics"&&(section||r.analysisView==="dynamics_summary")){
+    ({facts,sectionTitle}=summarizeDynamics(facts,section));
+    limitations.push("Summary covers primary dynamics and policy metrics. Comparable rows are aggregated within the same policy and scenario.");
+   }else if(section)fail("BAD_ANALYSIS_SECTION");
+  }
+ }catch(e){if(e instanceof GatewayError)throw e;fail("SOURCE_AUDIT_FAILED");}
+ if(["trace_evidence","stability_metrics","monte_carlo_metrics"].includes(r.analysisProjection))
+  limitations.push("The source digest identifies the exported evidence inputs for this view; the full raw archive is separate.");
+ if(sectionTitle)limitations.push("Scoped analysis uses the selected subsection and displayed interval or saved tick only.");
  if(!facts.length||facts.length>10000)fail("INVALID_EVIDENCE_COUNT");
- const packet={schemaVersion:PACKET_SCHEMA,experiment,studyId:STUDIES[experiment],mode,runId,sourceCommit,sourceSha256:await sha256(source),
+ const packet={schemaVersion:PACKET_SCHEMA,experiment,studyId:STUDIES[experiment],mode,runId,sourceCommit,sourceSha256:await sha256(source),...(sectionTitle?{section:{...section,title:sectionTitle}}:{}),
   modelVersion:r.modelVersion??r.version??r.runs[0].modelVersion,metricPassportVersion:r.metricPassportVersion??null,
-  configuration:r.configuration??r.config??{},sourceAudit:experiment==="E2"?(isNativeE2(r)?"native_reconstructed":"contract_only"):"internal_rechecked",
+  configuration:r.configuration??r.config??{},sourceAudit:mode==="stability"?(e2Stability?"trajectory_recomputed":"run_metrics_rechecked"):sectionTitle?"scoped_extraction":experiment==="E2"?(isNativeE2(r)?"native_reconstructed":"contract_only"):"internal_rechecked",
   scientificAcceptance:false,limitations:[...new Set(limitations)],sourceInventory:buildExtractionInventory(experiment,r,facts),
   facts:facts.map((f,i)=>({id:"F"+String(i+1).padStart(5,"0"),...f}))};
  return {...packet,packetSha256:await hashJSON(packet)};

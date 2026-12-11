@@ -1,4 +1,4 @@
-import {AIAnalysisPanel} from "./ai/AIWorkspace.jsx";
+import {AIAnalysisPanel,useAIInlineAnalysis} from "./ai/AIWorkspace.jsx";
 import {MotionProvider, MotionControl, useFrameAccent, useStudyMotion} from "./E1Motion.jsx";
 import {useDisclosureFocus} from "./Workbench.jsx";
 import React, {useId,useRef,useState} from "react";
@@ -22,7 +22,7 @@ export function ExperimentLayout({motionResult, motionRunning, ...props}) {
  </MotionProvider>;
 }
 
-function LayoutBody({sidebar,navigation,authors,title,description=null,progress=null,error=null,studyId,children,aiResult=null,aiSourceFactory,aiSourceIdentity=aiResult,aiRunning=false}){
+function LayoutBody({sidebar,navigation,authors,title,description=null,progress=null,error=null,studyId,children,aiResult=null,aiSourceFactory,aiSourceIdentity=aiResult,aiRunning=false,aiTitle=title,aiSectionVisible=true}){
  const mainRef=useRef(null);useE2ContextHelp(mainRef,studyId);
  return <>
   {sidebar}
@@ -36,13 +36,14 @@ function LayoutBody({sidebar,navigation,authors,title,description=null,progress=
    {progress}
    {error}
    {studyId==="uncertainty"?<ResearchPresentation>{children}</ResearchPresentation>:children}
-   {studyId==="trust"||studyScopes[studyId]?<AIAnalysisPanel experiment={studyId==="trust"?"E1":studyScopes[studyId]} result={aiResult} sourceFactory={aiSourceFactory} sourceIdentity={aiSourceIdentity} running={aiRunning}/>:null}
+   {aiSectionVisible&&(studyId==="trust"||studyScopes[studyId])?<AIAnalysisPanel key={aiTitle} title={aiTitle} experiment={studyId==="trust"?"E1":studyScopes[studyId]} result={aiResult} sourceFactory={aiSourceFactory} sourceIdentity={aiSourceIdentity} running={aiRunning}/>:null}
   </main>
  </>;
 }
 
 /** Common card components: all experiments use the same class names and DOM shape. */
-export function ExperimentPanel({title,subtitle,children,className="",headerAside=null,exportAction=null,researchRole=null,chartFrame=false}){
+export function ExperimentPanel({title,subtitle,children,className="",headerAside=null,exportAction=null,researchRole=null,chartFrame=false,aiAnalysis}){
+ const analysis=useAIInlineAnalysis({title,...aiAnalysis});
  const root=useRef(null),[open,setOpen]=useState(false),[error,setError]=useState("");
  const disclosure=useDisclosureFocus(open,setOpen);
  useFrameAccent(root,chartFrame?"chart":null);
@@ -68,7 +69,9 @@ export function ExperimentPanel({title,subtitle,children,className="",headerAsid
    </div>
   </header>
   {error?<p className="imas-validation-error" role="alert">{error}</p>:null}
-  <div className="panel-body" id={bodyId} hidden={!visible}>{children}</div>
+  <div className="panel-body" id={bodyId} hidden={!visible}>{children}{analysis.content}
+   {analysis.trigger?<div className="ai-inline-footer">{analysis.trigger}</div>:null}
+  </div>
  </section>;
 }
 export function ExperimentKpi({label,value,note,tone="blue"}){

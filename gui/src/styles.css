@@ -102,6 +102,7 @@ svg { display: block; }
 .inline-action:hover:not(:disabled) { border-color: var(--blue); color: var(--blue); }
 .inline-action svg { width: 13px; height: 13px; }
 .panel-body { padding: 0 9px 9px; }
+.e1-trim-assumptions > .panel-body { font-size: .8125rem; line-height: 1.45; }
 .heat-panel .panel-body { padding: 1px 14px 12px; }
 
 .heatmap-wrap { overflow: auto; height: 405px; }
@@ -551,10 +552,6 @@ th, td { padding: 7px 7px; border-bottom: 1px solid #edf0f3; white-space: nowrap
 
 /* Universal single-object export, including nonstandard legacy panels. */
 .figure-export-picker{position:relative;display:flex;align-items:center;z-index:30}
-.figure-export-picker-trigger{
- border:1px solid #b9c6d2;background:#fff;border-radius:4px;
- color:var(--navy);font-size:11px;padding:7px 9px;cursor:pointer;white-space:nowrap;
-}
 .figure-export-picker-trigger:disabled{opacity:.5;cursor:not-allowed}
 .figure-export-menu{
  position:absolute;right:0;top:calc(100% + 8px);width:min(510px,85vw);

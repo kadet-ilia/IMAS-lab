@@ -18,9 +18,9 @@ export async function aiRequest(path,{token,trustedLocalSession=false,body,signa
 }
 export const eligibleLocal=m=>m?.eligible===true&&m.executionLocation==="local"&&m.verifiedLocal===true&&m.transportSecurity!=="plaintext"&&["ollama-local","openwebui-local"].includes(m.connectionId);
 export const eligibleProxy=m=>m?.eligible===true&&m.executionLocation==="cloud"&&m.verifiedLocal!==true&&m.connectionId==="ollama-proxy";
-export function snapshotSource(experiment,result,runId,sourceCommit){
- if(!/^E[1-6]$/.test(experiment)||!/^[A-Za-z0-9._:/-]{1,200}$/.test(runId)||! /^[a-f0-9]{40}$/i.test(sourceCommit)||!result||typeof result!=="object"||Array.isArray(result))throw Error("INVALID_SOURCE_IDENTITY");
- const json=JSON.stringify({experiment,runId,sourceCommit,result});
+export function snapshotSource(experiment,result,runId,section){
+ if(!/^E[1-6]$/.test(experiment)||!/^[A-Za-z0-9._:/-]{1,200}$/.test(runId)||!result||typeof result!=="object"||Array.isArray(result))throw Error("INVALID_SOURCE_IDENTITY");
+ const json=JSON.stringify({experiment,runId,result,...(section?{section}:{})});
  if(new TextEncoder().encode(json).length>16*1024*1024-4096)throw Error("PAYLOAD_TOO_LARGE");
  return JSON.parse(json);
 }

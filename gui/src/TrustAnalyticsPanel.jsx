@@ -162,6 +162,7 @@ export default function TrustAnalyticsPanel({data,start,end,tick,onStep,trustFie
  for(const r of (groups.get(tick)||[]).filter(r=>r.active_before&&finite(r[trustField]))){distribution[Math.max(0,Math.min(9,Math.floor(r[trustField]*10)))][r.byzantine?"bad":"honest"]++;}
  const net=within(data.network_series,start,end).map(r=>({...r,evidence_ratio:r.evidence_attempted?r.evidence_delivered/r.evidence_attempted:null,honest_ratio:audit.honest_count?r.honest_active_after_isolation/audit.honest_count:null}));
  const robust=series.map(s=>({step:s.step,...Object.fromEntries(["honest_majority","sufficient_trim","nonempty_remainder","conditional_trim_guarantee"].map(k=>[k,s.robustness?.[k]==null?null:Number(s.robustness[k])]))}));
+ const sectionAI=(id,extra={})=>!data.partial?{result:data,section:{id,start,end,tick,...extra}}:undefined;
  const lines=IDS.map(m=>({key:m+(relative?"_relative":""),label:LABELS[m],color:COLORS[m]}));
  const snapshotOptions=a.snapshot_steps.filter(s=>s>=start&&s<=end);
  const nph=Math.max(1,Math.ceil(phase.length/20)),page=Math.min(phasePage,nph-1);
@@ -179,56 +180,56 @@ export default function TrustAnalyticsPanel({data,start,end,tick,onStep,trustFie
 
  <div className="e1-impact-separation-grid">
    <div className="e1-impact-stack">
-     <Panel title="Профиль деструктивного воздействия" subtitle="Фактическая интенсивность из вычислительного ядра; выбранный такт отмечен вертикальной линией.">
+     <Panel title="Профиль деструктивного воздействия" aiAnalysis={sectionAI("attack")} subtitle="Фактическая интенсивность из вычислительного ядра; выбранный такт отмечен вертикальной линией.">
  <Chart rows={series} lines={[{key:"attack_intensity",label:"Интенсивность",color:B}]} tick={tick} onStep={onStep} step/>
  <p>Такт {tick}: интенсивность {fmt(row?.attack_intensity,2)}; доступно предложений {row?.available_agents??"Н/Д"}.</p>
  </Panel>
-    <Panel title="Динамика обнаружения и ложных изоляций" subtitle="Знаменатель TPR изменяется при наступлении возможности атаки новых идентичностей; история накопленная.">
+    <Panel title="Динамика обнаружения и ложных изоляций" aiAnalysis={sectionAI("detection")} subtitle="Знаменатель TPR изменяется при наступлении возможности атаки новых идентичностей; история накопленная.">
  <Chart rows={detection} lines={[{key:"tpr",label:"TPR",color:H},{key:"fpr",label:"FPR",color:B}]} tick={tick} onStep={onStep} domain={[0,1]} step/>
  </Panel>
    </div>
-     <Panel className="e1-separation-panel" title="Разделимость доверия" subtitle={`${fields.find(f=>f[0]===trustField)?.[1]||trustField}; участники, активные до агрегации; истинные классы только для исследователя.`}>
+     <Panel className="e1-separation-panel" title="Разделимость доверия" aiAnalysis={sectionAI("separation",{metric:trustField})} subtitle={`${fields.find(f=>f[0]===trustField)?.[1]||trustField}; участники, активные до агрегации; истинные классы только для исследователя.`}>
  <Chart rows={separated} lines={[{key:"mean_gap",label:"Разность средних",color:H},{key:"strict_gap",label:"Минимальный межгрупповой разрыв",color:B},{key:"auc",label:"AUC-ROC",color:"#3266ac"}]} tick={tick} onStep={onStep} domain={[-1,1]} reference={0} preserveGaps/>
  <Chart rows={separated} lines={[{key:"honest_n",label:"Корректные с оценкой",color:H},{key:"bad_n",label:"Нарушители с оценкой",color:B}]} tick={tick} onStep={onStep} domain={[0,"auto"]} step/>
  <p>Такт {tick}: AUC {fmt(sep?.auc)}; ошибочное ранжирование с половинным учётом ничьих {pct(sep?.misrank)}; n корректных / нарушителей: {sep?.honest_n??0} / {sep?.bad_n??0}. Первый такт строгого разделения в выбранном интервале: {separated.find(s=>s.strict_gap>0)?.step??"не наблюдался"} (не гарантия сохранения разделения).</p>
  <ResponsiveContainer width="100%" height={180}><BarChart data={distribution}><XAxis dataKey="bin"/><YAxis allowDecimals={false}/><Tooltip/><Legend/><Bar dataKey="honest" name="Корректные" fill={H}/><Bar dataKey="bad" name="Нарушители" fill={B}/></BarChart></ResponsiveContainer><p>Интервалы шириной 0,1, последний включает 1. Не вероятностная калибровка.</p>
  </Panel></div>
 
- <div className="e1-equal-grid"><Panel title="Матрица прямого доверия" exportAction={snapshot?()=>saveTrustMatrix(snapshot):undefined} subtitle={"Попарные оценки "+(c.trust_model||"T1")+" до обновления текущими свидетельствами."}>
+ <div className="e1-equal-grid"><Panel title="Матрица прямого доверия" aiAnalysis={snapshot&&sectionAI("matrix")} exportAction={snapshot?()=>saveTrustMatrix(snapshot):undefined} subtitle={"Попарные оценки "+(c.trust_model||"T1")+" до обновления текущими свидетельствами."}>
  <MatrixPlayback steps={snapshotOptions} tick={tick} onStep={onStep} trace={data}/>
  <p>Сохранено {a.snapshot_steps.length} из {data.series.length} тактов. Ползунок и проигрыватель используют только фактически сохранённые снимки; интерполяции нет.</p><Matrix snapshot={snapshot} agents={data.agents}/>
  </Panel>
- <Panel title="Матрица ошибок обнаружения" subtitle="Накопленные уникальные идентичности к выбранному такту; неактивированные по расписанию нарушители исключены из положительного класса.">
+ <Panel title="Матрица ошибок обнаружения" aiAnalysis={det&&sectionAI("confusion")} subtitle="Накопленные уникальные идентичности к выбранному такту; неактивированные по расписанию нарушители исключены из положительного класса.">
  <p className="e1-confusion-tick">Результат обнаружения на такте {tick}</p><div className="e1-confusion-wrap"><table className="e1-confusion-table" aria-label={"Матрица ошибок обнаружения 2 на 2, такт "+tick}><thead><tr><th scope="col">Истинный класс</th><th scope="col">Обнаружен</th><th scope="col">Не обнаружен</th></tr></thead><tbody><tr><th scope="row">Нарушитель</th><td className="e1-confusion-good"><div className="e1-confusion-cell"><strong>TP</strong><b>{det?.tp??"Н/Д"}</b><span>Верно выявлен</span></div></td><td className="e1-confusion-error"><div className="e1-confusion-cell"><strong>FN</strong><b>{det?.fn??"Н/Д"}</b><span>Пропущен</span></div></td></tr><tr><th scope="row">Корректный</th><td className="e1-confusion-error"><div className="e1-confusion-cell"><strong>FP</strong><b>{det?.fp??"Н/Д"}</b><span>Ложная изоляция</span></div></td><td className="e1-confusion-good"><div className="e1-confusion-cell"><strong>TN</strong><b>{det?.tn??"Н/Д"}</b><span>Сохранён</span></div></td></tr></tbody></table></div>
  <p>PPV: {det&&det.tp+det.fp?pct(det.tp/(det.tp+det.fp)):"Н/Д"}; F1: {det&&2*det.tp+det.fp+det.fn?fmt(2*det.tp/(2*det.tp+det.fp+det.fn),3):"Н/Д"}; вне положительного класса: {audit.total_byzantine-(det?.eligible||0)}; преждевременно изолировано нарушителей: {new Set(data.events.filter(e=>e.step<=tick&&e.prematureByzantineIsolation).map(e=>e.agent)).size} (отдельно от TP/FP).</p>
  <details><summary>Задержки и цензурирование по нарушителям</summary><div className="table-wrap"><table><thead><tr><th>Агент</th><th>Начало возможности</th><th>Задержка</th><th>Статус</th></tr></thead><tbody>{eligible.map(r=>{const detected=r.detected&&r.attack_opportunity_step+r.delay_steps<=tick;return <tr key={r.agent}><td>{r.agent}</td><td>{r.attack_opportunity_step}</td><td>{detected?r.delay_steps:"Н/Д"}</td><td>{detected?"Выявлен":"Не выявлен к такту "+tick}</td></tr>;})}</tbody></table></div></details>
  </Panel>
  </div>
 
- {c.trust_model==="T2"&&<Panel title="Накопительный критерий и пороговый допуск T2" subtitle="Максимальный накопленный дефицит среди активных до агрегации участников; порог применим только к z. Исключение из допуска не равно изоляции."><Chart rows={cumulative} lines={[{key:"h",label:"max z корректных",color:H},{key:"b",label:"max z нарушителей",color:B}]} tick={tick} onStep={onStep} reference={c.t2_cusum_limit}/><Chart rows={cumulative} lines={[{key:"excluded",label:"Исключено порогом допуска",color:U}]} tick={tick} onStep={onStep} step/></Panel>}
- <Panel title="Состояния агентов: истинный класс и управляющее состояние" exportAction={()=>saveStateMap(data.states,data.agents,series,tick)}><StateMatrix states={data.states} agents={data.agents} steps={series} tick={tick} onStep={onStep}/></Panel>
- <div className="e1-equal-grid"><Panel title="Погрешность коллективных оценок" headerAside={<label><input type="checkbox" checked={relative} onChange={e=>setRelative(e.target.checked)}/> Относительная к эталону</label>} subtitle="Отказы остаются пропусками; относительная абсолютная ошибка |x−x*|/|x*| не определена при нулевом эталоне.">
+ {c.trust_model==="T2"&&<Panel title="Накопительный критерий и пороговый допуск T2" aiAnalysis={sectionAI("admission")} subtitle="Максимальный накопленный дефицит среди активных до агрегации участников; порог применим только к z. Исключение из допуска не равно изоляции."><Chart rows={cumulative} lines={[{key:"h",label:"max z корректных",color:H},{key:"b",label:"max z нарушителей",color:B}]} tick={tick} onStep={onStep} reference={c.t2_cusum_limit}/><Chart rows={cumulative} lines={[{key:"excluded",label:"Исключено порогом допуска",color:U}]} tick={tick} onStep={onStep} step/></Panel>}
+ <Panel title="Состояния агентов: истинный класс и управляющее состояние" aiAnalysis={sectionAI("states")} exportAction={()=>saveStateMap(data.states,data.agents,series,tick)}><StateMatrix states={data.states} agents={data.agents} steps={series} tick={tick} onStep={onStep}/></Panel>
+ <div className="e1-equal-grid"><Panel title="Погрешность коллективных оценок" aiAnalysis={sectionAI("error",{relative})} headerAside={<label><input type="checkbox" checked={relative} onChange={e=>setRelative(e.target.checked)}/> Относительная к эталону</label>} subtitle="Отказы остаются пропусками; относительная абсолютная ошибка |x−x*|/|x*| не определена при нулевом эталоне.">
  <Chart rows={errors} lines={lines} tick={tick} onStep={onStep} reference={relative?undefined:c.correctness_tolerance}/>
- </Panel><Panel title="Дополнительный вклад доверия: M4 против M3" subtitle="Парная разность абсолютных ошибок M3 − M4; положительное значение означает выигрыш.">
+ </Panel><Panel title="Дополнительный вклад доверия: M4 против M3" aiAnalysis={sectionAI("paired")} subtitle="Парная разность абсолютных ошибок M3 − M4; положительное значение означает выигрыш.">
  <Chart rows={errors} lines={[{key:"delta",label:"|e M3| − |e M4|",color:"#3266ac"}]} tick={tick} onStep={onStep} reference={0}/>
  <p>Парных тактов: {effect.paired_steps}; улучшено {effect.improved}; ухудшено {effect.worsened}; абсолютный выигрыш RMSE {fmt(effect.delta)}.</p>
  </Panel></div>
- <Panel title="Декомпозиция робастного агрегирования" subtitle="Фактическая выборка доступных, в том числе допустимо устаревших, предложений; общий отбор M3/M4. Красный — нарушители, зелёный — корректные."><StagePlot snapshot={snapshot}/></Panel>
- <div className="e1-equal-grid" data-e1-pair="residual-network"><Panel title="Остаточное влияние нарушителей" subtitle="Число предложений по истинному классу до и после усечения.">
+ <Panel title="Декомпозиция робастного агрегирования" aiAnalysis={snapshot?.aggregation&&sectionAI("decomposition")} subtitle="Фактическая выборка доступных, в том числе допустимо устаревших, предложений; общий отбор M3/M4. Красный — нарушители, зелёный — корректные."><StagePlot snapshot={snapshot}/></Panel>
+ <div className="e1-equal-grid" data-e1-pair="residual-network"><Panel title="Остаточное влияние нарушителей" aiAnalysis={sectionAI("residual")} subtitle="Число предложений по истинному классу до и после усечения.">
  <Chart rows={agg} lines={[{key:"bad_before",label:"Нарушители до",color:B},{key:"bad_after",label:"Нарушители после",color:"#a37b35"},{key:"honest_removed",label:"Удалено корректных",color:H}]} tick={tick} onStep={onStep}/>
- </Panel><Panel title="Сетевая и функциональная диагностика" subtitle="Число компонент и фактически доступные предложения до изоляции.">
+ </Panel><Panel title="Сетевая и функциональная диагностика" aiAnalysis={sectionAI("network")} subtitle="Число компонент и фактически доступные предложения до изоляции.">
  <Chart rows={net} lines={[{key:"component_count",label:"Компоненты",color:B},{key:"largest_component",label:"Крупнейшая",color:"#3266ac"},{key:"available_agents",label:"Доступные",color:H}]} tick={tick} onStep={onStep}/>
  </Panel></div>
- <div className="e1-equal-grid" data-e1-pair="weights-availability"><Panel title="Концентрация доверительных весов" subtitle="Нормированные веса до/после отбора; N_eff — эффективный размер по концентрации, не число независимых измерений.">
+ <div className="e1-equal-grid" data-e1-pair="weights-availability"><Panel title="Концентрация доверительных весов" aiAnalysis={sectionAI("weights")} subtitle="Нормированные веса до/после отбора; N_eff — эффективный размер по концентрации, не число независимых измерений.">
  <Chart rows={agg} lines={[{key:"weight_bad_before",label:"Доля веса до",color:B},{key:"weight_bad_after",label:"Доля веса после",color:H}]} tick={tick} onStep={onStep} domain={[0,1]}/>
  <p>N_eff на такте {tick}: {fmt(agg.find(s=>s.step===tick)?.effective_n,2)}.</p>
  <Chart rows={agg} lines={[{key:"effective_n",label:"N_eff",color:"#3266ac"},{key:"retained",label:"Остаток",color:H}]} tick={tick} onStep={onStep}/>
- </Panel><Panel title="Доступность свидетельств и корректных агентов" subtitle="Свидетельства — доля доставленных среди попыток текущего такта; общая доставка — накопленная; агентская доступность после изоляции.">
+ </Panel><Panel title="Доступность свидетельств и корректных агентов" aiAnalysis={sectionAI("availability")} subtitle="Свидетельства — доля доставленных среди попыток текущего такта; общая доставка — накопленная; агентская доступность после изоляции.">
  <Chart rows={net} lines={[{key:"evidence_ratio",label:"Свидетельства",color:B},{key:"delivery_ratio",label:"Общая доставка",color:"#3266ac"},{key:"honest_ratio",label:"Корректные активны",color:H}]} tick={tick} onStep={onStep} domain={[0,1]}/>
  <p>Очередь предложений {net.find(r=>r.step===tick)?.proposal_queue??"Н/Д"}; средняя задержка доставленных предложений {fmt(net.find(r=>r.step===tick)?.mean_message_delay,2)} такта.</p>
  <Chart rows={net} lines={[{key:"proposal_queue",label:"Очередь",color:"#3266ac"},{key:"messages_lost",label:"Потери",color:B},{key:"messages_bandwidth_dropped",label:"Отброшено по лимиту",color:"#a37b35"},{key:"messages_expired",label:"Просрочено",color:U}]} tick={tick} onStep={onStep}/>
  </Panel></div>
- <Panel title="Выполнение достаточных условий робастности" subtitle="1 — выполнено, 0 — нарушено, пропуск — неопределённость. Гарантия только для ограниченных корректных значений до проекции.">
+ <Panel title="Выполнение достаточных условий робастности" aiAnalysis={sectionAI("robustness")} subtitle="1 — выполнено, 0 — нарушено, пропуск — неопределённость. Гарантия только для ограниченных корректных значений до проекции.">
  <Chart rows={robust} lines={[{key:"honest_majority",label:"n > 2f",color:H},{key:"sufficient_trim",label:"k ≥ f",color:B},{key:"nonempty_remainder",label:"n > 2k",color:"#a37b35"},{key:"conditional_trim_guarantee",label:"Совместно",color:"#3266ac"}]} tick={tick} onStep={onStep} domain={[0,1]} step/>
  </Panel>
  <Panel title="Сравнительная таблица по фазам" subtitle="Непрерывные интервалы одинаковой фактической интенсивности в выбранном диапазоне. RMSE условна по выданным оценкам; правильность — по всем тактам.">
