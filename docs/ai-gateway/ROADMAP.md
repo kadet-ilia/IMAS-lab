@@ -16,7 +16,8 @@ The P0 code is disabled by default; live inference and scientific release remain
 | AI-08 | unified registry, deterministic policies and bounded cross-provider fallback | measured model-quality benchmarks, role orchestration, real comparative trials |
 | AI-09–AI-12 | planned | E1–E6 adapters, evidence, profiles, validation |
 | AI-13–AI-15 | planned | UI, history and export |
-| AI-16–AI-18 | planned | agents, persistent jobs, comparison and research assistant |
+| AI-16 | preliminary role gates and offline model competence registry | reviewed assignments, multi-agent coordination, evidence exchange and reconciliation |
+| AI-17–AI-18 | benchmark checkpoint, verified resume and offline journal recovery | persistent scientific jobs, comparison and research assistant |
 | AI-19–AI-20 | planned | evaluation, release gates |
 
 ## Baseline and integration points
@@ -148,4 +149,6 @@ Correct browser test environment: prior Verify run 48297813766 failed at LOCAL_J
 
 See [LOCAL_FIRST.md](LOCAL_FIRST.md). Operator evidence: 8/8 Open WebUI direct and Gateway synthetic smoke passes; 120 s limit was exceeded on one direct trial. Add bounded local-only timeout 300 s default and versioned six-case synthetic benchmark with durable per-trial quota, JSONL checkpoint, deterministic scoring and preliminary role candidate gates. No live calls by CI, no scientific qualification or automatic assignment. HTTP benchmark explicit synthetic-only; TLS acceptance pending. AI-16 coordination and AI-17 persistent jobs remain open.
 
-LOCAL-FIRST corrective: verify paired benchmark report/journal and resume exact remaining prefix, optional explicit retry of terminal failed transport with preserved provenance, separate coverage and accuracy denominators. No automated retry; backend idle verification required, no change to LOCAL_ONLY policy. AI-17 crash journal-only recovery and scientific role registry remain pending.
+LOCAL-FIRST corrective: verify the paired benchmark report and journal and resume the exact remaining prefix, with explicit retry of a terminal transport failure and separate coverage and accuracy denominators. AI-17 can rebuild a resumable pair offline from surviving JSONL records. AI-16.2 imports verified pairs into a model competence registry, with independent series evidence and preliminary role candidates. See [LOCAL_FIRST.md](LOCAL_FIRST.md).
+
+Operator browser acceptance uses a deterministic provider fixture. The default 200-step E1 trace exceeds the 16 MiB operator request limit and is rejected before upload. A completed 20-step trace exercises packet preparation, a checked conclusion, DOCX export, archive persistence and report comparison. Support for larger sources remains open.

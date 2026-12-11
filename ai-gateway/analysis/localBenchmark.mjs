@@ -1,6 +1,14 @@
 import {GatewayError} from "../core/gateway.mjs";
 import {canonicalJSON,hashJSON} from "./canonical.mjs";
 export const BENCHMARK_VERSION="imas-local-scientific-benchmark-v1";
+const stopCodes = new Set([
+ "QUOTA_DENIED", "QUOTA_UNAVAILABLE", "PROVIDER_AUTH_FAILED", "PROVIDER_FORBIDDEN",
+ "PROVIDER_PAYMENT_REQUIRED", "PROVIDER_RATE_LIMIT", "DATA_POLICY_DENIED",
+ "BAD_PROVIDER_CONFIG", "BAD_PROVIDER_SECRET", "NETWORK_POLICY_DENIED", "MODEL_NOT_REGISTERED",
+ "CANCELLED", "BENCHMARK_HTTP_CONSENT_REQUIRED", "LOCAL_ATTESTATION_CONFLICT",
+ "TIMEOUT", "PROVIDER_NETWORK_FAILED", "PROVIDER_UNAVAILABLE",
+]);
+export const isBenchmarkStopCode = code => stopCodes.has(code);
 const fail=code=>{throw new GatewayError(code);};
 const freeze=x=>{if(x&&typeof x==="object"){for(const v of Object.values(x))freeze(v);Object.freeze(x);}return x;};
 // Fixed, fabricated, non-operational data. Never take a research packet, prompt or URL from CLI.

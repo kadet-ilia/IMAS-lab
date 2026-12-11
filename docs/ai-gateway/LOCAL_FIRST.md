@@ -34,11 +34,11 @@ Live only with operator-verified local models, AI_GATEWAY_LIVE_CHECK=true, confi
 node gui/server/aiLocalBenchmark.mjs --run openwebui-local qwen3-coder-30b:latest --repeat 2 --allow-http-synthetic
 node gui/server/aiLocalBenchmark.mjs --run ollama-local qwen3:1.7b --repeat 2
 ```
-TLS Open WebUI omits --allow-http-synthetic. Per trial one catalog reservation plus generation reservation, sequential with fresh catalog and no automatic retry/fallback. --all intentionally explicit; 8 models × 6 cases × 2 repetitions = 96 trials, up to 192 calls and 196608 reserved output tokens at 2048 per trial. Default global 50 calls will stop early. Run individual models across days or deliberately raise local quota (e.g. 220 calls and 450560 output tokens, with available capacity); no quota reset or bypass. Stop on quota/auth/payment/forbidden and on SIGINT, checkpoint JSONL after each trial. JSON summary and append-only journal in ignored results/. No resume yet. Report hash is integrity only. No raw generated text, prompt or provider secret in rows. Model order rotates across repetitions; no cold/warm instrumentation or throughput benchmarking yet. Median is successful transport latency, not tokens/sec.
+TLS Open WebUI omits --allow-http-synthetic. Per trial one catalog reservation plus generation reservation, sequential with fresh catalog and no automatic retry/fallback. --all intentionally explicit; 8 models × 6 cases × 2 repetitions = 96 trials, up to 192 calls and 196608 reserved output tokens at 2048 per trial. Default global 50 calls will stop early. Run individual models across days or deliberately raise local quota (e.g. 220 calls and 450560 output tokens, with available capacity); no quota reset or bypass. Stop on quota/auth/payment/forbidden and on SIGINT, checkpoint JSONL after each trial. JSON summary and append-only journal in ignored results/. Report hash checks file integrity. No raw generated text, prompt or provider secret in rows. Model order rotates across repetitions. Median measures successful transport latency. Warm-up, caching and throughput are outside the current protocol.
 
 ## Plan
 
-LOC-01/03: real operator smoke confirmed on Open WebUI. LOC-02: timeout validation and local benchmark scope isolation; general diagnostics still partial. LOC-04: TLS and server-side local placement review pending. LOC-05: existing local catalog. LOC-06: deterministic synthetic benchmark CLI implemented; live execution pending. LOC-07: deeper E1–E6 evaluation pending. LOC-08 / AI-16.1: initial role taxonomy and candidate gates; full role registry, assignment UI, coordination, critic reconciliation and persistent jobs pending.
+LOC-01/03: real operator smoke confirmed on Open WebUI. LOC-02: timeout validation and local benchmark scope isolation. LOC-04: TLS and server-side local placement review pending. LOC-05: existing local catalog. LOC-06: synthetic benchmark and checkpoint recovery available. LOC-07: partial benchmark observations, deeper E1–E6 evaluation pending. LOC-08 / AI-16.1–16.2: role taxonomy, preliminary candidate gates and evidence registry. Reviewed assignments, coordinator, critic reconciliation and persistent scientific jobs remain open.
 
 ## Local diagnostics
 
@@ -46,7 +46,7 @@ LOC-01/03: real operator smoke confirmed on Open WebUI. LOC-02: timeout validati
 
 ## Resume interrupted benchmark
 
-A complete paired JSON report and JSONL journal (including summary record) are required. No replay of completed trials. Check canonical SHA-256, exact reconstructed plan, suite, original row prefix, journal equality, summary, timeout, transport category and Gateway version. Explicit resume only after operator verifies backend idle; timeout does not prove cancellation. No automatic retry. By default keep the previous failed trial as an observation and run remaining trials; optional --retry-stopped replaces only the terminal failed transport observation in the scoring set, while preserving it in provenance and leaving the parent files unchanged. Never retries a completed malformed or incorrect answer. Child report gets fresh UUID and references parent hash; restart requires same model IDs, repeat, token limit, suite, timeout and transport, though actual backend revisions/loads are not independently verified. Do not merge unrelated runs. JSONL-only crash recovery not supported. New coverage section distinguishes attempted/received/format/exact/planned denominators; old passRate retains its original definition. No qualification gate relaxed.
+`--resume` takes a paired JSON report and JSONL journal with a summary record. It checks canonical SHA-256, reconstructed plan, suite, trial prefix, journal equality, summary, timeout, transport category and Gateway version. Resume after verifying that the backend is idle. A timeout does not prove cancellation. By default it keeps the previous failed trial and runs the remaining trials. Explicit `--retry-stopped` replaces only the terminal failed transport observation in the scoring set and records that attempt in provenance. Child reports have a fresh UUID and reference the parent hash. The same model IDs, repeat count, output limit, suite, client timeout and transport are required. The coverage section distinguishes planned, attempted, received, correctly formatted and exact answers. The original `passRate` is measured against the plan.
 
 Example (substitute original report path; companion .jsonl must be adjacent):
 
@@ -55,3 +55,19 @@ node gui/server/aiLocalBenchmark.mjs --resume .\results\ai-benchmark-UUID.json -
 ```
 
 Optional explicit --retry-stopped only after reviewing the previous failure and verifying server idle. Do not change timeout or transport for the resumed series. Use a fresh series for protocol changes. Resume writes new report/journal; original untouched. Current operator observations: Qwen3.8 27B 12/12 individual; Qwen Coder 10/12 (B04 twice incorrect), Gemma 11/12; shared series 23/96 attempts with terminal timeout, Ollama unavailable. No real data sent or local-only authorization established by HTTP. These are preliminary synthetic results.
+
+If the process crashed before producing a usable JSON report, recover a new pair offline:
+
+```powershell
+node gui/server/aiLocalBenchmark.mjs --recover .\results\ai-benchmark-UUID.jsonl
+```
+
+The command validates the protocol and ordered trial prefix, copies complete newline-terminated records and ignores an unterminated tail. It records the source journal hash and any original declared report hash, which cannot be verified without the original JSON. The new pair can be used with `--resume` if trials remain. A generation whose row was never committed may be submitted again after verifying the backend is idle. If a resumed child crashed while copying inherited trials, resume from its parent pair.
+
+## Model competence registry
+
+```powershell
+node gui/server/aiRoleRegistry.mjs .\results\ai-benchmark-UUID.json
+```
+
+Pass one or more JSON reports with their matching JSONL files alongside them. The command works offline and verifies each pair before emitting a versioned registry keyed by connection and model. Each passport records the protocol, report hash, per-case results, coverage, observed transport and preliminary role candidates for each series. Parent and resumed reports remain separate observations because they overlap. Role assignment requires manual review. Synthetic observations alone grant neither scientific qualification nor permission to process `LOCAL_ONLY` data.

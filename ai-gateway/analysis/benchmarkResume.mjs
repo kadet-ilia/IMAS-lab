@@ -1,6 +1,6 @@
 import {GatewayError} from "../core/gateway.mjs";
 import {canonicalJSON,hashJSON} from "./canonical.mjs";
-import {CASES,benchmarkPlan,benchmarkSuiteSha256,summarizeBenchmark} from "./localBenchmark.mjs";
+import {CASES,benchmarkPlan,benchmarkSuiteSha256,isBenchmarkStopCode,summarizeBenchmark} from "./localBenchmark.mjs";
 const fail=code=>{throw new GatewayError(code);};
 const same=(a,b)=>canonicalJSON(a)===canonicalJSON(b);
 const trialKey=({modelId,caseId,repeat})=>({modelId,caseId,repeat});
@@ -24,18 +24,85 @@ export function checkPrefix(plan,rows){
  }
  return rows;
 }
+async function verifyProtocol(m,plan){
+ const p=benchmarkPlan(plan);
+ if(!same(p,plan)||m.schemaVersion!==p.schemaVersion||m.connectionId!==p.connectionId||!same(m.models,p.models)||m.repeat!==p.repeat||m.trialCount!==p.trials.length||m.caseCount!==CASES.length||m.maxGatewayCalls!==p.maxGatewayCalls||m.maxReservedOutputTokens!==p.maxReservedOutputTokens||m.suiteSha256!==await benchmarkSuiteSha256()||!["plaintext","local_or_tls"].includes(m.transport)||typeof m.allowHttpSynthetic!=="boolean"||!Number.isInteger(m.timeoutMs)||m.timeoutMs<120000||m.timeoutMs>600000||m.scientificAcceptance!==false)fail("BENCHMARK_PROTOCOL_MISMATCH");
+ return p;
+}
+
+function verifyTransport(m,rows){
+ if(m.transport==="plaintext"&&(!m.allowHttpSynthetic||rows.some(r=>r.localOnlyTransportVerified)))fail("BAD_BENCHMARK_REPORT");
+}
+
 export async function verifyBenchmarkReport(report,journal){
  if(!plain(report)||!plain(report.metadata)||!plain(report.plan)||!sha(report.reportSha256))fail("BAD_BENCHMARK_REPORT");
  const {reportSha256,...body}=report;
  if(await hashJSON(body)!==reportSha256)fail("BENCHMARK_HASH_MISMATCH");
- const p=benchmarkPlan(report.plan),m=report.metadata;
- if(!same(p,report.plan)||m.schemaVersion!==p.schemaVersion||m.connectionId!==p.connectionId||!same(m.models,p.models)||m.repeat!==p.repeat||m.trialCount!==p.trials.length||m.caseCount!==CASES.length||m.maxGatewayCalls!==p.maxGatewayCalls||m.maxReservedOutputTokens!==p.maxReservedOutputTokens||m.suiteSha256!==await benchmarkSuiteSha256()||!["plaintext","local_or_tls"].includes(m.transport)||typeof m.allowHttpSynthetic!=="boolean"||!Number.isInteger(m.timeoutMs)||m.timeoutMs<120000||m.timeoutMs>600000||m.scientificAcceptance!==false)fail("BENCHMARK_PROTOCOL_MISMATCH");
+ const m=report.metadata,p=await verifyProtocol(m,report.plan);
  checkPrefix(p,report.rows);
  if(!same(summarizeBenchmark(p,report.rows),report.summary)||typeof report.completed!=="boolean"||report.completed!==(report.rows.length===p.trials.length&&report.stopCode===null))fail("BAD_BENCHMARK_REPORT");
  if(report.coverage!==undefined&&!same(report.coverage,benchmarkCoverage(p,report.rows)))fail("BAD_BENCHMARK_REPORT");
- if(m.transport==="plaintext"&&(!m.allowHttpSynthetic||report.rows.some(r=>r.localOnlyTransportVerified)))fail("BAD_BENCHMARK_REPORT");
+ verifyTransport(m,report.rows);
  if(!Array.isArray(journal)||journal.length!==report.rows.length+2||!same(journal[0],{type:"plan",metadata:m,plan:p})||!same(journal.slice(1,-1),report.rows.map(row=>({type:"trial",row})))||!same(journal.at(-1),{type:"summary",completed:report.completed,stopCode:report.stopCode,summary:report.summary,reportSha256}))fail("BENCHMARK_JOURNAL_MISMATCH");
  return p;
+}
+
+export async function recoverBenchmarkJournal(journal, {id, sourceJournalSha256, discardedTail, recoveredAt}) {
+ const [header, ...entries] = journal;
+ if (header?.type !== "plan" || !plain(header.metadata) || !plain(header.plan)) {
+  fail("BENCHMARK_JOURNAL_MISMATCH");
+ }
+ const plan = await verifyProtocol(header.metadata, header.plan);
+ const ending = entries.at(-1)?.type === "summary" ? entries.pop() : null;
+ if (entries.some(entry => entry?.type !== "trial")) fail("BENCHMARK_JOURNAL_MISMATCH");
+ const rows = checkPrefix(plan, entries.map(entry => entry.row));
+ verifyTransport(header.metadata, rows);
+ // A child can crash while copying inherited trials. Refuse to replay that ambiguous prefix.
+ const inheritedCount = header.metadata.resume?.inheritedCount ?? 0;
+ if (!Number.isInteger(inheritedCount) || inheritedCount < 0 || inheritedCount > rows.length ||
+     rows.slice(inheritedCount, -1).some(row => isBenchmarkStopCode(row.transport))) {
+  fail("BENCHMARK_JOURNAL_MISMATCH");
+ }
+ const summary = summarizeBenchmark(plan, rows);
+ const lastCode = rows.at(-1)?.transport;
+ const terminalFailure = rows.length > inheritedCount && isBenchmarkStopCode(lastCode);
+ let stopCode = terminalFailure ? lastCode : rows.length < plan.trials.length ? "PROCESS_INTERRUPTED" : null;
+ if (ending) {
+  if (!sha(ending.reportSha256) || !same(ending.summary, summary) ||
+      (terminalFailure ? ending.stopCode !== lastCode :
+       !(rows.length === plan.trials.length ? ending.stopCode === null :
+         ["CANCELLED", "PROCESS_INTERRUPTED"].includes(ending.stopCode))) ||
+      ending.completed !== (rows.length === plan.trials.length && ending.stopCode === null)) {
+   fail("BENCHMARK_JOURNAL_MISMATCH");
+  }
+  stopCode = ending.stopCode;
+ }
+ const metadata = {
+  ...header.metadata,
+  id,
+  recovery: {
+   sourceId: header.metadata.id,
+   sourceJournalSha256,
+   declaredReportSha256: ending?.reportSha256 ?? null,
+   discardedTail,
+   recoveredAt,
+  },
+ };
+ const completed = rows.length === plan.trials.length && stopCode === null;
+ const report = {
+  metadata, plan, rows, completed, stopCode, summary,
+  coverage: benchmarkCoverage(plan, rows),
+  limitations: ["Recovered from a journal without a verified original JSON report", "Synthetic benchmark observations only"],
+ };
+ report.reportSha256 = await hashJSON(report);
+ return {
+  report,
+  journal: [
+   {type: "plan", metadata, plan},
+   ...rows.map(row => ({type: "trial", row})),
+   {type: "summary", completed, stopCode, summary, reportSha256: report.reportSha256},
+  ],
+ };
 }
 export async function resumeBenchmark(report,journal,{retryStopped=false,timeoutMs,transport,gatewayVersion}={}){
  const plan=await verifyBenchmarkReport(report,journal);

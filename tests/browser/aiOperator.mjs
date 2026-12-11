@@ -49,8 +49,21 @@ try{
  await panel.getByRole("button",{name:"Открыть AI-анализ"}).click();
  await panel.getByText("Доступен текущий результат поддерживаемого режима.",{exact:true}).waitFor({timeout:60000});
  await panel.getByLabel("Ревизия источника AI").fill("a".repeat(40));
- const prepareResponse=page.waitForResponse(r=>new URL(r.url()).pathname==="/api/ai/local/prepare");
- await panel.getByRole("button",{name:"Подготовить доказательный пакет"}).click();
+ const prepare=panel.getByRole("button",{name:"Подготовить доказательный пакет"});
+ await prepare.click();
+ await panel.getByRole("alert").getByText("Размер источника превышает 16 МиБ.",{exact:true}).waitFor();
+ assert.ok(!requests.some(url=>new URL(url).pathname==="/api/ai/local/prepare"));
+ await page.getByLabel("Время начала атаки (шаг)",{exact:true}).fill("5");
+ await page.getByLabel("Число шагов (T)",{exact:true}).fill("20");
+ await page.getByRole("button",{name:"Запустить эксперимент",exact:true}).click();
+ await panel.getByText("Доступен текущий результат поддерживаемого режима.",{exact:true}).waitFor({timeout:60000});
+ const prepareResponse=Promise.race([
+  page.waitForResponse(r=>new URL(r.url()).pathname==="/api/ai/local/prepare"),
+  panel.getByRole("alert").waitFor({state:"visible"}).then(async()=>{
+   assert.fail("Evidence preparation failed before a response: "+await panel.getByRole("alert").innerText());
+  }),
+ ]);
+ await prepare.click();
  const pr=await prepareResponse;assert.equal(pr.status(),200,await pr.text());
  await panel.getByTestId("ai-prepared").waitFor({timeout:30000});
  assert.equal(calls,0);
