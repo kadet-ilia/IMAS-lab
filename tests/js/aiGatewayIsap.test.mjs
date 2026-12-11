@@ -62,3 +62,55 @@ test("ISAP standard E1 regression preserves adverse results and bypasses browser
  assert.equal(p.requests.at(-1).blockId,"synthesis");
  assert.ok(p.requests.at(-1).context.block.evidence.some(x=>x.id==="errors_relative-2"&&x.value.delta<0));
 });
+
+test("ISAP refreshes real adapter catalog per stage, saves prefix, resumes without repeated generation",async()=>{
+ const {createOllamaAdapter}=await import("../../ai-gateway/providers/ollama/adapter.mjs");
+ const {openIsapJournal}=await import("../../gui/server/aiIsapJournal.mjs");
+ const {mkdtemp,rm}=await import("node:fs/promises");
+ const {tmpdir}=await import("node:os");
+ const {join}=await import("node:path");
+ const root=await mkdtemp(join(tmpdir(),"imas-isap-")),dir=join(root,"job");
+ const p=await prepareIsap(source);
+ let now=0,tags=0,chat=0,closed=0,reservations=0,failAt=2,remote=false;
+ const openGateway=async()=>{
+  const adapter=createOllamaAdapter({mode:"local",verifiedLocal:true,allowedModels:["fixture"],clock:()=>now,fetchImpl:async(url,init)=>{
+   if(url.endsWith("/tags")){tags++;return Response.json({models:[{name:"fixture",digest:"a".repeat(64),...(remote?{remote_host:"remote"}:{})}]});}
+   chat++;if(chat===failAt)throw Error("injected transport failure");
+   const c=JSON.parse(JSON.parse(init.body).messages[1].content);now+=234930;
+   return Response.json({model:"fixture",message:{role:"assistant",content:draft(c)},done:true,done_reason:"stop",prompt_eval_count:5,eval_count:1});
+  }});
+  reservations++;const models=(await adapter.listModels()).filter(m=>m.eligible);
+  return {gateway:createGateway({runtime:"local",reserve:async()=>{reservations++;return true;},connections:[{providerId:"ollama",connectionId:"ollama-local",models,adapter}]}),close(){closed++;}};
+ };
+ const opts={source,connectionId:"ollama-local",modelId:"fixture",expectedPlanSha256:p.planSha256,openGateway};
+ let j;
+ try{
+  j=await openIsapJournal(dir);
+  await assert.rejects(openIsapJournal(dir),{code:"ISAP_JOB_LOCKED"});
+  await assert.rejects(analyzeIsap(null,{...opts,journal:j}));
+  assert.equal(chat,2);assert.equal(tags,2);assert.equal(closed,2);
+  await j.close();j=null;failAt=-1;
+  j=await openIsapJournal(dir);
+  await assert.rejects(analyzeIsap(null,{...opts,maxOutputTokens:1024,journal:j}),{code:"ISAP_CHECKPOINT_MISMATCH"});
+  await j.close();j=null;
+  j=await openIsapJournal(dir);
+  remote=true;
+  await assert.rejects(analyzeIsap(null,{...opts,journal:j}),{code:"MODEL_NOT_REGISTERED"});
+  assert.equal(chat,2);await j.close();j=null;remote=false;
+  j=await openIsapJournal(dir);
+  const r=await analyzeIsap(null,{...opts,journal:j});
+  assert.equal(r.resumedBlocks,1);assert.equal(r.providerCallsThisRun,20);assert.equal(r.providerCalls,21);
+  assert.equal(chat,22);assert.equal(tags,23);assert.equal(closed,23);assert.equal(reservations,45);
+  await j.close();j=null;
+  j=await openIsapJournal(dir);
+  const final=await analyzeIsap(null,{...opts,journal:j});
+  assert.equal(final.resumedBlocks,21);assert.equal(final.providerCallsThisRun,0);assert.equal(chat,22);
+ }finally{await j?.close();await rm(root,{recursive:true,force:true});}
+});
+test("ISAP rejects modified checkpoint before opening provider",async()=>{
+ const p=await prepareIsap(source),req=p.requests[0];let opened=0;
+ const journal={load:async jobSha256=>[{jobSha256,index:0,blockId:req.blockId,contextSha256:req.contextSha256,usage:null,
+   draft:JSON.parse(draft({...req.context,contextSha256:req.contextSha256})),entrySha256:"0".repeat(64)}]};
+ await assert.rejects(analyzeIsap(null,{source,connectionId:"ollama-local",modelId:"fixture",expectedPlanSha256:p.planSha256,journal,openGateway:async()=>{opened++;throw Error("unexpected");}}),{code:"ISAP_CHECKPOINT_INVALID"});
+ assert.equal(opened,0);
+});

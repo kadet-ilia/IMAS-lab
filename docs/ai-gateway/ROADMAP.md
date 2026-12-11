@@ -171,3 +171,17 @@ token-aware partitioning, semantic/numerical claim validation, role execution
 (AI-16.3), durable jobs (AI-17), UI integration and live scientific acceptance
 remain open. Tests include a default 200-step E1 regression and a deterministic
 provider fixture; no real inference in CI.
+
+### AI-17 / AI-18 corrective: long local ISAP sequences
+
+Operator acceptance on ce3e7f7: actual qwen3:1.7b generation 234930 ms,
+3590 input / 957 output tokens; next stage denied MODEL_CATALOG_EXPIRED.
+Keep the adapter's 60-second freshness guard, reconstruct an authorized local
+session for each unfinished stage, charge catalog and inference quotas, and pin
+connection/model ID. Persist the verified response prefix in an exclusive local
+journal, validate exact identity and stage hashes on resume, reject modified or
+foreign checkpoints, and do not retry failed generation automatically. Existing
+plan hashes and source identity are unchanged. This is a local CLI pilot, not
+general job scheduling or exactly-once inference; no semantic acceptance.
+Regression exercises a real adapter with simulated elapsed time and transport
+failure, model becoming ineligible, resume, exclusive lock and altered entry.

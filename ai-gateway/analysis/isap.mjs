@@ -73,22 +73,55 @@ export function validateIsapDraft(request,output){
  }
  return d;
 }
-export async function analyzeIsap(gateway,{source,connectionId,modelId,subject="isap-operator",signal,maxBytes=24000,maxOutputTokens=2048,expectedPlanSha256}){
+export async function analyzeIsap(gateway,{source,connectionId,modelId,subject="isap-operator",signal,maxBytes=24000,maxOutputTokens=2048,expectedPlanSha256,openGateway,journal}){
  // Only internal callers; no new HTTP endpoint. Rebuild source and server-owned messages.
  if(!["ollama-local","openwebui-local"].includes(connectionId))fail("DATA_POLICY_DENIED");
  if(!Number.isSafeInteger(maxOutputTokens)||maxOutputTokens<1||maxOutputTokens>LIMITS.outputTokens)fail("BAD_OUTPUT_LIMIT");
  const plan=await prepareIsap(source,{maxBytes});
  if(expectedPlanSha256!==plan.planSha256)fail("ISAP_PLAN_MISMATCH");
- const model=gateway.listModels().find(m=>m.connectionId===connectionId&&m.modelId===modelId);
- if(!model||model.executionLocation!=="local"||model.verifiedLocal!==true||model.transportSecurity==="plaintext")fail("DATA_POLICY_DENIED");
+ if(openGateway!==undefined&&typeof openGateway!=="function")fail("ISAP_BAD_DISPATCH");
+ if(!openGateway&&!gateway)fail("ISAP_BAD_DISPATCH");
+ const job={schemaVersion:"imas-isap-job-v1",planSha256:plan.planSha256,sourceSha256:plan.identity.sourceSha256,connectionId,modelId,subject,maxOutputTokens,temperature:0};
+ const jobSha256=await hashJSON(job);
  const results=[];
- for(const request of plan.requests){
+ const saved=journal?await journal.load(jobSha256,job):[];
+ if(!Array.isArray(saved)||saved.length>plan.requests.length)fail("ISAP_CHECKPOINT_INVALID");
+ const rowFor=(request,draft,usage)=>({blockId:request.blockId,contextSha256:request.contextSha256,usage,draft,evidence:request.context.block.evidence});
+ for(let i=0;i<saved.length;i++){
+  const entry=saved[i],request=plan.requests[i];
+  if(!exactKeys(entry,["jobSha256","index","blockId","contextSha256","usage","draft","entrySha256"])||
+     entry.jobSha256!==jobSha256||entry.index!==i||entry.blockId!==request.blockId||entry.contextSha256!==request.contextSha256)fail("ISAP_CHECKPOINT_INVALID");
+  const {entrySha256,...body}=entry;
+  if(entrySha256!==await hashJSON(body))fail("ISAP_CHECKPOINT_INVALID");
+  const draft=validateIsapDraft(request,JSON.stringify(entry.draft));
+  results.push(rowFor(request,draft,entry.usage));
+ }
+ const resumedBlocks=results.length;
+ let callsThisRun=0;
+ for(let i=results.length;i<plan.requests.length;i++){
+  const request=plan.requests[i];
   if(signal?.aborted)fail("CANCELLED");
-  const response=await gateway.generate({connectionId,modelId,dataClass:"LOCAL_ONLY",externalConsent:false,freeOnly:false,maxOutputTokens,messages:request.messages},
-   {subject,signal,temperature:0,...(model.providerId==="ollama"?{thinking:false}:{})});
-  if(signal?.aborted)fail("CANCELLED");
+  // A new configured session re-discovers the same explicit model and reserves
+  // its catalog call before each generation. No cached eligibility or fallback.
+  let session,response;
+  try{
+   session=openGateway?await openGateway({subject,signal}):null;
+   const active=session?.gateway??gateway;
+   const model=active?.listModels().find(m=>m.connectionId===connectionId&&m.modelId===modelId);
+   if(!model)fail("MODEL_NOT_REGISTERED");
+   if(model.executionLocation!=="local"||model.verifiedLocal!==true||model.transportSecurity==="plaintext")fail("DATA_POLICY_DENIED");
+   if(signal?.aborted)fail("CANCELLED");
+   response=await active.generate({connectionId,modelId,dataClass:"LOCAL_ONLY",externalConsent:false,freeOnly:false,maxOutputTokens,messages:request.messages},
+    {subject,signal,temperature:0,...(model.providerId==="ollama"?{thinking:false}:{})});
+   callsThisRun++;
+  }finally{session?.close();}
   const draft=validateIsapDraft(request,response.text);
-  results.push({blockId:request.blockId,contextSha256:request.contextSha256,usage:response.usage??null,draft,evidence:request.context.block.evidence});
+  const usage=response.usage??null;
+  // Save a validated response even if cancellation arrives after generation.
+  const body={jobSha256,index:i,blockId:request.blockId,contextSha256:request.contextSha256,usage,draft};
+  if(journal)await journal.append({...body,entrySha256:await hashJSON(body)});
+  results.push(rowFor(request,draft,usage));
+  if(signal?.aborted)fail("CANCELLED");
  }
  const line=x=>x.text+" ["+x.evidenceIds.join(", ")+"]";
  const lines=["# Научный черновик ISAP — E1 / Один прогон","Свободный текст LLM: проверены структура и ссылки, НЕ истинность текста. Требуется экспертная проверка.",
@@ -102,6 +135,6 @@ export async function analyzeIsap(gateway,{source,connectionId,modelId,subject="
  lines.push("## Ограничения",...plan.quality.limitations,"Сводки не заменяют полный источник; отсутствие пропусков блоков не означает полноту научной интерпретации.");
  const report={schemaVersion:ISAP_VERSION,identity:plan.identity,planSha256:plan.planSha256,connectionId,modelId,maxOutputTokens,temperature:0,
   status:"reference_checked_unreviewed_draft",scientificAcceptance:false,operationalApproval:false,semanticValidation:false,completeSourceCoverage:false,
-  blockCount:results.length-1,expectedBlockCount:E1_BLOCKS.length,synthesisComplete:true,providerCalls:results.length,quality:plan.quality,configuration:plan.configuration,researchContext:plan.researchContext,results,text:lines.join("\n\n")};
+  blockCount:results.length-1,expectedBlockCount:E1_BLOCKS.length,synthesisComplete:true,providerCalls:results.length,providerCallsThisRun:callsThisRun,resumedBlocks,jobSha256,quality:plan.quality,configuration:plan.configuration,researchContext:plan.researchContext,results,text:lines.join("\n\n")};
  return {...report,reportSha256:await hashJSON(report)};
 }

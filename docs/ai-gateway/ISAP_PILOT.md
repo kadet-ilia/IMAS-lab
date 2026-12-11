@@ -24,9 +24,24 @@ The offline prepare call performs no discovery or inference. Inspect the plan,
 source hash, block coverage and context sizes before live dispatch. Live requires
 AI_GATEWAY_ENABLED, AI_GATEWAY_LOCAL_ANALYSIS_ENABLED, AI_GATEWAY_LIVE_CHECK
 and the existing local provider policy. Use an actual registered model ID.
-Twenty block calls plus one cross-block synthesis call on success; each is subject to existing quota
-reservation and timeout. No retries, cloud fallback, automatic provider selection,
-or quota bypass. The default minute quota is twenty calls; a fast batch may hit it before synthesis and abort. A failed stage aborts and no complete report is published. Durable partial resume is not implemented.
+Twenty block calls plus one cross-block synthesis call on success. Each unfinished
+stage opens a new configured local Gateway, discovers the same model and reserves
+both catalog and inference calls (42 reservations for a fresh complete run).
+The 60-second catalog TTL is unchanged. No cloud fallback, model substitution,
+quota bypass or automatic retries. If a quota or provider error occurs, stop and
+repeat the identical command after resolving the cause; completed stages are retained.
+The output path plus ".checkpoints" is a private local directory with job.json,
+stage-NNNNN.json files and an exclusive owner.lock. Each validated result is synced
+and published without overwrite. Resume verifies job identity, ordered stage hashes,
+and exact context references before any provider call. A hard crash can leave
+owner.lock: check that its recorded PID is no longer an active owner before manually
+removing only the lock. Pending temp files are not treated as completed stages.
+No exactly-once guarantee for a provider response lost before durable publication.
+The directory must reside on a local filesystem supporting hard links (e.g. NTFS).
+Keep the source commit from the original plan; do not relabel an old trace using
+a new HEAD. A plan prepared by ce3e7f7 remains valid: request construction is unchanged.
+Quotas count discovery too; default minute limit may stop a fast series and previous
+reservations may exhaust the daily budget. Resume after the configured quota resets.
 The output path must not exist. The report JSON contains Markdown in its text field. The synthesis uses compact deterministic evidence rather than prior unreviewed prose.
 For short contexts the 24000-byte limit is NOT a tokenizer or context guarantee.
 A source or block exceeding a bound fails explicitly. Do not truncate silently.
@@ -43,7 +58,7 @@ operationalApproval, semanticValidation, completeSourceCoverage are false.
 No browser/server HTTP interface changes; no multi-agent role dispatch yet.
 The pilot deliberately does not enable E2 or silently apply E1 assumptions there.
 Planned next: native profiles and metric contexts; bounded multi-role coordinator
-(AI-16.3), durable checkpoints (AI-17), deterministic claim verification and
+(AI-16.3), broader durable jobs (AI-17), deterministic claim verification and
 cross-block semantic review; UI/export and independent scientific acceptance.
 
 Offline tests:
