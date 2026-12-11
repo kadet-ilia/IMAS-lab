@@ -1,5 +1,5 @@
 // Local operator CLI. Never imported by the browser or Worker. No cloud fallback.
-import {readFile,stat,writeFile} from "node:fs/promises";
+import {readFile,stat,writeFile,lstat} from "node:fs/promises";
 import {GatewayError} from "../../ai-gateway/core/gateway.mjs";
 import {prepareIsap,analyzeIsap} from "../../ai-gateway/analysis/isap.mjs";
 import {loadLocalSecrets} from "./aiSecrets.mjs";
@@ -15,6 +15,7 @@ process.once("SIGINT",cancel);process.once("SIGTERM",cancel);
 try{
  if((mode!=="--prepare"&&!live)||args.length!==(live?8:5)||!/^[-A-Za-z0-9._:/]{1,200}$/.test(runId??"")||! /^[a-f0-9]{40}$/i.test(sourceCommit??"")||
   live&&!/^[a-f0-9]{64}$/.test(planSha256??""))throw new GatewayError("ISAP_BAD_COMMAND");
+ try{await lstat(outputPath);throw new GatewayError("ISAP_OUTPUT_EXISTS");}catch(e){if(e.code!=="ENOENT")throw e;}
  const info=await stat(sourcePath);
  if(!info.isFile()||info.size>32*1024*1024)throw new GatewayError("INVALID_SOURCE_FILE");
  const result=JSON.parse((await readFile(sourcePath,"utf8")).replace(/^\uFEFF/,""));
@@ -22,7 +23,7 @@ try{
  const plan=await prepareIsap(source);
  if(!live){
   await writeFile(outputPath,JSON.stringify(plan,null,2)+"\n",{flag:"wx",mode:0o600});
-  console.log(JSON.stringify({profile:plan.identity.profileId,blocks:plan.requests.length,planSha256:plan.planSha256,maxContextBytes:Math.max(...plan.requests.map(x=>x.contextBytes)),providerCalls:0},null,2));
+  console.log(JSON.stringify({profile:plan.identity.profileId,blocks:plan.requests.length-1,providerCallsPlanned:plan.requests.length,planSha256:plan.planSha256,maxContextBytes:Math.max(...plan.requests.map(x=>x.contextBytes)),providerCalls:0},null,2));
  }else{
   if(planSha256!==plan.planSha256)throw new GatewayError("ISAP_PLAN_MISMATCH");
   const env=loadLocalSecrets();

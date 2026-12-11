@@ -24,10 +24,10 @@ The offline prepare call performs no discovery or inference. Inspect the plan,
 source hash, block coverage and context sizes before live dispatch. Live requires
 AI_GATEWAY_ENABLED, AI_GATEWAY_LOCAL_ANALYSIS_ENABLED, AI_GATEWAY_LIVE_CHECK
 and the existing local provider policy. Use an actual registered model ID.
-Exactly twenty sequential calls on success; each is subject to existing quota
+Twenty block calls plus one cross-block synthesis call on success; each is subject to existing quota
 reservation and timeout. No retries, cloud fallback, automatic provider selection,
-or quota bypass. A failed stage aborts and no complete report is published.
-The output path must not exist. The report JSON contains Markdown in its text field.
+or quota bypass. The default minute quota is twenty calls; a fast batch may hit it before synthesis and abort. A failed stage aborts and no complete report is published. Durable partial resume is not implemented.
+The output path must not exist. The report JSON contains Markdown in its text field. The synthesis uses compact deterministic evidence rather than prior unreviewed prose.
 For short contexts the 24000-byte limit is NOT a tokenizer or context guarantee.
 A source or block exceeding a bound fails explicitly. Do not truncate silently.
 
@@ -44,7 +44,7 @@ No browser/server HTTP interface changes; no multi-agent role dispatch yet.
 The pilot deliberately does not enable E2 or silently apply E1 assumptions there.
 Planned next: native profiles and metric contexts; bounded multi-role coordinator
 (AI-16.3), durable checkpoints (AI-17), deterministic claim verification and
-cross-block synthesis; UI/export and independent scientific acceptance.
+cross-block semantic review; UI/export and independent scientific acceptance.
 
 Offline tests:
 

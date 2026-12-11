@@ -33,7 +33,7 @@ const commonModel={
 const trustModel=c=>c.trust_model==="T2"?
  "T2: D_ij=lambda*D_ij+(1-lambda)*e_ij; при отсутствии свидетельства оценка сохраняется. Локальная медиана, взвешенная рекомендация, интегральная tau; пороговый допуск и односторонний накопленный дефицит. Синтетический q не валидирует полный авторский аппарат.":
  "T1: D_ij=alpha/(alpha+beta), alpha=prior*w0+sum(phi^age*e), beta=prior*(1-w0)+sum(phi^age*(1-e)); конечное окно. R=0.7*local+0.3*normalized_EigenTrust. Управляющий индекс — отдельная пост-свидетельственная локальная медиана.";
-const configKeys=["trust_model","seed","n_agents","n_byzantine","n_sybil_agents","n_steps","desired_action","attack_start_step","attack_direction","honest_quality","byzantine_quality","honest_noise_sigma","observer_noise_sigma","static_bias","subtle_bias","collusion_bias","on_off_period","on_off_attack_steps","trust_window_steps","forgetting_factor","initial_trust","trust_prior_strength","minimum_weight","reputation_damping","isolation_enabled","isolation_threshold","isolation_patience","minimum_evidence_steps","isolation_cooldown_steps","trim_each_side","clip_radius","safe_action_min","safe_action_max","correctness_tolerance","network_enabled","network_topology","message_loss_probability","message_delay_min_steps","message_delay_max_steps","max_message_staleness_steps","bandwidth_messages_per_step","partition_enabled","t2_lambda","t2_alpha","t2_epsilon","t2_admission_enabled","t2_admission_threshold","t2_cusum_enabled","t2_quality_floor","t2_cusum_limit"];
+const configKeys=["trust_model","seed","n_agents","n_byzantine","n_sybil_agents","n_steps","desired_action","attack_start_step","attack_direction","honest_quality","byzantine_quality","honest_noise_sigma","observer_noise_sigma","static_bias","subtle_bias","collusion_bias","on_off_period","on_off_attack_steps","trust_window_steps","forgetting_factor","initial_trust","trust_prior_strength","minimum_weight","reputation_damping","isolation_enabled","isolation_threshold","isolation_patience","minimum_evidence_steps","isolation_cooldown_steps","trim_each_side","clip_radius","safe_action_min","safe_action_max","correctness_tolerance","network_enabled","network_topology","message_loss_probability","message_delay_min_steps","message_delay_max_steps","max_message_staleness_steps","bandwidth_messages_per_step","partition_enabled","partition_start_step","partition_end_step","partition_fraction","network_edge_probability","small_world_neighbors","small_world_rewire_probability","attack_schedule","sybil_activation_step","paired_exogenous_events","t2_lambda","t2_alpha","t2_epsilon","t2_admission_enabled","t2_admission_threshold","t2_cusum_enabled","t2_quality_floor","t2_cusum_limit"];
 export async function prepareIsap(source,{maxBytes=24000}={}){
  if(!Number.isSafeInteger(maxBytes)||maxBytes<4096||maxBytes>LIMITS.requestBytes-4096)fail("BAD_CONTEXT_BUDGET");
  if(source?.experiment!=="E1"||source.section!==undefined||!source.result?.series||!source.result?.metrics)fail("ISAP_PROFILE_NOT_IMPLEMENTED");
@@ -46,7 +46,10 @@ export async function prepareIsap(source,{maxBytes=24000}={}){
  const researchContext={...commonModel,trustModel:trustModel(configuration)};
  const experimentInput=Object.fromEntries(configKeys.filter(k=>Object.hasOwn(configuration,k)).map(k=>[k,configuration[k]]));
  const requests=[];
- for(const block of blocks){
+ // A final synthesis is based on compact deterministic evidence, never on unreviewed prior prose.
+ const ids=["decisions-1","attack-1","separation-1","detection-1","confusion-1","states-1","errors_relative-2","decomposition-1","residual-1","network-1","weights-1","availability-1","robustness-1","robustness-2","ablation-1","criteria-1","events-1"];
+ const synthesis={id:"synthesis",title:"Интегральный научный анализ",focus:"Объедини результаты: сравнение методов, выявленные закономерности, отрицательные результаты, контрпримеры, ограничения и направления следующего исследования. Различай гипотезы и факты.",required:true,evidence:ids.map(id=>blocks.flatMap(b=>b.evidence).find(e=>e.id===id))};
+ for(const block of [...blocks,synthesis]){
   const context={schemaVersion:ISAP_VERSION,identity,researchContext,experimentInput,quality,block};
   const contextSha256=await hashJSON(context);
   const messages=[{role:"system",content:system},{role:"user",content:JSON.stringify({...context,contextSha256})}];
@@ -93,12 +96,12 @@ export async function analyzeIsap(gateway,{source,connectionId,modelId,subject="
   "## Постановка задачи и модель",plan.researchContext.task,plan.researchContext.methods,plan.researchContext.trustModel,plan.researchContext.robustness,plan.researchContext.assumptions,
   "## Исходная конфигурация",JSON.stringify(plan.configuration,null,2)];
  for(const row of results){
-  const title=E1_BLOCKS.find(b=>b.id===row.blockId).title;
+  const title=row.blockId==="synthesis"?"Интегральный научный анализ":E1_BLOCKS.find(b=>b.id===row.blockId).title;
   lines.push("## "+title,...row.draft.observations.map(line),"Интерпретация: "+line(row.draft.interpretation),"Ограничения: "+line(row.draft.limitations),"Вывод: "+line(row.draft.conclusion));
  }
  lines.push("## Ограничения",...plan.quality.limitations,"Сводки не заменяют полный источник; отсутствие пропусков блоков не означает полноту научной интерпретации.");
  const report={schemaVersion:ISAP_VERSION,identity:plan.identity,planSha256:plan.planSha256,connectionId,modelId,maxOutputTokens,temperature:0,
   status:"reference_checked_unreviewed_draft",scientificAcceptance:false,operationalApproval:false,semanticValidation:false,completeSourceCoverage:false,
-  blockCount:results.length,expectedBlockCount:E1_BLOCKS.length,quality:plan.quality,configuration:plan.configuration,researchContext:plan.researchContext,results,text:lines.join("\n\n")};
+  blockCount:results.length-1,expectedBlockCount:E1_BLOCKS.length,synthesisComplete:true,providerCalls:results.length,quality:plan.quality,configuration:plan.configuration,researchContext:plan.researchContext,results,text:lines.join("\n\n")};
  return {...report,reportSha256:await hashJSON(report)};
 }

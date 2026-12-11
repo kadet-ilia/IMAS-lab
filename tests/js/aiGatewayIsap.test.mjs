@@ -13,8 +13,8 @@ const draft=c=>{
 test("ISAP native E1 plans all required blocks and fixes provenance",async()=>{
  const p=await prepareIsap(source);
  assert.equal(ISAP_PROFILES.length,10);
- assert.equal(p.requests.length,20);
- assert.equal(new Set(p.requests.map(x=>x.blockId)).size,20);
+ assert.equal(p.requests.length,21);
+ assert.equal(new Set(p.requests.map(x=>x.blockId)).size,21);
  assert.ok(p.requests.every(x=>x.contextBytes<=24000&&x.context.block.evidence.length));
  assert.equal((await prepareIsap(source)).planSha256,p.planSha256);
  assert.equal(p.planSha256,await hashJSON(Object.fromEntries(Object.entries(p).filter(([k])=>k!=="planSha256"))));
@@ -43,6 +43,22 @@ test("ISAP uses local Gateway sequentially; no scientific acceptance from refere
  await assert.rejects(analyzeIsap(gateway,{...opts,expectedPlanSha256:"wrong"}),{code:"ISAP_PLAN_MISMATCH"});
  assert.equal(calls,0);
  const report=await analyzeIsap(gateway,opts);
- assert.equal(calls,20);assert.equal(report.blockCount,20);assert.equal(report.scientificAcceptance,false);
+ assert.equal(calls,21);assert.equal(report.blockCount,20);assert.equal(report.synthesisComplete,true);assert.equal(report.scientificAcceptance,false);
  assert.equal(report.semanticValidation,false);assert.equal(report.status,"reference_checked_unreviewed_draft");
+});
+
+test("ISAP standard E1 regression preserves adverse results and bypasses browser-size limitation",async()=>{
+ const r=JSON.parse(JSON.stringify(simulateRun({},"collusion",0,0,true).result));
+ const p=await prepareIsap({...source,result:r,runId:"default-regression"});
+ assert.equal(p.requests.length,21);
+ const evidence=(id)=>p.requests.find(x=>x.blockId===id).context.block.evidence[0].value;
+ assert.equal(evidence("residual").badBefore,443);
+ assert.equal(evidence("residual").badAfter,0);
+ assert.equal(evidence("events").total,50);
+ assert.equal(evidence("events").repeated,40);
+ assert.equal(evidence("criteria").find(x=>x.id==="H5").status,"counterexample");
+ assert.equal(evidence("criteria").find(x=>x.id==="H1").value,null);
+ assert.equal(evidence("criteria").find(x=>x.id==="H4").checked,200);
+ assert.equal(p.requests.at(-1).blockId,"synthesis");
+ assert.ok(p.requests.at(-1).context.block.evidence.some(x=>x.id==="errors_relative-2"&&x.value.delta<0));
 });

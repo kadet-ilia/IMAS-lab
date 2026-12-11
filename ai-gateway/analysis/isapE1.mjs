@@ -44,7 +44,7 @@ export function e1ScientificViews(r){
  const T=s.length,N=r.agents.length;
  if(!N||r.reputation.length!==T*N||r.states.length!==T*N)fail();
  const agentById=new Map(r.agents.map(x=>[x.agent,x]));
- if(agentById.size!==N)fail();
+ if(agentById.size!==N||Array.from({length:N},(_,i)=>i+1).some(id=>!agentById.has(id)))fail();
  for(const arr of [r.reputation,r.states]){
   const seen=new Set();
   for(const x of arr){
@@ -63,6 +63,7 @@ export function e1ScientificViews(r){
  }
  const attack=s.filter(x=>x.attack_active===1),audit=r.isolation_audit,agg=a.aggregation_series,activeAgg=agg.filter((_,i)=>s[i].attack_active===1);
  const first=audit.first_attack_step,det=a.detection_timeline;
+ if(agg.some((x,i)=>!x||x.available!==s[i].available_agents||x.retained!==s[i].robustness.retained_count||x.bad_before!==s[i].robustness.byzantine_available||!Number.isInteger(x.bad_after)||x.bad_after<0||x.bad_after>x.bad_before||x.bad_after>x.retained))fail();
  const eventCount=new Map(),eventTimes=new Map();
  for(const e of r.events){
   if(!agentById.has(e.agent)||!Number.isInteger(e.step)||e.step<1||e.step>T)fail();
@@ -72,7 +73,7 @@ export function e1ScientificViews(r){
  }
  const uniqueTicks=new Set([1,T]);
  const addTick=t=>{if(Number.isInteger(t)&&t>=1&&t<=T)uniqueTicks.add(t);};
- for(const t of [first-1,first,first+1,r.events[0]?.step,r.events[0]?.step+1,first+audit.all_detected_delay_steps,first+audit.all_detected_delay_steps+1])if(first!==null)addTick(t);
+ for(const t of [first-1,first,first+1,r.events[0]?.step,r.events[0]?.step+1,audit.all_detected_delay_steps===null?null:first+audit.all_detected_delay_steps,audit.all_detected_delay_steps===null?null:first+audit.all_detected_delay_steps+1])if(first!==null)addTick(t);
  for(const m of methods){
   const max=s.reduce((b,x)=>finite(x[m])&&(!b||Math.abs(x[m]-x.truth)>Math.abs(b[m]-b.truth))?x:b,null);
   addTick(max?.step);

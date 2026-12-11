@@ -154,3 +154,20 @@ LOCAL-FIRST corrective: verify the paired benchmark report and journal and resum
 Operator browser acceptance uses a deterministic provider fixture. The default 200-step E1 trace exceeds the 16 MiB operator request limit and is rejected before upload. A completed 20-step trace exercises packet preparation, a checked conclusion, DOCX export, archive persistence and report comparison. Support for larger sources remains open.
 
 AI-16.2 follow-up: explicit offline single-series role plan verifies benchmark pair, candidate gates, five manual selections, distinct critic model ID and SHA-256 provenance, and emits a proposed dependency graph without dispatch or authorization. AI-16.3 executable coordinator, role-specific evidence handoff, reconciliation, operational acceptance and multi-connection plan support remain pending.
+
+
+## AI-18.1–AI-18.6 pilot: ISAP scientific analysis
+
+See [ISAP_PILOT.md](ISAP_PILOT.md). Add opt-in local E1 trace workflow with
+twenty deterministic scientific views and a separate synthesis request, server-owned
+model context and profile identifiers for the ten E1/E2 directions. Only e1.trace
+is executable; other profiles fail closed. Local file input avoids the 16 MiB
+browser operator request cap, without changing that cap. Plan/source/context hashes,
+explicit operator approval, registered local-only Gateway and per-call quota and
+timeout are retained. Output free prose is a reference-checked unreviewed draft,
+not the existing evidence-checked narrative or scientific acceptance. The source
+audit is not independent numerical replay. Full ISAP schemas, all E1/E2 adapters,
+token-aware partitioning, semantic/numerical claim validation, role execution
+(AI-16.3), durable jobs (AI-17), UI integration and live scientific acceptance
+remain open. Tests include a default 200-step E1 regression and a deterministic
+provider fixture; no real inference in CI.
