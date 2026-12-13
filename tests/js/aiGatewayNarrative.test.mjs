@@ -8,17 +8,65 @@ import {hashJSON} from "../../ai-gateway/analysis/canonical.mjs";
 import {evidenceGroups,planNarrativeContext,interpretationFor,validateNarrative} from "../../ai-gateway/analysis/narrative.mjs";
 import {analyzeNarrative} from "../../ai-gateway/analysis/narrativeEngine.mjs";
 import {createGateway} from "../../ai-gateway/core/gateway.mjs";
+import {experimentReport,readerReport} from "../../ai-gateway/analysis/technicalReport.mjs";
 const sourceCommit="a".repeat(40),source=(experiment,result)=>({experiment,runId:"narrative",sourceCommit,result:JSON.parse(JSON.stringify(result))});
 const e2=()=>createResearchResult({area:"A1",experimentId:"fixture",nativeSchema:"fixture",modelVersion:"fixture-v1",configuration:{n:2},methods:[METHOD_CATALOG[0].id],seeds:{seed:42},provenance:{commit:sourceCommit},completeness:{planned:2,completed:2},metrics:[{id:"coverage",kind:"estimate",value:.5,scope:"fixture scenario"},{id:"error_given_auto",kind:"undefined",scope:"no decision scenario"},{id:"loss",kind:"analytical_bound",lower:0,upper:2,scope:"fixture bound",assumptions:["fixed cost"]}],native:{fixture:true}});
 const draft=(c,highlights)=>JSON.stringify({contextSha256:c.contextSha256,highlights});
 const highlight=f=>({evidenceId:f.id,interpretation:f.allowedInterpretation});
+test("reader report explains a missed automation target and distinguishes estimates from paired support",()=>{
+ const group={group:"matched",scenario:"3"};
+ const scope={group:"paired",scenario:"3",method:"6",baseline:"3"};
+ const report=readerReport({experiment:"E2",mode:"A1_general"},{configuration:{target:.85},facts:[
+  {metric:"coverage",scope:{...group,method:"3"},value:.2},
+  {metric:"coverage",scope:{...group,method:"6"},value:.25},
+  {metric:"loss",scope:{...group,method:"3"},value:1},
+  {metric:"loss",scope:{...group,method:"6"},value:1.2},
+  {metric:"loss_difference",scope,value:-.2},
+  {metric:"loss_difference",scope,value:null,lower:-.3,upper:.1}
+ ]}).join("\n");
+ const conclusions=report.split("## 7. Выводы")[1];
+ assert.match(conclusions,/не достигла целевой автоматизации/);
+ assert.match(conclusions,/показатель вырос относительно базового метода/);
+ assert.match(conclusions,/снижение в 0 из 1 случаев и увеличение в 0 из 1 случаев/);
+});
+test("experiment templates use the report outline and the experiment's verified data",async()=>{
+ const studies=[
+  ["E2",e2(),"Автоматизация и потери"],
+  ["E3",executeStudy("probgraph",{runs:4,agents:8,steps:3}),"Масштаб распространения и опасные состояния"],
+  ["E4",executeStudy("petri",{runs:1,agents:7,steps:1,criticalCount:7}),"Вердикт, горизонт и порог опасной маркировки"],
+  ["E5",executeStudy("cascade",{runs:4,agents:8,steps:3}),"Ущерб и опасные исходы"],
+  ["E6",executeStudy("misinformation",{runs:4,agents:7}),"Качество решений и нормированный риск"],
+ ];
+ for(const [experiment,result,heading] of studies){
+  const packet=await buildExperimentPacket(source(experiment,result));
+  const groupIds=evidenceGroups(packet).slice(0,4).map(group=>group.id);
+  const prepared=await planNarrativeContext(packet,{groupIds});
+  const report=await validateNarrative(packet,prepared,draft(prepared,[highlight(prepared.context.facts[0])]));
+  assert.ok(report.text.includes(heading),experiment);
+  assert.equal((report.text.match(/^## [1-7]\./gm)??[]).length,7,experiment);
+  assert.deepEqual(report.facts.map(f=>f.id),prepared.context.facts.map(f=>f.id),experiment);
+  if(experiment==="E2")assert.ok(report.facts.every(f=>report.text.includes("["+f.id+"]")));
+  else {
+   assert.equal(report.presentation,"reader_report",experiment);
+   assert.doesNotMatch(report.text,/\[F\d+\]|SHA-256|_recomputed|_pHolm/,experiment);
+  }
+  if(experiment==="E4")assert.match(report.text,/логическую достижимость/);
+ }
+ for(const [experiment,mode,heading] of [
+  ["E1","monte_carlo","Парные эффекты"],["E1","stability","функции Ляпунова"],["E1","sobol_p2","Эффекты факторов"],
+  ["E2","A2_sensitivity","взаимодействий"],["E2","A3_robustness","Границы риска"],
+  ["E2","A4_optimization","допустимость"],["E2","A5_dynamics","переходные режимы"],["E2","A6_queue","ожидание и обслуживание"],
+ ]){
+  assert.ok(experimentReport({experiment,mode},{facts:[]}).join("\n").includes(heading),mode);
+ }
+});
 test("Russian report supplements missed mandatory facts and renders all selected evidence",async()=>{
  const p=await buildExperimentPacket(source("E2",e2())),c=await planNarrativeContext(p);
  const r=await validateNarrative(p,c,draft(c,[highlight(c.context.facts[0])]));
  assert.equal(r.coverage.mandatoryMissedByModel,2);assert.equal(r.coverage.mandatorySupplemented,2);
  assert.equal(r.coverage.renderedFacts,3);assert.equal(r.coverage.selectedEvidenceCoverage,1);
  assert.equal(r.scientificAcceptance,false);assert.equal(r.operationalApproval,false);
- assert.match(r.text,/Научное заключение/);assert.match(r.text,/не определено; не заменяется нулём/);
+ assert.match(r.text,/Отчёт по результатам экспериментального исследования/);assert.match(r.text,/не определено; не заменяется нулём/);
  assert.match(r.text,/условная аналитическая граница/);
  for(const f of p.facts)assert.ok(r.text.includes("["+f.id+"]"));
 });

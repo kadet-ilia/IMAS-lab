@@ -22,7 +22,7 @@ export const QUOTA_SCHEMA=[
 
 // Must execute entirely in a single synchronous, durable write transaction.
 // query(sql,...parameters) returns an array; exec(sql,...parameters) executes a statement.
-export function reserveTransaction(store, request, limits, now){
+export function reserveTransaction(store, request, limits, now, {minuteOnly=false}={}){
   const q=validateQuotas(limits);
   if(!request||typeof request.subject!=="string"||!request.subject||request.subject.length>200||
     !validInt(request.maxOutputTokens,0,LIMITS.outputTokens)||!validInt(now,0,Number.MAX_SAFE_INTEGER))
@@ -31,11 +31,13 @@ export function reserveTransaction(store, request, limits, now){
   if(old&&now<old.last_ms)throw new GatewayError("QUOTA_CLOCK_ROLLBACK");
   const day=Math.floor(now/86400000),minute=Math.floor(now/60000);
   const rows=[
+    ["minute-calls","global",minute,1,q.minuteCalls]
+  ];
+  if(!minuteOnly)rows.push(
     ["day-calls","global",day,1,q.dailyCalls],
-    ["minute-calls","global",minute,1,q.minuteCalls],
     ["subject-calls",request.subject,day,1,q.subjectDailyCalls],
     ["day-output","global",day,request.maxOutputTokens,q.dailyOutputTokens]
-  ];
+  );
   for(const [kind,scope,bucket,delta,cap] of rows){
     const used=store.query("SELECT used FROM ai_quota WHERE kind=? AND scope=? AND bucket=?",kind,scope,bucket)[0]?.used??0;
     if(!validInt(used,0,Number.MAX_SAFE_INTEGER))throw new GatewayError("QUOTA_CORRUPT");

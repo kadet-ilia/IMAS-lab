@@ -119,7 +119,7 @@ async function assertStandardWorkspace(section) {
     throw Error(section+": workspace columns are not adjacent: "+JSON.stringify({aside,main}));
   }
   if((await page.locator("h1").count())!==1 ||
-     (await page.locator("h1").first().innerText()).replace(/\s+/g," ").trim()!==standardHeading){
+     (await page.locator("h1").first().getAttribute("title"))!==standardHeading){
     throw Error(section+": the only h1 must be the unified laboratory heading");
   }
   if(!(await workspace.locator(":scope > main.content > nav.r27-experiment-navigation").count())){
@@ -130,28 +130,35 @@ await assertStandardWorkspace("Расчет доверия");
 const titleGeometry=await page.locator(".topbar").evaluate(el=>{
  const brand=el.querySelector(".brand h1"),toolbar=el.querySelector(".toolbar");
  const a=brand.getBoundingClientRect(),b=toolbar.getBoundingClientRect(),bar=el.getBoundingClientRect();
- const lines=[...brand.querySelectorAll(".brand-line")].map(x=>x.getBoundingClientRect());
  const select=document.getElementById("imas-experiment-select");
  return {
   text:brand.innerText.replace(/\s+/g," ").trim(),left:a.left,right:a.right,top:a.top,bottom:a.bottom,
   toolbarLeft:b.left,barLeft:bar.left,barRight:bar.right,barTop:bar.top,barBottom:bar.bottom,
   scrollWidth:brand.scrollWidth,clientWidth:brand.clientWidth,scrollHeight:brand.scrollHeight,clientHeight:brand.clientHeight,
-  font:getComputedStyle(brand).fontSize,lines:lines.map(x=>({top:x.top,bottom:x.bottom})),
+  font:getComputedStyle(brand).fontSize,
   selectFont:getComputedStyle(select).fontSize,
   labelFont:getComputedStyle(select.closest("label")).fontSize,
   optionFont:getComputedStyle(select.options[0]).fontSize
  };
 });
-if(titleGeometry.text!==standardHeading||
- titleGeometry.lines.length!==2||titleGeometry.lines[0].top>=titleGeometry.lines[1].top||
+if(titleGeometry.text!=="IMAS-Lab"||
  titleGeometry.right>titleGeometry.toolbarLeft+2||
  titleGeometry.top<titleGeometry.barTop-2||titleGeometry.bottom>titleGeometry.barBottom+2||
  titleGeometry.scrollWidth>titleGeometry.clientWidth+2||
  titleGeometry.scrollHeight>titleGeometry.clientHeight+2||
- titleGeometry.font!=="18px"||
- titleGeometry.labelFont!=="12px"||titleGeometry.selectFont!=="12px"||titleGeometry.optionFont!=="12px"){
- throw Error("Two-line left brand and experiment selector must match the active layout: "+JSON.stringify(titleGeometry));
+ !await page.locator(".topbar #imas-experiment-select").isVisible()){
+ throw Error("Compact IMAS-Lab header or study picker is clipped: "+JSON.stringify(titleGeometry));
 }
+const themeMode=page.getByRole("combobox",{name:"Оформление",exact:true});
+await themeMode.selectOption("system");
+for (const colorScheme of ["dark","light"]) {
+  await page.emulateMedia({colorScheme});
+  await page.waitForFunction(mode=>document.documentElement.dataset.theme===mode,colorScheme);
+}
+await themeMode.selectOption("dark");
+await page.emulateMedia({colorScheme:"light"});
+if(await page.locator("html").getAttribute("data-theme")!=="dark") throw Error("Explicit theme overridden");
+await themeMode.selectOption("light");
 const trustSummary=page.locator(".trust-summary-table tbody tr");
 if((await trustSummary.count())!==4)throw Error("One-run results must contain four shared trust methods");
 const trustNames=await trustSummary.locator("td:first-child").allTextContents();
@@ -201,12 +208,16 @@ async function pageChromeSnapshot(){
   const sidebar=workspace.querySelector(":scope > aside.sidebar");
   const content=workspace.querySelector(":scope > main.content");
   const nav=content?.querySelector(":scope > nav.r27-experiment-navigation");
-  const heading=content?.querySelector(":scope > header.imas-experiment-heading");
+  const heading=content?.querySelector(":scope > details.imas-experiment-heading");
   const progress=content?.querySelector(":scope > .progress-strip");
   const e2 = content?.querySelector(":scope > .e2-result-layout");
   const overview=e2?.querySelector(".e2-disclosure .r27-study-topline > .r27-topology-full")||content?.querySelector(":scope > .trust-overview-grid")||
     content?.querySelector(":scope > .r27-study-topline > .r27-topology-full");
   const topology=overview?.querySelector(":scope > section.r27-replay");
+  const graph=topology?.querySelector(".r27-playback-svg")?.getBoundingClientRect();
+  if(!graph || graph.width<=0 || Math.abs(graph.width-graph.height)>1){
+    throw Error("Expected a square playback SVG in "+content.dataset.study+": "+JSON.stringify(graph));
+  }
   const summary=overview?.querySelector(":scope > section.panel")||
     content?.querySelector(":scope > .r27-study-topline > section.r27-summary-panel")||
     (e2||content)?.querySelector(":scope > section.r27-summary-panel");
@@ -415,9 +426,9 @@ if((await page.getByRole("combobox",{name:"Режим исследования"}
 
 const authorA = "Авторы · ктн Ушаков И.А. · Трофимова Н.А.";
 const authorB = "Авторы · ктн Ушаков И.А. · ктн Харжевская А.В. · Егоров Е.В.";
-if((await page.locator('main[data-study="trust"] > .imas-experiment-heading > .r27-kicker').innerText()).trim()!==authorA)throw Error("Incorrect authors for trust");
+if((await page.locator('main[data-study="trust"] > .imas-experiment-heading > .r27-kicker').textContent()).trim()!==authorA)throw Error("Incorrect authors for trust");
 const trustTitle = "Математическая модель интеллектуальной мультиагентной системы поддержки принятия решений для защищенных информационных систем специального назначения";
-if((await page.locator('main[data-study="trust"] > .imas-experiment-heading > h2.r27-study-title').innerText()).trim()!==trustTitle) throw Error("Trust experiment title is absent or differs from the required wording");
+if((await page.locator('main[data-study="trust"] > .imas-experiment-heading > h2.r27-study-title').textContent()).trim()!==trustTitle) throw Error("Trust experiment title is absent or differs from the required wording");
 
 async function assertNavButtonsEqual(section){
  const help=page.locator(".r27-experiment-navigation .r27-nav-right");
@@ -426,9 +437,9 @@ async function assertNavButtonsEqual(section){
   help.boundingBox(),mode.count().then(n=>n?mode.boundingBox():null),
   help.evaluate(el=>({helpSize:getComputedStyle(el).fontSize,modeSize:getComputedStyle(document.querySelector(".r27-mode-tab")||el).fontSize}))
  ]);
- if(!helpBox||Math.abs(helpBox.height-29)>1||
+ if(!helpBox||Math.abs(helpBox.height-39)>1||
     (modeBox&&Math.abs(helpBox.height-modeBox.height)>1)||
-    fonts.helpSize!==fonts.modeSize||fonts.helpSize!=="11px")
+    fonts.helpSize!==fonts.modeSize||fonts.helpSize!=="14px")
   throw Error(section+": Help and mode buttons must match height/font: "+JSON.stringify({helpBox,modeBox,fonts}));
 }
 await assertNavButtonsEqual("Расчет доверия");
@@ -452,17 +463,24 @@ if(!replayHeader||!svgHeaderButton||svgHeaderButton.y<replayHeader.y-1||
  throw Error("SVG export button is not at the upper-right of compact replay");
 
 const figureBox = await replay.locator(".r27-playback-figure").boundingBox();
+const notes=replay.locator(".r27-replay-notes summary");
+await notes.click();
 const playbackInfo = await replay.locator(".r27-playback-aside").boundingBox();
+await notes.click();
 const playbackControls = await replay.locator(".r27-playback-controls").boundingBox();
-if(!figureBox||figureBox.height<380)throw Error("Compact network canvas not enlarged: "+JSON.stringify(figureBox));
+if(!figureBox||figureBox.height<180)throw Error("Compact network canvas clipped: "+JSON.stringify(figureBox));
 if(!playbackInfo||playbackInfo.height>150)throw Error("Compact network state area too tall: "+JSON.stringify(playbackInfo));
 if(!playbackControls||playbackControls.height>90)throw Error("Playback controls use too many rows: "+JSON.stringify(playbackControls));
 if((await replay.locator(".r27-replay-notes summary").count())!==1)throw Error("Scientific network caveat should be preserved in collapsed details");
 
-if (!topologyBox || !summaryBox || !(summaryBox.x > topologyBox.x + topologyBox.width - 2)) {
-  throw new Error("Trust topology and summary table are not side-by-side");
+const trendBox=await trustOverview.locator(".lab-trend").boundingBox();
+if (!trendBox || !topologyBox || !summaryBox ||
+    trendBox.x+trendBox.width>topologyBox.x || Math.abs(trendBox.y-topologyBox.y)>2 ||
+    Math.abs(trendBox.height-topologyBox.height)>2 ||
+    summaryBox.y<topologyBox.y+topologyBox.height ||
+    summaryBox.width<trendBox.width+topologyBox.width) {
+  throw Error("E1 requires a trend and network above the full-width method table");
 }
-if (Math.abs(topologyBox.width*5-summaryBox.width*4)>10) throw new Error("E1 topology/summary ratio must be 4:5: "+JSON.stringify({topologyBox,summaryBox}));
 const pairedPanels = page.locator(".trust-synced-grid > .panel");
 if ((await pairedPanels.count()) !== 2) throw new Error("Two synchronized charts are required");
 const decisionBounds = await pairedPanels.nth(0).boundingBox();
@@ -632,7 +650,7 @@ const researchTabs = ["Автоматические решения", "Колле
 const researchValues = ["study-uncertainty","study-probgraph","study-petri","study-cascade","study-misinformation"];
 for (let i=0; i<researchTabs.length; i++) {
   await page.getByRole("combobox", { name: "Выбор эксперимента" }).selectOption(researchValues[i]);
-  await page.locator("main.r27-experiment-content > .imas-experiment-heading > h2.r27-study-title").waitFor({ timeout: 10000 });
+  await page.locator("main.r27-experiment-content > .imas-experiment-heading > h2.r27-study-title").waitFor({ state:"attached", timeout: 10000 });
   await assertStandardWorkspace(researchTabs[i]);
   const expectedNavigation = [...trustNavigation];
   if (i === 0) {
@@ -663,8 +681,12 @@ for (let i=0; i<researchTabs.length; i++) {
    return {...rest,mainParts,overview:{display:structure.overview.display,gap:structure.overview.gap}};
   };
   const base=comparable(baselineChrome),actual=comparable(currentChrome);
+  // E1 alone uses the full-width table and the smaller network card.
+  for(const node of ["topology","summary"]){
+    if(currentChrome[node].borderRadius==="0px") throw Error("Missing card radius: "+node);
+  }
   // Compare the common shell, not the intentionally distinct scientific body.
-  for(const key of ["overview","mainParts"]){delete base[key];delete actual[key];}
+  for(const key of ["overview","mainParts","topology","summary"]){delete base[key];delete actual[key];}
   if (i === 0) base.kpiCount = 6; // E2 has six primary metrics.
   if(JSON.stringify(base)!==JSON.stringify(actual)){
    const differences=Object.keys(base).filter(k=>JSON.stringify(base[k])!==JSON.stringify(actual[k])).map(k=>({component:k,trust:base[k],research:actual[k]}));
@@ -679,7 +701,7 @@ for (let i=0; i<researchTabs.length; i++) {
   if(currentChrome.kpiCount!==(i===0?6:4))throw Error("Unexpected primary KPI count: "+researchTabs[i]);
 
   await assertNavButtonsEqual(researchTabs[i]);
-  const authors=(await page.locator("main.r27-experiment-content > .imas-experiment-heading > .r27-kicker").innerText()).trim();
+  const authors=(await page.locator("main.r27-experiment-content > .imas-experiment-heading > .r27-kicker").textContent()).trim();
   if(authors!==(i===0?"Автор · ктн Ушаков И.А.":(i===2||i===4)?authorB:authorA))throw Error("Wrong researcher attribution on "+researchTabs[i]+": "+authors);
   if ((await page.locator(".r27-theory-short").count())!==0) throw new Error("Inline mathematical theory must only be in unified help: "+researchTabs[i]);
   if ((await page.locator("main.r27-experiment-content .r27-formula").count())!==0) throw new Error("Unwanted formula on experiment page: "+researchTabs[i]);
@@ -687,12 +709,19 @@ for (let i=0; i<researchTabs.length; i++) {
   if (!(await page.locator(".r27-playback-svg").count())) throw new Error("Missing topology graph: " + researchTabs[i]);
 
   const researchMain = page.locator("main.r27-experiment-content");
+  const chromeSpacing=await researchMain.evaluate(root=>{
+    const blocks=[...root.children].filter(element=>element.getBoundingClientRect().height>0);
+    return blocks.slice(2).map((block,index)=>
+      block.getBoundingClientRect().top-blocks[index+1].getBoundingClientRect().bottom
+    );
+  });
+  if(chromeSpacing.some(gap=>Math.abs(gap-10)>.75))throw Error(researchTabs[i]+": inconsistent spacing "+chromeSpacing);
   const surface = await researchMain.evaluate(el=>({
     overflowY:getComputedStyle(el).overflowY,
     nested:el.querySelectorAll(".r27-root,.r27-study-content,.r27-results").length,
     panelCount:el.querySelectorAll("section.panel").length,
-    directHead:el.querySelector(":scope > header.imas-experiment-heading > h2.r27-study-title")?.textContent?.trim(),
-    author:el.querySelector(":scope > header.imas-experiment-heading > .r27-kicker")?.textContent?.trim()
+    directHead:el.querySelector(":scope > details.imas-experiment-heading > h2.r27-study-title")?.textContent?.trim(),
+    author:el.querySelector(":scope > details.imas-experiment-heading > .r27-kicker")?.textContent?.trim()
   }));
   if(surface.overflowY!=="auto" || surface.nested!==0 || surface.panelCount<1){
     throw Error(researchTabs[i]+": research layout must share the trust content scroller and independent panels: "+JSON.stringify(surface));
@@ -759,6 +788,14 @@ await page.locator(".progress-strip").getByText(/Завершено калибр
 await page.locator(".topbar").getByRole("button",{name:"Остановить",exact:true}).click();
 await page.locator('[data-e2-phase="stopped"]').waitFor({timeout:15000});
 const e2PartialCount=Number(await page.locator('[data-e2-phase="stopped"]').getAttribute("data-e2-completed"));
+const preliminaryChart=page.locator(".e2a-chart-preliminary-pareto");
+await preliminaryChart.waitFor();
+const preliminaryScale=await preliminaryChart.evaluate(svg=>{
+ const parent=svg.parentElement,style=getComputedStyle(parent);
+ return svg.getBoundingClientRect().width/(parent.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight));
+});
+if(Math.abs(preliminaryScale-2/3)>.02)throw Error("E2: preliminary Pareto chart scale is "+preliminaryScale);
+
 if(!(e2PartialCount>0&&e2PartialCount<30))throw Error("E2 P2: stopping must retain a nonempty incomplete durable prefix");
 const [e2PartialFile]=await Promise.all([page.waitForEvent("download",{timeout:15000}),page.getByRole("button",{name:"Скачать JSON",exact:true}).click()]);
 const e2Partial=JSON.parse(fs.readFileSync(await e2PartialFile.path(),"utf8"));
@@ -1031,6 +1068,11 @@ await page.getByRole("img",{name:"Граф условных информацио
 extensionEvidence["Группировка"]={groups:groupingE2.dataResult.grouping.groups.length,discovery:300,calibration:300,test:400};
 
 await selectE2Mode(page,"Оптимизация");
+const pointwiseHelp=page.locator(".sidebar .field-term[data-e2-help]").filter({hasText:"Требовать поточечную гарантию предпочтения и риска"});
+await pointwiseHelp.waitFor({state:"attached"});
+if(await pointwiseHelp.evaluate(term=>getComputedStyle(term,"::after").display)!=="inline-block"){
+ throw Error("E2 optimization: expected an inline tooltip icon on the term");
+}
 await page.getByRole("combobox",{name:"Вид оптимизации / расширения"}).selectOption("heterogeneous");
 await page.getByRole("spinbutton",{name:"Независимых калибровок",exact:true}).fill("1");
 await page.getByRole("spinbutton",{name:"Независимый синтетический тест",exact:true}).fill("100");
@@ -1711,7 +1753,7 @@ await page.locator(".topbar").getByRole("button",{name:"Запустить",exac
 await page.locator(".progress-strip").getByText("Результат восстановлен из IndexedDB",{exact:false}).waitFor({timeout:30000});
 report.researchCacheAfterNavigation=true;
 await page.reload({waitUntil:"domcontentloaded"});
-await page.getByRole("heading",{name:"Лабораторно-исследовательский стенд интеллектуальной мультиагентной системы поддержки принятия решений по обеспечению кибербезопасности"}).waitFor();
+await page.getByRole("heading",{name:"IMAS-Lab",level:1,exact:true}).waitFor();
 await page.getByRole("combobox",{name:"Выбор эксперимента"}).selectOption("study-uncertainty");
 await page.getByRole("combobox",{name:"Режим исследования"}).selectOption("custom");
 await page.getByRole("spinbutton",{name:"R — число калибровок"}).fill("2");
@@ -1838,7 +1880,7 @@ if(!report.ablationCacheHit)throw Error("UP-35: repeated ablation was not cached
 // Reload discards the JS in-memory Map. A cache hit after reconstructing the
 // identical configuration confirms that the result survived in IndexedDB.
 await page.reload({waitUntil:"domcontentloaded"});
-await page.getByRole("heading",{name:"Лабораторно-исследовательский стенд интеллектуальной мультиагентной системы поддержки принятия решений по обеспечению кибербезопасности"}).waitFor();
+await page.getByRole("heading",{name:"IMAS-Lab",level:1,exact:true}).waitFor();
 await page.locator("aside.sidebar summary").filter({hasText:"Дополнительно"}).click();
 await field("Усечение с каждой стороны",2);
 await field("f — число византийских агентов",2);
@@ -2041,13 +2083,13 @@ const e1MC=JSON.parse(fs.readFileSync(await e1MCFile.path(),"utf8"));
 if(e1MC.completed_runs!==3||e1MC.analytical_panel.primary_archive.runs.length!==3||e1MC.analytical_panel.ticks.length!==20)throw Error("E1 MC P1: incomplete primary data");
 const [e1MCcsv]=await Promise.all([page.waitForEvent("download",{timeout:15000}),page.getByRole("button",{name:"Траектория прогона CSV",exact:true}).click()]);
 if(fs.readFileSync(await e1MCcsv.path(),"utf8").trim().split(/\r?\n/).length!==21)throw Error("E1 MC P1: invalid per-run export");
-// Actual browser geometry: equal columns and 10px section spacing, including P2.
+// Actual browser geometry: equal columns and 10px section spacing.
 const verifyE1MCLayout=()=>page.locator(".e1mc-workspace").evaluate(root=>{
  const near=(a,b)=>Math.abs(a-b)<.75;
  const require=(ok,label)=>{if(!ok)throw Error("E1 MC layout: "+label);};
  const rect=e=>e.getBoundingClientRect();
  const title=e=>e.querySelector(".panel-header h2")?.textContent;
- const pairs=[["trust-forest","Ансамблевая динамика доверия","Forest plot парных эффектов"],["convergence-phases","Сходимость статистических оценок Монте-Карло","Сравнение фактических фаз воздействия"]];
+ const pairs=[["passport-hypothesis","Паспорт экспериментального исследования E1","Основная научная гипотеза: M3 против M4"],["trust-forest","Ансамблевая динамика доверия","Forest plot парных эффектов"],["convergence-phases","Сходимость статистических оценок Монте-Карло","Сравнение фактических фаз воздействия"]];
  for(const [id,left,right] of pairs){
   const grid=root.querySelector('[data-layout="'+id+'"]');
   require(grid&&grid.children.length===2,id+" children");
@@ -2055,6 +2097,10 @@ const verifyE1MCLayout=()=>page.locator(".e1mc-workspace").evaluate(root=>{
   require(title(a)===left&&title(b)===right,id+" titles/order");
   require(near(ar.width,br.width)&&near(ar.top,br.top),id+" equal columns");
   require(near(br.left-ar.right,10),id+" horizontal spacing");
+  if(id==="passport-hypothesis"){
+   const first=rect(a.querySelector(".e1mc-svg")),second=rect(b.querySelector(".e1mc-svg"));
+   require(near(first.top,second.top)&&near(first.height,second.height),"passport/hypothesis chart alignment");
+  }
  }
  const groups=[root,...root.querySelectorAll(".e1mc-dashboard,.e1mc-grid,.kpi-grid")];
  for(const group of groups){
@@ -2069,29 +2115,13 @@ const verifyE1MCLayout=()=>page.locator(".e1mc-workspace").evaluate(root=>{
  }
  const content=getComputedStyle(root.closest("main"));
  require(near(parseFloat(content.paddingLeft),10)&&near(parseFloat(content.paddingRight),10)&&near(parseFloat(content.paddingBottom),10),"outer padding");
- return {pairs:2,groups:groups.length,gap:10};
+ return {pairs:pairs.length,groups:groups.length,gap:10};
 });
 const e1MCLayout=await verifyE1MCLayout();
 report.e1MCPanel={runs:e1MC.completed_runs,ticks:e1MC.analytical_panel.ticks.length,primaryArchive:true,sharedRange:true,layout:e1MCLayout};
-await page.getByRole("spinbutton",{name:"Пилотных прогонов E1 P2",exact:true}).fill("2");
-await page.getByRole("button",{name:"Выполнить пилотную серию E1 P2",exact:true}).click();
-await page.getByRole("button",{name:"Сохранить пилот E1 P2 JSON",exact:true}).waitFor({timeout:60000});
-await page.getByRole("spinbutton",{name:"Контрольных прогонов на ветвь E1 P2",exact:true}).fill("2");
-await page.getByRole("spinbutton",{name:"Контрольный seed E1 P2",exact:true}).fill("771122");
-await page.getByRole("spinbutton",{name:"Практический порог RMSE E1 P2",exact:true}).fill("0.01");
-await page.getByRole("spinbutton",{name:"Минимальное покрытие E1 P2",exact:true}).fill("0.9");
-await page.getByRole("button",{name:"Выполнить научную кампанию E1 P2",exact:true}).click();
-await page.getByRole("heading",{name:"Научная приёмка: основной критерий",exact:true}).waitFor({timeout:90000});
-await page.getByRole("img",{name:"Кривые Kaplan–Meier E1 P2",exact:true}).waitFor();
-await page.getByRole("heading",{name:"Полнофакторная абляция агрегатора E1 P2",exact:true}).waitFor();
-const [e1P2File]=await Promise.all([page.waitForEvent("download",{timeout:15000}),page.getByRole("button",{name:"Полный протокол E1 P2 JSON",exact:true}).click()]);
-const e1P2=JSON.parse(fs.readFileSync(await e1P2File.path(),"utf8"));
-if(e1P2.completed_tasks!==18||e1P2.arms.length!==8||e1P2.operators.length!==64||!e1P2.integrity.valid||e1P2.primary.status!=="inconclusive")throw Error("E1 P2 incomplete scientific campaign");
-const mainEffect=await page.getByRole("img",{name:"Контрольный эффект и практические границы",exact:true}).locator("circle[data-effect]").first().getAttribute("data-effect");
-if(Number(mainEffect)!==e1P2.primary.mean)throw Error("E1 P2 effect graph/export mismatch");
-const survivalNodes=await page.getByRole("img",{name:"Кривые Kaplan–Meier E1 P2",exact:true}).locator("path[data-arm]").evaluateAll(nodes=>nodes.map(n=>({...n.dataset})));
-for(const v of survivalNodes){const a=e1P2.arms.find(a=>a.id===v.arm);if(!a||Number(v.atRisk)!==a.survival.n||Number(v.events)!==a.survival.events||Number(v.censored)!==a.survival.censored||Number(v.finalSurvival)!==a.survival.curve.at(-1).survival)throw Error("E1 P2 survival graph/export mismatch");}
-report.e1P2={tasks:e1P2.completed_tasks,arms:e1P2.arms.length,operators:e1P2.operators.length,integrity:e1P2.integrity.valid,graphParity:true,layout:await verifyE1MCLayout()};
+for(const name of ["Научные выводы и ограничения","Научная кампания E1 — расширение и приёмка"]){
+ if(await page.getByRole("heading",{name,exact:true}).count())throw Error("E1 MC: removed panel is still rendered: "+name);
+}
 
 report.unifiedFourMethods={oneRun:trustNames.length,stability:lyapunovVerification.methods,
  ablation:report.ablationRows,dataRegistry:true,monteCarloVerifiedByNodeTests:true};

@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import {createRequire} from "node:module";
 import {fileURLToPath,pathToFileURL} from "node:url";
 import {join} from "node:path";
-import {existsSync,readFileSync} from "node:fs";
+import {existsSync,mkdtempSync,readFileSync,rmSync} from "node:fs";
+import {tmpdir} from "node:os";
 import {createLocalServer} from "../../gui/server/localServer.mjs";
 import {createGateway} from "../../ai-gateway/core/gateway.mjs";
 import {hashJSON} from "../../ai-gateway/analysis/canonical.mjs";
@@ -18,10 +19,16 @@ const token="browser-fixture-only-operator-token-123456";
 const env={AI_GATEWAY_ENABLED:"true",AI_GATEWAY_LOCAL_ANALYSIS_ENABLED:"true",AI_GATEWAY_OPERATOR_TOKEN:token,AI_GATEWAY_TRUSTED_LOCAL_SESSION:"true",AI_GATEWAY_OLLAMA_LOCAL_ENABLED:"true",AI_GATEWAY_OLLAMA_LOCAL_ATTESTED:"true"};
 const model={providerId:"ollama",connectionId:"ollama-local",modelId:"fixture:local",executionLocation:"local",verifiedLocal:true,freeVerified:true,eligible:true,capabilities:[]};
 const contexts=[];
-const server=createLocalServer({env,dist:join(gui,"dist"),discoverLocal:async()=>({providers:[{providerId:"ollama",configured:true,status:"reachable"}],models:[model,{providerId:"openrouter",connectionId:"openrouter-default",modelId:"fixture:free",executionLocation:"cloud",verifiedLocal:false,eligible:true}]}),openAnalysisGateway:async()=>{
+const jobsRoot=mkdtempSync(join(tmpdir(),"imas-browser-jobs-"));
+let isapCalls=0;
+const server=createLocalServer({env,jobsRoot,executeJob:async({source})=>{
+ isapCalls++;
+ const report={identity:{experiment:source.experiment},status:"reference_checked_unreviewed_draft",
+  scientificAcceptance:false,text:"Проверочный черновик ISAP"};
+ return {...report,reportSha256:await hashJSON(report)};
+},dist:join(gui,"dist"),discoverLocal:async()=>({providers:[{providerId:"ollama",configured:true,status:"reachable"}],models:[model,{providerId:"openrouter",connectionId:"openrouter-default",modelId:"fixture:free",executionLocation:"cloud",verifiedLocal:false,eligible:true}]}),openAnalysisGateway:async()=>{
  const gateway=createGateway({runtime:"local",reserve:async()=>true,connections:[{providerId:"ollama",connectionId:"ollama-local",models:[model],adapter:{generate:async({messages})=>{
   const c=JSON.parse(messages[1].content);contexts.push(c);
-  if(c.section)await new Promise(resolve=>setTimeout(resolve,200));
   return {text:JSON.stringify({contextSha256:await hashJSON(c),highlights:[{evidenceId:c.facts[0].id,interpretation:c.facts[0].allowedInterpretation}]})};
  }}}]});return {gateway,close(){}};
 }});
@@ -51,54 +58,25 @@ try{
  assert.equal(await panel.getByLabel("Ревизия источника AI").count(),0);
  assert.equal(await page.locator("main").getByRole("button",{name:"Настройки AI Gateway"}).count(),0);
  assert.equal(await page.locator("main").getByLabel("Исходный JSON AI").count(),0);
- const scopedCards=[
-  ["Декомпозиция робастного агрегирования","decomposition"],
-  ["Погрешность коллективных оценок","error"],
-  ["Остаточное влияние нарушителей","residual"],
-  ["Выполнение достаточных условий робастности","robustness"],
- ];
- const preparedPackets=[];
- for(const [title,scope] of scopedCards){
-  const action=page.getByRole("button",{name:"AI анализ: "+title,exact:true});
-  const card=action.locator("xpath=ancestor::section[1]");
-  assert.equal(await card.locator(".panel-header .ai-inline-trigger").count(),0);
-  const footer=card.locator(".panel-body > :last-child.ai-inline-footer");
-  assert.ok(await footer.evaluate(el=>Math.abs(el.getBoundingClientRect().right-el.firstElementChild.getBoundingClientRect().right)<1));
-  assert.equal(await action.evaluate(el=>getComputedStyle(el).fontSize),
-   await card.locator(".panel-export-trigger").first().evaluate(el=>getComputedStyle(el).fontSize));
-  assert.equal(await card.getByTestId("ai-report").count(),0);
-  const [response]=await Promise.all([
-   page.waitForResponse(r=>new URL(r.url()).pathname==="/api/ai/local/prepare"),
-   action.click(),
-  ]);
-  await card.getByRole("status").getByText("Выполняется AI анализ",{exact:true}).waitFor();
-  assert.equal(response.status(),200,await response.text());
-  const headers=await response.request().allHeaders();
-  assert.equal(headers.origin,"http://127.0.0.1:"+server.address().port);
-  assert.equal(headers.authorization,undefined);
-  const scopedPacket=await response.json();
-  assert.ok(scopedPacket.groups.every(group=>group.scope.group===scope));
-  preparedPackets.push(scopedPacket.packetSha256);
-  await card.getByTestId("ai-report").waitFor();
-  assert.equal(contexts.at(-1).section.id,scope);
-  assert.equal(await card.locator(".ai-inline-analysis > details").getAttribute("open"),"");
-  if(scope==="error"){
-   const reveal=card.getByText("Результаты AI анализа",{exact:true});
-   await reveal.click();
-   assert.equal(await card.getByTestId("ai-report").isVisible(),false);
-   await reveal.click();
-   const [download]=await Promise.all([page.waitForEvent("download"),card.getByRole("button",{name:"Экспорт JSON",exact:true}).click()]);
-   const saved=JSON.parse(readFileSync(await download.path(),"utf8"));
-   assert.equal(saved.report.packetSha256,scopedPacket.packetSha256);
-  }
- }
- assert.equal(new Set(preparedPackets).size,scopedCards.length);
- assert.equal(requests.filter(url=>new URL(url).pathname==="/api/ai/local/catalog").length,1);
+ assert.equal(await page.getByRole("button",{name:/^AI анализ:/}).count(),0);
+ assert.equal(await page.getByTestId("ai-analysis-panel").count(),1);
+ assert.equal(requests.length,0);
  await page.getByTestId("ai-settings-button").click();
  const dialog=page.getByRole("dialog",{name:"AI Gateway"});
+ const refresh=dialog.getByRole("button",{name:"Проверить сервер и обновить модели"});
+ for(const provider of ["OpenRouter","Ollama Cloud","Open WebUI","Ollama"]){
+  await dialog.getByRole("radio",{name:provider,exact:true}).check();
+  const port=dialog.getByLabel("Порт сервера");
+  if(provider==="Open WebUI"||provider==="Ollama")assert.equal(await port.inputValue(),provider==="Ollama"?"11434":"3000");
+  else assert.equal(await port.count(),0);
+  assert.equal(await dialog.getByLabel(/API-токен/).count(),provider==="Ollama"?0:1);
+ }
+ await refresh.click();
+ await dialog.getByText("Доверенная локальная сессия активна. Токен оператора не требуется.",{exact:true}).waitFor();
  const select=dialog.getByLabel("Модель AI");
- assert.equal(await select.locator('option[value="openrouter-default|fixture:free"]').getAttribute("disabled"),"");
- assert.equal(await dialog.getByLabel("Токен оператора AI").inputValue(),"");
+ await select.locator('option[value="ollama-local|fixture:local"]').waitFor({state:"attached"});
+ assert.equal(await select.locator('option[value="openrouter-default|fixture:free"]').count(),0);
+ assert.equal(await dialog.getByLabel("Токен оператора AI").count(),0);
  const surface=element=>element.evaluate(el=>getComputedStyle(el).backgroundColor);
  assert.equal(await surface(dialog),await surface(page.locator(".topbar")));
  await select.selectOption("ollama-local|fixture:local");
@@ -121,19 +99,24 @@ try{
  await prepare.click();
  const pr=await prepareResponse;assert.equal(pr.status(),200,await pr.text());
  await panel.getByTestId("ai-prepared").waitFor({timeout:30000});
- assert.equal(contexts.length,4);
+ assert.equal(contexts.length,0);
  await panel.getByLabel("Разрешаю анализ выбранных данных указанной локальной моделью в рамках LOCAL_ONLY.").check();
  const analyze=panel.getByRole("button",{name:"Выполнить научный анализ"});
  await analyze.click();await panel.getByTestId("ai-report").waitFor({timeout:30000});
- assert.equal(contexts.length,5);
+ await panel.getByRole("heading",{name:"7. Выводы",exact:true}).waitFor();
+ const reportDocument=panel.locator(".ai-report-document");
+ assert.equal(await reportDocument.getByRole("table").count(),4);
+ assert.equal(contexts.length,1);
  assert.equal(contexts.at(-1).section,undefined);
  await panel.getByRole("button",{name:"Сохранить в архив",exact:true}).click();
  await panel.getByRole("button",{name:"Сохранено в архиве",exact:true}).waitFor();
  const [docx]=await Promise.all([page.waitForEvent("download"),panel.getByRole("button",{name:"Экспорт DOCX",exact:true}).click()]);
- assert.equal(readFileSync(await docx.path()).readUInt32LE(0),0x04034b50);
+ const docxBytes=readFileSync(await docx.path());
+ assert.equal(docxBytes.readUInt32LE(0),0x04034b50);
+ assert.ok(docxBytes.includes(Buffer.from("<w:tbl>")));
  await analyze.click();await panel.getByRole("button",{name:"Сохранить в архив",exact:true}).waitFor({timeout:30000});
  await panel.getByRole("button",{name:"Сохранить в архив",exact:true}).click();await panel.getByRole("button",{name:"Сохранено в архиве",exact:true}).waitFor();
- assert.equal(contexts.length,6);
+ assert.equal(contexts.length,2);
  await page.reload({waitUntil:"domcontentloaded"});await page.getByTestId("ai-settings-button").click();
  assert.equal(await dialog.getByLabel("Токен оператора AI").inputValue(),"");
  await dialog.getByRole("button",{name:"Архив заключений",exact:true}).click();
@@ -143,6 +126,20 @@ try{
  await records.selectOption({index:1});
  await dialog.getByLabel("Повторный анализ того же пакета и контекста").selectOption({index:1});
  await dialog.getByText("Совпадение выделенных фактов: 100.0%",{exact:true}).waitFor();
+ await dialog.getByRole("button",{name:"Настройки",exact:true}).click();
+ await refresh.click();
+ await select.selectOption("ollama-local|fixture:local");
+ assert.equal(await dialog.getByLabel("Бюджет контекста AI").inputValue(),"48000");
+ await dialog.getByRole("radio",{name:/Долговременный/}).check();
+ assert.equal(await dialog.getByLabel("Бюджет контекста AI").inputValue(),"24000");
+ assert.equal(await select.inputValue(),"ollama-local|fixture:local");
+ await dialog.getByRole("button",{name:"Закрыть",exact:true}).click();
+ await panel.getByRole("button",{name:"Открыть AI-анализ"}).click();
+ await panel.getByRole("button",{name:"Запустить общий ISAP-анализ"}).click();
+ await panel.getByText("Проверочный черновик ISAP",{exact:true}).waitFor();
+ const [draft]=await Promise.all([page.waitForEvent("download"),panel.getByRole("button",{name:"Скачать JSON",exact:true}).click()]);
+ assert.equal(JSON.parse(readFileSync(await draft.path(),"utf8")).scientificAcceptance,false);
+ assert.equal(isapCalls,1);
  assert.deepEqual(errors,[]);
  const published=await context.newPage(),publishedApi=[];
  published.on("request",request=>{if(new URL(request.url()).pathname.startsWith("/api/"))publishedApi.push(request.url());});
@@ -151,9 +148,8 @@ try{
  const publishedPanel=published.getByTestId("ai-analysis-panel");
  await publishedPanel.getByRole("button",{name:"Открыть AI-анализ"}).click();
  await publishedPanel.getByText("Доступен текущий результат поддерживаемого режима.",{exact:true}).waitFor({timeout:60000});
- const publicAction=published.getByRole("button",{name:"Подготовить пакет: Остаточное влияние нарушителей",exact:true});
- await publicAction.click();
- await publicAction.locator("xpath=ancestor::section[1]").getByRole("button",{name:"Скачать доказательный пакет JSON"}).waitFor();
+ assert.equal(await published.getByRole("button",{name:/^Подготовить пакет:/}).count(),0);
+ assert.equal(await published.getByTestId("ai-analysis-panel").count(),1);
  await publishedPanel.getByRole("button",{name:"Подготовить доказательный пакет"}).click();
  const [packetDownload]=await Promise.all([published.waitForEvent("download"),publishedPanel.getByRole("button",{name:"Скачать доказательный пакет JSON"}).click()]);
  const packet=JSON.parse(readFileSync(await packetDownload.path(),"utf8"));
@@ -163,5 +159,5 @@ try{
  assert.deepEqual(publishedApi,[]);
  assert.equal(await publishedPanel.getByRole("button",{name:"Выполнить научный анализ"}).count(),0);
  await published.close();
- console.log("AI operator browser acceptance: header settings, four scoped packets, inline report, bottom summary, DOCX, archive comparison and browser-only export; fixture calls="+contexts.length);
-}finally{await browser?.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
+ console.log("AI operator browser acceptance: header settings, single experiment summary, DOCX, archive comparison, ISAP report and browser-only export");
+}finally{await browser?.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));rmSync(jobsRoot,{recursive:true,force:true});}

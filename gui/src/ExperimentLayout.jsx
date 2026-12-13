@@ -1,4 +1,4 @@
-import {AIAnalysisPanel,useAIInlineAnalysis} from "./ai/AIWorkspace.jsx";
+import {AIAnalysisPanel} from "./ai/AIWorkspace.jsx";
 import {MotionProvider, MotionControl, useFrameAccent, useStudyMotion} from "./E1Motion.jsx";
 import {useDisclosureFocus} from "./Workbench.jsx";
 import React, {useId,useRef,useState} from "react";
@@ -28,11 +28,11 @@ function LayoutBody({sidebar,navigation,authors,title,description=null,progress=
   {sidebar}
   <main ref={mainRef} className="content r27-experiment-content imas-experiment-content" data-study={studyId}>
    {navigation}
-   <header className="imas-experiment-heading">
+   <details className="imas-experiment-heading"><summary>Об эксперименте</summary>
     <div className="r27-kicker">{authors}</div>
     <h2 className="r27-study-title">{title}</h2>
     {description?<p className="r27-study-purpose">{description}</p>:null}
-   </header>
+   </details>
    {progress}
    {error}
    {studyId==="uncertainty"?<ResearchPresentation>{children}</ResearchPresentation>:children}
@@ -42,8 +42,7 @@ function LayoutBody({sidebar,navigation,authors,title,description=null,progress=
 }
 
 /** Common card components: all experiments use the same class names and DOM shape. */
-export function ExperimentPanel({title,subtitle,children,className="",headerAside=null,exportAction=null,researchRole=null,chartFrame=false,aiAnalysis}){
- const analysis=useAIInlineAnalysis({title,...aiAnalysis});
+export function ExperimentPanel({title,subtitle,children,className="",headerAside=null,exportAction=null,researchRole=null,chartFrame=false}){
  const root=useRef(null),[open,setOpen]=useState(false),[error,setError]=useState("");
  const disclosure=useDisclosureFocus(open,setOpen);
  useFrameAccent(root,chartFrame?"chart":null);
@@ -69,9 +68,7 @@ export function ExperimentPanel({title,subtitle,children,className="",headerAsid
    </div>
   </header>
   {error?<p className="imas-validation-error" role="alert">{error}</p>:null}
-  <div className="panel-body" id={bodyId} hidden={!visible}>{children}{analysis.content}
-   {analysis.trigger?<div className="ai-inline-footer">{analysis.trigger}</div>:null}
-  </div>
+  <div className="panel-body" id={bodyId} hidden={!visible}>{children}</div>
  </section>;
 }
 export function ExperimentKpi({label,value,note,tone="blue"}){

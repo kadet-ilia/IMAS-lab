@@ -84,7 +84,23 @@ test("operator denies plaintext WebUI and proxy attestation conflict",()=>{
 });
 test("quota failure and invalid semantic output never produce archived report",async t=>{
  const s=await setup(t,{}, {deny:true}),p=await s.prepare();assert.equal((await s.call("analyze",s.analyzeBody(p))).status,429);assert.equal(s.counters.generated,0);assert.equal(s.counters.closed,1);
- const bad=await setup(t,{}, {generate:async()=>({text:"unverified prose"})}),q=await bad.prepare();const r=await bad.call("analyze",bad.analyzeBody(q));assert.equal(r.status,400);assert.equal((await r.json()).error,"REPORT_JSON_INVALID");assert.equal(bad.counters.closed,1);
+ const bad=await setup(t,{}, {generate:async()=>({text:"unverified prose"})}),q=await bad.prepare();const r=await bad.call("analyze",bad.analyzeBody(q));assert.equal(r.status,400);assert.equal((await r.json()).error,"REPORT_FORMAT_FAILED");assert.equal(bad.counters.generated,2);assert.equal(bad.counters.closed,1);
+});
+test("operator retries invalid JSON and exports a report grounded in the original experiment",async t=>{
+ let calls=0;
+ const s=await setup(t,{}, {generate:async({messages})=>{
+  if(++calls===1)return {text:"Неоформленный ответ модели"};
+  const c=JSON.parse(messages[1].content),fact=c.facts[0];
+  return {text:JSON.stringify({contextSha256:await hashJSON(c),highlights:[{evidenceId:fact.id,interpretation:fact.allowedInterpretation}]})};
+ }});
+ const p=await s.prepare(),response=await s.call("analyze",s.analyzeBody(p));
+ assert.equal(response.status,200);
+ const record=await verifyArchiveRecord(await response.json());
+ assert.equal(record.generationAttempts,2);
+ assert.equal(s.counters.reserved,2);
+ assert.match(record.report.text,/Отчёт по результатам экспериментального исследования[\s\S]*Условия проведения экспериментального исследования[\s\S]*Результаты эксперимента[\s\S]*Выводы/);
+ assert.equal(record.report.sourceSha256,p.sourceSha256);
+ assert.doesNotMatch(record.report.text,/SHA-256|\[F\d+\]/);
 });
 test("single slot rejects concurrent analysis and disconnect cancels provider",async t=>{
  let started,finished;const begin=new Promise(r=>started=r),end=new Promise(r=>finished=r);

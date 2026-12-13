@@ -14,7 +14,13 @@ export function openLocalQuota({path,limits,clock=Date.now}){
   return {
     async reserve(request){
       db.exec("BEGIN IMMEDIATE");
-      try{const allowed=reserveTransaction(store,request,q,clock());db.exec("COMMIT");return allowed;}
+      try{
+        // The local gateway supplies the resolved connection for discovery and generation.
+        const minuteOnly=request?.connectionId==="ollama-local";
+        const allowed=reserveTransaction(store,request,q,clock(),{minuteOnly});
+        db.exec("COMMIT");
+        return allowed;
+      }
       catch(e){db.exec("ROLLBACK");throw e;}
     },
     close(){db.close();}

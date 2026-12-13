@@ -1,0 +1,119 @@
+#imas-app {
+  --experiment-gap: 10px;
+  --experiment-gutter: 10px;
+}
+
+#imas-app button,
+#imas-app input[type="file"]::file-selector-button {
+  border: 1px solid var(--wb-control);
+  border-radius: var(--wb-radius);
+  background: var(--wb-surface);
+  color: var(--wb-text);
+  font: 600 12px/1.35 var(--wb-font);
+  padding: 5px 10px;
+  cursor: pointer;
+}
+
+#imas-app button {
+  min-height: 28px;
+}
+
+#imas-app button.icon-button {
+  padding-inline: 0;
+}
+
+#imas-app button:is(.primary-small, .run-button, .r27-primary) {
+  background: var(--wb-accent);
+  color: var(--wb-on-accent);
+  border-color: var(--wb-accent);
+}
+
+#imas-app button:is(.active, [aria-pressed="true"], [aria-selected="true"]) {
+  color: var(--wb-selection);
+  border-color: currentColor;
+  box-shadow: inset 0 -2px currentColor;
+}
+
+#imas-app button:enabled:hover,
+#imas-app input[type="file"]:enabled:hover::file-selector-button {
+  background: var(--wb-elevated);
+  color: var(--wb-accent);
+  border-color: currentColor;
+}
+
+#imas-app button:disabled,
+#imas-app input[type="file"]:disabled::file-selector-button {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+#imas-app .imas-experiment-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--experiment-gap);
+  padding: 0 var(--experiment-gutter) var(--experiment-gutter);
+}
+
+#imas-app .imas-experiment-content > * {
+  flex: none;
+  min-width: 0;
+  margin-block: 0;
+}
+
+#imas-app .imas-experiment-content > .r27-experiment-navigation {
+  margin-inline: calc(-1 * var(--experiment-gutter));
+}
+
+#imas-app .imas-experiment-content :is(
+  .tab-stack, .kpi-grid, .e1mc-workspace, .e1mc-grid, .e1-analytics-stack,
+  .e1-trace-tail, .trust-overview-grid, .trust-synced-grid, .main-grid,
+  .lower-grid, .e1-equal-grid, .e1s-pair-grid, .r27-study-topline, .e2-result-layout, .e2a-grid,
+  .oa-panel, .oa-pair, .data-grid
+) {
+  gap: var(--experiment-gap);
+}
+
+#imas-app .imas-experiment-content :is(
+  .tab-stack, .e2-result-layout, .kpi-grid, .e2a-grid
+) > :is(.panel, .kpi, .kpi-grid) {
+  margin-block: 0;
+}
+
+#imas-app .sidebar .bool-label {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+#imas-app .sidebar .field-term {
+  min-width: 0;
+  margin: 0;
+  line-height: inherit;
+}
+
+#imas-app .sidebar .field-term > .parameter-tooltip {
+  display: inline-grid;
+  vertical-align: middle;
+  margin: 0 0 0 4px;
+}
+
+#imas-app .sidebar .field-label[data-e2-help]:not([data-e2-help-existing]) {
+  display: block;
+}
+
+#imas-app .sidebar .field > span[data-e2-help]:has(> input[type="checkbox"], > input[type="radio"]) {
+  display: block;
+  position: relative;
+  padding-inline-start: 20px;
+}
+
+#imas-app .sidebar .field > span[data-e2-help] > :is(input[type="checkbox"], input[type="radio"]) {
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block-start: .2em;
+  margin: 0;
+}
+
+#imas-app .e2a-chart.e2a-chart-preliminary-pareto {
+  width: 66.6667%;
+  max-height: none;
+  margin-inline: auto;
+}

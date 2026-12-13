@@ -44,6 +44,25 @@ test("SQLite reservations survive restart; limits are atomic and reset at UTC wi
   await assert.rejects(reserve(q,"c",1),{code:"QUOTA_CLOCK_ROLLBACK"});
  }finally{q.close();}
 });
+test("local Ollama uses only the minute budget, even after other providers exhaust daily limits",async t=>{
+ const path=await fixture(t);let now=start;
+ const q=openLocalQuota({path,limits:{...limits,dailyCalls:1,subjectDailyCalls:1},clock:()=>now});
+ const call=(connectionId,maxOutputTokens)=>q.reserve({subject:"operator",connectionId,maxOutputTokens});
+ try{
+  assert.equal(await call("ollama-local",0),true);
+  assert.equal(await call("ollama-local",4096),true);
+  assert.equal(await call("ollama-local",0),false);
+  now+=60000;
+  assert.equal(await call("ollama-cloud",5),true);
+  assert.equal(await call("ollama-local",4096),true);
+  now+=60000;
+  for(const id of ["ollama-cloud","ollama-proxy","openrouter-default","openwebui-local",undefined])
+   assert.equal(await call(id,0),false);
+  assert.equal(await call("ollama-local",0),true);
+  assert.equal(await call("ollama-local",4096),true);
+  await assert.rejects(call("ollama-local",4097),{code:"BAD_RESERVATION"});
+ }finally{q.close();}
+});
 test("concurrent processes share the same durable global SQLite budget",async t=>{
  const path=await fixture(t);
  const script=fileURLToPath(new URL("./fixtures/aiQuotaChild.mjs",import.meta.url));

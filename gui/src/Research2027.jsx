@@ -1,3 +1,4 @@
+import {StudyFocus} from "./StudyFocus.jsx";
 import {AutomaticDecisions} from "./automaticDecisions/AutomaticDecisions.jsx";
 import React, {forwardRef,useEffect,useImperativeHandle,useMemo,useRef,useState} from "react";
 import {Bar,BarChart,CartesianGrid,Legend,ResponsiveContainer,Tooltip,XAxis,YAxis} from "recharts";
@@ -101,25 +102,25 @@ function PetriGraph({result}) {
   {coords.map(({x,y},i)=><g key={i}><circle cx={x} cy={y} r="22" fill={i===0?"#f2c1b6":"#d8e8fa"} stroke={i===0?"#c34d39":"#346caa"} strokeWidth="2"/><text x={x} y={y+5} textAnchor="middle" fontSize="13" fontWeight="600" fill="#1d3c5b">A{i+1}</text></g>)}
  </svg>;
 }
-function ResultTable({rows}){if(!rows?.length)return null;const cols=Object.keys(rows[0]);return <div className="r27-table-scroll"><table className="r27-table"><thead><tr>{cols.map(col=><th key={col}>{metricNames[col]||col}</th>)}</tr></thead><tbody>{rows.map((row,i)=><tr key={i}>{cols.map(col=><td key={col}>{formatStudyValue(col,row[col])}</td>)}</tr>)}</tbody></table></div>;}
+function ResultTable({rows}){if(!rows?.length)return null;const cols=Object.keys(rows[0]);return <div className="r27-table-scroll"><table className="r27-table"><thead><tr>{cols.map(col=><th key={col}>{{criterion:"Критерий",value:"Значение",scenario:"Сценарий",method:"Метод",runs:"Прогоны",initialCount:"Начальное число",defense:"Снижение передачи",directDamage:"Прямой ущерб",compromised:"Скомпрометировано"}[col]||metricNames[col]||col}</th>)}</tr></thead><tbody>{rows.map((row,i)=><tr key={i}>{cols.map(col=><td key={col}>{formatStudyValue(col,row[col])}</td>)}</tr>)}</tbody></table></div>;}
 const KEY_STATS={
  uncertainty:[["correctUnconditional","Правильных решений"],["coverage","Покрытие"],["errorRate","Ошибочных решений"]],
  probgraph:[["dangerProbability","Опасных состояний"],["expectedFraction","Доля поражённых"],["p95Fraction","95-й процентиль"]],
  cascade:[["expectedDamage","Ожидаемый ущерб"],["dangerProbability","Опасных состояний"],["es95","ES95 худших потерь"]],
  misinformation:[["wrongProbability","Ошибочных решений"],["abstentionProbability","Отказов"],["meanExposedFraction","Информационный охват"]]
 };
-function ResearchKpis({studyId,result}){
+function ResearchKpis({studyId,result,config:settings}){
  const rows=result?.rows||[], keys=KEY_STATS[studyId]||[];
- const config=result?.config||{};
+ const config=result?.config||settings;
  const items=studyId==="petri"
-  ? [["Достижимость",rows[0]?.value??"—"],["Исследовано маркировок",rows[1]?.value??"—"],["Горизонт, тактов",result?config.steps:"—"],["Порог поражения",result?config.criticalCount:"—"]]
-  : [["Число агентов",result?config.agents:"—"],["Прогонов/сценарий",result?config.runs:"—"],...keys.slice(0,2).map(([key,label])=>{
+  ? [["Достижимость",rows[0]?.value??"—"],["Исследовано маркировок",rows[1]?.value??"—"],["Горизонт, тактов",config.steps],["Порог поражения",config.criticalCount]]
+  : [["Число агентов",config.agents],["Прогонов/сценарий",config.runs],...keys.slice(0,2).map(([key,label])=>{
     const values=rows.map(row=>row[key]).filter(Number.isFinite);
     const average=values.length?values.reduce((a,b)=>a+b,0)/values.length:NaN;
-    return [label,Number.isFinite(average)?(pctFields.has(key)?(100*average).toFixed(1)+"%":average.toFixed(3)):"—"];
+    return [label,Number.isFinite(average)?(pctFields.has(key)?average.toLocaleString("ru-RU",{style:"percent",minimumFractionDigits:1,maximumFractionDigits:1}):average.toLocaleString("ru-RU",{minimumFractionDigits:3,maximumFractionDigits:3})):"—"];
   })];
  return <div className="kpi-grid r27-research-kpis">{items.map(([label,value],i)=>
-  <ExperimentKpi key={label} label={label} value={value} note={result?(i>1&&studyId!=="petri"?"Среднее по строкам сравнения":"Воспроизводимый расчёт"):"После запуска эксперимента"} tone={i===3?"teal":"blue"}/>
+  <ExperimentKpi key={label} label={label} value={value} note={result?(i>1&&studyId!=="petri"?"Среднее по строкам сравнения":"Воспроизводимый расчёт"):((studyId==="petri"?i>1:i<2)?"Параметр модели":"После расчёта")} tone={i===3?"teal":"blue"}/>
  )}</div>;
 }
 const LegacyResearchStudy=forwardRef(function LegacyResearchStudy({studyId,navigation,onRuntimeChange,onExportSvg},actionsRef){
@@ -173,11 +174,13 @@ const LegacyResearchStudy=forwardRef(function LegacyResearchStudy({studyId,navig
  useEffect(()=>{onRuntimeChange?.({studyId,running,seed:config.seed,lastCompletedAt,hasResult:Boolean(result),
   steps:result?.config?.steps??config.steps??null,elapsedMs:result?.elapsedMs??null,
   rows:result?.rows?.length??0});},[studyId,running,config.seed,lastCompletedAt,Boolean(result),onRuntimeChange]);
- const opts=result?.rows?.length?Object.keys(result.rows[0]).filter(x=>x in metricNames):[];
+ const opts=result?.rows?.length?Object.keys(result.rows[0]).filter(x=>x in metricNames && result.rows.some(r=>Number.isFinite(r[x]))):[];
  const theory=THEORY[studyId];
  const author=studyId==="petri"||studyId==="misinformation"?"Авторы · ктн Ушаков И.А. · ктн Харжевская А.В. · Егоров Е.В.":"Авторы · ктн Ушаков И.А. · Трофимова Н.А.";
+ const focus=<StudyFocus studyId={studyId} config={config} result={result}/>;
  const summaryPanel=<ExperimentPanel chartFrame title="Сводная таблица результатов" subtitle="Показатели расчётов по сценариям и методам" className="r27-summary-panel">
-  {result?<ResultTable rows={result.rows}/>:<div className="r27-summary-empty">Таблица формируется после запуска вычислительного эксперимента.</div>}
+  {studyId==="petri"?focus:null}
+  {result?<ResultTable rows={result.rows}/>:studyId!=="petri"?<p className="r27-note">Запустите расчёт для сравнения сценариев и методов.</p>:null}
  </ExperimentPanel>;
  return <ExperimentLayout aiResult={running?null:result} aiRunning={running} motionResult={running?null:result} motionRunning={running}
   sidebar={<ResearchSettings studyId={studyId} config={config} onChange={update} onStart={start} onStop={stop} onReset={resetStudy} running={running}/>}
@@ -189,13 +192,20 @@ const LegacyResearchStudy=forwardRef(function LegacyResearchStudy({studyId,navig
   progress={<ExperimentProgress running={running} interrupted={Boolean(error)} cacheHit={cacheHit} progress={studyProgress||(result?{message:"Расчёт завершён · "+def.short,completed:1,total:1,percent:100,eta_seconds:0}:{message:"Готов к запуску",completed:0,total:1,percent:0})}/>}
   error={error?<div className="error-banner" role="alert">{error}</div>:null}
  >
-   <div className={"r27-study-topline"+(studyId==="petri"?" r27-study-topline-formal":"")}>
+   <ResearchKpis studyId={studyId} result={result} config={config}/>
+   <div className={"r27-study-topline study-pair"+(studyId==="petri"?" r27-study-topline-formal":"")}>
      <div className="r27-topology-full">
-       <TopologyPlayback replay={result?.replay||previewReplay} compact onExportSvg={onExportSvg}/>
+       <TopologyPlayback replay={result?.replay||previewReplay} compact overview={studyId}
+         caption={!result?"Предпросмотр модели · До расчёта":({
+           probgraph:"Один прогон · Компрометация источника без защиты",
+           cascade:"Один прогон · Источник A1 без сдерживания",
+           misinformation:"Иллюстрация · Два скомпрометированных агента",
+           petri:result.verdict==="reachable"?"Трасса-контрпример":"Отдельная траектория · В пределах модели"
+         })[studyId]} onExportSvg={onExportSvg}/>
      </div>
-     {studyId==="petri"?summaryPanel:<ScenarioComparisonMatrix result={result} metric={metric}/>}
+     {studyId==="petri"?summaryPanel:focus}
    </div>
-   <ResearchKpis studyId={studyId} result={result}/>
+
    {result?<>
      <section className="panel r27-study-summary">
        <header className="panel-header"><div><h2>Основные результаты исследования</h2><p>Сводные оценки и исходные параметры расчёта</p></div></header>
@@ -219,7 +229,7 @@ const LegacyResearchStudy=forwardRef(function LegacyResearchStudy({studyId,navig
          <header className="panel-header"><div><h2>Сравнение сценариев и методов</h2><p>Групповые показатели вычислительного эксперимента</p></div>
            <label className="r27-metric">Показатель <select value={metric} onChange={e=>setMetric(e.target.value)}>{opts.map(x=><option value={x} key={x}>{metricNames[x]}</option>)}</select></label>
          </header>
-         <div className="panel-body"><ScientificGraph result={result} metric={metric}/></div>
+         <div className="panel-body"><ScenarioComparisonMatrix result={result} metric={metric}/><ScientificGraph result={result} metric={metric}/></div>
        </section>}
      <StudyVisualization result={result} metric={metric}/>
    </>:studyId==="petri"?null:summaryPanel}

@@ -18,9 +18,15 @@ if errorlevel 1 (
 echo [IMAS_Lab] Local JS dependencies verified.
 if /i "%~1"=="--check" exit /b 0
 
-echo [IMAS_Lab] Browser-only development mode. AI Gateway requires a separate server.
-echo Open http://127.0.0.1:5173
-call npm start -- --strictPort
+node scripts/check-dev-server.mjs 5173
+if not errorlevel 1 (
+ echo [IMAS_Lab] The stand and AI Gateway are already available at http://127.0.0.1:5173
+ start "" "http://127.0.0.1:5173"
+ exit /b 0
+)
+
+echo [IMAS_Lab] Starting the local stand and AI Gateway. Open the Local URL shown below.
+call npm start -- --open
 exit /b %errorlevel%
 
 :check_dependencies

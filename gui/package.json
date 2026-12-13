@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "start": "vite --host 127.0.0.1",
+    "prestart": "npm run predev",
     "preview": "vite preview --host 127.0.0.1 --port 4173 --strictPort",
     "build": "vite build",
     "test": "node --test ../tests/js/*.test.mjs ../tests/js/automaticDecisions/*.test.mjs",
@@ -13,7 +14,7 @@
     "e2:fixtures": "node scripts/prepare-e2.mjs --required",
     "e2:parity": "node ../tests/reference/check-e2-parity.mjs",
     "prebuild": "node scripts/prepare-e2.mjs",
-    "predev": "node scripts/prepare-e2.mjs",
+    "predev": "node scripts/prepare-e2.mjs && node server/aiSecrets.mjs --init",
     "e2:assets": "node scripts/prepare-e2.mjs",
     "r5:security": "node scripts/r5-dependency-security.mjs",
     "e2:dynamics-p2": "node scripts/e2-dynamics-p2-campaign.mjs",

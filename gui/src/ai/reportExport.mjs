@@ -1,6 +1,7 @@
 // Self-contained, uncompressed OOXML package. No CDN, external relationships,
 // embedded macros, raw HTML or additional dependencies.
 import {verifyArchiveRecord} from "./reportArchive.mjs";
+import {reportBlocks} from "./reportBlocks.mjs";
 const enc=new TextEncoder(),u16=(v,o,n)=>v.setUint16(o,n,true),u32=(v,o,n)=>v.setUint32(o,n>>>0,true);
 function crc32(bytes){let c=0xffffffff;for(const b of bytes){c^=b;for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0);}return (c^0xffffffff)>>>0;}
 function zip(entries){
@@ -18,9 +19,26 @@ function zip(entries){
 }
 const xml=s=>Array.from(String(s)).filter(c=>{const n=c.codePointAt(0);return n===9||n===10||n===13||n>=32&&n<=0xd7ff||n>=0xe000&&n<=0xfffd||n>=0x10000&&n<=0x10ffff;}).join("").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
 const header='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
-const details=r=>["Модель: "+r.providerId+" / "+r.modelId,"Подключение: "+r.connectionId+"; класс данных: "+r.dataClass,"Дата: "+r.createdAt,...(r.sourceCommit?["Исходная ревизия: "+r.sourceCommit]:[]),"Хеш записи: "+r.recordSha256,"Научная и эксплуатационная приёмка не установлены.",r.report.text].join("\n");
+const details=r=>r.report.presentation==="reader_report"?r.report.text:[r.report.text,"## Сведения о формировании отчёта","Модель: "+r.providerId+" / "+r.modelId,
+ "Подключение: "+r.connectionId+"; класс данных: "+r.dataClass,"Дата: "+r.createdAt,
+ ...(r.sourceCommit?["Исходная ревизия: "+r.sourceCommit]:[]),"Хеш записи: "+r.recordSha256].join("\n\n");
 export function makeDocx(text){
- const paragraphs=String(text).split(/\r?\n/).map(line=>'<w:p><w:r><w:t xml:space="preserve">'+xml(line)+'</w:t></w:r></w:p>').join("");
+ const p=(line,level=0,bold=false)=>{
+  const title=level===1,heading=level>0;
+  const paragraph=heading?'<w:pPr><w:keepNext/><w:spacing w:before="240" w:after="120"/><w:outlineLvl w:val="'+(title?0:1)+'"/></w:pPr>':"";
+  const run=heading||bold?'<w:rPr><w:b/><w:sz w:val="'+(title?34:heading?26:22)+'"/></w:rPr>':"";
+  return '<w:p>'+paragraph+'<w:r>'+run+'<w:t xml:space="preserve">'+xml(line)+'</w:t></w:r></w:p>';
+ };
+ const paragraphs=reportBlocks(text).map(block=>{
+  if(block.type==="heading")return p(block.text,block.level);
+  if(block.type==="list")return block.items.map((item,index)=>p((index+1)+". "+item)).join("");
+  if(block.type==="table"){
+   const row=(values,heading=false)=>'<w:tr>'+(heading?'<w:trPr><w:tblHeader/></w:trPr>':"")+values.map(value=>'<w:tc>'+p(value,0,heading)+'</w:tc>').join("")+'</w:tr>';
+   const borders=["top","left","bottom","right","insideH","insideV"].map(side=>'<w:'+side+' w:val="single" w:sz="4" w:color="CBD5E1"/>').join("");
+   return '<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders>'+borders+'</w:tblBorders></w:tblPr><w:tblGrid>'+block.columns.map(()=>'<w:gridCol/>').join("")+'</w:tblGrid>'+row(block.columns,true)+block.rows.map(values=>row(values)).join("")+'</w:tbl>';
+  }
+  return p(block.text);
+ }).join("");
  return zip([
   ["[Content_Types].xml",header+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'],
   ["_rels/.rels",header+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'],
@@ -30,10 +48,7 @@ export function makeDocx(text){
 export async function exportReport(record,format){
  await verifyArchiveRecord(record);
  if(format==="json")return {data:JSON.stringify(record,null,2),mime:"application/json;charset=utf-8",ext:"json"};
- if(format==="md"){
-  const text=details(record);let longest=2;for(const m of text.matchAll(/`+/g))longest=Math.max(longest,m[0].length);const fence="`".repeat(longest+1);
-  return {data:"# Научное заключение "+record.experiment+"\n\n"+fence+"text\n"+text+"\n"+fence+"\n",mime:"text/markdown;charset=utf-8",ext:"md"};
- }
+ if(format==="md")return {data:details(record)+"\n",mime:"text/markdown;charset=utf-8",ext:"md"};
  if(format==="docx")return {data:makeDocx(details(record)),mime:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",ext:"docx"};
  throw Error("BAD_EXPORT_FORMAT");
 }

@@ -1,26 +1,35 @@
-# IMAS-lab AI Gateway - v0.2.0-dev P0
+# IMAS-lab AI Gateway
 
-Target branch: IMAS_Lab_test_AI. Baseline: 7ba2b7748785d7d7e2b7af2cd7d1ae6fc25c1041.
-Separate from the scientific model versions. No numerical or experimental code changes.
-The P0 code is disabled by default; live inference and scientific release remain blocked.
+Target branch: `IMAS_Lab_test_AI`. The current release uses one overall AI analysis per experiment. The historical notes below record prior implementation milestones.
 
-| Stage | Status after foundation commit | Remaining acceptance |
-|---|---|---|
-| AI-01 | baseline and integration audit recorded | regression CI, inherited failures |
-| AI-02 | internal core, registry, normalized errors, generation contract | streaming, discovery and concrete adapters |
-| AI-03 | Worker and loopback Node runtime | real deployment smoke test |
-| AI-04 | bootstrap authorization, data policy, durable quota adapters, fixed OpenRouter network policy and server config implemented | runtime deployment acceptance, user sessions/roles, secret provisioning, security review |
-| AI-05 | P0 text adapter, seven-ID allowlist, catalog discovery and free-only checks implemented | live contract acceptance; P1 streaming, fallback, Decisions API |
-| AI-06 | planned | Ollama local, cloud direct and cloud proxy |
-| AI-07 | local Open WebUI adapter, authorized discovery, chat/SSE and bounded FIFO | real server acceptance, version/TLS setup, private tunnel, server load telemetry |
-| AI-08 | unified registry, deterministic policies and bounded cross-provider fallback | measured model-quality benchmarks, role orchestration, real comparative trials |
-| AI-09–AI-12 | planned | E1–E6 adapters, evidence, profiles, validation |
-| AI-13–AI-15 | planned | UI, history and export |
-| AI-16 | preliminary role gates and offline model competence registry | reviewed assignments, multi-agent coordination, evidence exchange and reconciliation |
-| AI-17–AI-18 | benchmark checkpoint, verified resume and offline journal recovery | persistent scientific jobs, comparison and research assistant |
-| AI-19–AI-20 | planned | evaluation, release gates |
+| Stage | Implemented | Release evidence still required |
+| --- | --- | --- |
+| AI-01–03 | Baseline audit, Gateway, local runtime, Cloudflare assets | End-to-end staging run |
+| AI-04–08 | Authorization, quotas and provider adapters. Local Ollama, verified Open WebUI and operator-token OpenRouter in the companion | Live provider acceptance. OpenRouter jobs admit verified free models and preapproved PUBLIC sources |
+| AI-09–12 | Evidence adapters and ISAP profiles for E1–E6. E4 preserves bounded reachability | Independent scientific acceptance |
+| AI-13–15 | Single experiment analysis panel, export, existing archive, local ISAP jobs and report import | Published-browser acceptance |
+| AI-16 / AI-16.3 | Explicit benchmark-backed assignments, pinned Ollama revisions, a bounded role schedule and reconciliation of evidence references | Real multi-model qualification and expert review |
+| AI-17 | Durable local jobs, budget reservation, pause, cancellation and verified resume. The shared runner completed real E1 inference and verified all recovered checkpoints | Operator acceptance with the release deployment |
+| AI-18 | Reference-checked ISAP drafts, role positions and synthesis | Semantic/numerical review of drafts |
+| AI-19–20 | Offline acceptance scenarios and release gates | Full workflows and both real staging scenarios |
 
-## Baseline and integration points
+### Current rollout and verification
+
+1. Close the local live ISAP E1 and E2 evidence before staging. Record model/connection, accepted stages, resume and budget outcomes. Synthetic fixtures do not qualify real models.
+2. Stage the Cloudflare UI at an explicit HTTPS origin registered in the Windows companion. Validate connecting and denied browser access, and source/report file transfer.
+3. Accept the live local Ollama and operator-token OpenRouter scenarios. Keep authorization, data classification and quota gates enforced. Cloudflare hosts experiments and the UI, while companion jobs and credentials are local.
+4. During development run only affected tests. At the end run the complete **AI Gateway foundation** and **Verify IMAS_Lab (browser-only)** workflows, then the live staging scenarios before advancing production.
+
+### Acceptance evidence, 2026-12-11
+
+- The Windows checks passed for the AI Gateway contracts, project JavaScript and Python suites, built browser UI, operator workflows, and independent E2 references. In the E2 ISAP profile, the general experiment reproduced 74 packet facts. Removing an input record caused the source audit to reject the request.
+- The full synthetic E1 trace completed 21 of 21 stages on local Ollama with `gemma4:e4b`. Continuation recovered four accepted stages after process termination and thirteen after the daily quota stopped dispatch. The bounded acceptance processes used an 80-call daily cap with the existing counters. The current runner revalidated the complete journal with zero provider calls. The report remains a scientific draft.
+- A temporary Cloudflare Worker served the current UI. Its temporary-account asset limit required storing the E2 fixture as gzip and decompressing it in the Worker. The served bytes matched the original SHA-256. In Chrome, E4 ran from calculation through real Ollama inference and draft download. The Windows companion resumed the saved job after restart. A separate Chrome context blocked loopback, exported the source and imported the matching report. Requests from an unconfigured origin returned 403 and requests without a session returned 401.
+- Keep operational acceptance open until both live staging scenarios and the specialist review are recorded. OpenRouter requires the operator's token and synthetic PUBLIC input preapproved for transfer.
+
+## Historical baseline and integration points
+
+The following baseline sections describe the original rollout. The status table and current operator guide govern the companion.
 
 The branch was identical to IMAS_Lab_test when inspected. E1 state lives in gui/src/main.jsx (trace, Monte Carlo, campaign, sensitivity and Lyapunov); E3–E6 use gui/src/Research2027.jsx (terminal.result); E2 is routed to gui/src/automaticDecisions/AutomaticDecisions.jsx and specialized panels (separate study adapters are required, not the current UI configuration). Use completed immutable results, metric passports and statistical audit; not raw UI text or mutable parameters. E4 is a formal experiment, not a Monte Carlo probability estimate.
 
@@ -60,6 +69,8 @@ Close inherited regressions with separate reviewed changes; complete user author
 - Test command: node --test tests/js/aiGateway*.test.mjs tests/js/cloudflareHosting.test.mjs (Node 22.13+). Real local SQLite, concurrent processes, simulated Cloudflare storage interface and deterministic HTTP fixtures; no real API calls in CI. Actual Workers deployment and live OpenRouter contract acceptance are still pending.
 
 ### Operator configuration (not enabled in committed defaults)
+
+The local Node gateway applies only the shared per-minute quota to `ollama-local`, including catalog requests. Its calls and output tokens do not consume the daily budgets below. Per-job budgets and per-response limits still apply.
 
 AI_GATEWAY_ENABLED=true; AI_GATEWAY_OPENROUTER_ENABLED=true; AI_GATEWAY_OPERATOR_TOKEN and OPENROUTER_API_KEY are server secrets, never Vite variables. AI_GATEWAY_QUOTA_DB is a dedicated absolute path on local Node only, with existing private parent directory and outside gui/dist. Default limits: 50 calls/day, 20/minute, 50/subject/day, 204800 reserved output tokens/day. Overrides: AI_GATEWAY_DAILY_CALLS (1..1000), AI_GATEWAY_MINUTE_CALLS (1..20), AI_GATEWAY_SUBJECT_DAILY_CALLS, AI_GATEWAY_DAILY_OUTPUT_TOKENS. The 1000 cap is not an entitlement. The database is shared by all local processes using the same path. Do not copy it between deployments as a reset.
 Cloudflare: AI_QUOTA binding and ai-quota-v1 SQLite migration. Do not deploy the test branch to the production Worker without approval. Use separately configured test environment/key; validate the migration and binding before enabling discovery.

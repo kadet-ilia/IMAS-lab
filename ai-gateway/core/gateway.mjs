@@ -28,6 +28,7 @@ export function createGateway({runtime, connections = [], reserve,audit,localTim
       if (!plain(m) || !idOk(m.modelId) || models.has(m.modelId) ||
           !["local", "cloud", "unknown"].includes(m.executionLocation)) fail("BAD_MODEL");
       models.set(m.modelId, Object.freeze({modelId:m.modelId, executionLocation:m.executionLocation,
+        ...(typeof m.modelRevision==="string"&&/^[a-f0-9]{64}$/.test(m.modelRevision)?{modelRevision:m.modelRevision}:{}),
         verifiedLocal:m.verifiedLocal === true, freeVerified:m.freeVerified === true,
         capabilities:Object.freeze(Array.isArray(m.capabilities)?m.capabilities.filter(x=>typeof x==="string"&&/^[a-z_]{1,40}$/.test(x)).slice(0,30):[]),
         contextWindow:Number.isSafeInteger(m.contextWindow)&&m.contextWindow>0?m.contextWindow:null,

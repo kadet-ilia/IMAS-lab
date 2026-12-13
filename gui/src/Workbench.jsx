@@ -8,34 +8,45 @@ function initialTheme() {
     const saved = localStorage.getItem(preferenceKey);
     if (saved === "dark" || saved === "light") return saved;
   } catch { /* Storage may be unavailable in private contexts. */ }
-  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  return "system";
 }
 
 export function ThemeToggle() {
-  const [theme, setTheme] = useState(initialTheme);
-  const dark = theme === "dark";
+  const [mode, setMode] = useState(initialTheme);
+  const [media] = useState(() => window.matchMedia("(prefers-color-scheme: dark)"));
+  const [systemDark, setSystemDark] = useState(media.matches);
+  const dark = mode === "system" ? systemDark : mode === "dark";
   useLayoutEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    return () => { delete document.documentElement.dataset.theme; };
-  }, [theme]);
+    const sync = () => setSystemDark(media.matches);
+    media.addEventListener("change", sync);
+    sync();
+    return () => media.removeEventListener("change", sync);
+  }, [media]);
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+  }, [dark]);
 
-  function toggle() {
-    const next = dark ? "light" : "dark";
-    setTheme(next);
+  function choose(next) {
+    setMode(next);
     try { localStorage.setItem(preferenceKey, next); } catch { /* Session only. */ }
   }
 
-  return (
+  return <div className="theme-switch">
     <button type="button" className="icon-button" aria-label="Тёмная тема"
       aria-pressed={dark} title={dark ? "Включить светлую тему" : "Включить тёмную тему"}
-      onClick={toggle}>
+      onClick={() => choose(dark ? "light" : "dark")}>
       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
         strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
         {dark ? <><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></>
           : <path d="M21 13a9 9 0 1 1-10-10 7.5 7.5 0 0 0 10 10Z"/>}
       </svg>
     </button>
-  );
+    <select aria-label="Оформление" value={mode} onChange={event => choose(event.target.value)}>
+      <option value="system">Системное</option>
+      <option value="light">Светлое</option>
+      <option value="dark">Тёмное</option>
+    </select>
+  </div>;
 }
 
 export function ModeButton({ active, onClick, children }) {

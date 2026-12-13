@@ -6,8 +6,8 @@ export function operatorOrigin(location=globalThis.location){
 export async function aiRequest(path,{token,trustedLocalSession=false,body,signal,fetchImpl=globalThis.fetch,location=globalThis.location}={}){
  const origin=operatorOrigin(location);
  if(!origin)throw Error("LOCAL_ORIGIN_REQUIRED");
- if(!["/api/ai/local/status","/api/ai/local/catalog","/api/ai/providers","/api/ai/models","/api/ai/local/prepare","/api/ai/local/analyze"].includes(path))throw Error("BAD_REQUEST");
- if(!["/api/ai/local/status","/api/ai/local/catalog"].includes(path)&&!(trustedLocalSession&&["/api/ai/local/prepare","/api/ai/local/analyze"].includes(path))&&(typeof token!=="string"||token.length<32||token.length>512))throw Error("UNAUTHORIZED");
+ if(!["/api/ai/local/status","/api/ai/local/catalog","/api/ai/providers","/api/ai/models","/api/ai/local/connection","/api/ai/local/prepare","/api/ai/local/analyze"].includes(path))throw Error("BAD_REQUEST");
+ if(!["/api/ai/local/status","/api/ai/local/catalog"].includes(path)&&!(trustedLocalSession&&["/api/ai/local/connection","/api/ai/local/prepare","/api/ai/local/analyze"].includes(path))&&(typeof token!=="string"||token.length<32||token.length>512))throw Error("UNAUTHORIZED");
  const localPath=path.startsWith("/api/ai/local/");
  const headers={Accept:"application/json",...(localPath?{"X-IMAS-Local-Session":"1"}:{}),...(token&&!["/api/ai/local/status","/api/ai/local/catalog"].includes(path)?{Authorization:"Bearer "+token}:{}),...(body===undefined?{}:{"Content-Type":"application/json"})};
  const response=await fetchImpl(origin+path,{method:body===undefined?"GET":"POST",headers,body:body===undefined?undefined:JSON.stringify(body),signal,credentials:localPath?"same-origin":"omit",cache:"no-store",redirect:"error",referrerPolicy:"no-referrer"});

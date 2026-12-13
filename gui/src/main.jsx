@@ -39,12 +39,15 @@ import Sensitivity from "./E1SensitivityDashboard.jsx";
 import {P2_MODES,P2_NAMES,defaultP2Protocol} from "./e1SensitivityP2.js";
 import {formatE1Effect} from "./e1MonteCarlo.js";
 import E1MonteCarloDashboard from "./E1MonteCarloDashboard.jsx";
-import E1ScientificCampaignPanel from "./E1ScientificCampaignPanel.jsx";
 import {defaultAttackPhases} from "./attackProfiles.js";
 import {TRUST_METHOD_DEFINITIONS,TRUST_METHOD_IDS,TRUST_METHOD_LABELS,TRUST_METHOD_SHORT_LABELS,TRUST_METHOD_COLORS} from "./trustMethods.js";
 import {MAX_STABILITY_STEPS} from "./phaseScheduling.js";
 import {passportForStudy,METRIC_PASSPORT_VERSION} from "./metricPassport.js";
 import {ExperimentLayout,ExperimentPanel as Panel,ExperimentKpi as Kpi,ExperimentParameterTooltip as ParameterTooltip,ExperimentProgress as ProgressStrip} from "./ExperimentLayout.jsx";
+
+import "./experimentChrome.css";
+import "./lab.css";
+import "./studies.css";
 
 const METHODS=TRUST_METHOD_LABELS;
 const SHORT_METHODS=TRUST_METHOD_SHORT_LABELS;
@@ -203,7 +206,7 @@ function Icon({ name }) {
 }
 
 function FieldLabel({ label, tooltip }) {
-  return <span className="field-label"><span>{label}</span><ParameterTooltip text={tooltip} /></span>;
+  return <span className="field-label"><span className="field-term">{label}<ParameterTooltip text={tooltip} /></span></span>;
 }
 
 function NumberField({ label, value, min, max, step = 1, onChange, hint, id, tooltip }) {
@@ -249,7 +252,7 @@ function SelectField({ label, value, onChange, children, tooltip }) {
 }
 
 function BoolField({ label, checked, onChange, hint, tooltip }) {
-  return <label className="bool-field"><input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} /><span className="bool-label"><span>{label}</span><ParameterTooltip text={tooltip} />{hint ? <small>{hint}</small> : null}</span></label>;
+  return <label className="bool-field"><input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} /><span className="bool-label"><span className="field-term">{label}<ParameterTooltip text={tooltip} /></span>{hint ? <small>{hint}</small> : null}</span></label>;
 }
 
 const metricNumber=(value,digits=3)=>Number.isFinite(value)?value.toFixed(digits):"—";
@@ -324,7 +327,7 @@ function Sidebar({ config, setConfig, scenario, setScenario, attackLevel, setAtt
   return (
     <aside className="sidebar r27-unified-settings">
       <div className="sidebar-scroll">
-        <h2>Параметры эксперимента</h2>
+        <h2>Параметры</h2><h3>Состав сети</h3>
         <NumberField label="N — число легитимных агентов" value={config.n_agents} min={3} max={120} onChange={updateAgents} tooltip={PARAMETER_TOOLTIPS.n_agents} />
         <NumberField label="f — число византийских агентов" value={config.n_byzantine} min={0} max={Math.floor((config.n_agents - 1) / 2)} onChange={set("n_byzantine")} hint={`f/N = ${ratio} %`} tooltip={PARAMETER_TOOLTIPS.n_byzantine} />
         <div className="two-fields"><NumberField label="Число шагов (T)" value={config.n_steps} min={1} max={MAX_STABILITY_STEPS} onChange={updateSteps} tooltip={PARAMETER_TOOLTIPS.n_steps} /><NumberField label="Число прогонов" value={config.n_runs} min={2} max={10000} onChange={set("n_runs")} tooltip={PARAMETER_TOOLTIPS.n_runs} /></div>
@@ -570,9 +573,26 @@ function SingleRun({ data, config, trajectoryStatistics, onRunBands, running,onE
   ];
   const networkVisible = config.network_enabled || config.n_sybil_agents > 0 || data.summary.delivery_ratio < 0.999;
   return <>
-    {data.analytics&&<div className="kpi-grid" aria-label="Основные показатели E1"><Kpi label="RMSE M4" value={metricNumber(intervalM4.rmse,4)} note={`Выданные оценки; такты ${startStep}–${endStep}`} /><Kpi label="Парный эффект M4/M3" value={metricPercent(intervalEffect.relative,3)} note={`Общие такты: ${intervalEffect.paired_steps}; отрицательное — ухудшение`} /><Kpi label="Выявлено нарушителей" value={currentDetection?currentDetection.tp+" / "+currentDetection.eligible:"Н/Д"} note={"TPR к такту "+selectedStep+": "+metricPercent(currentDetection?.tpr)} /><Kpi label="Ложные изоляции" value={currentDetection?currentDetection.fp+" / "+detection.honest_count:"Н/Д"} note={"FPR к такту "+selectedStep+": "+metricPercent(currentDetection?.fpr)} /></div>}
-    <div className="trust-overview-grid e1-overview-ratio">
-      <TraceTopology replay={trustReplay} compact onExportSvg={onExportSvg} />
+    {data.analytics&&<div className="kpi-grid" aria-label="Основные показатели E1"><Kpi label="RMSE M4" value={metricNumber(intervalM4.rmse,4)} note={`Выданные оценки; такты ${startStep}–${endStep}`} /><Kpi label="Парный эффект M4/M3" value={metricPercent(intervalEffect.relative,3)} note={`Общие такты: ${intervalEffect.paired_steps}${intervalEffect.relative<0?" · ухудшение":""}`} /><Kpi label="Выявлено нарушителей" value={currentDetection?currentDetection.tp+" / "+currentDetection.eligible:"Н/Д"} note={"TPR к такту "+selectedStep+": "+metricPercent(currentDetection?.tpr)} /><Kpi label="Ложные изоляции" value={currentDetection?currentDetection.fp+" / "+detection.honest_count:"Н/Д"} note={"FPR к такту "+selectedStep+": "+metricPercent(currentDetection?.fpr)} /></div>}
+    <div className="trust-overview-grid e1-overview-ratio lab-overview">
+      <section className="lab-trend">
+        <h2>Динамика доверия</h2>
+        <p>Средний показатель по группам · {({isolationScore:"управляющий индекс",reputation:"глобальная репутация",localTrust:"локальная медиана",weightedRecommendation:"рекомендации T2",eigenReputation:"EigenTrust"})[trustField]}</p>
+        <ResponsiveContainer width="100%" height="100%">
+          <LineChart data={visibleReputation} margin={{top:8,right:16,left:-18,bottom:0}}>
+            <CartesianGrid vertical={false} stroke="var(--wb-border)"/>
+            <XAxis dataKey="step" stroke="var(--wb-secondary)" fontSize={12} minTickGap={32}/>
+            <YAxis domain={[0,1]} stroke="var(--wb-secondary)" fontSize={12}/>
+            <Tooltip labelFormatter={step=>"Такт "+step} formatter={v=>metricNumber(v,3)}
+              contentStyle={{background:"var(--wb-surface)",borderColor:"var(--wb-control)"}}/>
+            <Legend verticalAlign="top" height={35} iconType="circle" iconSize={9}/>
+            <Line dataKey="honestMean" name="Корректные" stroke="var(--wb-accent)" dot={false} strokeWidth={2} isAnimationActive={false}/>
+            <Line dataKey="byzantineMean" name="Византийские" stroke="var(--wb-critical)" dot={false} strokeWidth={2} isAnimationActive={false}/>
+            {config.n_sybil_agents>0 && <Line dataKey="sybilMean" name="Sybil" stroke="var(--wb-warning)" dot={false} strokeWidth={2} isAnimationActive={false}/>}
+          </LineChart>
+        </ResponsiveContainer>
+      </section>
+      <TraceTopology replay={trustReplay} compact overview onExportSvg={onExportSvg} />
       <Panel title="Сводная таблица результатов расчёта доверия" subtitle="Результаты одного прогона для всех методов агрегирования">
         <div className="table-wrap trust-summary-table"><table><thead><tr><th>Метод</th><th>RMSE</th><th>MAE</th><th>Смещение со знаком</th><th>Правильность (все такты)</th><th>Покрытие</th><th>Точность при выдаче</th></tr></thead>
         <tbody>{data.metrics.map(item=><tr key={item.method} data-method={item.method}
@@ -630,8 +650,8 @@ function SingleRun({ data, config, trajectoryStatistics, onRunBands, running,onE
   </>;
 }
 
-function MonteCarlo({data,onRun,running,config,scenario,campaign,pilot,onCampaign,onPilot}){
- return <div className="e1mc-workspace"><E1MonteCarloDashboard data={data} onRun={onRun} running={running} download={downloadBlob}/><E1ScientificCampaignPanel config={config} scenario={scenario} data={campaign} pilotData={pilot} running={running} onRun={onCampaign} onPilot={onPilot} download={downloadBlob}/></div>;
+function MonteCarlo({data,onRun,running}){
+ return <div className="e1mc-workspace"><E1MonteCarloDashboard data={data} onRun={onRun} running={running} download={downloadBlob}/></div>;
 }
 
 function downloadBlob(name, content, type) {
@@ -766,7 +786,6 @@ function App() {
   const [trace, setTrace] = useState(null);
   const [monteCarlo, setMonteCarlo] = useState(null);
   const [campaign,setCampaign]=useState(null);
-  const [pilotCampaign,setPilotCampaign]=useState(null);
   const [sensitivityByMode, setSensitivityByMode] = useState({ one_factor: null, factorial: null, ablation: null });
   const [sensitivityMode, setSensitivityMode] = useState("one_factor");
   const [sensitivityOptions,setSensitivityOptions]=useState({});
@@ -818,7 +837,6 @@ function App() {
       if(action==="trace")setTrace(wrapped);
       if(action==="monte_carlo")setMonteCarlo(wrapped);
       if(action==="e1_campaign")setCampaign(wrapped);
-      if(action==="e1_pilot")setPilotCampaign(wrapped);
       if(action==="sensitivity")setSensitivityByMode(current=>({...current,[mode]:wrapped}));
       setCacheHit(Boolean(terminal.cache_hit));
       setLastRun({action,mode,seconds:(performance.now()-started)/1000,at:new Date(),log:"IndexedDB (локально)",partial:Boolean(body.partial),cacheHit:terminal.cache_hit});
@@ -841,7 +859,6 @@ function App() {
     setTrace(null);
     setMonteCarlo(null);
     setCampaign(null);
-    setPilotCampaign(null);
     setSensitivityByMode({ one_factor: null, factorial: null, ablation: null });
     setLastRun(null);
     setProgress(null);
@@ -854,7 +871,6 @@ function App() {
   const currentTrace = trace?.client_signature === experimentSignature ? trace : null;
   const currentMonteCarlo = monteCarlo?.client_signature === experimentSignature ? monteCarlo : null;
   const currentCampaign=campaign?.client_signature===experimentSignature?campaign:null;
-  const currentPilot=pilotCampaign?.client_signature===experimentSignature?pilotCampaign:null;
   const currentSensitivityByMode = {
     ...Object.fromEntries(P2_MODES.map(mode=>[mode,sensitivityByMode[mode]?.client_signature===experimentSignature?sensitivityByMode[mode]:null])),
     one_factor: sensitivityByMode.one_factor?.client_signature === experimentSignature ? sensitivityByMode.one_factor : null,
@@ -865,12 +881,17 @@ function App() {
   const currentLyapunov=lyapunovData&&JSON.stringify(lyapunovData.sourceConfig)===JSON.stringify(config)?lyapunovData.result:null;
   const displayedResult = activeTab==="stability" ? currentLyapunov
     : activeTab==="sensitivity" ? currentSensitivity
-    : activeTab==="mc" ? (lastRun?.action==="e1_campaign" ? currentCampaign
-      : lastRun?.action==="e1_pilot" ? currentPilot : currentMonteCarlo)
+    : activeTab==="mc" ? currentMonteCarlo
     : currentTrace;
   const exportVisibleCharts = () => {
     const charts = [...document.querySelectorAll(".recharts-responsive-container svg, .boxplot svg, .r27-playback-svg")];
-    charts.forEach((chart, index) => downloadBlob(`imas-${activeTab}-figure-${String(index + 1).padStart(2, "0")}.svg`, `<?xml version="1.0" encoding="UTF-8"?>\n${new XMLSerializer().serializeToString(chart)}`, "image/svg+xml;charset=utf-8"));
+    charts.filter(chart=>!chart.closest(".recharts-legend-wrapper")).forEach((chart, index) => {
+      const copy = chart.cloneNode(true);
+      // Standalone SVG files have no access to the page's palette.
+      copy.style.cssText += ";background:white;--wb-accent:#155bcb;--wb-critical:#b91c1c;--wb-warning:#92400e;--wb-border:#d7e1ed;--wb-secondary:#475569";
+      downloadBlob(`imas-${activeTab}-figure-${String(index + 1).padStart(2, "0")}.svg`,
+        `<?xml version="1.0" encoding="UTF-8"?>\n${new XMLSerializer().serializeToString(copy)}`, "image/svg+xml;charset=utf-8");
+    });
   };
   const toggleFullscreen = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
   const isResearch=activeTab.startsWith("study-");
@@ -880,15 +901,7 @@ function App() {
   const lastTimestamp=isResearch?(researchReady&&researchRuntime.lastCompletedAt?new Date(researchRuntime.lastCompletedAt).toLocaleString("ru-RU"):"—"):(activeTab==="stability"?(lyapunovRuntime?.hasResult?"Результат расчёта":"—"):(lastRun?.at ? lastRun.at.toLocaleString("ru-RU") : "—"));
   const experimentNavigation = (
 <nav className={"r27-experiment-navigation"+(activeTab==="help2027"?" r27-help-navigation":"")} aria-label="Выбор эксперимента">
-<label htmlFor="imas-experiment-select">Эксперимент
-<select id="imas-experiment-select" aria-label="Выбор эксперимента" value={activeTab.startsWith("study-")?activeTab:"trace"} onChange={e=>setActiveTab(e.target.value)}>
-<option value="trace">Расчет доверия</option>
-<option value="study-uncertainty">Автоматические решения</option>
-<option value="study-probgraph">Коллективное решение</option>
-<option value="study-petri">Опасные состояния</option>
-<option value="study-cascade">Каскадные последствия</option>
-<option value="study-misinformation">Нарушение коллективного решения</option>
-</select></label>
+
 <div className="r27-mode-tabs" role="group" aria-label="Режим эксперимента">
  {["trace","mc","sensitivity","stability","data"].includes(activeTab)
    ? [["trace","Один прогон"],["mc","Монте-Карло"],["sensitivity","Чувствительность"],["stability","Устойчивость и точность"],["data","Данные"]].map(([id,name])=>
@@ -902,11 +915,22 @@ function App() {
 </nav>
   );
 
-  return <div className="app-shell"><SkipToExperiment/><header className="topbar"><div className="brand"><h1><span className="brand-line">Лабораторно-исследовательский стенд интеллектуальной мультиагентной системы</span><span className="brand-line">поддержки принятия решений по обеспечению кибербезопасности</span></h1></div><div className="top-meta"><span>Статус:</span><strong role="status" aria-atomic="true" className={visibleRunning?"busy-text":"ready-text"}>{visibleRunning?"Выполняется":"Готов к запуску"}</strong><span className="meta-separator"/><span>Последний прогон:</span><strong>{lastTimestamp}</strong><span className="meta-separator"/><span>Сид:</span><strong>{visibleSeed}</strong>{!isResearch&&(activeTab==="stability"?lyapunovRuntime?.cacheHit:lastRun?.cacheHit)?<span className="cache-badge">кэш</span>:null}</div><div className="toolbar">
+  return <div id="imas-app" className="app-shell"><SkipToExperiment/><header className="topbar"><div className="brand"><h1 title={document.title}>
+  <svg width="32" height="32" viewBox="0 0 36 36" aria-hidden="true" fill="var(--wb-accent)">
+    <path d="M1 10L18 1 35 10 18 19ZM1 15L18 24 35 15V20L18 29 1 20ZM1 24L18 33 35 24V27L18 36 1 27Z"/>
+  </svg>IMAS-Lab</h1></div><label htmlFor="imas-experiment-select" className="lab-study">
+<select id="imas-experiment-select" aria-label="Выбор эксперимента" value={activeTab.startsWith("study-")?activeTab:"trace"} onChange={e=>setActiveTab(e.target.value)}>
+<option value="trace">Расчет доверия</option>
+<option value="study-uncertainty">Автоматические решения</option>
+<option value="study-probgraph">Коллективное решение</option>
+<option value="study-petri">Опасные состояния</option>
+<option value="study-cascade">Каскадные последствия</option>
+<option value="study-misinformation">Нарушение коллективного решения</option>
+</select></label><div className="top-meta"><strong role="status" aria-atomic="true" className={visibleRunning?"busy-text":"ready-text"}>{visibleRunning?"Выполняется":"Готов к запуску"}</strong><span className="meta-separator"/><span>Сид:</span><strong>{visibleSeed}</strong>{!isResearch&&(activeTab==="stability"?lyapunovRuntime?.cacheHit:lastRun?.cacheHit)?<span className="cache-badge">кэш</span>:null}</div><div className="toolbar">
 {activeTab!=="help2027"?<>
 <button onClick={isResearch?()=>researchActionsRef.current?.newSeed():newSeed} disabled={isResearch?(!researchReady||visibleRunning):running}><Icon name="seed"/>Новый сид</button>
 <button className="primary-small" onClick={isResearch?()=>researchActionsRef.current?.start():runForTab} disabled={isResearch?(!researchReady||visibleRunning):(visibleRunning||activeTab==="data")}><Icon name="play"/>Запустить</button>
-<button onClick={isResearch?()=>researchActionsRef.current?.stop():activeTab==="stability"?()=>lyapunovActionsRef.current?.stop():stop} disabled={isResearch?(!researchReady||!visibleRunning):!visibleRunning}><Icon name="stop"/>Остановить</button>
+<button className="stop-run" title="Остановить" aria-label="Остановить" onClick={isResearch?()=>researchActionsRef.current?.stop():activeTab==="stability"?()=>lyapunovActionsRef.current?.stop():stop} disabled={isResearch?(!researchReady||!visibleRunning):!visibleRunning}><Icon name="stop"/>Остановить</button>
 <button onClick={isResearch?()=>researchActionsRef.current?.reset():reset} disabled={isResearch?(!researchReady||visibleRunning):visibleRunning}><Icon name="reset"/>Сбросить</button>
 </>:null}
 {activeTab!=="help2027" && <SettingsToggle/>}
@@ -942,7 +966,7 @@ function App() {
             >
               {activeTab==="stability"?<LyapunovPanel ref={lyapunovActionsRef} config={config} onRuntimeChange={setLyapunovRuntime} onAutoStepsChange={onAutoStepsChange} onStudyResult={setLyapunovData}/>:null}
               {activeTab==="trace"?<SingleRun data={currentTrace} config={config} trajectoryStatistics={currentMonteCarlo?.trajectory_statistics} onRunBands={() => request("monte_carlo")} running={running} onExportSvg={exportVisibleCharts}/>:null}
-              {activeTab==="mc"?<MonteCarlo data={currentMonteCarlo} onRun={() => request("monte_carlo")} running={running} config={config} scenario={scenario} campaign={currentCampaign} pilot={currentPilot} onCampaign={protocol=>request("e1_campaign",{protocol})} onPilot={pilotRuns=>request("e1_pilot",{pilotRuns})}/>:null}
+              {activeTab==="mc"?<MonteCarlo data={currentMonteCarlo} onRun={() => request("monte_carlo")} running={running}/>:null}
               {activeTab==="sensitivity"?<Sensitivity data={currentSensitivity} mode={sensitivityMode} setMode={setSensitivityMode} onRun={mode=>request("sensitivity",{sensitivityMode:mode})} running={running} config={config} options={sensitivityOptions} setOptions={setSensitivityOptions}/>:null}
               {activeTab==="data"?<DataTab trace={currentTrace} monteCarlo={currentMonteCarlo} sensitivityByMode={currentSensitivityByMode} stability={currentLyapunov} campaign={currentCampaign}/>:null}
             </ExperimentLayout></MotionProvider>}
@@ -952,6 +976,7 @@ function App() {
       <span>Время: {isResearch?(researchReady&&researchRuntime?.elapsedMs!=null?formatSeconds(researchRuntime.elapsedMs/1000):"—"):(lastRun?formatSeconds(lastRun.seconds):"—")}</span>
       <span>{isResearch?(visibleRunning?"Вычисляется":researchRuntime?.hasResult?"Завершено":"—"):(progress?String(progress.completed??0)+" / "+String(progress.total??0):"—")}</span>
       <span>Сид: {activeTab==="help2027"?"—":visibleSeed}</span>
+      <span>Последний прогон: {lastTimestamp}</span>
       <span className="status-log">{isResearch?"Синтетическая модель — результаты требуют независимой валидации":activeTab==="help2027"?"Единая справка по шести экспериментам":lastRun?.log?"Лог: "+lastRun.log:""}</span>
     </footer>
   </div>;

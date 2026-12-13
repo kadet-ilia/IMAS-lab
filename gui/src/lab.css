@@ -1,0 +1,218 @@
+/* IMAS-Lab desktop and responsive workbench */
+:root {
+  --wb-bg:#f0f4fa;
+  --wb-border:#d7e1ed;
+  --wb-accent:#155bcb;
+  --wb-selection:#006e69;
+  --wb-radius:8px;
+  --wb-font:"Segoe UI", Arial, sans-serif;
+}
+:root[data-theme="dark"] {
+  --wb-bg:#0b1119;
+  --wb-surface:#111c28;
+  --wb-elevated:#192b39;
+  --wb-border:#293d50;
+  --wb-control:#50677b;
+  --wb-text:#edf6ff;
+  --wb-secondary:#a6bbce;
+  --wb-accent:#43ead0;
+  --wb-selection:#43ead0;
+  --wb-focus:#69e8da;
+  --wb-on-accent:#09201f;
+  --wb-critical:#ff856a;
+}
+#imas-app {
+  --experiment-gap:10px;
+  --experiment-gutter:18px;
+  accent-color:var(--wb-accent);
+}
+#imas-app .topbar {
+  display:flex;
+  align-items:center;
+  gap:12px;
+  padding:12px 20px;
+  flex-wrap:wrap;
+  height:auto;
+}
+#imas-app .brand h1 {
+  display:flex;
+  gap:9px;
+  align-items:center;
+  font:700 22px/1.2 Arial,sans-serif;
+  letter-spacing:-1px;
+  white-space:nowrap;
+  margin:0;
+}
+#imas-app .brand {flex:none;width:auto}
+#imas-app .lab-study select, #imas-app .theme-switch select {
+  font:600 13px var(--wb-font);
+  background:var(--wb-surface);
+  border:1px solid var(--wb-control);
+  color:var(--wb-text);
+  padding:7px;
+  border-radius:7px;
+  max-width:100%;
+}
+#imas-app .lab-study {width:190px}
+#imas-app .top-meta {margin-left:auto;display:flex;flex-wrap:wrap;max-width:100%;font-size:12px}
+#imas-app .toolbar {display:flex;flex-wrap:wrap;gap:6px;max-width:100%}
+#imas-app .toolbar button {min-height:34px;border-color:var(--wb-control)}
+#imas-app .toolbar .primary-small {order:10;background:var(--wb-accent);color:var(--wb-on-accent);border-color:transparent;padding-inline:16px}
+#imas-app .theme-switch {display:flex;align-items:center;gap:3px}
+#imas-app .toolbar button:disabled:not(.primary-small):has(svg) {opacity:.55}
+#imas-app .sidebar-scroll {padding:19px}
+#imas-app .sidebar h2 {font-size:20px;margin-bottom:16px}
+#imas-app .sidebar h3 {color:var(--wb-selection);font-size:12px;letter-spacing:1.2px;text-transform:uppercase}
+#imas-app .sidebar .field :is(input:not([type=checkbox],[type=range],[type=radio]),select) {
+  background:var(--wb-bg);
+  padding:7px 10px;
+  font-size:14px;
+  min-height:36px;
+  border-color:var(--wb-control);
+}
+#imas-app .sidebar .field>span {font-size:13px}
+#imas-app .r27-experiment-navigation {
+  background:transparent;
+  padding:0;
+  border:none;
+  min-height:0;
+}
+#imas-app .r27-mode-tabs .r27-mode-tab {
+  background:transparent;
+  border:0;
+  border-bottom:3px solid transparent;
+  border-radius:0;
+  height:auto;line-height:20px;padding:8px;
+  font-size:14px;
+  color:var(--wb-secondary);
+}
+#imas-app .r27-mode-tabs .r27-mode-tab:is(.active,:hover) {
+  color:var(--wb-accent);
+  border-color:currentColor;
+}
+#imas-app details.imas-experiment-heading:not([open]) {
+  display:block;
+  padding:0;
+  background:none;
+  border:none;
+  min-height:0;
+}
+#imas-app .imas-experiment-heading summary {font-size:13px;color:var(--wb-secondary);cursor:pointer}
+#imas-app .kpi-grid {gap:14px}
+#imas-app .kpi-grid .kpi {
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  justify-content:center;
+  text-align:left;
+  padding:11px 16px;
+  background:var(--wb-surface);
+  border:1px solid var(--wb-border);
+  border-radius:11px;
+}
+#imas-app .kpi-grid .kpi-label {font:500 15px/1.3 var(--wb-font);color:var(--wb-text)}
+#imas-app .kpi-grid .kpi-value {font:600 clamp(24px,2.2vw,34px)/1.3 var(--wb-font);letter-spacing:-1px}
+#imas-app .kpi-grid .kpi-note {color:var(--wb-secondary);font-size:12px}
+#imas-app .kpi-grid[aria-label="Основные показатели E1"] .kpi:first-child {
+  background:linear-gradient(110deg,color-mix(in srgb,var(--wb-accent) 12%,var(--wb-surface)),var(--wb-surface));
+}
+#imas-app .lab-overview {
+  display:grid;
+  grid-template-columns:minmax(0,1.5fr) minmax(390px,1fr);
+  gap:14px;
+}
+#imas-app .lab-overview>.panel {grid-column:1/-1}
+#imas-app .lab-overview>section {
+  min-width:0;
+  border-radius:11px;
+  padding:10px 15px;
+  background:var(--wb-surface);
+  border:1px solid var(--wb-border);
+  color:var(--wb-text);
+}
+#imas-app .lab-overview :is(h2,h3) {font:600 18px/1.3 var(--wb-font);color:var(--wb-text);margin:0}
+#imas-app .lab-trend p {color:var(--wb-secondary);margin:5px 0;font-size:13px}
+#imas-app .lab-trend {
+  display:grid;
+  grid-template-rows:auto auto minmax(240px,1fr);
+  font-size:13px;
+}
+#imas-app .lab-trend .recharts-responsive-container {contain:size}
+#imas-app .lab-overview .r27-replay-heading p {display:none}
+#imas-app .lab-overview .r27-playback-figure {
+  min-height:0;
+  background:radial-gradient(var(--wb-border) .85px,transparent 1px) 0 0/17px 17px;
+  border:none;
+}
+#imas-app .r27-replay-compact .r27-playback-svg {
+  display:block;
+  width:100%;
+  height:auto;
+  aspect-ratio:1 / 1;
+  max-height:none;
+  min-height:0;
+}
+#imas-app .lab-overview .r27-playback-grid {display:block;min-height:0}
+#imas-app .lab-overview .r27-playback-controls {gap:4px;padding:0}
+#imas-app .lab-overview .r27-playback-controls button {padding:4px 6px}
+#imas-app .lab-overview .r27-playback-controls label {font-size:0}
+#imas-app .lab-overview .r27-playback-controls select {font-size:12px}
+#imas-app .lab-overview .r27-replay-notes {margin-top:5px}
+#imas-app .lab-overview .e1-link-button {
+  border:none;
+  padding:0;
+  min-height:20px;
+  background:transparent;
+  line-height:1.2;
+}
+#imas-app .lab-overview .trust-summary-table td:first-child {width:39%}
+@media screen {
+  [data-theme=dark] .lab-overview .r27-node[data-state=normal] circle {fill:var(--wb-accent)}
+  [data-theme=dark] .lab-overview .r27-node[data-state=compromised] circle {fill:var(--wb-critical)}
+  [data-theme=dark] .lab-overview line[stroke="#95abc0"] {opacity:.2}
+}
+@media(min-width:1200px){
+  #imas-app .workspace:has(>aside.sidebar) {grid-template-columns:clamp(280px,21vw,340px) minmax(0,1fr)}
+}
+@media(max-width:1250px){
+  #imas-app .lab-overview {grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:760px){
+  #imas-app {--experiment-gutter:9px;--experiment-gap:10px}
+  #imas-app .topbar {padding:8px;gap:6px}
+  #imas-app .top-meta {margin:0}
+  #imas-app .lab-study {width:48%}
+  #imas-app .kpi-grid .kpi {padding:10px}
+  #imas-app .lab-overview>section {padding:10px}
+}
+
+
+#imas-app .toolbar .stop-run:disabled {font-size:0;gap:0}
+#imas-app .toolbar {margin-left:auto}
+#imas-app .topbar .brand {min-width:0;max-width:max-content;flex:0 0 auto}
+#imas-app .lab-overview .panel-header {padding:0 0 6px}
+#imas-app .lab-overview .panel-body {padding:0}
+#imas-app .lab-overview .trust-summary-table :is(td,th) {padding:4px 7px;font-size:12px}
+#imas-app .lab-overview .trust-summary-table tr[data-method]:last-child {background:var(--wb-elevated)}
+#imas-app .lab-overview .r27-node:focus circle {stroke:var(--wb-focus);stroke-width:4}
+#imas-app .r27-experiment-navigation .r27-mode-tabs {padding-left:var(--experiment-gutter)}
+#imas-app .r27-experiment-navigation .r27-nav-right {margin-right:var(--experiment-gutter)}
+#imas-app .kpi-grid[aria-label] .kpi:not(:first-child) .kpi-value {color:var(--wb-text)}
+#imas-app .progress-strip.done {padding-block:3px}
+@media(min-width:1200px){
+  #imas-app .topbar {gap:8px;padding:12px 15px}
+  #imas-app .toolbar button {padding-inline:7px}
+  #imas-app .top-meta {gap:5px}
+  #imas-app .workspace .imas-experiment-content[data-study=trust] {--experiment-gap:10px}
+}
+
+#imas-app .r27-experiment-navigation .r27-nav-right {font-size:14px;height:39px;max-height:39px}
+@media(max-width:760px){
+  #imas-app .topbar .brand {align-self:center;display:flex;margin:0;padding:0;flex-basis:auto}
+  #imas-app .topbar .brand h1 {font-size:18px}
+  #imas-app .lab-study {margin-left:auto;max-width:48%}
+}
+
+/* Keep the Monte Carlo panel pairs aligned on their original 10px grid. */
+#imas-app main:has(> .e1mc-workspace) {--experiment-gutter:10px}
+#imas-app .e1mc-workspace .kpi-grid {gap:10px}
