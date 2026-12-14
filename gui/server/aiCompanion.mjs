@@ -102,7 +102,7 @@ export function createAiCompanion({env,root,execute,discover=discoverLocalCatalo
    if(method==="GET"&&route==="/jobs")return send(200,{jobs:service().list()});
    if(method==="POST"&&route==="/jobs"){
     const input=await json(req,34*1024*1024);
-    if(isRemote&&input?.connectionId==="ollama-cloud")fail("LOCAL_ORIGIN_REQUIRED");
+    if(isRemote&&["ollama-cloud","ollama-proxy","gemini","zai","gigachat"].includes(input?.connectionId))fail("LOCAL_ORIGIN_REQUIRED");
     const {job,created}=await service().create(input);
     return send(202,created?service().resume(job.id):job);
    }
@@ -110,7 +110,7 @@ export function createAiCompanion({env,root,execute,discover=discoverLocalCatalo
    if(match){
     const [,id,action]=match;
     if(method==="GET"&&!action)return send(200,service().status(id));
-    if(method==="GET"&&action==="report")return send(200,service().report(id));
+    if(method==="GET"&&action==="report")return send(200,await service().reviewedReport(id));
     if(method==="POST"&&["resume","pause","cancel"].includes(action)){
      await json(req,1024);
      return send(200,action==="resume"?service().resume(id):service().stop(id,action==="cancel"));

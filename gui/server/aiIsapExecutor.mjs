@@ -1,3 +1,5 @@
+import {cloudIds} from "./aiCloud.mjs";
+import {proxyProviderEnv} from "./aiProxyPolicy.mjs";
 import {onlyProvider} from "./aiConnection.mjs";
 import {analyzeIsap} from "../../ai-gateway/analysis/isap.mjs";
 import {localGateway,localTimeoutConfig} from "./aiLocalRuntime.mjs";
@@ -6,7 +8,9 @@ import {openIsapJournal} from "./aiIsapJournal.mjs";
 
 export async function executeIsap({env,checkpointPath,onProgress,openGateway=localGateway,reserveAttempt,...options}){
  const {connectionId,externalConsent,freeOnly,cloudToken}=options;
- const providerEnv=connectionId==="ollama-cloud"&&externalConsent===true&&cloudToken&&env.AI_GATEWAY_OLLAMA_CLOUD_ENABLED==="true"
+ const providerEnv=connectionId==="ollama-proxy"?onlyProvider(proxyProviderEnv(env,{sourceSha256:options.approvedPublicSource,externalConsent}),connectionId)
+  :cloudIds.includes(connectionId)&&externalConsent===true&&cloudToken?onlyProvider({...env,[connectionId.toUpperCase()+"_API_KEY"]:cloudToken},connectionId)
+  :connectionId==="ollama-cloud"&&externalConsent===true&&cloudToken&&env.AI_GATEWAY_OLLAMA_CLOUD_ENABLED==="true"
   ?onlyProvider({...env,OLLAMA_API_KEY:cloudToken},connectionId)
   :connectionId==="openrouter-default"&&externalConsent===true&&freeOnly===true&&cloudToken
   ?{...env,AI_GATEWAY_OPENROUTER_ENABLED:"true",OPENROUTER_API_KEY:cloudToken,

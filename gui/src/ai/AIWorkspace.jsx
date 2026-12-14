@@ -10,13 +10,13 @@ import "./aiWorkspace.css";
 const AIContext=createContext(null);
 const useAI=()=>useContext(AIContext);
 const providerNames={openrouter:"OpenRouter",ollama:"Ollama",openwebui:"Open WebUI"};
-const errorText={PROXY_PUBLIC_ANALYSIS_DISABLED:"На сервере не разрешён облачный анализ PUBLIC.",PROXY_SOURCE_NOT_APPROVED:"Хеш источника отсутствует в серверном списке разрешённых к облачной передаче.",EXTERNAL_CONSENT_REQUIRED:"Необходимо явное согласие на облачную обработку.",LOCAL_ATTESTATION_CONFLICT:"Ollama Proxy включён: LOCAL_ONLY недоступен. Для локального режима отключите Proxy.",PROVIDER_PAYMENT_REQUIRED:"Ollama требует оплаты или кредитов.",PROVIDER_FORBIDDEN:"Провайдер запретил доступ.",CATALOG_RATE_LIMIT:"Повторите обновление каталога не ранее чем через 5 секунд.",PROVIDER_NETWORK_FAILED:"Не удалось подключиться к API провайдера.",PROVIDER_AUTH_FAILED:"API-ключ провайдера отклонён.",BAD_PROVIDER_SECRET:"На сервере отсутствует или некорректен API-ключ провайдера.",NETWORK_POLICY_DENIED:"Адрес или HTTP не разрешён серверной политикой.",PROVIDER_NOT_AVAILABLE:"Маршрут API провайдера не найден.",LOCAL_ORIGIN_REQUIRED:"Доступно только с локального сервера 127.0.0.1.",LOCAL_RUNTIME_REQUIRED:"AI Gateway недоступен по этому адресу. Откройте локальный адрес, который выводит start_gui.bat или npm run dev.",LOCAL_ANALYSIS_DISABLED:"Локальный анализ отключён администратором.",UNAUTHORIZED:"Неверный или отсутствующий токен оператора.",DATA_POLICY_DENIED:"Модель, транспорт или класс данных не допущены серверной политикой.",QUOTA_DENIED:"Исчерпана серверная квота.",CONTEXT_BUDGET_EXCEEDED:"Выбранный контекст слишком велик. Уменьшите число групп.",PACKET_HASH_MISMATCH:"Источник изменился. Подготовьте новый пакет.",INCOMPLETE_SOURCE:"Расчётная серия не завершена.",SOURCE_AUDIT_FAILED:"Исходный результат не прошёл внутренний аудит.",UNSUPPORTED_E1_RESULT:"Этот режим E1 пока не адаптирован.",UNSUPPORTED_E2_RESULT:"Этот формат E2 пока не адаптирован.",OPERATOR_BUSY:"Локальный аналитический контур занят.",PAYLOAD_TOO_LARGE:"Размер источника превышает 16 МиБ.",ARCHIVE_FULL:"Достигнут предел 100 записей. Экспортируйте и удалите ненужные записи.",ARCHIVE_HASH_MISMATCH:"Контрольная сумма записи не совпадает.",INCOMPARABLE_REPORTS:"Сопоставимы только анализы одного пакета и одного контекста.",TIMEOUT:"Истекло время выполнения запроса.",OUTPUT_TRUNCATED:"Модель исчерпала бюджет вывода.",SEMANTIC_INTERPRETATION_INVALID:"Интерпретация модели не прошла проверку.",REPORT_SCHEMA_INVALID:"Модель нарушила формат научного доклада.",REPORT_JSON_INVALID:"Модель вернула ответ в неверном формате.",REPORT_FORMAT_FAILED:"Модель дважды вернула ответ в неверном формате. Выберите другую модель или увеличьте лимит токенов ответа.",THINKING_ONLY:"Модель не вернула итоговый ответ."};
+const errorText={PROVIDER_CERTIFICATE:"Не удалось проверить сертификат API.",PROVIDER_NOT_AVAILABLE:"Каталог недоступен. Для Z.AI укажите ID модели и повторите проверку.",PROXY_PUBLIC_ANALYSIS_DISABLED:"На сервере не разрешён облачный анализ PUBLIC.",PROXY_SOURCE_NOT_APPROVED:"Хеш источника отсутствует в серверном списке разрешённых к облачной передаче.",EXTERNAL_CONSENT_REQUIRED:"Необходимо явное согласие на облачную обработку.",LOCAL_ATTESTATION_CONFLICT:"Ollama Proxy включён: LOCAL_ONLY недоступен. Для локального режима отключите Proxy.",PROVIDER_PAYMENT_REQUIRED:"Сервис требует оплаты или кредитов.",PROVIDER_FORBIDDEN:"Провайдер запретил доступ.",CATALOG_RATE_LIMIT:"Повторите обновление каталога не ранее чем через 5 секунд.",PROVIDER_NETWORK_FAILED:"Не удалось подключиться к API провайдера.",PROVIDER_AUTH_FAILED:"API-ключ провайдера отклонён.",BAD_PROVIDER_SECRET:"На сервере отсутствует или некорректен API-ключ провайдера.",NETWORK_POLICY_DENIED:"Адрес или HTTP не разрешён серверной политикой.",PROVIDER_NOT_AVAILABLE:"Маршрут API провайдера не найден.",LOCAL_ORIGIN_REQUIRED:"Доступно только с локального сервера 127.0.0.1.",LOCAL_RUNTIME_REQUIRED:"AI Gateway недоступен по этому адресу. Откройте локальный адрес, который выводит start_gui.bat или npm run dev.",LOCAL_ANALYSIS_DISABLED:"Локальный анализ отключён администратором.",UNAUTHORIZED:"Неверный или отсутствующий токен оператора.",DATA_POLICY_DENIED:"Модель, транспорт или класс данных не допущены серверной политикой.",QUOTA_DENIED:"Исчерпана серверная квота.",CONTEXT_BUDGET_EXCEEDED:"Выбранный контекст слишком велик. Уменьшите число групп.",PACKET_HASH_MISMATCH:"Источник изменился. Подготовьте новый пакет.",INCOMPLETE_SOURCE:"Расчётная серия не завершена.",SOURCE_AUDIT_FAILED:"Исходный результат не прошёл внутренний аудит.",UNSUPPORTED_E1_RESULT:"Этот режим E1 пока не адаптирован.",UNSUPPORTED_E2_RESULT:"Этот формат E2 пока не адаптирован.",OPERATOR_BUSY:"Локальный аналитический контур занят.",PAYLOAD_TOO_LARGE:"Размер источника превышает 16 МиБ.",ARCHIVE_FULL:"Достигнут предел 100 записей. Экспортируйте и удалите ненужные записи.",ARCHIVE_HASH_MISMATCH:"Контрольная сумма записи не совпадает.",INCOMPARABLE_REPORTS:"Сопоставимы только анализы одного пакета и одного контекста.",TIMEOUT:"Истекло время выполнения запроса.",OUTPUT_TRUNCATED:"Модель исчерпала бюджет вывода.",SEMANTIC_INTERPRETATION_INVALID:"Интерпретация модели не прошла проверку.",REPORT_SCHEMA_INVALID:"Модель нарушила формат научного доклада.",REPORT_JSON_INVALID:"Модель вернула ответ в неверном формате.",REPORT_FORMAT_FAILED:"Модель дважды вернула ответ в неверном формате. Выберите другую модель или увеличьте лимит токенов ответа.",THINKING_ONLY:"Модель не вернула итоговый ответ."};
 const message=e=>e?.name==="AbortError"?"Запрос отменён":e?.message==="ANALYSIS_SECTION_EMPTY"?"Для выбранного такта или интервала данных для анализа нет.":errorText[e?.message]??(/^[A-Z_]{1,80}$/.test(e?.message??"")?e.message:"Операция не выполнена.");
 const connections={
- "ollama-local":"Ollama", "ollama-cloud":"Ollama Cloud", "openrouter-default":"OpenRouter", "openwebui-local":"Open WebUI"
+ "ollama-proxy":"Ollama Proxy", "gemini":"Google Gemini","zai":"Z.AI","gigachat":"GigaChat", "ollama-local":"Ollama", "ollama-cloud":"Ollama Cloud", "openrouter-default":"OpenRouter", "openwebui-local":"Open WebUI"
 };
 const direct=m=>m?.executionLocation==="cloud"&&m.eligible&&
- (m.connectionId==="ollama-cloud"||m.connectionId==="openrouter-default"&&m.freeVerified);
+ (["ollama-cloud","gemini","zai","gigachat"].includes(m.connectionId)||m.connectionId==="openrouter-default"&&m.freeVerified);
 const remote=m=>eligibleProxy(m)||direct(m);
 const approved=(m,status,packet)=>direct(m)?packet?.publicApproved:status?.proxyPublicEnabled&&packet?.proxyPublicApproved;
 const key=m=>m.connectionId+"|"+m.modelId;
@@ -66,7 +66,7 @@ export function AIProvider({children}){
  const [jobBytes,setJobBytes]=useState(24000);
  const [maxBytes,setMaxBytes]=isap.enabled?[jobBytes,setJobBytes]:[standardBytes,setStandardBytes];
  const [connection,setConnection]=useState("ollama-local");
- const [ports,setPorts]=useState({"ollama-local":"11434","openwebui-local":"3000"});
+ const [ports,setPorts]=useState({"ollama-local":"11434","ollama-proxy":"11434","openwebui-local":"3000"});
  const [busy,setBusy]=useState(false),[error,setError]=useState("");
  const requestRef=useRef(null);
  const invalidate=()=>{setProviders([]);setModels([]);setSelection("");setError("");};
@@ -80,20 +80,22 @@ export function AIProvider({children}){
    if(next?.runtime!=="local"||next?.policy!=="LOCAL_ONLY")throw Error("LOCAL_RUNTIME_REQUIRED");
    setStatus(next);
    if(!next.enabled)throw Error("LOCAL_ANALYSIS_DISABLED");
-   const diagnostic=connection==="ollama-proxy"&&!input.reset;
-   const catalog=await aiRequest(diagnostic?"/api/ai/local/catalog":"/api/ai/local/connection",
-    {body:diagnostic?{}:input,token,trustedLocalSession:next.trustedLocalSession,signal:controller.signal});
+   const catalog=await aiRequest("/api/ai/local/connection",
+    {body:input,token,trustedLocalSession:next.trustedLocalSession,signal:controller.signal});
    if(input.reset){
     setToken("");setSourceFile(null);setStatus(null);setConnection("ollama-local");
-    setPorts({"ollama-local":"11434","openwebui-local":"3000"});
+    setPorts({"ollama-local":"11434","ollama-proxy":"11434","openwebui-local":"3000"});
     setIsap(old=>({...old,session:null,roleFile:null,selected:"",models:[]}));return;
    }
    if(!Array.isArray(catalog.providers)||!Array.isArray(catalog.models))throw Error("BAD_API_RESPONSE");
    const provider=catalog.providers.find(p=>p.connectionId===connection);
    if(provider?.status==="error")throw Error(provider.code||"DISCOVERY_UNAVAILABLE");
+   if(catalog.proxyPublicEnabled!==undefined)setStatus({...next,proxyPublicEnabled:catalog.proxyPublicEnabled});
    setProviders(provider?[provider]:catalog.providers);
    setModels(catalog.models.filter(m=>m.connectionId===connection&&m.availability!=="not_listed"));
-   if(input.permitModel)setSelection(connection+"|"+input.permitModel);
+   const preferred=input.input?.permitModel??input.permitModel;
+   if(preferred)setSelection(connection+"|"+preferred);
+   return catalog;
   }catch(e){
    if(!controller.signal.aborted)setError(({BAD_PROVIDER_SECRET:"Введите действующий API-токен выбранного сервиса.",UNAUTHORIZED:"Введите токен оператора локального стенда.",DISCOVERY_UNAVAILABLE:"Сервер не ответил. Проверьте подключение и порт.",BAD_REQUEST:"Проверьте параметры подключения."})[e.message]||message(e));
   }finally{
@@ -102,8 +104,8 @@ export function AIProvider({children}){
  };
  useEffect(()=>()=>requestRef.current?.abort(),[]);
  const model=models.find(m=>key(m)===selection)??null;
- const settings=operatorOrigin()?{...isap,models,selected:eligibleLocal(model)||direct(model)?selection:""}:isap;
- return <AIContext.Provider value={{token,changeToken,connection,setConnection,ports,setPorts,invalidate,status,providers,models,model,selection,setSelection,maxBytes,setMaxBytes,maxOutputTokens,setMaxOutputTokens,sourceFile,setSourceFile,refresh,busy,error,isap:settings,setIsap,openSettings:()=>setDialog("settings")}}>
+ const settings=operatorOrigin()?{...isap,models,selected:eligibleLocal(model)||remote(model)?selection:""}:isap;
+ return <AIContext.Provider value={{standardBytes,setStandardBytes,jobBytes,setJobBytes,setToken,setProviders,setModels,setStatus,token,changeToken,connection,setConnection,ports,setPorts,invalidate,status,providers,models,model,selection,setSelection,maxBytes,setMaxBytes,maxOutputTokens,setMaxOutputTokens,sourceFile,setSourceFile,refresh,busy,error,isap:settings,setIsap,openSettings:()=>setDialog("settings")}}>
   {children}
   {dialog?<AISettingsDialog initialTab={dialog} onClose={()=>setDialog(null)}/>:null}
  </AIContext.Provider>;
@@ -113,12 +115,13 @@ export function AISettingsButton(){
 }
 function AISettingsDialog({initialTab,onClose}){
  const ref=useRef(null),[tab,setTab]=useState(initialTab),ai=useAI(),local=Boolean(operatorOrigin());
+ const draft=useProviderDraft(ai,onClose,local);
  useEffect(()=>{const d=ref.current;if(d&&!d.open)d.showModal();return()=>{if(d?.open)d.close();};},[]);
- return <dialog ref={ref} className="ai-dialog" aria-label="AI Gateway" onCancel={e=>{e.preventDefault();onClose();}}>
-  <header className="ai-row"><h2>AI Gateway</h2><button type="button" onClick={onClose}>Закрыть</button></header>
+ return <dialog ref={ref} className="ai-dialog" aria-label="AI Gateway" onCancel={e=>{e.preventDefault();draft.cancel();}}>
+  <header className="ai-row"><h2>AI Gateway</h2><button type="button" onClick={()=>tab==="settings"&&local?draft.commit(false):draft.cancel()}>Закрыть</button></header>
   <div className="ai-row ai-tabs"><button type="button" aria-pressed={tab==="settings"} onClick={()=>setTab("settings")}>Настройки</button><button type="button" aria-pressed={tab==="archive"} onClick={()=>setTab("archive")}>Архив заключений</button></div>
   {tab==="archive"?<ArchiveView/>:<>
-   {local?<ProviderSettings/>:<><p className="ai-note">Для настройки провайдера откройте локальный стенд. Здесь доступны сопряжение и обмен файлами.</p>
+   {local?<ProviderSettings draft={draft}/>:<><p className="ai-note">Для настройки провайдера откройте локальный стенд. Здесь доступны сопряжение и обмен файлами.</p>
     <IsapSettings token={ai.token} settings={ai.isap} setSettings={ai.setIsap}/>
     <AnalysisLimits ai={ai}/></>}
    <details className="ai-extra" open={Boolean(ai.sourceFile)}><summary>Источник данных · {ai.sourceFile?.name||"текущий эксперимент"}</summary>
@@ -126,6 +129,12 @@ function AISettingsDialog({initialTab,onClose}){
    {ai.sourceFile?<div className="ai-row"><span>{ai.sourceFile.name}</span><button type="button" onClick={()=>ai.setSourceFile(null)}>Использовать текущий результат</button></div>:null}
    </details>
   </>}
+ {local&&tab==="settings"?<footer className="ai-actions">
+  {draft.notice?<span role="status">{draft.notice}</span>:null}
+  <button type="button" disabled={ai.busy||draft.pending} onClick={()=>draft.commit(false)}>ОК</button>
+  <button type="button" className="ai-connect" disabled={ai.busy||draft.pending} onClick={()=>draft.commit(true)}>Сохранить</button>
+  <button type="button" disabled={ai.busy||draft.pending} onClick={draft.cancel}>Отмена</button>
+ </footer>:null}
  </dialog>;
 }
 function AnalysisLimits({ai}){
@@ -149,57 +158,193 @@ function AnalysisLimits({ai}){
  </div>;
 }
 
-function ProviderSettings(){
+const localPrefixes={"ollama-local":"AI_GATEWAY_OLLAMA_LOCAL","ollama-proxy":"AI_GATEWAY_OLLAMA_PROXY","openwebui-local":"AI_GATEWAY_OPENWEBUI"};
+const keyLinks={
+ gemini:"https://aistudio.google.com/api-keys",zai:"https://z.ai/manage-apikey/apikey-list",
+ gigachat:"https://developers.sber.ru/studio/workspaces/01a274a7-73c0-7e05-8698-5df504980a03/gigachat-api/projects/01a274a7-ae0b-7aa4-9d85-e3a716f2d8f0/settings"
+};
+function useProviderDraft(ai,onClose,local){
+ const original=useRef(ai).current,session=useRef(null);
+ const [profiles,setProfiles]=useState({}),[notice,setNotice]=useState(""),[pending,setPending]=useState(false);
+ const selected=ai.connection;
+ function populate({values:v,hasKey},imported){
+  const next={},ports={...ai.ports},saved=JSON.parse(v.AI_UI_SELECTIONS||"{}");
+  for(const id of Object.keys(connections)){
+   const prefix=localPrefixes[id];
+   const row={hasKey:hasKey?.[id],apiKey:"",attest:v[prefix+"_ATTESTED"]==="true"};
+   if(prefix){
+    const origin=v[prefix+"_ORIGIN"]||(id==="ollama-proxy"&&v.AI_GATEWAY_OLLAMA_LOCAL_ORIGIN);
+    const url=origin?new URL(origin):null;
+    row.ip=url?.hostname??"127.0.0.1";
+    if(url)ports[id]=url.port||(url.protocol==="https:"?"443":"80");
+   }
+   if(id==="gigachat")row.scope=v.GIGACHAT_SCOPE||"GIGACHAT_API_PERS";
+   if(id==="zai")row.modelName=v.ZAI_MODEL||"";
+   if(saved[id])row.preferred=id+"|"+saved[id];
+   if(v.AI_UI_SELECTION?.startsWith(id+"|"))row.preferred=v.AI_UI_SELECTION;
+   next[id]=row;
+  }
+  setProfiles(next);
+  if(imported||!ai.providers.length){
+   ai.setPorts(ports);
+   ai.setConnection(v.AI_UI_PROVIDER||selected);
+   if(v.AI_UI_STANDARD_BYTES)ai.setStandardBytes(+v.AI_UI_STANDARD_BYTES);
+   if(v.AI_UI_ISAP_BYTES)ai.setJobBytes(+v.AI_UI_ISAP_BYTES);
+   if(v.AI_UI_MAX_TOKENS)ai.setMaxOutputTokens(+v.AI_UI_MAX_TOKENS);
+   ai.setIsap(old=>({...old,enabled:v.AI_UI_MODE?v.AI_UI_MODE==="isap":old.enabled,maxCalls:Number(v.AI_UI_MAX_CALLS||old.maxCalls),peerReview:v.AI_UI_PEER==="true",roleFile:null}));
+   if(imported)ai.invalidate();
+  }
+ }
+ async function request(body,token=ai.token,load=true){
+  const status=await aiRequest("/api/ai/local/status",{});
+  ai.setStatus(status);
+  const post=data=>aiRequest("/api/ai/local/connection",{token,trustedLocalSession:status.trustedLocalSession,body:data});
+  if(!session.current){
+   const data=await post({action:"begin"});session.current=data.session;
+   if(!body){if(load)populate(data,false);return;}
+  }
+  return post({...body,session:session.current});
+ }
+ function feedback(e){setNotice(({LOCAL_CONFIG_INVALID:"Проверьте структуру JSON, адреса и ограничения.",UNAUTHORIZED:"Введите токен оператора для доступа к конфигурации.",BAD_REQUEST:"Проверьте введённые поля.",BAD_PROVIDER_SECRET:"Нужен действующий ключ доступа.",NETWORK_POLICY_DENIED:"Допустим адрес IPv4 локальной сети или этого компьютера.",LOCAL_CONFIG_WRITE_FAILED:"Не удалось записать файл настроек."})[e.message]||"Не удалось применить настройки.");}
+ useEffect(()=>{if(local){setPending(true);request().catch(feedback).finally(()=>setPending(false));}},[]);
+ const row=profiles[selected]??{};
+ const change=patch=>{ai.invalidate();setProfiles(old=>({...old,[selected]:{...old[selected],...patch,dirty:true}}));setNotice("");};
+ function input(id){
+  const r=profiles[id]??{};
+  let apiKey=r.apiKey;
+  if(id==="gigachat"&&r.pair&&(r.clientId||r.clientSecret)){
+   if(!/^[A-Za-z0-9._-]+$/.test(r.clientId||"")||!/^[!-~]+$/.test(r.clientSecret||""))throw Error("BAD_PROVIDER_SECRET");
+   apiKey=btoa(r.clientId+":"+r.clientSecret);
+  }
+  return {connectionId:id,...(localPrefixes[id]?{ip:r.ip||"127.0.0.1",port:Number(ai.ports[id]),...(id==="ollama-proxy"?{}:{attest:!!r.attest})}:{}),
+   ...(apiKey?{apiKey}:{}),...(id==="gigachat"?{scope:r.scope}:{}),...(id==="zai"?{modelName:r.modelName}:{} )};
+ }
+ async function check(permitModel){
+  setNotice("");setPending(true);
+  try{
+   if(!session.current)await request(undefined,ai.token,false);
+   const catalog=await ai.refresh({action:"preview",session:session.current,input:{...input(selected),permitModel}});
+   if(catalog){
+    const preferred=permitModel?selected+"|"+permitModel:row.preferred;
+    if(catalog.models.some(m=>key(m)===preferred))ai.setSelection(preferred);
+    setProfiles(old=>({...old,[selected]:{...row,apiKey:"",clientId:"",clientSecret:"",dirty:true,hasKey:!!row.apiKey||!!row.clientSecret||row.hasKey}}));
+   }
+  }catch(e){feedback(e);}finally{setPending(false);}
+ }
+ async function importFile(file){
+  if(!file)return;
+  setPending(true);
+  try{
+   if(file.size>65536)throw Error("LOCAL_CONFIG_INVALID");
+   const data=JSON.parse((await file.text()).replace(/^\uFEFF/,""));
+   if(!data||typeof data!=="object"||Array.isArray(data)||!Object.keys(data).some(k=>k.startsWith("AI_")||k.endsWith("_API_KEY")))throw Error("LOCAL_CONFIG_INVALID");
+   const token=data.AI_GATEWAY_OPERATOR_TOKEN||ai.token;
+   const fields=Object.fromEntries(Object.entries(data).filter(([k])=>k!=="AI_GATEWAY_OPERATOR_TOKEN"));
+   const result=await request({action:"import",file:fields},token);
+   ai.setToken(token);
+   populate(result,true);setNotice("Поля загружены. Проверьте подключение выбранного сервиса.");
+  }catch(e){feedback(e);}finally{setPending(false);}
+ }
+ function cancel(){
+  if(session.current)void aiRequest("/api/ai/local/connection",{token:ai.token,trustedLocalSession:ai.status?.trustedLocalSession,body:{action:"cancel",session:session.current}}).catch(()=>{});
+  ai.setConnection(original.connection);ai.setToken(original.token);ai.setPorts(original.ports);
+  ai.setStandardBytes(original.standardBytes);ai.setJobBytes(original.jobBytes);ai.setMaxOutputTokens(original.maxOutputTokens);
+  ai.setSourceFile(original.sourceFile);ai.setIsap(original.isap);ai.setProviders(original.providers);
+  ai.setModels(original.models);ai.setSelection(original.selection);ai.setStatus(original.status);onClose();
+ }
+ async function commit(save){
+  if(!local)return onClose();
+  if(pending||ai.busy)return;
+  setPending(true);
+  try{
+   const selections=Object.fromEntries(Object.entries(profiles).filter(([,p])=>p.preferred).map(([id,p])=>[id,p.preferred.split("|")[1]]));
+   const ui={AI_UI_SELECTIONS:JSON.stringify(selections),AI_UI_PROVIDER:selected,AI_UI_SELECTION:ai.selection||row.preferred||"",AI_UI_STANDARD_BYTES:String(ai.standardBytes),AI_UI_ISAP_BYTES:String(ai.jobBytes),
+    AI_UI_MAX_TOKENS:String(ai.maxOutputTokens),AI_UI_MODE:ai.isap.enabled?"isap":"standard",AI_UI_MAX_CALLS:String(ai.isap.maxCalls),AI_UI_PEER:String(!!ai.isap.peerReview)};
+   const edits=Object.keys(profiles).filter(id=>profiles[id].dirty||id===selected&&localPrefixes[id]&&id!=="openwebui-local").map(input);
+   const result=await request({action:save?"save":"apply",ui,connections:edits});
+   ai.setStatus(old=>({...old,proxyPublicEnabled:result.proxyPublicEnabled}));
+   onClose();
+  }catch(e){feedback(e);}finally{setPending(false);}
+ }
+ function choose(preferred){
+  ai.setSelection(preferred);
+  setProfiles(old=>({...old,[selected]:{...old[selected],preferred}}));
+ }
+ async function reset(){
+  setPending(true);
+  try{
+   populate(await request({action:"reset"}),true);
+   ai.setSourceFile(null);
+   setNotice("Восстановлены сохранённые параметры. Для применения нажмите ОК.");
+  }catch(e){feedback(e);}finally{setPending(false);}
+ }
+ async function loadSettings(){
+  setPending(true);
+  try{session.current=null;await request();setNotice("Параметры загружены с сервера.");}
+  catch(e){feedback(e);}finally{setPending(false);}
+ }
+ return {row,change,choose,check,cancel,commit,pending,notice,importFile,reset,loadSettings};
+}
+function ProviderSettings({draft}){
  const ai=useAI(),id=ai.connection,port=ai.ports[id];
- const [secret,setSecret]=useState(""),[attest,setAttest]=useState(false);
+ const {row,change,check}=draft,attest=!!row.attest;
  const checked=ai.providers.length>0;
- const allowed=m=>eligibleLocal(m)||direct(m)||eligibleProxy(m)&&ai.status?.proxyPublicEnabled;
+ const allowed=m=>eligibleLocal(m)||direct(m)||eligibleProxy(m);
  const canPermit=ai.providers[0]?.sessionChoice;
- const change=()=>{ai.invalidate();setSecret("");setAttest(false);};
- const check=async(permitModel)=>{
-  await ai.refresh({connectionId:id,permitModel,...(port!==undefined?{port:Number(port),attest}:{}),...(secret?{apiKey:secret}:{})});
-  setSecret("");
- };
  return <div className="ai-setup">
-  <fieldset disabled={ai.busy}><legend>01　Сервис LLM</legend>
-   <div className="ai-providers">{Object.entries(ai.status?.proxyPublicEnabled?{...connections,"ollama-proxy":"Ollama Proxy"}:connections).map(([value,label])=>
-    <label key={value}><input type="radio" name="ai-provider" checked={id===value} onChange={()=>{change();ai.setConnection(value);if(value==="ollama-proxy")ai.setIsap(old=>({...old,enabled:false}));}}/>{label}</label>)}</div>
+  <fieldset disabled={ai.busy||draft.pending}><legend>01　Сервис LLM</legend>
+   <label className="ai-field">Загрузить настройки · ai-secrets.local.json
+    <input type="file" accept=".json,application/json" onChange={e=>{void draft.importFile(e.target.files?.[0]);e.target.value="";}}/>
+   </label>
+   <div className="ai-providers">{Object.entries(connections).map(([value,label])=>
+    <label key={value}><input type="radio" name="ai-provider" checked={id===value} onChange={()=>{ai.invalidate();ai.setConnection(value);}}/>{label}</label>)}</div>
    <div className="ai-limit-fields">
-    {port!==undefined?<label className="ai-field">Порт {id==="ollama-local"?"http":"https"}://127.0.0.1
-     <input aria-label="Порт сервера" type="number" min="1" max="65535" value={port} onChange={e=>{change();ai.setPorts({...ai.ports,[id]:e.target.value});}}/>
+    {port!==undefined?<><label className="ai-field">IPv4 · {id==="openwebui-local"?"HTTPS":"HTTP"}
+     <input aria-label="IP сервера" value={row.ip??"127.0.0.1"} onChange={e=>change({ip:e.target.value,attest:false,apiKey:""})}/>
+    </label><label className="ai-field">Порт
+     <input aria-label="Порт сервера" type="number" min="1" max="65535" value={port} onChange={e=>{change({attest:false,apiKey:""});ai.setPorts({...ai.ports,[id]:e.target.value});}}/>
+    </label></>:null}
+    {id==="gigachat"?<label className="ai-group"><input type="checkbox" checked={!!row.pair} onChange={e=>change({pair:e.target.checked,apiKey:"",clientId:"",clientSecret:""})}/>Использовать Client ID и Client Secret</label>:null}
+    {id==="gigachat"&&row.pair?<><label className="ai-field">Client ID<input value={row.clientId??""} autoComplete="off" onChange={e=>change({clientId:e.target.value})}/></label>
+     <label className="ai-field">Client Secret<input type="password" autoComplete="off" value={row.clientSecret??""} placeholder={row.hasKey?"Есть ключ авторизации":"Введите секрет"} onChange={e=>change({clientSecret:e.target.value})}/></label></>:
+    id!=="ollama-local"&&id!=="ollama-proxy"?<label className="ai-field">{id==="gigachat"?"Ключ авторизации (Base64)":"API-токен"} · {connections[id]}
+     <input type="password" autoComplete="off" maxLength={2048} value={row.apiKey??""} placeholder={row.hasKey?"Ключ сохранён · введите для замены":"Введите ключ"} onChange={e=>change({apiKey:e.target.value})}/>
     </label>:null}
-    {id!=="ollama-local"&&id!=="ollama-proxy"?<label className="ai-field">API-токен · {connections[id]}
-     <input type="password" autoComplete="off" maxLength={512} value={secret} placeholder="Оставьте пустым для серверного ключа" onChange={e=>{ai.invalidate();setSecret(e.target.value);}}/>
-    </label>:null}
+    {id==="gigachat"?<label className="ai-field">Тип доступа<select value={row.scope??"GIGACHAT_API_PERS"} onChange={e=>change({scope:e.target.value})}>
+    <option value="GIGACHAT_API_PERS">Физическое лицо</option><option value="GIGACHAT_API_B2B">Бизнес · пакеты</option><option value="GIGACHAT_API_CORP">Бизнес · по потреблению</option></select></label>:null}
+    {id==="zai"?<label className="ai-field">ID модели при отсутствии каталога<input value={row.modelName??""} onChange={e=>change({modelName:e.target.value})} placeholder="glm-4.7"/></label>:null}
    </div>
-   {port!==undefined?<label className="ai-group"><input type="checkbox" checked={attest} onChange={e=>{if(!canPermit||allowed(ai.model))ai.invalidate();setAttest(e.target.checked);}}/>Подтверждаю, что сервер выполняет модель локально и не передаёт данные вовне.{id==="openwebui-local"?" Внешние подключения, инструменты, фильтры, каналы и RAG отключены.":""}</label>:
-     id==="ollama-proxy"?<p className="ai-note">Параметры прокси заданы на сервере. Доступен стандартный анализ утверждённых открытых данных.</p>:<p className="ai-note">{id==="openrouter-default"?"Доступны модели с подтверждённой нулевой ценой.":"Вызовы Ollama Cloud могут быть платными."} Передача данных требует согласия и допуска SHA-256 в AI_GATEWAY_COMPANION_PUBLIC_SHA256.</p>}
+   {keyLinks[id]?<a href={keyLinks[id]} target="_blank" rel="noopener noreferrer">Получить ключ · {connections[id]}</a>:null}
+   {port!==undefined&&id!=="ollama-proxy"?<label className="ai-group"><input type="checkbox" checked={attest} onChange={e=>change({attest:e.target.checked})}/>Подтверждаю локальное исполнение без передачи данных вовне. {id==="openwebui-local"?"Внешние подключения, инструменты и RAG отключены.":"В локальной сети HTTP не шифруется."}</label>:
+     <p className="ai-note">{id==="ollama-proxy"?"Облачные модели через приложение Ollama. Войдите в Ollama и добавьте облачную модель. Для передачи требуется допуск прокси.":id==="openrouter-default"?"Доступны бесплатные модели OpenRouter.":"Возможна оплата. Нужен допуск SHA-256 в AI_GATEWAY_COMPANION_PUBLIC_SHA256."} Данные передаются с вашего согласия.</p>}
    {!ai.status?.trustedLocalSession?<label className="ai-field">Токен оператора · оставьте пустым для доверенной сессии
     <input aria-label="Токен оператора AI" type="password" autoComplete="off" maxLength={512} value={ai.token} onChange={e=>ai.changeToken(e.target.value)}/>
    </label>:<p className="ai-note">Доверенная локальная сессия активна. Токен оператора не требуется.</p>}
+   {!ai.status?.trustedLocalSession?<button type="button" onClick={draft.loadSettings}>Загрузить настройки сервера</button>:null}
    <div className="ai-row"><button type="button" className="ai-connect" disabled={port!==undefined&&(!Number.isInteger(+port)||+port<1||+port>65535)} onClick={()=>check()}>{ai.busy?"Проверка…":"Проверить сервер и обновить модели"}</button>
-    <button type="button" onClick={()=>{change();ai.refresh({reset:true});}}>Очистить сеанс</button></div>
+    <button type="button" onClick={draft.reset}>Восстановить настройки</button></div>
    {ai.error?<p role="alert" className="ai-error">{ai.error}</p>:null}
-   {checked?<p role="status" className="ai-note">Сервер доступен · Моделей в каталоге {ai.models.length} · Допущено {ai.models.filter(allowed).length}</p>:null}
+   {checked?<p role="status" className="ai-note">{ai.models.some(m=>m.availability==="manual")?"Модель введена вручную, доступ не подтверждён":"Сервер доступен"} · Моделей в каталоге {ai.models.length} · Допущено {ai.models.filter(allowed).length}</p>:null}
    {checked&&ai.models.some(m=>!allowed(m))?<p className="ai-note">{canPermit?"Укажите модель и подтвердите её использование на сеанс.":"Модели без допуска недоступны. Проверьте список разрешённых моделей и параметры исполнения."}</p>:null}
-   {id!=="ollama-local"&&id!=="ollama-proxy"?<small>Введённый ключ остаётся в памяти локального сервера до очистки сеанса или перезапуска.</small>:null}
+   {id!=="ollama-local"&&id!=="ollama-proxy"?<small>ОК применяет настройки на сеанс. Сохранить записывает ключ в локальный файл открытым текстом.</small>:null}
   </fieldset>
-  <fieldset disabled={ai.busy}><legend>02　Модель и лимиты</legend>
+  <fieldset disabled={ai.busy||draft.pending}><legend>02　Модель и лимиты</legend>
    <label className="ai-field">Модель для анализа
-    <select aria-label="Модель AI" disabled={!checked} value={ai.selection} onChange={e=>ai.setSelection(e.target.value)}>
+    <select aria-label="Модель AI" disabled={!checked} value={checked?ai.selection:row.preferred||""} onChange={e=>draft.choose(e.target.value)}>
      <option value="">{checked?"Выберите модель":"Сначала проверьте сервер"}</option>
+     {!checked&&row.preferred?<option value={row.preferred}>{row.preferred.split("|")[1]} · сохранено</option>:null}
      {ai.models.map(m=><option key={key(m)} value={key(m)} disabled={!allowed(m)&&!canPermit}>{m.modelId}{allowed(m)?"":canPermit?" · требуется подтверждение":" · нет допуска"}</option>)}
     </select>
    </label>
    {canPermit&&ai.model&&!allowed(ai.model)?<div>
-    <p className="ai-note">Серверный список пуст. Выбор разрешает только эту модель до очистки сеанса. {port!==undefined?"Подтвердите локальное исполнение выше.":""}</p>
-    <button type="button" disabled={port!==undefined&&!attest} onClick={()=>check(ai.model.modelId)}>Разрешить выбранную модель на сеанс</button>
+    <p className="ai-note">Серверный список пуст. ОК разрешит выбранную модель на сеанс. Сохранить запишет допуск в файл. {port!==undefined?"Подтвердите локальное исполнение выше.":""}</p>
+    <button type="button" disabled={port!==undefined&&id!=="ollama-proxy"&&!attest} onClick={()=>check(ai.model.modelId)}>Разрешить выбранную модель</button>
    </div>:null}
    <AnalysisLimits ai={ai}/>
   </fieldset>
-  <fieldset disabled={ai.busy}><legend>03　Режим анализа</legend>
+  <fieldset disabled={ai.busy||draft.pending}><legend>03　Режим анализа</legend>
    <div className="ai-providers">{[false,true].map(enabled=><label key={String(enabled)}>
-    <input type="radio" name="ai-mode" disabled={enabled&&id==="ollama-proxy"} checked={ai.isap.enabled===enabled} onChange={()=>ai.setIsap(old=>({...old,enabled}))}/>
+    <input type="radio" name="ai-mode"  checked={ai.isap.enabled===enabled} onChange={()=>ai.setIsap(old=>({...old,enabled}))}/>
     {enabled?"Долговременный · ISAP":"Стандартный"}
    </label>)}</div>
    <p className="ai-note">{ai.isap.enabled?"Поэтапный разбор всего эксперимента с сохранением прогресса. Лимиты применяются к каждому вызову.":"Анализ выбранных групп данных текущего эксперимента."}</p>

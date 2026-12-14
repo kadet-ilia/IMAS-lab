@@ -1,7 +1,7 @@
 import {checkedSchema,parseStructured} from "./structured.mjs";
 // Runtime-neutral foundation. No provider is connected by default.
 export const GATEWAY_VERSION = "0.4.1-dev";
-export const PROVIDERS = Object.freeze(["openrouter", "ollama", "openwebui"]);
+export const PROVIDERS = Object.freeze(["openrouter", "ollama", "openwebui", "gemini", "zai", "gigachat"]);
 export const LIMITS = Object.freeze({requestBytes: 64 * 1024, responseBytes: 64 * 1024, outputTokens: 4096, timeoutMs: 120000});
 export function checkedLocalTimeout(value=LIMITS.timeoutMs){
  if(!Number.isSafeInteger(value)||value<120000||value>600000)throw new GatewayError("BAD_LOCAL_TIMEOUT");
@@ -18,9 +18,10 @@ export function createGateway({runtime, connections = [], reserve,audit,localTim
   if (!["worker", "local"].includes(runtime)) fail("BAD_RUNTIME");
   checkedLocalTimeout(localTimeoutMs);
   if(runtime!=="local"&&localTimeoutMs!==LIMITS.timeoutMs)fail("BAD_LOCAL_TIMEOUT");
+  const supported=runtime==="local"?PROVIDERS:PROVIDERS.slice(0,3);
   const registry = new Map();
   for (const c of connections) {
-    if (!plain(c) || !PROVIDERS.includes(c.providerId) || !idOk(c.connectionId) ||
+    if (!plain(c) || !supported.includes(c.providerId) || !idOk(c.connectionId) ||
         registry.has(c.connectionId) || typeof c.adapter?.generate !== "function" ||
         !Array.isArray(c.models)) fail("BAD_CONNECTION");
     const models = new Map();
@@ -38,7 +39,7 @@ export function createGateway({runtime, connections = [], reserve,audit,localTim
     registry.set(c.connectionId, {providerId:c.providerId, adapter:c.adapter, models});
   }
   function listProviders() {
-    return PROVIDERS.map(providerId => ({providerId,
+    return supported.map(providerId => ({providerId,
       configured:[...registry.values()].some(c=>c.providerId===providerId)}));
   }
   function listModels() {

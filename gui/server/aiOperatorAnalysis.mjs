@@ -1,3 +1,4 @@
+import {preferenceSession} from "./aiPreferences.mjs";
 import {connectProvider,directCloud,onlyProvider,publicSource} from "./aiConnection.mjs";
 import {randomBytes} from "node:crypto";
 // Explicitly opt-in, single-operator loopback API. Never imported by Cloudflare.
@@ -51,8 +52,8 @@ function jsonSend(res,status,body){
  if(Buffer.byteLength(text)>RESPONSE_LIMIT){status=413;text='{"error":"RESPONSE_TOO_LARGE"}';}
  res.writeHead(status,{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer"});res.end(text);
 }
-export function createOperatorAnalysisHandler({env,dist,openGateway=localGateway,discover=discoverLocalCatalog}){
- const baseline={...env};
+export function createOperatorAnalysisHandler({env,dist,settingsRoot,openGateway=localGateway,discover=discoverLocalCatalog}){
+ const baseline={...env},configure=preferenceSession(env,baseline,settingsRoot);
  let busy=false,catalogBusy=false,lastCatalog=-Infinity;
  const trust=env.AI_GATEWAY_TRUSTED_LOCAL_SESSION==="true";
  const localSession=trust?randomBytes(32).toString("hex"):null;
@@ -98,8 +99,17 @@ export function createOperatorAnalysisHandler({env,dist,openGateway=localGateway
   let session;const started=Date.now();
   try{
    if(path==="/api/ai/local/connection"){
-    const input=await readBody(req,controller.signal,2048);
+    const input=await readBody(req,controller.signal,98304);
     if(!plain(input))fail("BAD_REQUEST");
+    if(input.action==="preview"){
+     const values=configure(input);
+     const data=await connectProvider({env:values,baseline,body:input.input,discover,openGateway,dist,signal:controller.signal});
+     return jsonSend(res,200,{...data,proxyPublicEnabled:proxyPublicEnabled(values)});
+    }
+    if(Object.hasOwn(input,"action")){
+     const result=configure(input);
+     return jsonSend(res,200,{...result,proxyPublicEnabled:proxyPublicEnabled(env)});
+    }
     if(keys(input,["reset"])&&input.reset===true){
      for(const k of Object.keys(env))if(!Object.hasOwn(baseline,k))delete env[k];
      Object.assign(env,baseline);
@@ -128,7 +138,7 @@ export function createOperatorAnalysisHandler({env,dist,openGateway=localGateway
    if(controller.signal.aborted)fail("CANCELLED");
    session=await openGateway({env:localEnv,dist,subject:"operator",signal:controller.signal});
    const model=session.gateway.listModels().find(m=>m.connectionId===body.connectionId&&m.modelId===body.modelId);
-   if(!model||(proxy?(model.executionLocation!=="cloud"||model.verifiedLocal===true||(body.connectionId==="openrouter-default"?model.providerId!=="openrouter"||!model.freeVerified:model.providerId!=="ollama")):(model.executionLocation!=="local"||model.verifiedLocal!==true||model.transportSecurity==="plaintext")))fail("DATA_POLICY_DENIED");
+   if(!model||(proxy?(model.executionLocation!=="cloud"||model.verifiedLocal===true||(body.connectionId==="openrouter-default"?model.providerId!=="openrouter"||!model.freeVerified:model.providerId!==(direct&&body.connectionId!=="ollama-cloud"?body.connectionId:"ollama"))):(model.executionLocation!=="local"||model.verifiedLocal!==true||model.transportSecurity==="plaintext")))fail("DATA_POLICY_DENIED");
    const dataClass=proxy?"PUBLIC":"LOCAL_ONLY";
    // Byte limit is not a token counter. The provider may reject a small context window.
    const {generated,report,attempts}=await generateNarrativeReport(session.gateway,packet,prepared,{

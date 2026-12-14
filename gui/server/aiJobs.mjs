@@ -3,8 +3,13 @@ import {mkdirSync,lstatSync,readFileSync,unlinkSync} from "node:fs";
 import {join} from "node:path";
 import {GatewayError} from "../../ai-gateway/core/gateway.mjs";
 import {hashJSON} from "../../ai-gateway/analysis/canonical.mjs";
-import {prepareIsap} from "../../ai-gateway/analysis/isap.mjs";
+import {reviewVersion} from "../../ai-gateway/analysis/isapReview.mjs";
+import {openIsapJournal} from "./aiIsapJournal.mjs";
+import {prepareIsap,analyzeIsap} from "../../ai-gateway/analysis/isap.mjs";
+import {cloudIds} from "./aiCloud.mjs";
+import {approvedProxySource} from "./aiProxyPolicy.mjs";
 import {buildRolePlan} from "../../ai-gateway/analysis/rolePlan.mjs";
+import {verifyPair,reviewer,peerStages} from "../../ai-gateway/analysis/isapPeer.mjs";
 import {executeIsap} from "./aiIsapExecutor.mjs";
 import {discoverLocalCatalog} from "./aiLocalCatalog.mjs";
 
@@ -46,9 +51,11 @@ export function createAiJobs({env,root,execute=executeIsap,discover=discoverLoca
   return (env.AI_GATEWAY_COMPANION_PUBLIC_SHA256??"").split(",").map(s=>s.trim()).includes(hash);
  }
  async function planRequest(body){
-  if(!body||typeof body!=="object"||Object.keys(body).some(k=>!["source","sourceSha256","connectionId","modelId","budget","externalConsent","roleReview"].includes(k))||!sha(body.sourceSha256))fail("BAD_REQUEST");
+  if(!body||typeof body!=="object"||Object.keys(body).some(k=>!["source","sourceSha256","connectionId","modelId","budget","externalConsent","roleReview","peerReview"].includes(k))||!sha(body.sourceSha256))fail("BAD_REQUEST");
+  const {peerReview=false}=body;
+  if(typeof peerReview!=="boolean")fail("BAD_REQUEST");
   const {source,connectionId,modelId:id,budget,externalConsent=false,roleReview}=body;
-  const cloud=["openrouter-default","ollama-cloud"].includes(connectionId);
+  const cloud=["openrouter-default","ollama-cloud","ollama-proxy",...cloudIds].includes(connectionId);
   if(!localIds.includes(connectionId)&&!cloud||!modelId(id)||typeof externalConsent!=="boolean"||
     !budget||Object.keys(budget).some(k=>!["maxBytes","maxOutputTokens","maxCalls"].includes(k))||
     !Number.isSafeInteger(budget.maxOutputTokens)||budget.maxOutputTokens<1||budget.maxOutputTokens>4096||
@@ -58,19 +65,20 @@ export function createAiJobs({env,root,execute=executeIsap,discover=discoverLoca
   if(rolePlan&&(cloud||rolePlan.roles.some(role=>role.connectionId!==connectionId||!role.localOnlyTransportVerified)))fail("ROLE_MODEL_NOT_QUALIFIED");
   const plan=await prepareIsap(source,{maxBytes:budget.maxBytes});
   if(body.sourceSha256!==plan.identity.sourceSha256)fail("PACKET_HASH_MISMATCH");
-  const calls=plan.requests.length+(rolePlan?5:0);
+  if(peerReview)verifyPair(plan,connectionId,id,rolePlan);
+  const calls=plan.requests.length+(peerReview?peerStages.length:rolePlan?5:0);
   if(calls*2>budget.maxCalls)fail("JOB_BUDGET_TOO_LOW");
-  if(cloud&&(!externalConsent||!approvedPublic(plan.identity.sourceSha256)))fail("PROXY_SOURCE_NOT_APPROVED");
+  if(cloud&&(!externalConsent||!(connectionId==="ollama-proxy"?approvedProxySource(env,plan.identity.sourceSha256):approvedPublic(plan.identity.sourceSha256))))fail("PROXY_SOURCE_NOT_APPROVED");
   let modelRevisions;
-  if(rolePlan){
+  if(rolePlan||peerReview){
    const {models}=await discover({env});
-   modelRevisions=Object.fromEntries([...new Set([id,...rolePlan.roles.map(role=>role.modelId)])].map(modelId=>{
+   modelRevisions=Object.fromEntries([...new Set([id,...(peerReview?[reviewer]:rolePlan.roles.map(role=>role.modelId))])].map(modelId=>{
     const model=models.find(m=>m.connectionId===connectionId&&m.modelId===modelId&&m.verifiedLocal&&m.eligible);
     if(!sha(model?.modelRevision))fail("ROLE_MODEL_REVISION_UNAVAILABLE");
     return [modelId,model.modelRevision];
    }));
   }
-  const options={connectionId,modelId:id,budget,expectedPlanSha256:plan.planSha256,
+  const options={connectionId,modelId:id,budget,expectedPlanSha256:plan.planSha256,...(peerReview?{peerReview,modelRevisions}:{}),
    ...(rolePlan?{rolePlan,modelRevisions}:{}),...(cloud?{externalConsent:true,freeOnly:connectionId==="openrouter-default",approvedPublicSource:plan.identity.sourceSha256}:{})};
   return {source,options,planned:calls,sourceSha256:plan.identity.sourceSha256};
  }
@@ -88,8 +96,9 @@ export function createAiJobs({env,root,execute=executeIsap,discover=discoverLoca
   if(env.AI_GATEWAY_ENABLED!=="true"||env.AI_GATEWAY_LOCAL_ANALYSIS_ENABLED!=="true")fail("LOCAL_ANALYSIS_DISABLED");
   if(active.size)fail("OPERATOR_BUSY");
   const r=row(id),options=JSON.parse(r.options);
-  const token=options.externalConsent?cloudToken(options.connectionId):null;
-  if(options.externalConsent&&(!token||!approvedPublic(options.approvedPublicSource)))fail("PROXY_SOURCE_NOT_APPROVED");
+  const proxy=options.connectionId==="ollama-proxy";
+  const token=options.externalConsent?(cloudIds.includes(options.connectionId)?env[options.connectionId.toUpperCase()+"_API_KEY"]:proxy?null:cloudToken(options.connectionId)):null;
+  if(options.externalConsent&&(proxy?!approvedProxySource(env,options.approvedPublicSource):!token||!approvedPublic(options.approvedPublicSource)))fail("PROXY_SOURCE_NOT_APPROVED");
   const claimed=db.prepare("UPDATE jobs SET state='running',owner=?,error=NULL WHERE id=? AND owner IS NULL AND state IN ('paused','failed')").run(process.pid,id);
   if(!claimed.changes)return status(id);
   const controller=new AbortController();
@@ -142,8 +151,31 @@ export function createAiJobs({env,root,execute=executeIsap,discover=discoverLoca
   controller.abort();
   return status(id);
  }
+ // A finished job remains immutable. For a compatible E1 plan, refresh only
+ // the deterministic review when its rules change, never dispatch a model.
+ async function reviewedReport(id){
+  const r=row(id);
+  if(!r.report)fail("JOB_REPORT_PENDING");
+  const original=JSON.parse(r.report);
+  if(!original.hypotheses||original.semanticReview?.version===reviewVersion)return original;
+  const {reportSha256,...body}=original;
+  if(await hashJSON(body)!==reportSha256)fail("ISAP_CHECKPOINT_INVALID");
+  const source=JSON.parse(r.source),options=JSON.parse(r.options);
+  const {maxBytes,maxOutputTokens}=options.budget;
+  const plan=await prepareIsap(source,{maxBytes});
+  if(plan.planSha256!==original.planSha256)return original;
+  const journal=await openIsapJournal(join(root,id));
+  try{
+   const checked=await analyzeIsap(null,{...options,source,maxBytes,maxOutputTokens,journal,
+    openGateway(){fail("ISAP_CHECKPOINT_INVALID");}});
+   if(checked.providerCallsThisRun!==0||await hashJSON(checked.results)!==await hashJSON(original.results))fail("ISAP_CHECKPOINT_INVALID");
+   const {reportSha256:reviewSha256,...data}=checked;
+   data.reverification={generatedReportSha256:reportSha256,reviewSha256,providerCalls:0,resumedBlocks:checked.resumedBlocks};
+   return {...data,reportSha256:await hashJSON(data)};
+  }finally{await journal.close();}
+ }
  return {
-  create,status,resume,stop,
+  create,status,resume,stop,reviewedReport,
   list:()=>db.prepare("SELECT id FROM jobs ORDER BY rowid DESC LIMIT 100").all().map(({id})=>status(id)),
   report:id=>{const report=row(id).report;if(!report)fail("JOB_REPORT_PENDING");return JSON.parse(report);},
   close(){

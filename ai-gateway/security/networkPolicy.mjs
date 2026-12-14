@@ -6,7 +6,7 @@ const operations=Object.freeze({
   chat:Object.freeze({url:"https://openrouter.ai/api/v1/chat/completions",method:"POST",bytes:256*1024,timeout:120000})
 });
 const fail=code=>{throw new GatewayError(code);};
-async function readJson(response,maxBytes){
+export async function readJson(response,maxBytes){
   const declared=response.headers.get("content-length");
   if(declared!==null&&(!/^\d+$/.test(declared)||Number(declared)>maxBytes)){
     await response.body?.cancel().catch(()=>{});fail("UPSTREAM_TOO_LARGE");
@@ -69,11 +69,12 @@ export function openRouterTransport({apiKey,fetchImpl}){
  if(apiKey===null||apiKey===undefined)fail("BAD_PROVIDER_SECRET");
  return fixedTransport({apiKey,fetchImpl,ops:operations});
 }
-// Local access deliberately limited to exact loopback origin. No DNS, LAN or arbitrary URLs.
+// Exact loopback or private IPv4. No DNS, public hosts or arbitrary paths.
 export function ollamaTransport({mode,apiKey,fetchImpl,localOrigin="http://127.0.0.1:11434",localTimeoutMs=LIMITS.timeoutMs}){
  if(!["local","proxy","cloud"].includes(mode))fail("BAD_PROVIDER_CONFIG");
  if(mode==="cloud"&&(apiKey===null||apiKey===undefined))fail("BAD_PROVIDER_SECRET");
- if(mode!=="cloud"&&(typeof localOrigin!=="string"||!/^http:\/\/127\.0\.0\.1:[1-9][0-9]{0,4}$/.test(localOrigin)||Number(localOrigin.split(":").at(-1))>65535))fail("NETWORK_POLICY_DENIED");
+ if(mode!=="cloud"&&(typeof localOrigin!=="string"||!/^http:\/\/[0-9.]+:[1-9][0-9]{0,4}$/.test(localOrigin)||Number(localOrigin.split(":").at(-1))>65535))fail("NETWORK_POLICY_DENIED");
+ if(mode!=="cloud")openWebUIOrigin(localOrigin,{allowHttp:true});
  checkedLocalTimeout(localTimeoutMs);
  const timeout=mode==="local"?localTimeoutMs:LIMITS.timeoutMs;
  const origin=mode==="cloud"?"https://ollama.com":localOrigin;

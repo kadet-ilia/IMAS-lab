@@ -3,12 +3,16 @@ import {hashJSON} from "../../../ai-gateway/analysis/canonical.mjs";
 import {operatorOrigin} from "./client.mjs";
 import {downloadFile,makeDocx} from "./reportExport.mjs";
 import ReportDocument from "./ReportDocument.jsx";
+import {analyst,reviewer} from "../../../ai-gateway/analysis/isapPeer.mjs";
 
 const loopback="http://127.0.0.1:4174";
 const jsonMime="application/json;charset=utf-8";
 const states={paused:"Приостановлено",running:"Выполняется AI анализ",pausing:"Приостанавливается",
  cancelling:"Отменяется",cancelled:"Отменено",failed:"Остановлено с ошибкой",completed:"Завершено"};
 const errors={LOCAL_ORIGIN_REQUIRED:"Локальный компонент не разрешил этот адрес.",
+ ROLE_MODEL_NOT_QUALIFIED:"Для парной рецензии выберите одиночный прогон E1 и локальную Gemma 4 E4B.",
+ ROLE_MODEL_REVISION_UNAVAILABLE:"Проверьте доступность и допуск обеих локальных моделей в Ollama.",
+ ROLE_MODEL_REVISION_CHANGED:"Версия модели изменилась. Создайте новое задание для текущих версий.",
  COMPANION_PAIRING_DENIED:"Код истёк или введён неверно.",
  COMPANION_ORIGIN_REQUIRED:"Укажите HTTPS-адрес стенда в локальной конфигурации.",
  UNAUTHORIZED:"Локальная сессия недоступна или истекла. Подключитесь снова.",
@@ -34,6 +38,7 @@ export async function companionRequest(path,{token,session,body,signal}={}){
 
 export function IsapSettings({token,settings,setSettings}){
  const local=Boolean(operatorOrigin());
+ const hasReviewer=settings.models.some(m=>m.connectionId==="ollama-local"&&m.modelId===reviewer&&m.eligible!==false);
  const [code,setCode]=useState(""),[notice,setNotice]=useState(""),[error,setError]=useState(""),[busy,setBusy]=useState(false);
  async function action(fn){
   setError("");setNotice("");setBusy(true);
@@ -70,9 +75,15 @@ export function IsapSettings({token,settings,setSettings}){
   </select></label></>}
   <label className="ai-field">Лимит вызовов на задание <input type="number" min={1} max={512} value={settings.maxCalls}
    onChange={e=>setSettings(old=>({...old,maxCalls:Number(e.target.value)}))}/></label>
-  <label className="ai-field">Рецензирование несколькими моделями (JSON с report, journal и assignments)
+  {settings.selected==="ollama-local|"+analyst?<div>
+   <label className="ai-group"><input type="checkbox" checked={!!settings.peerReview} disabled={!hasReviewer&&!settings.peerReview}
+    onChange={e=>{const enabled=e.target.checked;setSettings(old=>({...old,peerReview:enabled,roleFile:null}));}}/>
+    Независимая рецензия Nemotron · E1</label>
+   <p className="ai-note">{hasReviewer?"Один прогон E1. Gemma 4 E4B выполняет анализ, Nemotron сначала оценивает данные самостоятельно, затем проверяет синтез. Всего 23 этапа, минимум 46 вызовов.":"Добавьте nemotron-3.5-bolt:e4b в локальный каталог и разрешите использование модели."}</p>
+  </div>:null}
+  {!(settings.peerReview&&settings.selected==="ollama-local|"+analyst)&&<label className="ai-field">Рецензирование несколькими моделями (JSON с report, journal и assignments)
    <input type="file" accept=".json,application/json" onChange={e=>setSettings(old=>({...old,roleFile:e.target.files?.[0]??null}))}/>
-  </label>
+  </label>}
   {notice?<p role="status">{notice}</p>:null}{error?<p role="alert" className="ai-error">{error}</p>:null}
  </fieldset>;
 }
@@ -88,6 +99,7 @@ export function IsapWorkspace({experiment,result,sourceFactory,sourceIdentity,fi
  const [job,setJob]=useState(null),[report,setReport]=useState(null),[list,setList]=useState([]),[error,setError]=useState(""),[busy,setBusy]=useState(false),[consent,setConsent]=useState(false);
  const canConnect=Boolean(operatorOrigin()||settings.session);
  const model=settings.models.find(model=>key(model)===settings.selected);
+ const peerReview=experiment==="E1"&&settings.selected==="ollama-local|"+analyst&&settings.peerReview===true;
  const cloud=model?.executionLocation==="cloud";
  useEffect(()=>setConsent(false),[settings.selected,settings.maxCalls,sourceIdentity,file,maxBytes,maxOutputTokens]);
  const auth={token,session:settings.session};
@@ -119,9 +131,9 @@ export function IsapWorkspace({experiment,result,sourceFactory,sourceIdentity,fi
  const start=()=>action(async()=>{
   const bundle=await sourceBundle();
   if(!model)throw Error("Выберите модель ISAP в верхних настройках.");
-  const roleReview=settings.roleFile?JSON.parse(await settings.roleFile.text()):undefined;
+  const roleReview=!peerReview&&settings.roleFile?JSON.parse(await settings.roleFile.text()):undefined;
   const state=await companionRequest("/jobs",{...auth,body:{...bundle,connectionId:model.connectionId,modelId:model.modelId,
-   budget:{maxBytes,maxOutputTokens,maxCalls:settings.maxCalls},externalConsent:cloud&&consent===true,...(roleReview?{roleReview}:{})}});
+   budget:{maxBytes,maxOutputTokens,maxCalls:settings.maxCalls},externalConsent:cloud&&consent===true,...(peerReview?{peerReview}:{}),...(roleReview?{roleReview}:{})}});
   await openJob(state.id);
  });
  const command=kind=>action(async()=>{await companionRequest("/jobs/"+job.id+"/"+kind,{...auth,body:{}});await openJob(job.id);});
@@ -131,8 +143,9 @@ export function IsapWorkspace({experiment,result,sourceFactory,sourceIdentity,fi
   downloadFile("imas-isap-"+report.identity.experiment+"-"+report.reportSha256.slice(0,12)+"."+format,data,mime);
  };
  return <div className="panel-body ai-body">
+  {peerReview?<p className="ai-note">Аналитик · Gemma 4 E4B　 Рецензент · Nemotron 3.5 Bolt E4B</p>:null}
   {cloud?<label className="ai-group"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/>
-    Разрешаю отправить утверждённые открытые данные в {model.connectionId==="ollama-cloud"?"Ollama Cloud (возможна оплата)":"OpenRouter"} в пределах {settings.maxCalls} вызовов.</label>:null}
+    Разрешаю отправить утверждённые открытые данные в {model.connectionId+" (возможна оплата)"} в пределах {settings.maxCalls} вызовов.</label>:null}
   <div className="ai-row">
    <button type="button" disabled={!Number.isInteger(maxBytes)||maxBytes<4096||maxBytes>61440||!Number.isInteger(maxOutputTokens)||maxOutputTokens<1||maxOutputTokens>4096||busy||!canConnect||running||!(file||sourceIdentity)||!model||cloud&&!consent} onClick={start}>Запустить общий ISAP-анализ</button>
    <button type="button" disabled={busy||!canConnect} onClick={()=>action(async()=>{
@@ -151,7 +164,7 @@ export function IsapWorkspace({experiment,result,sourceFactory,sourceIdentity,fi
     setJob(null);setReport(imported);
    });
   }}/></label>
-  {list.length?<ul>{list.map(item=><li key={item.id}><button type="button" disabled={busy} onClick={()=>action(()=>openJob(item.id))}>{item.runId} · {states[item.state]}</button></li>)}</ul>:null}
+  {list.length?<ul>{list.map(item=><li key={item.id}><button type="button" disabled={busy} onClick={()=>action(()=>openJob(item.id))}>{item.runId} · {item.completed}/{item.planned} · {states[item.state]}</button></li>)}</ul>:null}
   {job?<><p role="status">{states[job.state]} · {job.completed}/{job.planned}{job.stage?" · "+job.stage:""}</p>
    {job.error?<p role="alert" className="ai-error">{errors[job.error]??job.error}</p>:null}
    <div className="ai-row">
@@ -162,6 +175,7 @@ export function IsapWorkspace({experiment,result,sourceFactory,sourceIdentity,fi
   {error?<p role="alert" className="ai-error">{error}</p>:null}
   {report?<details open><summary>Научный черновик ISAP</summary>
    <p>Проверены структура ответа и ссылки на доказательства. Требуется экспертная проверка выводов.</p>
+   {report.peerReview?<p className="ai-note">Аналитик · {report.peerReview.analyst}　 Рецензент · {report.peerReview.reviewer}. Оценки по каждому тезису приведены в разделе 6.</p>:null}
    {Array.isArray(report.semanticReview?.checks)&&Array.isArray(report.semanticReview?.issues)?<details>
     <summary>Сверка данных E1 · пройдено {report.semanticReview.checks.filter(c=>c.passed).length} из {report.semanticReview.checks.length} · исключено утверждений {report.semanticReview.excluded} из {report.semanticReview.inspected}</summary>
     <p>Проверки охватывают численные ссылки и отдельные противоречия. Исходные ответы модели сохранены в JSON.</p>

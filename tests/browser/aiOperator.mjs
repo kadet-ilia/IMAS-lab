@@ -21,7 +21,7 @@ const model={providerId:"ollama",connectionId:"ollama-local",modelId:"fixture:lo
 const contexts=[];
 const jobsRoot=mkdtempSync(join(tmpdir(),"imas-browser-jobs-"));
 let isapCalls=0;
-const server=createLocalServer({env,jobsRoot,executeJob:async({source})=>{
+const server=createLocalServer({env,jobsRoot,settingsRoot:jobsRoot,executeJob:async({source})=>{
  isapCalls++;
  const report={identity:{experiment:source.experiment},status:"reference_checked_unreviewed_draft",
   scientificAcceptance:false,text:"Проверочный черновик ISAP"};
@@ -64,6 +64,32 @@ try{
  await page.getByTestId("ai-settings-button").click();
  const dialog=page.getByRole("dialog",{name:"AI Gateway"});
  const refresh=dialog.getByRole("button",{name:"Проверить сервер и обновить модели"});
+ const upload=dialog.getByLabel(/Загрузить настройки/);
+ const config={AI_UI_PROVIDER:"ollama-proxy",AI_GATEWAY_OLLAMA_PROXY_ORIGIN:"http://192.168.10.2:14567",AI_UI_STANDARD_BYTES:"16384",GEMINI_API_KEY:"fixture-gemini",GIGACHAT_SCOPE:"GIGACHAT_API_B2B"};
+ await upload.setInputFiles({name:"ai-secrets.local.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(config))});
+ await dialog.getByText(/Поля загружены/).waitFor();
+ assert.equal(await dialog.getByLabel("IP сервера").inputValue(),"192.168.10.2");
+ assert.equal(await dialog.getByLabel("Порт сервера").inputValue(),"14567");
+ assert.equal(await dialog.getByLabel("Бюджет контекста AI").inputValue(),"16384");
+ await dialog.getByRole("radio",{name:"Google Gemini"}).check();
+ assert.equal(await dialog.getByLabel(/API-токен/).inputValue(),"");
+ await dialog.getByRole("radio",{name:"GigaChat"}).check();
+ assert.equal(await dialog.locator("select").first().inputValue(),"GIGACHAT_API_B2B");
+ await dialog.getByRole("button",{name:"Отмена",exact:true}).click();
+ await dialog.waitFor({state:"hidden"});
+ const settingsFile=join(jobsRoot,"ai-secrets.local.json");
+ assert.equal(existsSync(settingsFile),false);
+ await page.getByTestId("ai-settings-button").click();
+ await dialog.getByRole("radio",{name:"Z.AI"}).check();
+ await dialog.getByLabel(/API-токен/).fill("fixture-zai");
+ await dialog.getByRole("radio",{name:"Ollama",exact:true}).check();
+ await dialog.getByRole("button",{name:"Сохранить",exact:true}).click();
+ await dialog.waitFor({state:"hidden"});
+ const persisted=JSON.parse(readFileSync(settingsFile,"utf8"));
+ assert.equal(persisted.ZAI_API_KEY,"fixture-zai");
+ assert.equal(persisted.GEMINI_API_KEY,undefined);
+ assert.equal(persisted.AI_UI_STANDARD_BYTES,"48000");
+ await page.getByTestId("ai-settings-button").click();
  for(const provider of ["OpenRouter","Ollama Cloud","Open WebUI","Ollama"]){
   await dialog.getByRole("radio",{name:provider,exact:true}).check();
   const port=dialog.getByLabel("Порт сервера");
@@ -118,7 +144,8 @@ try{
  await panel.getByRole("button",{name:"Сохранить в архив",exact:true}).click();await panel.getByRole("button",{name:"Сохранено в архиве",exact:true}).waitFor();
  assert.equal(contexts.length,2);
  await page.reload({waitUntil:"domcontentloaded"});await page.getByTestId("ai-settings-button").click();
- assert.equal(await dialog.getByLabel("Токен оператора AI").inputValue(),"");
+ await dialog.getByText("Доверенная локальная сессия активна. Токен оператора не требуется.",{exact:true}).waitFor();
+ assert.equal(await dialog.getByLabel("Токен оператора AI").count(),0);
  await dialog.getByRole("button",{name:"Архив заключений",exact:true}).click();
  await dialog.getByRole("button",{name:"Загрузить локальный архив"}).click();
  await dialog.getByText("Проверенных записей: 2; повреждённых: 0",{exact:true}).waitFor();

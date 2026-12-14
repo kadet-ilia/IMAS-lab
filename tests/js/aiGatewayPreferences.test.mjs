@@ -1,0 +1,82 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {mkdtempSync,rmSync,readFileSync} from "node:fs";
+import {join} from "node:path";
+import {tmpdir} from "node:os";
+import {cloudGateway} from "../../gui/server/aiCloud.mjs";
+import {preferenceSession,savePreferences} from "../../gui/server/aiPreferences.mjs";
+import {connectionPatch} from "../../gui/server/aiConnection.mjs";
+
+for(const id of ["gemini","zai","gigachat"])test(id+" catalog, authentication and PUBLIC chat",async()=>{
+ const key="fixture-"+id,headers=[],requests=[],reservations=[];
+ const env={AI_GATEWAY_ENABLED:"true",["AI_GATEWAY_"+id.toUpperCase()+"_ENABLED"]:"true",[id.toUpperCase()+"_API_KEY"]:key};
+ const fetchImpl=async(url,input)=>{
+  assert.equal(input.redirect,"error");
+  assert.ok(!url.includes(key));
+  requests.push(url);headers.push(input.headers);
+  if(url.endsWith("/oauth")){
+   assert.equal(input.headers.Authorization,"Basic "+key);
+   assert.match(input.headers.RqUID,/^[0-9a-f-]{36}$/);
+   assert.equal(input.body,"scope=GIGACHAT_API_PERS");
+   return Response.json({access_token:"temporary",expires_at:Date.now()+1800000});
+  }
+  if(url.endsWith("chat/completions")){
+   const body=JSON.parse(input.body);
+   assert.equal(body.model,"fixture");assert.equal(body.max_tokens,128);
+   return Response.json({choices:[{message:{content:"answer"}}]});
+  }
+  if(id==="gemini"){
+   assert.equal(input.headers["x-goog-api-key"],key);
+   return Response.json({models:[{name:"models/fixture",supportedGenerationMethods:["generateContent"]},{name:"models/embedding"}]});
+  }
+  return Response.json({data:[{id:"fixture"}]});
+ };
+ const {catalog,gateway}=await cloudGateway({id,env,subject:"operator",fetchImpl,reserve:async r=>!!reservations.push(r)});
+ assert.equal(catalog.length,1);
+ assert.ok(!JSON.stringify(catalog).includes(key));
+ const request={connectionId:id,modelId:"fixture",messages:[{role:"user",content:"test"}],maxOutputTokens:128,dataClass:"PUBLIC"};
+ const options={subject:"operator",temperature:0};
+ await assert.rejects(gateway.generate(request,options),{code:"EXTERNAL_CONSENT_REQUIRED"});
+ await assert.rejects(gateway.generate({...request,dataClass:"LOCAL_ONLY"},options),{code:"DATA_POLICY_DENIED"});
+ const result=await gateway.generate({...request,externalConsent:true},options);
+ assert.equal(result.text,"answer");
+ assert.equal(headers.at(-1).Authorization,"Bearer "+(id==="gigachat"?"temporary":key));
+ assert.equal(requests.length,id==="gigachat"?3:2);
+ assert.equal(requests.length,reservations.length);
+ assert.equal(new URL(requests.at(-1)).hostname,({gigachat:"api.giga.chat",gemini:"generativelanguage.googleapis.com",zai:"api.z.ai"})[id]);
+});
+test("manual Z.AI fallback never overrides authentication and redirect failures",async()=>{
+ const env={AI_GATEWAY_ENABLED:"true",AI_GATEWAY_ZAI_ENABLED:"true",ZAI_API_KEY:"fixture-key",ZAI_MODEL:"manual"};
+ const invoke=status=>cloudGateway({id:"zai",env,reserve:async()=>true,fetchImpl:async()=>new Response(null,{status})});
+ await assert.rejects(invoke(401),{code:"PROVIDER_AUTH_FAILED"});
+ await assert.rejects(invoke(302),{code:"NETWORK_POLICY_DENIED"});
+ assert.equal((await invoke(404)).catalog[0].availability,"manual");
+});
+test("private endpoints, credential binding and settings transaction",t=>{
+ const root=mkdtempSync(join(tmpdir(),"imas-config-"));
+ t.after(()=>rmSync(root,{recursive:true,force:true}));
+ const env={AI_GATEWAY_QUOTA_DB:"relative.sqlite",AI_GATEWAY_OPERATOR_TOKEN:"fixture-operator",GEMINI_API_KEY:"fixture-key",OPENWEBUI_API_KEY:"fixture-web",AI_GATEWAY_OPENWEBUI_ORIGIN:"https://127.0.0.1:3000"};
+ savePreferences(env,root);
+ const disk=()=>JSON.parse(readFileSync(join(root,"ai-secrets.local.json"),"utf8"));
+ const configure=preferenceSession(env,{...env},root);
+ const initial=configure({action:"begin"});
+ assert.ok(!JSON.stringify(initial).includes("fixture"));
+ const {session}=initial;
+ const file={AI_GATEWAY_OPERATOR_TOKEN:"fixture-other",GEMINI_API_KEY:"fixture-import",AI_GATEWAY_OPENWEBUI_ORIGIN:"https://192.168.3.8:3000"};
+ assert.throws(()=>configure({session,action:"import",file:{AI_UI_SELECTIONS:'{"unknown":"model"}'}}));
+ const response=configure({session,action:"import",file});
+ assert.equal(response.hasKey["openwebui-local"],false);
+ assert.ok(!JSON.stringify(response).includes("fixture"));
+ configure({session,action:"cancel"});
+ assert.deepEqual(disk(),env);
+ assert.throws(()=>configure({session,action:"save"}));
+ const next=configure({action:"begin"}).session;
+ configure({session:next,action:"import",file});
+ configure({session:next,action:"save",ui:{AI_UI_PROVIDER:"ollama-proxy"},connections:[{connectionId:"ollama-proxy",ip:"10.0.0.5",port:11555}]});
+ assert.equal(disk().AI_GATEWAY_OLLAMA_PROXY_ORIGIN,"http://10.0.0.5:11555");
+ assert.equal(disk().AI_GATEWAY_OPERATOR_TOKEN,"fixture-operator");
+ assert.equal(disk().AI_GATEWAY_QUOTA_DB,"relative.sqlite");
+ assert.equal(disk().GEMINI_API_KEY,"fixture-import");
+ assert.equal(disk().OPENWEBUI_API_KEY,"");
+ for(const ip of ["8.8.8.8","169.254.169.254","127.1","10.0.0.1/path"])assert.throws(()=>connectionPatch(env,{connectionId:"ollama-local",ip,port:11434}));
+});

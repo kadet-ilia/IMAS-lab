@@ -21,8 +21,11 @@ async function setup(t,overrides={},behavior={}){
  const dist=await mkdtemp(join(tmpdir(),"imas-ai-op-"));await writeFile(join(dist,"index.html"),"<html>fixture</html>");
  const counters={opened:0,generated:0,reserved:0,closed:0};
  const openAnalysisGateway=async({env:e,signal})=>{
-  counters.opened++;assert.equal(e.AI_GATEWAY_OPENROUTER_ENABLED,"false");assert.equal(e.AI_GATEWAY_OLLAMA_CLOUD_ENABLED,"false");assert.equal(e.AI_GATEWAY_OLLAMA_PROXY_ENABLED,"false");
-  const gateway=createGateway({runtime:"local",reserve:async()=>{counters.reserved++;return behavior.deny!==true;},connections:[{providerId:"ollama",connectionId:"ollama-local",models:[model],adapter:{generate:async({messages,temperature,signal})=>{
+  counters.opened++;
+  const cloud=behavior.cloud;
+  if(cloud)assert.equal(e.__selectedCloud,cloud);
+  assert.equal(e.AI_GATEWAY_OPENROUTER_ENABLED,"false");assert.equal(e.AI_GATEWAY_OLLAMA_CLOUD_ENABLED,"false");assert.equal(e.AI_GATEWAY_OLLAMA_PROXY_ENABLED,"false");
+  const gateway=createGateway({runtime:"local",reserve:async()=>{counters.reserved++;return behavior.deny!==true;},connections:[{providerId:cloud||"ollama",connectionId:cloud||"ollama-local",models:[cloud?{...model,executionLocation:"cloud",verifiedLocal:false,freeVerified:false}:model],adapter:{generate:async({messages,temperature,signal})=>{
    counters.generated++;assert.equal(temperature,0);
    if(behavior.generate)return behavior.generate({messages,signal});
    const c=JSON.parse(messages[1].content);return {text:JSON.stringify({contextSha256:await hashJSON(c),highlights:[{evidenceId:c.facts[0].id,interpretation:c.facts[0].allowedInterpretation}]})};
@@ -125,4 +128,21 @@ test("DOCX ZIP contains only required local parts and escaped XML",()=>{
   const name=new TextDecoder().decode(bytes.slice(offset+30,offset+30+len));entries.set(name,new TextDecoder().decode(bytes.slice(start,start+size)));offset=start+size;}
  assert.deepEqual([...entries.keys()],["[Content_Types].xml","_rels/.rels","word/document.xml"]);
  assert.match(entries.get("word/document.xml"),/Научный текст &lt;script&gt;&amp;/);assert.match(entries.get("word/document.xml"),/Вторая строка/);assert.doesNotMatch(entries.get("_rels/.rels"),/TargetMode="External"/);assert.equal(view.getUint32(offset,true),0x02014b50);
+});
+
+test("new cloud operators require source approval and consent before discovery, preserve PUBLIC archives",async t=>{
+ for(const cloud of ["gemini","zai","gigachat"]){
+  const disabled=await setup(t,{}, {cloud}),initial=await disabled.prepare();
+  const body={...disabled.analyzeBody(initial),connectionId:cloud,externalConsent:true};
+  assert.equal((await disabled.call("analyze",body)).status,403);
+  assert.equal(disabled.counters.opened,0);
+  const s=await setup(t,{AI_GATEWAY_COMPANION_PUBLIC_SHA256:initial.sourceSha256},{cloud});
+  assert.equal((await s.call("analyze",{...body,externalConsent:false})).status,403);
+  assert.equal(s.counters.opened,0);
+  const response=await s.call("analyze",body);
+  const record=await response.json();
+  assert.equal(response.status,200,record.error);
+  assert.equal(record.dataClass,"PUBLIC");assert.equal(record.providerId,cloud);
+  await verifyArchiveRecord(record);
+ }
 });

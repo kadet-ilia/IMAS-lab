@@ -33,10 +33,11 @@ test("invalid private configuration fails closed without disclosing values; abse
   assert.throws(()=>loadLocalSecrets({rootDir,env:{}}),e=>/^LOCAL_CONFIG_/.test(e.code)&&!String(e).includes("fixture-secret"));
  }
 });
-test("Ollama configurable loopback port does not allow arbitrary destinations or auth",async()=>{
+test("Ollama private IPv4 and port does not allow arbitrary destinations or auth",async()=>{
  const fetchImpl=async(url,o)=>{assert.equal(url,"http://127.0.0.1:11435/api/tags");assert.equal(o.headers.Authorization,undefined);return Response.json({models:[]});};
  const call=ollamaTransport({mode:"local",localOrigin:"http://127.0.0.1:11435",fetchImpl});assert.deepEqual(await call("models"),{models:[]});
- for(const origin of ["http://192.168.1.1:11434","http://localhost:11434","http://127.0.0.1:65536","http://127.0.0.1:11434/a","http://127.0.0.1:11434@evil.test"])assert.throws(()=>ollamaTransport({mode:"local",localOrigin:origin,fetchImpl}),{code:"NETWORK_POLICY_DENIED"});
+ assert.doesNotThrow(()=>ollamaTransport({mode:"local",localOrigin:"http://192.168.1.1:11434",fetchImpl}));
+ for(const origin of ["http://8.8.8.8:11434","http://169.254.169.254:11434","http://localhost:11434","http://127.0.0.1:65536","http://127.0.0.1:11434/a","http://127.0.0.1:11434@evil.test"])assert.throws(()=>ollamaTransport({mode:"local",localOrigin:origin,fetchImpl}),{code:"NETWORK_POLICY_DENIED"});
 });
 test("trusted local session is explicit, HttpOnly, same-origin and does not expose stored token",async t=>{
  const {rootDir}=await fixture(t),dist=join(rootDir,"dist");await mkdir(dist);await writeFile(join(dist,"index.html"),"fixture");await writeFile(join(dist,SECRET_FILE),"fixture-secret");

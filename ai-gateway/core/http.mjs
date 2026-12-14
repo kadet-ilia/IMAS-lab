@@ -19,7 +19,7 @@ export async function handleAiRequest(request,{runtime,env={},discover}){
     catch(e){return json({error:e?.code==="QUOTA_DENIED"?"QUOTA_DENIED":"DISCOVERY_UNAVAILABLE"},e?.code==="QUOTA_DENIED"?429:503);}
   }
   if(path==="/api/ai/providers"){
-    const flags={openrouter:[env.AI_GATEWAY_OPENROUTER_ENABLED],ollama:[env.AI_GATEWAY_OLLAMA_LOCAL_ENABLED,env.AI_GATEWAY_OLLAMA_CLOUD_ENABLED,env.AI_GATEWAY_OLLAMA_PROXY_ENABLED],openwebui:[env.AI_GATEWAY_OPENWEBUI_ENABLED]};
+    const flags={gemini:[env.AI_GATEWAY_GEMINI_ENABLED],zai:[env.AI_GATEWAY_ZAI_ENABLED],gigachat:[env.AI_GATEWAY_GIGACHAT_ENABLED],openrouter:[env.AI_GATEWAY_OPENROUTER_ENABLED],ollama:[env.AI_GATEWAY_OLLAMA_LOCAL_ENABLED,env.AI_GATEWAY_OLLAMA_CLOUD_ENABLED,env.AI_GATEWAY_OLLAMA_PROXY_ENABLED],openwebui:[env.AI_GATEWAY_OPENWEBUI_ENABLED]};
     return json({providers:gateway.listProviders().map(p=>({...p,configured:flags[p.providerId].includes("true")}))});
   }
   if(path==="/api/ai/models")return json({models:gateway.listModels()});

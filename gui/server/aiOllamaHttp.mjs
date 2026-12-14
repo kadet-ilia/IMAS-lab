@@ -1,13 +1,15 @@
 // Node-only local Ollama transport. No Undici 300s header/body deadlines.
 // fixedTransport supplies the authoritative per-operation AbortSignal and
 // retains its response status, redirect and bounded-body checks.
+import {openWebUIOrigin} from "../../ai-gateway/security/openWebUIOrigin.mjs";
 import {request} from "node:http";
 import {Readable} from "node:stream";
 import {GatewayError} from "../../ai-gateway/core/gateway.mjs";
 const fail=code=>{throw new GatewayError(code);};
 const routes=new Map([["/api/tags","GET"],["/api/ps","GET"],["/api/show","POST"],["/api/chat","POST"],["/api/generate","POST"]]);
 export async function localOllamaHttpFetch(url,init={}){
- if(typeof url!=="string"||!/^http:\/\/127\.0\.0\.1:[1-9][0-9]{0,4}\/api\/(?:tags|ps|show|chat|generate)$/.test(url))fail("NETWORK_POLICY_DENIED");
+ if(typeof url!=="string"||!/^http:\/\/[0-9.]+:[1-9][0-9]{0,4}\/api\/(?:tags|ps|show|chat|generate)$/.test(url))fail("NETWORK_POLICY_DENIED");
+ openWebUIOrigin(url.split("/api/")[0],{allowHttp:true});
  const u=new URL(url);
  if(routes.get(u.pathname)!==init.method||init.redirect!=="error"||!(init.signal instanceof AbortSignal)||
    init.method==="GET"&&init.body!==undefined||init.method==="POST"&&typeof init.body!=="string")fail("NETWORK_POLICY_DENIED");

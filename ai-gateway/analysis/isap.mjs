@@ -3,10 +3,12 @@ import {GatewayError,LIMITS} from "../core/gateway.mjs";
 import {canonicalJSON,hashJSON} from "./canonical.mjs";
 import {buildExperimentPacket} from "./packet.mjs";
 import {e1ScientificViews} from "./isapE1.mjs";
+import {verifyHypotheses,hypothesisReport} from "./isapHypotheses.mjs";
 import {reconcileE1,reviewE1} from "./isapReview.mjs";
 import {configurationTable,e1TraceReport,experimentReport,readerReport,reportTable} from "./technicalReport.mjs";
 import {reportFactLabel,reportFactUnit} from "./narrative.mjs";
 import {roleRequests,roleRequest,reconcileRoleEvidence} from "./isapRoles.mjs";
+import {peerRequest,peerStages,peerVersion,reviewer,verifyPair,verdicts} from "./isapPeer.mjs";
 const fail=code=>{throw new GatewayError(code);};
 const size=x=>new TextEncoder().encode(JSON.stringify(x)).length;
 const exactKeys=(x,keys)=>x&&typeof x==="object"&&!Array.isArray(x)&&Object.keys(x).sort().join(",")===[...keys].sort().join(",");
@@ -55,19 +57,36 @@ export async function prepareIsap(source,{maxBytes=24000}={}){
  const requests=[];
  // A final synthesis is based on compact deterministic evidence, never on unreviewed prior prose.
  const review=reconcileE1(r,blocks);
+ const hypotheses=verifyHypotheses(r,blocks.find(b=>b.id==="criteria").evidence[0].value);
+ const protocol={id:"hypotheses-1",kind:"formal",sources:["criteria-1"],value:hypotheses.map(({id,rule,value,decision})=>({id,rule,value,decision}))};
+ blocks.find(b=>b.id==="criteria").evidence.push(protocol);
  const evidence=review.claims.map(c=>({id:"verified-"+c.id,value:c.statement,sources:c.refs,kind:"cross_checked"}));
+ evidence.push(protocol);
  if(review.claims.some(c=>c.id==="paired"))evidence.push(blocks.find(b=>b.id==="errors_relative").evidence[1]);
  if(!evidence.length)fail("ISAP_E1_SOURCE_INCOMPLETE");
  const synthesis={id:"synthesis",title:"Интегральный научный анализ",required:true,evidence,
   focus:"Опирайся только на сверенные тезисы. Сформулируй самостоятельное научное заключение. Разделяй эффект робастной обработки и добавления весов, фильтрацию и выявление. Не меняй направление сравнений. В interpretation предложи проверяемое объяснение как гипотезу, в conclusion предложи следующий эксперимент. Дай два наблюдения. Для ссылок используй только id верхнего уровня."};
+ const guidance={
+  criteria:"Используй решения hypotheses-1. Различай отсутствие порога, отсутствие измерения и неприменимость. Не переопределяй решения.",
+  decisions:"Сравни RMSE и MAE за весь горизонт по неокруглённым числам. Не переноси ранги на отдельные такты.",
+  attack:"Назови начало и длительность. Средняя интенсивность относится ко всему горизонту.",
+  detection:"first_attack_step — начало атаки. Момент обнаружения найди по росту TP, итоговую матрицу не переноси на начало.",
+  residual:"badBefore и badAfter — суммы до и после фильтрации на одних и тех же активных тактах. Сравни обе суммы. Это не интервалы времени.",
+  phases:"Для каждой фазы сравни RMSE отдельно от MAE. Проверь знак изменения между фазами.",
+  errors_relative:"Назови improved и worsened. Отрицательная разность M3 минус M4 означает меньшую RMSE у M3.",
+  ablation:"Сравни RMSE full с no_trim и no_projection по отдельности. no_trim означает отключение усечения, no_projection — отключение проекции.",
+  events:"Раздели общее число событий, число агентов и повторы. Не предполагай синхронность.",
+  synthesis:"Проверь знак RMSE(M3) минус RMSE(M4). Не утверждай преимущество, противоречащее H5. Не приписывай эффект компонентам без подтверждающей абляции."
+ };
  for(const block of [...blocks,synthesis]){
+  block.focus+=" "+(guidance[block.id]??"")+" Идентификаторы ссылок помещай только в evidenceIds.";
   const context={schemaVersion:ISAP_VERSION,identity,researchContext,experimentInput,quality,block};
   const contextSha256=await hashJSON(context);
   const messages=[{role:"system",content:system},{role:"user",content:JSON.stringify({...context,contextSha256})}];
   if(size(messages)>maxBytes)fail("CONTEXT_BUDGET_EXCEEDED");
   requests.push({blockId:block.id,contextSha256,contextBytes:size(messages),context,messages});
  }
- const plan={schemaVersion:ISAP_VERSION,identity,researchContext,configuration,quality,maxBytes,requests};
+ const plan={schemaVersion:ISAP_VERSION,identity,researchContext,configuration,quality,maxBytes,requests,hypotheses};
  return {...plan,planSha256:await hashJSON(plan)};
 }
 function profileFor({experiment,mode}){
@@ -126,13 +145,16 @@ function draftSchema(request){
  const allowed=request.context.block.evidence.map(f=>f.id);
  const item=objectSchema({text:stringSchema,evidenceIds:arraySchema({type:"string",enum:allowed},allowed.length)});
  return objectSchema({contextSha256:{type:"string",enum:[request.contextSha256]},blockId:{type:"string",enum:[request.blockId]},
-  observations:arraySchema(item,6),interpretation:item,limitations:item,conclusion:item});
+  observations:arraySchema(item,6),interpretation:item,limitations:item,conclusion:item,
+  ...(request.context.author?{verdicts:objectSchema(Object.fromEntries(Object.keys(request.context.author).map(k=>[k,{type:"string",enum:verdicts}])))}:{})});
 }
 const invalid=reason=>{const e=new GatewayError("ISAP_DRAFT_INVALID");e.reason=reason;throw e;};
 export function validateIsapDraft(request,output){
  if(typeof output!=="string"||new TextEncoder().encode(output).length>LIMITS.responseBytes)invalid("RESPONSE_SIZE_OR_TYPE");
  let d;try{d=JSON.parse(output);}catch{invalid("JSON_SYNTAX");}
- if(!exactKeys(d,["contextSha256","blockId","observations","interpretation","limitations","conclusion"]))invalid("ROOT_FIELDS");
+ const author=request.context.author;
+ if(!exactKeys(d,["contextSha256","blockId","observations","interpretation","limitations","conclusion",...(author?["verdicts"]:[])]))invalid("ROOT_FIELDS");
+ if(author&&(!exactKeys(d.verdicts,Object.keys(author))||Object.values(d.verdicts).some(v=>!verdicts.includes(v))))invalid("REVIEW_VERDICTS");
  if(d.contextSha256!==request.contextSha256)invalid("CONTEXT_HASH_MISMATCH");
  if(d.blockId!==request.blockId)invalid("BLOCK_ID_MISMATCH");
  if(!Array.isArray(d.observations)||!d.observations.length||d.observations.length>6)invalid("OBSERVATION_COUNT");
@@ -149,9 +171,9 @@ export function validateIsapDraft(request,output){
 const structuralFailure=e=>["ISAP_DRAFT_INVALID","STRUCTURED_RESPONSE_INVALID"].includes(e?.code);
 const safeReason=e=>typeof e?.reason==="string"&&/^[A-Z_]{1,80}$/.test(e.reason)?e.reason:null;
 const safeCode=e=>typeof e?.code==="string"&&/^[A-Z_]{1,80}$/.test(e.code)?e.code:"ISAP_FAILED";
-export async function analyzeIsap(gateway,{source,connectionId,modelId,subject="isap-operator",signal,maxBytes=24000,maxOutputTokens=2048,expectedPlanSha256,openGateway,journal,onStage,externalConsent=false,freeOnly=false,approvedPublicSource,rolePlan,modelRevisions}){
+export async function analyzeIsap(gateway,{source,connectionId,modelId,subject="isap-operator",signal,maxBytes=24000,maxOutputTokens=2048,expectedPlanSha256,openGateway,journal,onStage,externalConsent=false,freeOnly=false,approvedPublicSource,rolePlan,modelRevisions,peerReview=false}){
  // Only internal callers; no new HTTP endpoint. Rebuild source and server-owned messages.
- const router=connectionId==="openrouter-default",cloud=router||connectionId==="ollama-cloud";
+ const router=connectionId==="openrouter-default",cloud=router||["ollama-cloud","ollama-proxy","gemini","zai","gigachat"].includes(connectionId);
  if(!["ollama-local","openwebui-local"].includes(connectionId)&&!(cloud&&externalConsent===true&&(!router||freeOnly===true)))fail("DATA_POLICY_DENIED");
  if(!Number.isSafeInteger(maxOutputTokens)||maxOutputTokens<1||maxOutputTokens>LIMITS.outputTokens)fail("BAD_OUTPUT_LIMIT");
  const plan=await prepareIsap(source,{maxBytes});
@@ -160,16 +182,23 @@ export async function analyzeIsap(gateway,{source,connectionId,modelId,subject="
  if(openGateway!==undefined&&typeof openGateway!=="function")fail("ISAP_BAD_DISPATCH");
  if(!openGateway&&!gateway)fail("ISAP_BAD_DISPATCH");
  const requests=[...plan.requests,...await roleRequests(rolePlan,plan,connectionId)];
- if(rolePlan&&[modelId,...rolePlan.roles.map(role=>role.modelId)].some(id=>!Object.hasOwn(modelRevisions??{},id)||
+ if(peerReview){
+  verifyPair(plan,connectionId,modelId,rolePlan);
+  if(modelRevisions?.[modelId]===modelRevisions?.[reviewer])fail("ROLE_MODEL_NOT_QUALIFIED");
+  requests.push(...peerStages.map(blockId=>({blockId,base:plan.requests.at(-1),peer:true})));
+ }
+ const resolveRequest=(template,rows)=>template.peer?peerRequest(template,rows,maxBytes):roleRequest(template,rows,maxBytes);
+ if((rolePlan||peerReview)&&[modelId,...(peerReview?[reviewer]:rolePlan.roles.map(role=>role.modelId))].some(id=>!Object.hasOwn(modelRevisions??{},id)||
     !/^[a-f0-9]{64}$/.test(modelRevisions[id])))fail("ROLE_MODEL_REVISION_UNAVAILABLE");
  const job={schemaVersion:"imas-isap-job-v1",planSha256:plan.planSha256,sourceSha256:plan.identity.sourceSha256,connectionId,modelId,subject,maxOutputTokens,temperature:0,...(rolePlan?{rolePlanSha256:rolePlan.planSha256,modelRevisions}:{})};
+ if(peerReview)Object.assign(job,{peerVersion,modelRevisions});
  const jobSha256=await hashJSON(job);
  const results=[];
  const saved=journal?await journal.load(jobSha256,job):[];
  if(!Array.isArray(saved)||saved.length>requests.length)fail("ISAP_CHECKPOINT_INVALID");
- const rowFor=(request,draft,usage)=>({blockId:request.blockId,title:request.context.block.title,contextSha256:request.contextSha256,usage,draft,evidence:request.context.block.evidence});
+ const rowFor=(request,draft,usage)=>({blockId:request.blockId,title:request.context.block.title,contextSha256:request.contextSha256,usage,draft,evidence:request.context.block.evidence,...(peerReview?{modelId:request.assignment?.modelId??modelId}:{})});
  for(let i=0;i<saved.length;i++){
-  const entry=saved[i],request=await roleRequest(requests[i],results,maxBytes);
+  const entry=saved[i],request=await resolveRequest(requests[i],results);
   if(!exactKeys(entry,["jobSha256","index","blockId","contextSha256","usage","draft","entrySha256"])||
      entry.jobSha256!==jobSha256||entry.index!==i||entry.blockId!==request.blockId||entry.contextSha256!==request.contextSha256)fail("ISAP_CHECKPOINT_INVALID");
   const {entrySha256,...body}=entry;
@@ -180,7 +209,7 @@ export async function analyzeIsap(gateway,{source,connectionId,modelId,subject="
  const resumedBlocks=results.length;
  let callsThisRun=0,generationAttemptsThisRun=0;
  for(let i=results.length;i<requests.length;i++){
-  const request=await roleRequest(requests[i],results,maxBytes),selectedModel=request.assignment?.modelId??modelId;
+  const request=await resolveRequest(requests[i],results),selectedModel=request.assignment?.modelId??modelId;
   if(signal?.aborted)fail("CANCELLED");
   // Keep the plan and validated prefix unchanged. Only execution policy evolves.
   // One bounded corrective attempt for structural failure, never transport/quota.
@@ -194,7 +223,7 @@ export async function analyzeIsap(gateway,{source,connectionId,modelId,subject="
     const active=session?.gateway??gateway;
     const model=active?.listModels().find(m=>m.connectionId===connectionId&&m.modelId===selectedModel);
     if(!model)fail("MODEL_NOT_REGISTERED");
-    if(rolePlan&&model.modelRevision!==modelRevisions[selectedModel])fail("ROLE_MODEL_REVISION_CHANGED");
+    if((rolePlan||peerReview)&&model.modelRevision!==modelRevisions[selectedModel])fail("ROLE_MODEL_REVISION_CHANGED");
     if(cloud?model.executionLocation!=="cloud"||router&&model.freeVerified!==true:
        model.executionLocation!=="local"||model.verifiedLocal!==true||model.transportSecurity==="plaintext")fail("DATA_POLICY_DENIED");
     if(signal?.aborted)fail("CANCELLED");
@@ -231,7 +260,7 @@ export async function analyzeIsap(gateway,{source,connectionId,modelId,subject="
   if(signal?.aborted)fail("CANCELLED");
  }
  const review=plan.identity.profileId==="e1.trace"
-  ?reviewE1(results,reconcileE1(source.result,results.filter(b=>b.blockId!=="synthesis"&&!b.blockId.startsWith("role-"))),plan.configuration):null;
+  ?reviewE1(results,reconcileE1(source.result,results.filter(b=>b.blockId!=="synthesis"&&!b.blockId.startsWith("role-"))),plan.configuration,plan.hypotheses):null;
  const line=x=>x.text+" ["+x.evidenceIds.join(", ")+"]";
  const title=ISAP_PROFILES.find(p=>p.id===plan.identity.profileId)?.title??plan.identity.profileId;
  const lines=["# Научно-технический доклад — "+plan.identity.experiment+" / "+title,"Черновик для экспертной проверки. Структура и ссылки на данные проверены.",
@@ -254,8 +283,16 @@ export async function analyzeIsap(gateway,{source,connectionId,modelId,subject="
  const readable=readerReport(plan.identity,{configuration:plan.configuration,facts:findings,highlights:findings.filter(f=>selectedIds.has(f.id))});
  const reportBody=plan.identity.profileId==="e1.trace"
   ?[...e1TraceReport(source.result,[
+    ...hypothesisReport(plan.hypotheses),
     "Перекрёстная проверка блоков пройдена по "+review.audit.checks.filter(c=>c.passed).length+" из "+review.audit.checks.length+" направлений. Из "+review.audit.inspected+" утверждений исключено "+review.audit.excluded+". Правила проверяют отдельные противоречия и численные ссылки. Оставшиеся интерпретации требуют экспертной оценки.",
-    ...[...synthesis.observations,synthesis.interpretation,synthesis.conclusion].filter(review.safe).map(x=>"Обсуждение модели. "+line(x))
+    ...[...synthesis.observations,synthesis.interpretation,synthesis.conclusion].filter(review.safe).map(x=>"Обсуждение модели. "+line(x)),
+    ...(review.peer?["### Независимая рецензия Nemotron",reportTable(["Позиция Gemma","Оценка Nemotron","Решение"],review.peer.decisions.map(d=>{
+     const observation=d.key.startsWith("observation"),index=Number(d.key.slice(11));
+     const field=observation?"observations."+index:d.key;
+     const label=observation?"Наблюдение "+(index+1):({interpretation:"Интерпретация",limitations:"Ограничения",conclusion:"Вывод"})[d.key];
+     const reasons=review.audit.issues.filter(i=>i.blockId==="synthesis"&&i.field===field).map(i=>i.reason);
+     return [label,({supported:"Поддержано",disputed:"Оспорено",insufficient:"Недостаточно данных"})[d.verdict],d.included?"Оставлено":"Исключено. "+reasons.join(". ")];
+    }))]:[])
    ],review.conclusions),"## Приложение. Материалы анализа ISAP",...lines.slice(1)]
   :readable??[...experimentReport(plan.identity,{
    configuration:plan.configuration,facts:findings,describe:reportFactLabel,unit:reportFactUnit,
@@ -269,7 +306,8 @@ export async function analyzeIsap(gateway,{source,connectionId,modelId,subject="
  const report={schemaVersion:ISAP_VERSION,identity:plan.identity,planSha256:plan.planSha256,connectionId,modelId,maxOutputTokens,temperature:0,
   status:"reference_checked_unreviewed_draft",scientificAcceptance:false,operationalApproval:false,semanticValidation:false,completeSourceCoverage:false,
   blockCount:plan.requests.length-1,expectedBlockCount:plan.requests.length-1,synthesisComplete:true,providerCalls:results.length,providerCallsThisRun:callsThisRun,generationAttemptsThisRun,resumedBlocks,jobSha256,quality:plan.quality,configuration:plan.configuration,researchContext:plan.researchContext,results,
-  ...(review?{semanticReview:review.audit,scientificConclusions:review.conclusions}:{}),
+  ...(review?{semanticReview:review.audit,scientificConclusions:review.conclusions,hypotheses:plan.hypotheses}:{}),
+  ...(peerReview?{peerReview:review.peer,modelRevisions}:{}),
   ...(rolePlan?{rolePlanSha256:rolePlan.planSha256,modelRevisions,reconciliation:reconcileRoleEvidence(results)}:{}),
   text:reportBody.filter(line=>line!==undefined).join("\n\n")};
  return {...report,reportSha256:await hashJSON(report)};

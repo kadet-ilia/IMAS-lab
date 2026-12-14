@@ -2,55 +2,75 @@ import {GatewayError} from "../../ai-gateway/core/gateway.mjs";
 import {createOpenWebUIAdapter} from "../../ai-gateway/providers/openwebui/adapter.mjs";
 import {openWebUIConfig} from "../../ai-gateway/config/providerConfig.mjs";
 
-const flags={
+import {cloudIds,scopes} from "./aiCloud.mjs";
+import {openWebUIOrigin} from "../../ai-gateway/security/openWebUIOrigin.mjs";
+export const flags={
+ "ollama-proxy":"AI_GATEWAY_OLLAMA_PROXY_ENABLED",
+ ...Object.fromEntries(cloudIds.map(id=>[id,"AI_GATEWAY_"+id.toUpperCase()+"_ENABLED"])),
  "ollama-local":"AI_GATEWAY_OLLAMA_LOCAL_ENABLED",
  "ollama-cloud":"AI_GATEWAY_OLLAMA_CLOUD_ENABLED",
  "openrouter-default":"AI_GATEWAY_OPENROUTER_ENABLED",
  "openwebui-local":"AI_GATEWAY_OPENWEBUI_ENABLED"
 };
-const secrets={"ollama-cloud":"OLLAMA_API_KEY","openrouter-default":"OPENROUTER_API_KEY","openwebui-local":"OPENWEBUI_API_KEY"};
+export const secrets={...Object.fromEntries(cloudIds.map(id=>[id,id.toUpperCase()+"_API_KEY"])),"ollama-cloud":"OLLAMA_API_KEY","openrouter-default":"OPENROUTER_API_KEY","openwebui-local":"OPENWEBUI_API_KEY"};
 const fail=code=>{throw new GatewayError(code);};
-export const directCloud=id=>id==="ollama-cloud"||id==="openrouter-default";
+export const directCloud=id=>cloudIds.includes(id)||id==="ollama-cloud"||id==="openrouter-default";
 export const publicSource=(env,hash)=>Boolean(hash)&&(env.AI_GATEWAY_COMPANION_PUBLIC_SHA256||"").split(",").map(s=>s.trim()).includes(hash);
 
 export function onlyProvider(env,id){
  if(!Object.hasOwn(flags,id))fail("BAD_REQUEST");
- const selected={...env,AI_GATEWAY_OLLAMA_PROXY_ENABLED:"false"};
+ const selected={...env,__selectedCloud:cloudIds.includes(id)?id:undefined};
+ if(id==="ollama-proxy")selected.AI_GATEWAY_OLLAMA_LOCAL_ATTESTED="false";
  for(const [name,flag] of Object.entries(flags))if(name!==id)selected[flag]="false";
  return selected;
 }
 
-// The operator may change only the port of a loopback service. Never forward a
+// For local IPv4 endpoints, never forward a
 // previously saved WebUI credential to another port or inherit its attestation.
 export function connectionPatch(env,body){
  const id=body?.connectionId;
- if(typeof id!=="string"||!Object.hasOwn(flags,id)||Object.keys(body).some(k=>!["connectionId","port","apiKey","attest"].includes(k)))fail("BAD_REQUEST");
+ if(typeof id!=="string"||!Object.hasOwn(flags,id)||Object.keys(body).some(k=>!["connectionId","port","ip","apiKey","attest","scope","modelName"].includes(k)))fail("BAD_REQUEST");
  const patch={[flags[id]]:"true"};
  if(directCloud(id)){
-  if(body.port!==undefined||body.attest!==undefined)fail("BAD_REQUEST");
+  if(body.port!==undefined||body.ip!==undefined||body.attest!==undefined)fail("BAD_REQUEST");
+  if(id==="gigachat"){
+   patch.GIGACHAT_SCOPE=body.scope??env.GIGACHAT_SCOPE??scopes[0];
+   if(!scopes.includes(patch.GIGACHAT_SCOPE))fail("BAD_REQUEST");
+  }
+  if(id==="zai"&&body.modelName!==undefined){
+   if(typeof body.modelName!=="string"||!/^[A-Za-z0-9._:/-]{0,200}$/.test(body.modelName))fail("BAD_REQUEST");
+   patch.ZAI_MODEL=body.modelName;
+  }
  }else{
   if(body.attest!==undefined&&typeof body.attest!=="boolean")fail("BAD_REQUEST");
   if(!Number.isInteger(body.port)||body.port<1||body.port>65535)fail("BAD_REQUEST");
   const web=id==="openwebui-local";
-  const prefix=web?"AI_GATEWAY_OPENWEBUI":"AI_GATEWAY_OLLAMA_LOCAL";
+  const proxy=id==="ollama-proxy";
+  const prefix=web?"AI_GATEWAY_OPENWEBUI":proxy?"AI_GATEWAY_OLLAMA_PROXY":"AI_GATEWAY_OLLAMA_LOCAL";
+  if(proxy)patch.AI_GATEWAY_OLLAMA_LOCAL_ENABLED="false";
+  else if(!web&&body.ip!==undefined)patch.AI_GATEWAY_OLLAMA_PROXY_ENABLED="false";
   const prior=env[prefix+"_ORIGIN"]||(!web?"http://127.0.0.1:11434":"");
-  const origin=(web?"https":"http")+"://127.0.0.1:"+body.port;
+  const ip=body.ip??"127.0.0.1";
+  if(typeof ip!=="string"||!/^[0-9.]+$/.test(ip))fail("BAD_REQUEST");
+  const origin=(web?"https":"http")+"://"+ip+":"+body.port;
+  openWebUIOrigin(origin,{allowHttp:true});
   if(prior!==origin){
    if(web&&!body.apiKey)fail("BAD_PROVIDER_SECRET");
-   patch[prefix+"_ATTESTED"]="false";
+   if(!proxy)patch[prefix+"_ATTESTED"]="false";
   }
-  if(body.attest===true)patch[prefix+"_ATTESTED"]="true";
-  if(!web&&env.AI_GATEWAY_OLLAMA_PROXY_ENABLED==="true"&&patch[prefix+"_ATTESTED"]==="true")fail("LOCAL_ATTESTATION_CONFLICT");
+  if(!proxy&&body.attest!==undefined)patch[prefix+"_ATTESTED"]=String(body.attest);
+  if(!web&&body.ip===undefined&&env.AI_GATEWAY_OLLAMA_PROXY_ENABLED==="true"&&patch[prefix+"_ATTESTED"]==="true")fail("LOCAL_ATTESTATION_CONFLICT");
   patch[prefix+"_ORIGIN"]=origin;
  }
  if(body.apiKey!==undefined){
-  if(!secrets[id]||typeof body.apiKey!=="string"||!/^([!-~]){8,512}$/.test(body.apiKey))fail("BAD_PROVIDER_SECRET");
+  if(!secrets[id]||typeof body.apiKey!=="string"||!/^([!-~]){8,2048}$/.test(body.apiKey)||(!cloudIds.includes(id)&&body.apiKey.length>512))fail("BAD_PROVIDER_SECRET");
   patch[secrets[id]]=body.apiKey;
  }
  return patch;
 }
 
-const modelLists={
+export const modelLists={
+ "ollama-proxy":"AI_GATEWAY_OLLAMA_PROXY_MODELS",
  "ollama-local":"AI_GATEWAY_OLLAMA_LOCAL_MODELS",
  "ollama-cloud":"AI_GATEWAY_OLLAMA_CLOUD_MODELS",
  "openwebui-local":"AI_GATEWAY_OPENWEBUI_MODELS"
@@ -64,7 +84,7 @@ export async function connectProvider({env,baseline=env,body,discover,openGatewa
  if(permitModel!==undefined)patch[list]=permitModel;
  const selected=onlyProvider({...env,...patch},id);
  let models;
- if(id==="ollama-local"){
+ if(id==="ollama-local"||id==="ollama-proxy"){
   const catalog=await discover({env:selected,signal});
   const provider=catalog.providers.find(p=>p.connectionId===id);
   if(provider?.status==="error")fail(provider.code||"DISCOVERY_UNAVAILABLE");
@@ -81,7 +101,7 @@ export async function connectProvider({env,baseline=env,body,discover,openGatewa
  }
  if(signal.aborted)fail("CANCELLED");
  if(permitModel!==undefined&&!models.some(m=>m.modelId===permitModel&&m.eligible&&
-   (id==="ollama-cloud"?m.executionLocation==="cloud":m.verifiedLocal&&m.transportSecurity!=="plaintext")))fail("DATA_POLICY_DENIED");
+   (id==="ollama-cloud"||id==="ollama-proxy"?m.executionLocation==="cloud":m.verifiedLocal&&m.transportSecurity!=="plaintext")))fail("DATA_POLICY_DENIED");
  Object.assign(env,patch);
  return {models,providers:[{connectionId:id,sessionChoice,status:"reachable",modelCount:models.length}]};
 }
