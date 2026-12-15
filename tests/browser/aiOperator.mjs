@@ -65,6 +65,7 @@ try{
  const dialog=page.getByRole("dialog",{name:"AI Gateway"});
  const refresh=dialog.getByRole("button",{name:"Проверить сервер и обновить модели"});
  const upload=dialog.getByLabel(/Загрузить настройки/);
+ await dialog.getByText("Серверный профиль загружен. Ключи не возвращаются в браузер.",{exact:true}).waitFor();
  const config={AI_UI_PROVIDER:"ollama-proxy",AI_GATEWAY_OLLAMA_PROXY_ORIGIN:"http://192.168.10.2:14567",AI_UI_STANDARD_BYTES:"16384",GEMINI_API_KEY:"fixture-gemini",GIGACHAT_SCOPE:"GIGACHAT_API_B2B"};
  await upload.setInputFiles({name:"ai-secrets.local.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(config))});
  await dialog.getByText(/Поля загружены/).waitFor();
@@ -146,6 +147,11 @@ try{
  await page.reload({waitUntil:"domcontentloaded"});await page.getByTestId("ai-settings-button").click();
  await dialog.getByText("Доверенная локальная сессия активна. Токен оператора не требуется.",{exact:true}).waitFor();
  assert.equal(await dialog.getByLabel("Токен оператора AI").count(),0);
+ await dialog.getByText("Серверный профиль загружен. Ключи не возвращаются в браузер.",{exact:true}).waitFor();
+ await dialog.getByRole("radio",{name:"Z.AI"}).check();
+ assert.equal(await dialog.getByLabel(/API-токен/).getAttribute("placeholder"),"Ключ сохранён · введите для замены");
+ await dialog.getByRole("button",{name:"Загрузить настройки сервера",exact:true}).click();
+ await dialog.getByRole("radio",{name:"Ollama",exact:true}).check();
  await dialog.getByRole("button",{name:"Архив заключений",exact:true}).click();
  await dialog.getByRole("button",{name:"Загрузить локальный архив"}).click();
  await dialog.getByText("Проверенных записей: 2; повреждённых: 0",{exact:true}).waitFor();

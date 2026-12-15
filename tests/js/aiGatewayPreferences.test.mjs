@@ -5,6 +5,7 @@ import {join} from "node:path";
 import {tmpdir} from "node:os";
 import {cloudGateway} from "../../gui/server/aiCloud.mjs";
 import {preferenceSession,savePreferences} from "../../gui/server/aiPreferences.mjs";
+import {networkErrorCode,openRouterTransport} from "../../ai-gateway/security/networkPolicy.mjs";
 import {connectionPatch} from "../../gui/server/aiConnection.mjs";
 
 for(const id of ["gemini","zai","gigachat"])test(id+" catalog, authentication and PUBLIC chat",async()=>{
@@ -79,4 +80,16 @@ test("private endpoints, credential binding and settings transaction",t=>{
  assert.equal(disk().GEMINI_API_KEY,"fixture-import");
  assert.equal(disk().OPENWEBUI_API_KEY,"");
  for(const ip of ["8.8.8.8","169.254.169.254","127.1","10.0.0.1/path"])assert.throws(()=>connectionPatch(env,{connectionId:"ollama-local",ip,port:11434}));
+});
+
+test("transport diagnostics classify nested Node fetch errors without exposing raw data",async()=>{
+ const env={AI_GATEWAY_ENABLED:"true",AI_GATEWAY_GEMINI_ENABLED:"true",GEMINI_API_KEY:"fixture-key"};
+ for(const [code,expected] of [["ENOTFOUND","PROVIDER_DNS_FAILED"],["ECONNREFUSED","PROVIDER_CONNECTION_REFUSED"],["ECONNRESET","PROVIDER_CONNECTION_RESET"],["UND_ERR_CONNECT_TIMEOUT","PROVIDER_SOCKET_TIMEOUT"],["UNABLE_TO_VERIFY_LEAF_SIGNATURE","PROVIDER_CERTIFICATE"],["ENETUNREACH","PROVIDER_NETWORK_UNREACHABLE"],["unknown","PROVIDER_NETWORK_FAILED"]]){
+  const error=new TypeError("private endpoint and credential",{cause:Object.assign(new Error("private diagnostic"),{code})});
+  assert.equal(networkErrorCode(error),expected);
+  const fetchImpl=async()=>{throw error;};
+  const safe=e=>e.code===expected&&!String(e).includes("private");
+  await assert.rejects(cloudGateway({id:"gemini",env,reserve:async()=>true,fetchImpl}),safe);
+  await assert.rejects(openRouterTransport({apiKey:"fixture-key",fetchImpl})("models"),safe);
+ }
 });

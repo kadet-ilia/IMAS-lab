@@ -30,6 +30,18 @@ export async function readJson(response,maxBytes){
     fail("BAD_PROVIDER_RESPONSE");
   }finally{reader.releaseLock();}
 }
+// Classify only allowlisted system error codes; never return upstream messages or URLs.
+export function networkErrorCode(error){
+ const codes=[error?.code,error?.cause?.code,...(Array.isArray(error?.cause?.errors)?error.cause.errors.slice(0,8).map(e=>e?.code):[])];
+ const match=(...values)=>codes.some(c=>values.includes(c));
+ if(match("CERT_HAS_EXPIRED","CERT_NOT_YET_VALID","DEPTH_ZERO_SELF_SIGNED_CERT","SELF_SIGNED_CERT_IN_CHAIN","UNABLE_TO_GET_ISSUER_CERT","UNABLE_TO_GET_ISSUER_CERT_LOCALLY","UNABLE_TO_VERIFY_LEAF_SIGNATURE","ERR_TLS_CERT_ALTNAME_INVALID","CERT_SIGNATURE_FAILURE"))return "PROVIDER_CERTIFICATE";
+ if(match("ENOTFOUND","EAI_AGAIN"))return "PROVIDER_DNS_FAILED";
+ if(match("ECONNREFUSED"))return "PROVIDER_CONNECTION_REFUSED";
+ if(match("ECONNRESET","EPIPE","UND_ERR_SOCKET"))return "PROVIDER_CONNECTION_RESET";
+ if(match("ETIMEDOUT","UND_ERR_CONNECT_TIMEOUT","UND_ERR_HEADERS_TIMEOUT","UND_ERR_BODY_TIMEOUT"))return "PROVIDER_SOCKET_TIMEOUT";
+ if(match("ENETUNREACH","EHOSTUNREACH","ENETDOWN","EHOSTDOWN"))return "PROVIDER_NETWORK_UNREACHABLE";
+ return "PROVIDER_NETWORK_FAILED";
+}
 function fixedTransport({apiKey,fetchImpl=globalThis.fetch,ops}){
   if(apiKey!==null&&(typeof apiKey!=="string"||!apiKey||apiKey.length>512||!/^[!-~]+$/.test(apiKey)))fail("BAD_PROVIDER_SECRET");
   if(typeof fetchImpl!=="function")fail("NETWORK_UNAVAILABLE");
@@ -60,7 +72,7 @@ function fixedTransport({apiKey,fetchImpl=globalThis.fetch,ops}){
     }catch(e){
       if(controller.signal.aborted)fail(signal?.aborted?"CANCELLED":"TIMEOUT");
       if(e instanceof GatewayError)throw e;
-      fail("PROVIDER_NETWORK_FAILED");
+      fail(networkErrorCode(e));
     }finally{clearTimeout(timer);signal?.removeEventListener("abort",onAbort);}
   };
 }

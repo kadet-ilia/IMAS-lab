@@ -7,11 +7,13 @@ function localAiGateway(){
     name:"imas-local-ai-gateway",
     async configureServer(server){
       if(server.config.server.host!=="127.0.0.1"||server.config.server.https)return;
-      const [{createLocalAiHandler},{loadLocalSecrets},{resolve}]=await Promise.all([
+      const [{createLocalAiHandler},{loadLocalSecrets,localSecretsSummary},{resolve}]=await Promise.all([
         import("./server/localServer.mjs"),import("./server/aiSecrets.mjs"),import("node:path")
       ]);
       // Vite serves source assets. The development server has no static dist root.
-      const ai=createLocalAiHandler({env:loadLocalSecrets(),dist:resolve(server.config.root)});
+      const env=loadLocalSecrets();
+      console.info("[AI Gateway startup] "+JSON.stringify(localSecretsSummary(env)));
+      const ai=createLocalAiHandler({env,dist:resolve(server.config.root)});
       server.httpServer?.once("close",ai.close);
       server.middlewares.use((req,res,next)=>{
         const path=req.url||"/";

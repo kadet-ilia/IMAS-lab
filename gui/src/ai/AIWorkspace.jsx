@@ -10,7 +10,7 @@ import "./aiWorkspace.css";
 const AIContext=createContext(null);
 const useAI=()=>useContext(AIContext);
 const providerNames={openrouter:"OpenRouter",ollama:"Ollama",openwebui:"Open WebUI"};
-const errorText={PROVIDER_CERTIFICATE:"Не удалось проверить сертификат API.",PROXY_PUBLIC_ANALYSIS_DISABLED:"На сервере не разрешён облачный анализ PUBLIC.",PROXY_SOURCE_NOT_APPROVED:"Хеш источника отсутствует в серверном списке разрешённых к облачной передаче.",EXTERNAL_CONSENT_REQUIRED:"Необходимо явное согласие на облачную обработку.",LOCAL_ATTESTATION_CONFLICT:"Ollama Proxy включён: LOCAL_ONLY недоступен. Для локального режима отключите Proxy.",PROVIDER_PAYMENT_REQUIRED:"Сервис требует оплаты или кредитов.",PROVIDER_FORBIDDEN:"Провайдер запретил доступ.",CATALOG_RATE_LIMIT:"Повторите обновление каталога не ранее чем через 5 секунд.",PROVIDER_NETWORK_FAILED:"Не удалось подключиться к API провайдера.",PROVIDER_AUTH_FAILED:"API-ключ провайдера отклонён.",BAD_PROVIDER_SECRET:"На сервере отсутствует или некорректен API-ключ провайдера.",NETWORK_POLICY_DENIED:"Адрес или HTTP не разрешён серверной политикой.",PROVIDER_NOT_AVAILABLE:"Маршрут API или каталог моделей провайдера недоступен. Для Z.AI при недоступности каталога укажите ID модели вручную и повторите проверку.",LOCAL_ORIGIN_REQUIRED:"Доступно только с локального сервера 127.0.0.1.",LOCAL_RUNTIME_REQUIRED:"AI Gateway недоступен по этому адресу. Откройте локальный адрес, который выводит start_gui.bat или npm run dev.",LOCAL_ANALYSIS_DISABLED:"Локальный анализ отключён администратором.",UNAUTHORIZED:"Неверный или отсутствующий токен оператора.",DATA_POLICY_DENIED:"Модель, транспорт или класс данных не допущены серверной политикой.",QUOTA_DENIED:"Исчерпана серверная квота.",CONTEXT_BUDGET_EXCEEDED:"Выбранный контекст слишком велик. Уменьшите число групп.",PACKET_HASH_MISMATCH:"Источник изменился. Подготовьте новый пакет.",INCOMPLETE_SOURCE:"Расчётная серия не завершена.",SOURCE_AUDIT_FAILED:"Исходный результат не прошёл внутренний аудит.",UNSUPPORTED_E1_RESULT:"Этот режим E1 пока не адаптирован.",UNSUPPORTED_E2_RESULT:"Этот формат E2 пока не адаптирован.",OPERATOR_BUSY:"Локальный аналитический контур занят.",PAYLOAD_TOO_LARGE:"Размер источника превышает 16 МиБ.",ARCHIVE_FULL:"Достигнут предел 100 записей. Экспортируйте и удалите ненужные записи.",ARCHIVE_HASH_MISMATCH:"Контрольная сумма записи не совпадает.",INCOMPARABLE_REPORTS:"Сопоставимы только анализы одного пакета и одного контекста.",TIMEOUT:"Истекло время выполнения запроса.",OUTPUT_TRUNCATED:"Модель исчерпала бюджет вывода.",SEMANTIC_INTERPRETATION_INVALID:"Интерпретация модели не прошла проверку.",REPORT_SCHEMA_INVALID:"Модель нарушила формат научного доклада.",REPORT_JSON_INVALID:"Модель вернула ответ в неверном формате.",REPORT_FORMAT_FAILED:"Модель дважды вернула ответ в неверном формате. Выберите другую модель или увеличьте лимит токенов ответа.",THINKING_ONLY:"Модель не вернула итоговый ответ."};
+const errorText={PROVIDER_CERTIFICATE:"Не удалось проверить сертификат API.",PROXY_PUBLIC_ANALYSIS_DISABLED:"На сервере не разрешён облачный анализ PUBLIC.",PROXY_SOURCE_NOT_APPROVED:"Хеш источника отсутствует в серверном списке разрешённых к облачной передаче.",EXTERNAL_CONSENT_REQUIRED:"Необходимо явное согласие на облачную обработку.",LOCAL_ATTESTATION_CONFLICT:"Ollama Proxy включён: LOCAL_ONLY недоступен. Для локального режима отключите Proxy.",PROVIDER_PAYMENT_REQUIRED:"Сервис требует оплаты или кредитов.",PROVIDER_FORBIDDEN:"Провайдер запретил доступ.",CATALOG_RATE_LIMIT:"Повторите обновление каталога не ранее чем через 5 секунд.",PROVIDER_NETWORK_FAILED:"Не удалось подключиться к API провайдера: проверьте сеть, прокси и доступность сервиса.",PROVIDER_DNS_FAILED:"Не удалось разрешить DNS-имя провайдера.",PROVIDER_CONNECTION_REFUSED:"Соединение отклонено: проверьте адрес, порт и запуск сервиса.",PROVIDER_CONNECTION_RESET:"Соединение с провайдером было разорвано.",PROVIDER_SOCKET_TIMEOUT:"Сетевое соединение превысило время ожидания.",PROVIDER_NETWORK_UNREACHABLE:"Сеть или узел провайдера недоступны.",PROVIDER_AUTH_FAILED:"API-ключ провайдера отклонён.",BAD_PROVIDER_SECRET:"На сервере отсутствует или некорректен API-ключ провайдера.",NETWORK_POLICY_DENIED:"Адрес или HTTP не разрешён серверной политикой.",PROVIDER_NOT_AVAILABLE:"Маршрут API или каталог моделей провайдера недоступен. Для Z.AI при недоступности каталога укажите ID модели вручную и повторите проверку.",LOCAL_ORIGIN_REQUIRED:"Доступно только с локального сервера 127.0.0.1.",LOCAL_RUNTIME_REQUIRED:"AI Gateway недоступен по этому адресу. Откройте локальный адрес, который выводит start_gui.bat или npm run dev.",LOCAL_ANALYSIS_DISABLED:"Локальный анализ отключён администратором.",UNAUTHORIZED:"Неверный или отсутствующий токен оператора.",DATA_POLICY_DENIED:"Модель, транспорт или класс данных не допущены серверной политикой.",QUOTA_DENIED:"Исчерпана серверная квота.",CONTEXT_BUDGET_EXCEEDED:"Выбранный контекст слишком велик. Уменьшите число групп.",PACKET_HASH_MISMATCH:"Источник изменился. Подготовьте новый пакет.",INCOMPLETE_SOURCE:"Расчётная серия не завершена.",SOURCE_AUDIT_FAILED:"Исходный результат не прошёл внутренний аудит.",UNSUPPORTED_E1_RESULT:"Этот режим E1 пока не адаптирован.",UNSUPPORTED_E2_RESULT:"Этот формат E2 пока не адаптирован.",OPERATOR_BUSY:"Локальный аналитический контур занят.",PAYLOAD_TOO_LARGE:"Размер источника превышает 16 МиБ.",ARCHIVE_FULL:"Достигнут предел 100 записей. Экспортируйте и удалите ненужные записи.",ARCHIVE_HASH_MISMATCH:"Контрольная сумма записи не совпадает.",INCOMPARABLE_REPORTS:"Сопоставимы только анализы одного пакета и одного контекста.",TIMEOUT:"Истекло время выполнения запроса.",OUTPUT_TRUNCATED:"Модель исчерпала бюджет вывода.",SEMANTIC_INTERPRETATION_INVALID:"Интерпретация модели не прошла проверку.",REPORT_SCHEMA_INVALID:"Модель нарушила формат научного доклада.",REPORT_JSON_INVALID:"Модель вернула ответ в неверном формате.",REPORT_FORMAT_FAILED:"Модель дважды вернула ответ в неверном формате. Выберите другую модель или увеличьте лимит токенов ответа.",THINKING_ONLY:"Модель не вернула итоговый ответ."};
 const message=e=>e?.name==="AbortError"?"Запрос отменён":e?.message==="ANALYSIS_SECTION_EMPTY"?"Для выбранного такта или интервала данных для анализа нет.":errorText[e?.message]??(/^[A-Z_]{1,80}$/.test(e?.message??"")?e.message:"Операция не выполнена.");
 const connections={
  "ollama-proxy":"Ollama Proxy", "gemini":"Google Gemini","zai":"Z.AI","gigachat":"GigaChat", "ollama-local":"Ollama", "ollama-cloud":"Ollama Cloud", "openrouter-default":"OpenRouter", "openwebui-local":"Open WebUI"
@@ -118,7 +118,7 @@ function AISettingsDialog({initialTab,onClose}){
  const draft=useProviderDraft(ai,onClose,local);
  useEffect(()=>{const d=ref.current;if(d&&!d.open)d.showModal();return()=>{if(d?.open)d.close();};},[]);
  return <dialog ref={ref} className="ai-dialog" aria-label="AI Gateway" onCancel={e=>{e.preventDefault();draft.cancel();}}>
-  <header className="ai-row"><h2>AI Gateway</h2><button type="button" onClick={()=>tab==="settings"&&local?draft.commit(false):draft.cancel()}>Закрыть</button></header>
+  <header className="ai-row"><h2>AI Gateway</h2><button type="button" onClick={()=>tab==="settings"&&local&&draft.ready?draft.commit(false):draft.cancel()}>Закрыть</button></header>
   <div className="ai-row ai-tabs"><button type="button" aria-pressed={tab==="settings"} onClick={()=>setTab("settings")}>Настройки</button><button type="button" aria-pressed={tab==="archive"} onClick={()=>setTab("archive")}>Архив заключений</button></div>
   {tab==="archive"?<ArchiveView/>:<>
    {local?<ProviderSettings draft={draft}/>:<><p className="ai-note">Для настройки провайдера откройте локальный стенд. Здесь доступны сопряжение и обмен файлами.</p>
@@ -131,8 +131,8 @@ function AISettingsDialog({initialTab,onClose}){
   </>}
  {local&&tab==="settings"?<footer className="ai-actions">
   {draft.notice?<span role="status">{draft.notice}</span>:null}
-  <button type="button" disabled={ai.busy||draft.pending} onClick={()=>draft.commit(false)}>ОК</button>
-  <button type="button" className="ai-connect" disabled={ai.busy||draft.pending} onClick={()=>draft.commit(true)}>Сохранить</button>
+  <button type="button" disabled={ai.busy||draft.pending||!draft.ready} onClick={()=>draft.commit(false)}>ОК</button>
+  <button type="button" className="ai-connect" disabled={ai.busy||draft.pending||!draft.ready} onClick={()=>draft.commit(true)}>Сохранить</button>
   <button type="button" disabled={ai.busy||draft.pending} onClick={draft.cancel}>Отмена</button>
  </footer>:null}
  </dialog>;
@@ -165,7 +165,7 @@ const keyLinks={
 };
 function useProviderDraft(ai,onClose,local){
  const original=useRef(ai).current,session=useRef(null);
- const [profiles,setProfiles]=useState({}),[notice,setNotice]=useState(""),[pending,setPending]=useState(false);
+ const [profiles,setProfiles]=useState({}),[notice,setNotice]=useState(""),[pending,setPending]=useState(false),[ready,setReady]=useState(false);
  const selected=ai.connection;
  function populate({values:v,hasKey},imported){
   const next={},ports={...ai.ports},saved=JSON.parse(v.AI_UI_SELECTIONS||"{}");
@@ -184,7 +184,7 @@ function useProviderDraft(ai,onClose,local){
    if(v.AI_UI_SELECTION?.startsWith(id+"|"))row.preferred=v.AI_UI_SELECTION;
    next[id]=row;
   }
-  setProfiles(next);
+  setProfiles(next);setReady(true);
   if(imported||!ai.providers.length){
    ai.setPorts(ports);
    ai.setConnection(v.AI_UI_PROVIDER||selected);
@@ -195,13 +195,13 @@ function useProviderDraft(ai,onClose,local){
    if(imported)ai.invalidate();
   }
  }
- async function request(body,token=ai.token,load=true){
+ async function request(body,token=ai.token,force=false){
   const status=await aiRequest("/api/ai/local/status",{});
   ai.setStatus(status);
   const post=data=>aiRequest("/api/ai/local/connection",{token,trustedLocalSession:status.trustedLocalSession,body:data});
   if(!session.current){
    const data=await post({action:"begin"});session.current=data.session;
-   if(!body){if(load)populate(data,false);return;}
+   if(!body){populate(data,force);setNotice("Параметры загружены с сервера.");return;}
   }
   return post({...body,session:session.current});
  }
@@ -222,7 +222,7 @@ function useProviderDraft(ai,onClose,local){
  async function check(permitModel){
   setNotice("");setPending(true);
   try{
-   if(!session.current)await request(undefined,ai.token,false);
+   if(!ready||!session.current){setNotice("Сначала загрузите настройки сервера.");return;}
    const catalog=await ai.refresh({action:"preview",session:session.current,input:{...input(selected),permitModel}});
    if(catalog){
     const preferred=permitModel?selected+"|"+permitModel:row.preferred;
@@ -254,7 +254,7 @@ function useProviderDraft(ai,onClose,local){
  }
  async function commit(save){
   if(!local)return onClose();
-  if(pending||ai.busy)return;
+  if(pending||ai.busy||!ready||!session.current)return;
   setPending(true);
   try{
    const selections=Object.fromEntries(Object.entries(profiles).filter(([,p])=>p.preferred).map(([id,p])=>[id,p.preferred.split("|")[1]]));
@@ -280,10 +280,10 @@ function useProviderDraft(ai,onClose,local){
  }
  async function loadSettings(){
   setPending(true);
-  try{session.current=null;await request();setNotice("Параметры загружены с сервера.");}
+  try{setReady(false);if(session.current)await request({action:"cancel"});session.current=null;await request(undefined,ai.token,true);}
   catch(e){feedback(e);}finally{setPending(false);}
  }
- return {row,change,choose,check,cancel,commit,pending,notice,importFile,reset,loadSettings};
+ return {row,change,choose,check,cancel,commit,pending,ready,notice,importFile,reset,loadSettings};
 }
 function ProviderSettings({draft}){
  const ai=useAI(),id=ai.connection,port=ai.ports[id];
@@ -320,9 +320,10 @@ function ProviderSettings({draft}){
    {!ai.status?.trustedLocalSession?<label className="ai-field">Токен оператора · оставьте пустым для доверенной сессии
     <input aria-label="Токен оператора AI" type="password" autoComplete="off" maxLength={512} value={ai.token} onChange={e=>ai.changeToken(e.target.value)}/>
    </label>:<p className="ai-note">Доверенная локальная сессия активна. Токен оператора не требуется.</p>}
-   {!ai.status?.trustedLocalSession?<button type="button" onClick={draft.loadSettings}>Загрузить настройки сервера</button>:null}
-   <div className="ai-row"><button type="button" className="ai-connect" disabled={port!==undefined&&(!Number.isInteger(+port)||+port<1||+port>65535)} onClick={()=>check()}>{ai.busy?"Проверка…":"Проверить сервер и обновить модели"}</button>
-    <button type="button" onClick={draft.reset}>Восстановить настройки</button></div>
+   <button type="button" onClick={draft.loadSettings}>Загрузить настройки сервера</button>
+   <p role="status" className="ai-note">{draft.ready?"Серверный профиль загружен. Ключи не возвращаются в браузер.":"Профиль не загружен. При необходимости введите токен оператора и загрузите настройки сервера."}</p>
+   <div className="ai-row"><button type="button" className="ai-connect" disabled={!draft.ready||port!==undefined&&(!Number.isInteger(+port)||+port<1||+port>65535)} onClick={()=>check()}>{ai.busy?"Проверка…":"Проверить сервер и обновить модели"}</button>
+    <button type="button" disabled={!draft.ready} onClick={draft.reset}>Восстановить настройки</button></div>
    {ai.error?<p role="alert" className="ai-error">{ai.error}</p>:null}
    {checked?<p role="status" className="ai-note">{ai.models.some(m=>m.availability==="manual")?"Модель введена вручную, доступ не подтверждён":"Сервер доступен"} · Моделей в каталоге {ai.models.length} · Допущено {ai.models.filter(allowed).length}</p>:null}
    {checked&&ai.models.some(m=>!allowed(m))?<p className="ai-note">{canPermit?"Укажите модель и подтвердите её использование на сеанс.":"Модели без допуска недоступны. Проверьте список разрешённых моделей и параметры исполнения."}</p>:null}

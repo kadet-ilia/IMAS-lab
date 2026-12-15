@@ -1,5 +1,5 @@
 // Node-only, repository-relative local configuration. Never import from browser or Worker.
-import {readFileSync,lstatSync,writeFileSync} from "node:fs";
+import {readFileSync,lstatSync,writeFileSync,existsSync} from "node:fs";
 import {resolve,isAbsolute} from "node:path";
 import {fileURLToPath,pathToFileURL} from "node:url";
 import {randomBytes} from "node:crypto";
@@ -23,6 +23,24 @@ export function loadLocalSecrets({env=process.env,rootDir=root,resolveQuota=true
  if(resolveQuota&&merged.AI_GATEWAY_QUOTA_DB&&!isAbsolute(merged.AI_GATEWAY_QUOTA_DB))merged.AI_GATEWAY_QUOTA_DB=resolve(rootDir,merged.AI_GATEWAY_QUOTA_DB);
  return merged;
 }
+// Local console diagnostics only: never print credentials, addresses, tokens or model names.
+export function localSecretsSummary(env,{rootDir=root}={}){
+ const providers=[
+  ["ollama-local","AI_GATEWAY_OLLAMA_LOCAL_ENABLED",null],
+  ["ollama-proxy","AI_GATEWAY_OLLAMA_PROXY_ENABLED",null],
+  ["ollama-cloud","AI_GATEWAY_OLLAMA_CLOUD_ENABLED","OLLAMA_API_KEY"],
+  ["openwebui-local","AI_GATEWAY_OPENWEBUI_ENABLED","OPENWEBUI_API_KEY"],
+  ["openrouter-default","AI_GATEWAY_OPENROUTER_ENABLED","OPENROUTER_API_KEY"],
+  ["gemini","AI_GATEWAY_GEMINI_ENABLED","GEMINI_API_KEY"],
+  ["zai","AI_GATEWAY_ZAI_ENABLED","ZAI_API_KEY"],
+  ["gigachat","AI_GATEWAY_GIGACHAT_ENABLED","GIGACHAT_API_KEY"]
+ ];
+ return {filePresent:existsSync(resolve(rootDir,SECRET_FILE)),
+  gatewayEnabled:env.AI_GATEWAY_ENABLED==="true",analysisEnabled:env.AI_GATEWAY_LOCAL_ANALYSIS_ENABLED==="true",
+  operatorTokenPresent:!!env.AI_GATEWAY_OPERATOR_TOKEN,trustedLocalSession:env.AI_GATEWAY_TRUSTED_LOCAL_SESSION==="true",
+  selectedProvider:providers.some(([id])=>id===env.AI_UI_PROVIDER)?env.AI_UI_PROVIDER:null,
+  providers:Object.fromEntries(providers.map(([id,flag,key])=>[id,{enabled:env[flag]==="true",...(key?{hasKey:!!env[key]}:{})}]))};
+}
 export function initializeLocalSecrets({rootDir=root}={}){
  const target=resolve(rootDir,SECRET_FILE);
  try{
@@ -34,8 +52,11 @@ export function initializeLocalSecrets({rootDir=root}={}){
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
  try{
-  if(process.argv[2]!=="--init")fail("LOCAL_CONFIG_BAD_COMMAND");
-  console.log(initializeLocalSecrets()?"Created "+SECRET_FILE+"; edit local settings before use.":"Existing local configuration preserved.");
-  loadLocalSecrets();
+  if(!["--init","--check"].includes(process.argv[2]))fail("LOCAL_CONFIG_BAD_COMMAND");
+  if(process.argv[2]==="--init")console.log(initializeLocalSecrets()?"Created "+SECRET_FILE+"; edit local settings before use.":"Existing local configuration preserved.");
+  const env=loadLocalSecrets();
+  const summary=localSecretsSummary(env);
+  console.log("[AI config] "+JSON.stringify(summary));
+  if(process.argv[2]==="--check"&&!summary.filePresent)process.exitCode=1;
  }catch(e){console.error("Local configuration:",e instanceof GatewayError?e.code:"LOCAL_CONFIG_FAILED");process.exitCode=1;}
 }

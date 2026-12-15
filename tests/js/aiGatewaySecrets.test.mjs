@@ -4,7 +4,7 @@ import {mkdtemp,writeFile,readFile,rm,mkdir} from "node:fs/promises";
 import {join} from "node:path";
 import {tmpdir} from "node:os";
 import {request} from "node:http";
-import {loadLocalSecrets,initializeLocalSecrets,SECRET_FILE} from "../../gui/server/aiSecrets.mjs";
+import {loadLocalSecrets,initializeLocalSecrets,localSecretsSummary,SECRET_FILE} from "../../gui/server/aiSecrets.mjs";
 import {createLocalServer} from "../../gui/server/localServer.mjs";
 import {ollamaTransport} from "../../ai-gateway/security/networkPolicy.mjs";
 const template=JSON.parse(await readFile(new URL("../../ai-secrets.example.json",import.meta.url),"utf8"));
@@ -61,4 +61,15 @@ test("trusted local session is explicit, HttpOnly, same-origin and does not expo
  assert.equal((await post({Cookie:cookie})).status,401);
  assert.equal((await call("/api/ai/local/status")).headers["set-cookie"],undefined);
  const secret=await call("/"+SECRET_FILE);assert.equal(secret.status,404);assert.ok(!secret.text.includes("fixture-secret"));
+});
+
+test("configuration diagnostics report only presence and known provider identifiers",async t=>{
+ const {rootDir,path}=await fixture(t);
+ assert.equal(localSecretsSummary({}, {rootDir}).filePresent,false);
+ await writeFile(path,JSON.stringify({AI_GATEWAY_ENABLED:"true",AI_GATEWAY_GEMINI_ENABLED:"true",AI_UI_PROVIDER:"gemini",GEMINI_API_KEY:"fixture-private-secret",AI_GATEWAY_OPERATOR_TOKEN:"fixture-private-token"}));
+ const result=localSecretsSummary(loadLocalSecrets({rootDir,env:{}}),{rootDir});
+ assert.equal(result.filePresent,true);assert.equal(result.selectedProvider,"gemini");
+ assert.deepEqual(result.providers.gemini,{enabled:true,hasKey:true});
+ assert.equal(result.operatorTokenPresent,true);
+ assert.ok(!JSON.stringify(result).includes("fixture-private"));
 });

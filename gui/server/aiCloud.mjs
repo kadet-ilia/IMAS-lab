@@ -4,7 +4,7 @@ import {rootCertificates} from "node:tls";
 import {request} from "node:https";
 import {Readable} from "node:stream";
 import {createGateway,GatewayError} from "../../ai-gateway/core/gateway.mjs";
-import {readJson} from "../../ai-gateway/security/networkPolicy.mjs";
+import {readJson,networkErrorCode} from "../../ai-gateway/security/networkPolicy.mjs";
 const fail=code=>{throw new GatewayError(code);};
 const endpoints={
  gemini:"https://generativelanguage.googleapis.com/v1beta/openai/",
@@ -40,8 +40,7 @@ export async function cloudGateway({env,id,subject,signal,fetchImpl,reserve,audi
    return await readJson(r,body?512*1024:8*1024*1024);
   }catch(e){
    if(e instanceof GatewayError)throw e;
-   if(/CERT|SELF_SIGNED|ISSUER/.test(e.code??""))fail("PROVIDER_CERTIFICATE");
-   fail(abort?.aborted?"CANCELLED":limited.aborted?"TIMEOUT":"PROVIDER_NETWORK_FAILED");
+   fail(abort?.aborted?"CANCELLED":limited.aborted?"TIMEOUT":networkErrorCode(e));
   }
  }
  const scope=env.GIGACHAT_SCOPE??scopes[0];
