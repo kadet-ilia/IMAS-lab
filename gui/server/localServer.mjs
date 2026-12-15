@@ -70,6 +70,6 @@ if(process.argv[1] && import.meta.url===pathToFileURL(resolve(process.argv[1])).
     localTimeoutConfig(env);
     const port=Number(env.AI_GATEWAY_PORT||4174);
     if(!Number.isInteger(port)||port<1||port>65535)throw Error("BAD_LOCAL_PORT");
-    createLocalServer({env}).listen(port,"127.0.0.1",()=>console.log("IMAS-lab local gateway: http://127.0.0.1:"+port));
+    createLocalServer({env,settingsRoot:fileURLToPath(new URL("../../",import.meta.url))}).listen(port,"127.0.0.1",()=>console.log("IMAS-lab local gateway: http://127.0.0.1:"+port));
   }catch(e){console.error("Local gateway configuration:",typeof e.code==="string"&&/^[A-Z_]+$/.test(e.code)?e.code:"LOCAL_CONFIG_FAILED");process.exitCode=1;}
 }

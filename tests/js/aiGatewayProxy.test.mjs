@@ -18,6 +18,7 @@ test("proxy catalog distinguishes remote alias, rejects local model and keeps lo
  const calls=[];const r=await discoverLocalCatalog({env,fetchImpl:async(url,init)=>{calls.push(url);assert.equal(init.headers.Authorization,undefined);return Response.json({models:[local,remote]});}});
  assert.deepEqual(calls,["http://127.0.0.1:11434/api/tags","http://127.0.0.1:11434/api/tags"]);
  const proxy=r.models.filter(m=>m.connectionId==="ollama-proxy");
+ assert.deepEqual(r.models.filter(m=>m.connectionId==="ollama-local").map(m=>m.modelId),[local.name]);
  assert.equal(proxy.length,1);assert.equal(proxy[0].modelId,remote.name);assert.equal(eligibleProxy(proxy[0]),true);assert.equal(eligibleLocal(proxy[0]),false);assert.equal(proxy[0].freeVerified,false);
  assert.equal(r.models.some(eligibleLocal),false);
  assert.equal(r.providers.find(p=>p.connectionId==="ollama-local").code,"LOCAL_ATTESTATION_CONFLICT");

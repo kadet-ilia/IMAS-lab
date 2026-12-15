@@ -132,7 +132,7 @@ try{
  assert.deepEqual(await page.locator(".e2-research-table tbody tr").evaluateAll(a=>a.map(r=>r.dataset.stage)),["E2.8","E2.34"]);
  assert.equal(await group.getByRole("button").count(),6);
  await combo("Выбор эксперимента").selectOption("trace");
- await group.getByRole("button",{name:"Один прогон",exact:true}).waitFor();
+ await group.getByRole("button",{name:"Динамика доверия и выявление нарушителей",exact:true}).waitFor();
  assert.equal(await group.locator("[data-e2-area]").count(),0);
  assert.equal(await group.getByRole("button").count(),5);
  assert.deepEqual(errors,[]);

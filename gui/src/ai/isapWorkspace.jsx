@@ -1,3 +1,4 @@
+import {providerErrors} from "./providerErrors.mjs";
 import React,{useEffect,useState} from "react";
 import {hashJSON} from "../../../ai-gateway/analysis/canonical.mjs";
 import {operatorOrigin} from "./client.mjs";
@@ -9,7 +10,7 @@ const loopback="http://127.0.0.1:4174";
 const jsonMime="application/json;charset=utf-8";
 const states={paused:"Приостановлено",running:"Выполняется AI анализ",pausing:"Приостанавливается",
  cancelling:"Отменяется",cancelled:"Отменено",failed:"Остановлено с ошибкой",completed:"Завершено"};
-const errors={LOCAL_ORIGIN_REQUIRED:"Локальный компонент не разрешил этот адрес.",
+const errors={...providerErrors,LOCAL_ORIGIN_REQUIRED:"Локальный компонент не разрешил этот адрес.",
  ROLE_MODEL_NOT_QUALIFIED:"Для парной рецензии выберите одиночный прогон E1 и локальную Gemma 4 E4B.",
  ROLE_MODEL_REVISION_UNAVAILABLE:"Проверьте доступность и допуск обеих локальных моделей в Ollama.",
  ROLE_MODEL_REVISION_CHANGED:"Версия модели изменилась. Создайте новое задание для текущих версий.",
@@ -79,7 +80,7 @@ export function IsapSettings({token,settings,setSettings}){
    <label className="ai-group"><input type="checkbox" checked={!!settings.peerReview} disabled={!hasReviewer&&!settings.peerReview}
     onChange={e=>{const enabled=e.target.checked;setSettings(old=>({...old,peerReview:enabled,roleFile:null}));}}/>
     Независимая рецензия Nemotron · E1</label>
-   <p className="ai-note">{hasReviewer?"Один прогон E1. Gemma 4 E4B выполняет анализ, Nemotron сначала оценивает данные самостоятельно, затем проверяет синтез. Всего 23 этапа, минимум 46 вызовов.":"Добавьте nemotron-3.5-bolt:e4b в локальный каталог и разрешите использование модели."}</p>
+   <p className="ai-note">{hasReviewer?"E1 · Динамика доверия и выявление нарушителей. Gemma 4 E4B выполняет анализ, Nemotron сначала оценивает данные самостоятельно, затем проверяет синтез. Всего 23 этапа, минимум 46 вызовов.":"Добавьте nemotron-3.5-bolt:e4b в локальный каталог и разрешите использование модели."}</p>
   </div>:null}
   {!(settings.peerReview&&settings.selected==="ollama-local|"+analyst)&&<label className="ai-field">Рецензирование несколькими моделями (JSON с report, journal и assignments)
    <input type="file" accept=".json,application/json" onChange={e=>setSettings(old=>({...old,roleFile:e.target.files?.[0]??null}))}/>

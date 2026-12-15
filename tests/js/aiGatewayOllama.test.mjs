@@ -19,7 +19,7 @@ test("local catalog excludes remote, duplicate and unapproved entries; local req
   calls.push({url,init});
   return url.endsWith("/tags")?Response.json({models:[local,cloud,{name:"other",digest:"b".repeat(64)},{name:"duplicate"},{name:"duplicate"}]}):Response.json(response());
  }});
- const cat=await a.listModels();assert.equal(cat.filter(m=>m.eligible).length,1);assert.equal(cat.find(m=>m.modelId===cloud.name).executionLocation,"unknown");
+ const cat=await a.listModels();assert.equal(cat.filter(m=>m.eligible).length,1);assert.equal(cat.some(m=>m.modelId===cloud.name),false);
  const result=await a.generate(req);assert.equal(result.text,"four");assert.equal(result.usage.outputTokens,1);
  assert.equal(calls[1].url,"http://127.0.0.1:11434/api/chat");assert.equal(calls[1].init.headers.Authorization,undefined);
  assert.equal(JSON.parse(calls[1].init.body).options.num_predict,64);
@@ -96,4 +96,15 @@ test("Node loopback Ollama transport handles delayed headers, uses operation sig
   await assert.rejects(localOllamaHttpFetch("http://localhost:11434/api/tags",{method:"GET",redirect:"error",signal:new AbortController().signal}),{code:"NETWORK_POLICY_DENIED"});
   await assert.rejects(localOllamaHttpFetch(origin+"/api/tags?x=1",{method:"GET",redirect:"error",signal:new AbortController().signal}),{code:"NETWORK_POLICY_DENIED"});
  }finally{server.closeAllConnections();await new Promise(r=>server.close(r));}
+});
+
+test("application cloud tags and metadata aliases appear only in Proxy",async()=>{
+ const names=["qwen:cloud","gpt:120b-cloud","custom-alias","other:latest"];
+ const models=[local,cloud,{name:names[1]},{name:names[2],remote_host:"https://ollama.com"},{name:names[3],details:{remote_model:"other"}}];
+ for(const mode of ["local","proxy"]){
+  const adapter=createOllamaAdapter({mode,verifiedLocal:true,allowedModels:[local.name,...names],fetchImpl:async()=>Response.json({models})});
+  const rows=await adapter.listModels();
+  assert.deepEqual(rows.map(m=>m.modelId),mode==="local"?[local.name]:names);
+  assert.ok(rows.every(m=>m.executionLocation===(mode==="local"?"local":"cloud")));
+ }
 });

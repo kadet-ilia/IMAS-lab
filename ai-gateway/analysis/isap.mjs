@@ -14,7 +14,7 @@ const size=x=>new TextEncoder().encode(JSON.stringify(x)).length;
 const exactKeys=(x,keys)=>x&&typeof x==="object"&&!Array.isArray(x)&&Object.keys(x).sort().join(",")===[...keys].sort().join(",");
 export const ISAP_VERSION="imas-isap-pilot-v1";
 export const ISAP_PROFILES=Object.freeze([
- ["e1.trace","E1","Один прогон",true],["e1.monte_carlo","E1","Монте-Карло",false],
+ ["e1.trace","E1","Динамика доверия и выявление нарушителей",true],["e1.monte_carlo","E1","Монте-Карло",false],
  ["e1.sensitivity","E1","Чувствительность",false],["e1.stability","E1","Устойчивость и точность",false],
  ["e2.effectiveness","E2","Эффективность решений",false],["e2.sensitivity","E2","Чувствительность",false],
  ["e2.robustness","E2","Робастность",false],["e2.dynamics","E2","Динамика и устойчивость",false],

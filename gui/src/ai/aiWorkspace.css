@@ -93,7 +93,7 @@
 .ai-dialog .ai-setup :is(.ai-note,small) {font-size:13px;color:var(--wb-secondary);line-height:1.45;margin:4px 0}
 .ai-dialog .ai-setup .ai-field {min-width:0;gap:5px;margin:0}
 .ai-dialog .ai-setup .ai-field :is(input,select) {width:100%;min-width:0;box-sizing:border-box;padding:8px 10px}
-dialog.ai-dialog .ai-setup button.ai-connect, #imas-app .ai-dialog button.ai-connect {background:var(--wb-accent);color:var(--wb-on-accent);padding:9px 14px}
+dialog.ai-dialog .ai-setup button.ai-connect, #imas-app .ai-dialog button.ai-connect {background:var(--wb-accent);color:var(--wb-on-accent);padding:6px 12px}
 .ai-dialog .ai-extra summary {cursor:pointer;color:var(--wb-secondary);font-size:14px}
 .ai-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:10px;position:sticky;bottom:0;padding:14px 0;background:inherit;border-top:1px solid var(--line);z-index:2}
 .ai-actions span{flex:1;min-width:170px;font-size:13px}

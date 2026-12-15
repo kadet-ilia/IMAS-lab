@@ -13,7 +13,7 @@ function localAiGateway(){
       // Vite serves source assets. The development server has no static dist root.
       const env=loadLocalSecrets();
       console.info("[AI Gateway startup] "+JSON.stringify(localSecretsSummary(env)));
-      const ai=createLocalAiHandler({env,dist:resolve(server.config.root)});
+      const ai=createLocalAiHandler({env,settingsRoot:resolve(server.config.root,".."),dist:resolve(server.config.root)});
       server.httpServer?.once("close",ai.close);
       server.middlewares.use((req,res,next)=>{
         const path=req.url||"/";

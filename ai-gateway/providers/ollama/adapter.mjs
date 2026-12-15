@@ -21,8 +21,10 @@ export function createOllamaAdapter({mode,apiKey,localOrigin,localTimeoutMs,veri
   catalog=payload.models.flatMap(m=>{
    const modelId=m?.name??m?.model;
    if(!idOk(modelId)||counts.get(modelId)!==1||(m.name&&m.model&&m.name!==m.model))return [];
-   const local=mode==="local"&&verifiedLocal===true&&!remote(m)&&/^[a-f0-9]{64}$/i.test(m.digest??"");
-   const cloud=mode==="cloud"||(mode==="proxy"&&remote(m));
+   const isRemote=remote(m);
+   if((mode==="local"&&isRemote)||(mode==="proxy"&&!isRemote))return [];
+   const local=mode==="local"&&verifiedLocal===true&&/^[a-f0-9]{64}$/i.test(m.digest??"");
+   const cloud=mode==="cloud"||mode==="proxy";
    const location=local?"local":cloud?"cloud":"unknown";
    return [{modelId,...(local?{modelRevision:m.digest.toLowerCase()}:{}),executionLocation:location,verifiedLocal:local,freeVerified:local,availability:"listed",
     eligible:allow.has(modelId)&&location!=="unknown",capabilities:Array.isArray(m.capabilities)?m.capabilities.filter(x=>typeof x==="string"&&/^[a-z_]{1,40}$/.test(x)).slice(0,30):[],contextWindow:Number.isSafeInteger(m.details?.context_length)&&m.details.context_length>0?m.details.context_length:null,structuredOutput:local?"supported_by_api":"unsupported_or_unknown",mode}];

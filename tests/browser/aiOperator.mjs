@@ -82,6 +82,10 @@ try{
  assert.equal(existsSync(settingsFile),false);
  await page.getByTestId("ai-settings-button").click();
  await dialog.getByRole("radio",{name:"Z.AI"}).check();
+ await dialog.getByRole("button",{name:"Загрузить настройки сервера"}).click();
+ await dialog.getByRole("button",{name:"Восстановить настройки"}).click();
+ await dialog.getByText(/Восстановлены сохранённые параметры/).waitFor();
+ assert.equal(await dialog.getByRole("radio",{name:"Z.AI"}).isChecked(),true);
  await dialog.getByLabel(/API-токен/).fill("fixture-zai");
  await dialog.getByRole("radio",{name:"Ollama",exact:true}).check();
  await dialog.getByRole("button",{name:"Сохранить",exact:true}).click();
@@ -95,8 +99,8 @@ try{
   await dialog.getByRole("radio",{name:provider,exact:true}).check();
   const port=dialog.getByLabel("Порт сервера");
   if(provider==="Open WebUI"||provider==="Ollama")assert.equal(await port.inputValue(),provider==="Ollama"?"11434":"3000");
-  if(provider==="Open WebUI"){const scheme=dialog.getByLabel("Протокол Open WebUI");assert.equal(await scheme.inputValue(),"https");assert.equal(await scheme.locator('option[value="http"]').isDisabled(),true);}
-  else assert.equal(await port.count(),0);
+  if(provider==="Open WebUI"){const scheme=dialog.getByLabel("Протокол Open WebUI");assert.equal(await scheme.inputValue(),"https");assert.equal(await scheme.locator('option[value="http"]').evaluate(option=>option.disabled),true);}
+  if(provider!=="Ollama"&&provider!=="Open WebUI")assert.equal(await port.count(),0);
   assert.equal(await dialog.getByLabel(/API-токен/).count(),provider==="Ollama"?0:1);
  }
  await refresh.click();

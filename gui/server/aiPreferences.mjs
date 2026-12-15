@@ -53,9 +53,27 @@ export function savePreferences(patch,rootDir=fileURLToPath(new URL("../../",imp
 // A per-dialog copy keeps tests, imports and Cancel isolated from running jobs.
 export function preferenceSession(env,baseline,rootDir){
  const drafts=new Map();
+ // Only fixed-endpoint cloud credentials can be refreshed independently of
+ // server policy. WebUI keys must remain bound to their specific origin.
+ const managed=Object.values(secrets).filter(k=>k!=="OPENWEBUI_API_KEY");
+ const readKeys=()=>rootDir?pick(loadLocalSecrets({env:{},rootDir,resolveQuota:false}),managed):{};
+ let disk=readKeys();
+ function refreshKeys(){
+  const next=readKeys();
+  for(const key of managed){
+   if(next[key]===disk[key])continue;
+   const value=next[key]??"";
+   for(const draft of drafts.values()){
+    if(draft.values[key]===env[key])draft.values[key]=value;
+   }
+   baseline[key]=env[key]=value;
+  }
+  disk=next;
+ }
  return function configure(input){
   const {action,session}=input;
   for(const [id,d] of drafts)if(Date.now()-d.start>3600000)drafts.delete(id);
+  if(action!=="cancel")refreshKeys();
   if(action==="begin"){
    if(drafts.size>=16)drafts.delete(drafts.keys().next().value);
    const id=randomUUID();drafts.set(id,{start:Date.now(),values:{...env}});
@@ -96,7 +114,7 @@ export function preferenceSession(env,baseline,rootDir){
   const fields=[...editable,...Object.values(flags)];
   const patch=pick(updated,fields);
   validate(patch,updated);
-  if(action==="save"){savePreferences(patch,rootDir);Object.assign(baseline,patch);}
+  if(action==="save"){savePreferences(patch,rootDir);disk=readKeys();Object.assign(baseline,patch);}
   Object.assign(env,patch);
   drafts.delete(session);
   return publicPreferences(env);

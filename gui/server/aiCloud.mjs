@@ -1,3 +1,4 @@
+import {setTimeout as delay} from "node:timers/promises";
 import {randomUUID} from "node:crypto";
 import {readFileSync} from "node:fs";
 import {rootCertificates} from "node:tls";
@@ -25,6 +26,23 @@ function gigaFetch(url,{method,signal,headers,body}){
  });
 }
 const tokens=new Map();
+const temporary=new Set([408,500,502,503,504]);
+async function responseError(r,id){
+ // Never send upstream messages, URLs or credential fragments to the browser.
+ let error;
+ try{error=(await readJson(r,32768))?.error;}catch{/* status alone is sufficient */}
+ if(id==="gemini"){
+  const reasons=Array.isArray(error?.details)?error.details.map(x=>x?.reason):[];
+  if(reasons.some(x=>["API_KEY_INVALID","API_KEY_EXPIRED"].includes(x)))return "GEMINI_KEY_INVALID";
+  if(reasons.includes("SERVICE_DISABLED"))return "GEMINI_API_DISABLED";
+  if(reasons.some(x=>typeof x==="string"&&x.startsWith("API_KEY_")&&x.endsWith("_BLOCKED")))return "GEMINI_KEY_RESTRICTED";
+  if(/user location is not supported/i.test(error?.message??""))return "GEMINI_LOCATION_UNSUPPORTED";
+  if(error?.status==="FAILED_PRECONDITION")return "GEMINI_PRECONDITION";
+ }
+ if(temporary.has(r.status))return "PROVIDER_TEMPORARY_FAILURE";
+ return ({400:"PROVIDER_INVALID_REQUEST",401:"PROVIDER_AUTH_FAILED",403:"PROVIDER_FORBIDDEN",402:"PROVIDER_PAYMENT_REQUIRED",
+  429:"PROVIDER_RATE_LIMIT",404:"PROVIDER_NOT_AVAILABLE",405:"PROVIDER_NOT_AVAILABLE",422:"PROVIDER_INVALID_REQUEST"})[r.status]??"PROVIDER_FAILED";
+}
 export async function cloudGateway({env,id,subject,signal,fetchImpl,reserve,audit}){
  if(!cloudIds.includes(id)||env.AI_GATEWAY_ENABLED!=="true"||env["AI_GATEWAY_"+id.toUpperCase()+"_ENABLED"]!=="true")fail("BAD_PROVIDER_CONFIG");
  const key=env[id.toUpperCase()+"_API_KEY"];
@@ -34,9 +52,16 @@ export async function cloudGateway({env,id,subject,signal,fetchImpl,reserve,audi
  async function api(url,headers,body,abort=signal){
   const limited=AbortSignal.timeout(url.endsWith("completions")?120000:20000);
   try{
-   const r=await send(url,{headers,method:body?"POST":"GET",body,redirect:"error",cache:"no-store",signal:abort?AbortSignal.any([abort,limited]):limited});
+   const options={headers,method:body?"POST":"GET",body,redirect:"error",cache:"no-store",signal:abort?AbortSignal.any([abort,limited]):limited};
+   let r=await send(url,options);
+   if(!body&&!r.redirected&&temporary.has(r.status)){
+    await r.body?.cancel();
+    await delay(500,undefined,{signal:options.signal});
+    await allow("catalog");
+    r=await send(url,options);
+   }
    if(r.redirected||r.status>=300&&r.status<400)fail("NETWORK_POLICY_DENIED");
-   if(!r.ok){await r.body?.cancel();fail(({401:"PROVIDER_AUTH_FAILED",403:"PROVIDER_FORBIDDEN",402:"PROVIDER_PAYMENT_REQUIRED",429:"PROVIDER_RATE_LIMIT",404:"PROVIDER_NOT_AVAILABLE",405:"PROVIDER_NOT_AVAILABLE"})[r.status]??"PROVIDER_FAILED");}
+   if(!r.ok)fail(await responseError(r,id));
    return await readJson(r,body?512*1024:8*1024*1024);
   }catch(e){
    if(e instanceof GatewayError)throw e;

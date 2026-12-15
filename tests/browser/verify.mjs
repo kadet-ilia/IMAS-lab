@@ -261,7 +261,7 @@ const toolbarSignature=()=>page.locator(".topbar .toolbar").evaluate(node=>Array
 const trustToolbar=await toolbarSignature();
 // All five trust modes must preserve the shared page shell.
 const modeGroup=page.getByRole("group",{name:"Режим эксперимента"});
-const trustModes=[["trace","Один прогон"],["mc","Монте-Карло"],["sensitivity","Чувствительность"],["stability","Устойчивость и точность"],["data","Данные"]];
+const trustModes=[["trace","Динамика доверия и выявление нарушителей"],["mc","Монте-Карло"],["sensitivity","Чувствительность"],["stability","Устойчивость и точность"],["data","Данные"]];
 if((await modeGroup.getByRole("button").count())!==trustModes.length)throw Error("Five trust mode buttons must be visible");
 for(const [id,name] of trustModes){
   const button=modeGroup.getByRole("button",{name,exact:true});
@@ -413,13 +413,13 @@ if((await stepInput.inputValue())!=="300"||
  (await page.locator(".lyapunov-phase-grid > .lyapunov-phase").count())!==14)
  throw Error("Regression: 14 phases at 20 steps must produce T=300");
 await stepInput.fill("200");await stepInput.press("Tab");
-await modeGroup.getByRole("button",{name:"Один прогон",exact:true}).click();
+await modeGroup.getByRole("button",{name:"Динамика доверия и выявление нарушителей",exact:true}).click();
 await modeGroup.getByRole("button",{name:"Чувствительность",exact:true}).click();
 const ablationMode=page.locator(".sensitivity-action select");
 await ablationMode.selectOption("ablation");
 if((await ablationMode.inputValue())!=="ablation")throw Error("UP-07/09 ablation mode missing from sensitivity control");
 if(!(await page.getByText("Запустите абляционный эксперимент.").count()))throw Error("UP-07/09 ablation panel not mounted");
-await modeGroup.getByRole("button",{name:"Один прогон",exact:true}).click();
+await modeGroup.getByRole("button",{name:"Динамика доверия и выявление нарушителей",exact:true}).click();
 if((await page.getByRole("combobox",{name:"Режим исследования"}).count())!==0)throw Error("Trust mode selector should not remain duplicated in sidebar");
 
 
@@ -2052,7 +2052,7 @@ try{
  await secondTab.close();
 }
 // P2: actual T2 run through the UI and worker, plus trace export.
-await page.getByRole("group",{name:"Режим эксперимента"}).getByRole("button",{name:"Один прогон"}).click();
+await page.getByRole("group",{name:"Режим эксперимента"}).getByRole("button",{name:"Динамика доверия и выявление нарушителей"}).click();
 await page.getByLabel("Профиль доверия E1",{exact:true}).selectOption("T2");
 await page.getByRole("button",{name:"Запустить эксперимент",exact:true}).click();
 await page.getByText("Накопительный критерий и пороговый допуск T2",{exact:true}).waitFor({timeout:60000});

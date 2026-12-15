@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {mkdtempSync,rmSync,readFileSync} from "node:fs";
+import {mkdtempSync,rmSync,readFileSync,writeFileSync} from "node:fs";
 import {join} from "node:path";
 import {tmpdir} from "node:os";
 import {cloudGateway} from "../../gui/server/aiCloud.mjs";
@@ -112,4 +112,51 @@ test("HTTP WebUI profile respects the server-only opt-in across import, save and
  const session=denied({action:"begin"}).session;
  assert.throws(()=>denied({session,action:"import",file:{AI_GATEWAY_OPENWEBUI_HTTP_ALLOWED:"true",AI_GATEWAY_OPENWEBUI_ORIGIN:origin,OPENWEBUI_API_KEY:key}}),{code:"NETWORK_POLICY_DENIED"});
  assert.equal(disabled.AI_GATEWAY_OPENWEBUI_HTTP_ALLOWED,"false");
+});
+
+test("live file changes refresh fixed cloud keys without disclosing them or resetting the provider",t=>{
+ const root=mkdtempSync(join(tmpdir(),"imas-reload-"));
+ t.after(()=>rmSync(root,{recursive:true,force:true}));
+ const file=join(root,"ai-secrets.local.json");
+ const env={AI_UI_PROVIDER:"zai",ZAI_API_KEY:"fixture-before"};
+ writeFileSync(file,JSON.stringify(env));
+ const configure=preferenceSession(env,{...env},root);
+ const {session}=configure({action:"begin"});
+ writeFileSync(file,JSON.stringify({AI_UI_PROVIDER:"ollama-local",GEMINI_API_KEY:"fixture-gemini",ZAI_API_KEY:"fixture-after"}));
+ const preview=configure({action:"preview",session});
+ assert.equal(preview.ZAI_API_KEY,"fixture-after");
+ assert.equal(preview.GEMINI_API_KEY,"fixture-gemini");
+ const snapshot=configure({action:"begin"});
+ assert.equal(snapshot.values.AI_UI_PROVIDER,"zai");
+ assert.equal(snapshot.hasKey.gemini,true);
+ assert.ok(!JSON.stringify(snapshot).includes("fixture"));
+ configure({action:"import",session,file:{GEMINI_API_KEY:"fixture-edited"}});
+ writeFileSync(file,JSON.stringify({GEMINI_API_KEY:"fixture-new"}));
+ assert.equal(configure({action:"preview",session}).GEMINI_API_KEY,"fixture-edited");
+ assert.equal(configure({action:"preview",session}).ZAI_API_KEY,"");
+ configure({action:"cancel",session});
+ assert.equal(env.GEMINI_API_KEY,"fixture-new");
+});
+
+test("Gemini distinguishes key, restriction and request errors without exposing response bodies",async()=>{
+ const env={AI_GATEWAY_ENABLED:"true",AI_GATEWAY_GEMINI_ENABLED:"true",GEMINI_API_KEY:"fixture-google"};
+ for(const [reason,code] of [["API_KEY_INVALID","GEMINI_KEY_INVALID"],["API_KEY_IP_ADDRESS_BLOCKED","GEMINI_KEY_RESTRICTED"],["SERVICE_DISABLED","GEMINI_API_DISABLED"],["OTHER","PROVIDER_INVALID_REQUEST"]]){
+  let calls=0;
+  await assert.rejects(cloudGateway({id:"gemini",env,reserve:async()=>true,fetchImpl:async()=>{
+   calls++;
+   return Response.json({error:{message:"secret upstream content",details:[{reason}]}},{status:400});
+  }}),e=>e.code===code&&!e.message.includes("secret"));
+  assert.equal(calls,1);
+ }
+});
+test("Gemini retries a transient catalog failure once, never a generation",async()=>{
+ let requests=0,reservations=0;
+ const env={AI_GATEWAY_ENABLED:"true",AI_GATEWAY_GEMINI_ENABLED:"true",GEMINI_API_KEY:"fixture-google"};
+ const {gateway}=await cloudGateway({id:"gemini",env,subject:"operator",reserve:async()=>!!++reservations,fetchImpl:async()=>{
+  if(++requests===2)return Response.json({models:[{name:"models/example",supportedGenerationMethods:["generateContent"]}]});
+  return new Response(null,{status:503});
+ }});
+ await assert.rejects(gateway.generate({connectionId:"gemini",modelId:"example",messages:[{role:"user",content:"test"}],maxOutputTokens:128,dataClass:"PUBLIC",externalConsent:true},{subject:"operator"}),{code:"PROVIDER_TEMPORARY_FAILURE"});
+ assert.equal(requests,3);
+ assert.equal(reservations,3);
 });
