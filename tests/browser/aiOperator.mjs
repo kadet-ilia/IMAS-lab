@@ -95,6 +95,7 @@ try{
   await dialog.getByRole("radio",{name:provider,exact:true}).check();
   const port=dialog.getByLabel("Порт сервера");
   if(provider==="Open WebUI"||provider==="Ollama")assert.equal(await port.inputValue(),provider==="Ollama"?"11434":"3000");
+  if(provider==="Open WebUI"){const scheme=dialog.getByLabel("Протокол Open WebUI");assert.equal(await scheme.inputValue(),"https");assert.equal(await scheme.locator('option[value="http"]').isDisabled(),true);}
   else assert.equal(await port.count(),0);
   assert.equal(await dialog.getByLabel(/API-токен/).count(),provider==="Ollama"?0:1);
  }

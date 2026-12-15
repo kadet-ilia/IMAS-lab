@@ -96,3 +96,24 @@ test("cloud analysis requires an approved source and consent; session reset drop
  assert.equal(env.OLLAMA_API_KEY,undefined);
  assert.equal(env.OPENROUTER_API_KEY,undefined);
 });
+
+test("Open WebUI preserves explicit HTTP scheme only with server opt-in and never reuses a key across schemes",async()=>{
+ const httpOrigin="http://192.168.10.20:8080";
+ const env={...baseline,AI_GATEWAY_OPENWEBUI_ORIGIN:httpOrigin,AI_GATEWAY_OPENWEBUI_HTTP_ALLOWED:"true",OPENWEBUI_API_KEY:key,AI_GATEWAY_OPENWEBUI_MODELS:"fixture"};
+ const input={connectionId:"openwebui-local",ip:"192.168.10.20",port:8080};
+ assert.equal(connectionPatch(env,input).AI_GATEWAY_OPENWEBUI_ORIGIN,httpOrigin);
+ assert.throws(()=>connectionPatch({...env,AI_GATEWAY_OPENWEBUI_HTTP_ALLOWED:"false"},input),{code:"OPENWEBUI_HTTP_DISABLED"});
+ assert.throws(()=>connectionPatch(env,{...input,attest:true}),{code:"DATA_POLICY_DENIED"});
+ assert.throws(()=>connectionPatch(env,{...input,protocol:"https"}),{code:"BAD_PROVIDER_SECRET"});
+ assert.throws(()=>connectionPatch({...env,AI_GATEWAY_OPENWEBUI_ORIGIN:httpOrigin.replace("http:","https:")},{...input,protocol:"http"}),{code:"BAD_PROVIDER_SECRET"});
+ const calls=[];
+ const result=await connectProvider({env,body:input,signal:new AbortController().signal,fetchImpl:async(url,init)=>{
+  calls.push(url);assert.equal(new Headers(init.headers).get("authorization"),"Bearer "+key);return Response.json({data:[{id:"fixture"}]});
+ }});
+ assert.deepEqual(calls,[httpOrigin+"/api/models"]);
+ assert.equal(result.providers[0].sessionChoice,false);
+ assert.equal(result.models[0].transportSecurity,"plaintext");
+ assert.equal(result.models[0].verifiedLocal,false);
+ assert.equal(result.models[0].eligible,false);
+ assert.equal(env.AI_GATEWAY_OPENWEBUI_ATTESTED,"false");
+});

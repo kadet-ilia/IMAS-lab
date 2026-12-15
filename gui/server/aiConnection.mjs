@@ -29,7 +29,8 @@ export function onlyProvider(env,id){
 // previously saved WebUI credential to another port or inherit its attestation.
 export function connectionPatch(env,body){
  const id=body?.connectionId;
- if(typeof id!=="string"||!Object.hasOwn(flags,id)||Object.keys(body).some(k=>!["connectionId","port","ip","apiKey","attest","scope","modelName"].includes(k)))fail("BAD_REQUEST");
+ if(typeof id!=="string"||!Object.hasOwn(flags,id)||Object.keys(body).some(k=>!["connectionId","port","ip","apiKey","attest","scope","modelName","protocol"].includes(k)))fail("BAD_REQUEST");
+ if(body.protocol!==undefined&&(id!=="openwebui-local"||!["http","https"].includes(body.protocol)))fail("BAD_REQUEST");
  const patch={[flags[id]]:"true"};
  if(directCloud(id)){
   if(body.port!==undefined||body.ip!==undefined||body.attest!==undefined)fail("BAD_REQUEST");
@@ -52,13 +53,20 @@ export function connectionPatch(env,body){
   const prior=env[prefix+"_ORIGIN"]||(!web?"http://127.0.0.1:11434":"");
   const ip=body.ip??"127.0.0.1";
   if(typeof ip!=="string"||!/^[0-9.]+$/.test(ip))fail("BAD_REQUEST");
-  const origin=(web?"https":"http")+"://"+ip+":"+body.port;
-  openWebUIOrigin(origin,{allowHttp:true});
-  if(prior!==origin){
+  // Respect the saved scheme unless an operator explicitly selects another.
+  // HTTP is a server-side opt-in; no fallback or automatic downgrade.
+  const protocol=web?(body.protocol??(prior.startsWith("http://")?"http":"https")):"http";
+  if(web&&protocol==="http"&&env.AI_GATEWAY_OPENWEBUI_HTTP_ALLOWED!=="true")fail("OPENWEBUI_HTTP_DISABLED");
+  const origin=openWebUIOrigin(protocol+"://"+ip+":"+body.port,{allowHttp:true});
+  const previous=prior?openWebUIOrigin(prior,{allowHttp:true}):"";
+  if(previous!==origin){
    if(web&&!body.apiKey)fail("BAD_PROVIDER_SECRET");
    if(!proxy)patch[prefix+"_ATTESTED"]="false";
   }
-  if(!proxy&&body.attest!==undefined)patch[prefix+"_ATTESTED"]=String(body.attest);
+  if(web&&protocol==="http"){
+   if(body.attest===true)fail("DATA_POLICY_DENIED");
+   patch[prefix+"_ATTESTED"]="false";
+  }else if(!proxy&&body.attest!==undefined)patch[prefix+"_ATTESTED"]=String(body.attest);
   if(!web&&body.ip===undefined&&env.AI_GATEWAY_OLLAMA_PROXY_ENABLED==="true"&&patch[prefix+"_ATTESTED"]==="true")fail("LOCAL_ATTESTATION_CONFLICT");
   patch[prefix+"_ORIGIN"]=origin;
  }
@@ -78,7 +86,7 @@ export const modelLists={
 export async function connectProvider({env,baseline=env,body,discover,openGateway,signal,dist,fetchImpl}){
  const {permitModel,...input}=body;
  const list=Object.hasOwn(modelLists,input.connectionId)?modelLists[input.connectionId]:null;
- const sessionChoice=!!list&&!baseline[list]?.trim();
+ const sessionChoice=!!list&&!baseline[list]?.trim()&&!(input.connectionId==="openwebui-local"&&(input.protocol==="http"||input.protocol===undefined&&env.AI_GATEWAY_OPENWEBUI_ORIGIN?.startsWith("http://")));
  if(permitModel!==undefined&&(!sessionChoice||typeof permitModel!=="string"||!/^[A-Za-z0-9._:/-]{1,200}$/.test(permitModel)))fail("BAD_REQUEST");
  const id=body.connectionId,patch=connectionPatch(env,input);
  if(permitModel!==undefined)patch[list]=permitModel;

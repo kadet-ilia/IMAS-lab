@@ -84,7 +84,7 @@ test("private endpoints, credential binding and settings transaction",t=>{
 
 test("transport diagnostics classify nested Node fetch errors without exposing raw data",async()=>{
  const env={AI_GATEWAY_ENABLED:"true",AI_GATEWAY_GEMINI_ENABLED:"true",GEMINI_API_KEY:"fixture-key"};
- for(const [code,expected] of [["ENOTFOUND","PROVIDER_DNS_FAILED"],["ECONNREFUSED","PROVIDER_CONNECTION_REFUSED"],["ECONNRESET","PROVIDER_CONNECTION_RESET"],["UND_ERR_CONNECT_TIMEOUT","PROVIDER_SOCKET_TIMEOUT"],["UNABLE_TO_VERIFY_LEAF_SIGNATURE","PROVIDER_CERTIFICATE"],["ENETUNREACH","PROVIDER_NETWORK_UNREACHABLE"],["unknown","PROVIDER_NETWORK_FAILED"]]){
+ for(const [code,expected] of [["ENOTFOUND","PROVIDER_DNS_FAILED"],["ECONNREFUSED","PROVIDER_CONNECTION_REFUSED"],["ECONNRESET","PROVIDER_CONNECTION_RESET"],["UND_ERR_CONNECT_TIMEOUT","PROVIDER_SOCKET_TIMEOUT"],["UNABLE_TO_VERIFY_LEAF_SIGNATURE","PROVIDER_CERTIFICATE"],["ERR_SSL_PACKET_LENGTH_TOO_LONG","PROVIDER_TLS_PROTOCOL"],["ERR_SSL_WRONG_VERSION_NUMBER","PROVIDER_TLS_PROTOCOL"],["ENETUNREACH","PROVIDER_NETWORK_UNREACHABLE"],["unknown","PROVIDER_NETWORK_FAILED"]]){
   const error=new TypeError("private endpoint and credential",{cause:Object.assign(new Error("private diagnostic"),{code})});
   assert.equal(networkErrorCode(error),expected);
   const fetchImpl=async()=>{throw error;};
@@ -92,4 +92,24 @@ test("transport diagnostics classify nested Node fetch errors without exposing r
   await assert.rejects(cloudGateway({id:"gemini",env,reserve:async()=>true,fetchImpl}),safe);
   await assert.rejects(openRouterTransport({apiKey:"fixture-key",fetchImpl})("models"),safe);
  }
+});
+
+test("HTTP WebUI profile respects the server-only opt-in across import, save and reload",t=>{
+ const root=mkdtempSync(join(tmpdir(),"imas-webui-http-"));
+ t.after(()=>rmSync(root,{recursive:true,force:true}));
+ const origin="http://192.168.10.20:8080",key="fixture-http-key";
+ const env={AI_GATEWAY_OPENWEBUI_HTTP_ALLOWED:"true",AI_GATEWAY_OPENWEBUI_ORIGIN:origin,OPENWEBUI_API_KEY:key,AI_GATEWAY_OPENWEBUI_ATTESTED:"false"};
+ savePreferences(env,root);
+ const configure=preferenceSession(env,{...env},root);
+ const initial=configure({action:"begin"});
+ assert.equal(initial.values.AI_GATEWAY_OPENWEBUI_HTTP_ALLOWED,"true");
+ assert.equal(initial.values.AI_GATEWAY_OPENWEBUI_ORIGIN,origin);
+ assert.ok(!JSON.stringify(initial).includes(key));
+ configure({action:"save",session:initial.session,ui:{AI_UI_PROVIDER:"openwebui-local"},connections:[{connectionId:"openwebui-local",ip:"192.168.10.20",port:8080,protocol:"http",attest:false}]});
+ assert.equal(JSON.parse(readFileSync(join(root,"ai-secrets.local.json"),"utf8")).AI_GATEWAY_OPENWEBUI_ORIGIN,origin);
+ const disabled={AI_GATEWAY_OPENWEBUI_HTTP_ALLOWED:"false"};
+ const denied=preferenceSession(disabled,{...disabled},root);
+ const session=denied({action:"begin"}).session;
+ assert.throws(()=>denied({session,action:"import",file:{AI_GATEWAY_OPENWEBUI_HTTP_ALLOWED:"true",AI_GATEWAY_OPENWEBUI_ORIGIN:origin,OPENWEBUI_API_KEY:key}}),{code:"NETWORK_POLICY_DENIED"});
+ assert.equal(disabled.AI_GATEWAY_OPENWEBUI_HTTP_ALLOWED,"false");
 });

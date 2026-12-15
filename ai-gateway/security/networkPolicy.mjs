@@ -34,6 +34,7 @@ export async function readJson(response,maxBytes){
 export function networkErrorCode(error){
  const codes=[error?.code,error?.cause?.code,...(Array.isArray(error?.cause?.errors)?error.cause.errors.slice(0,8).map(e=>e?.code):[])];
  const match=(...values)=>codes.some(c=>values.includes(c));
+ if(match("ERR_SSL_PACKET_LENGTH_TOO_LONG","ERR_SSL_WRONG_VERSION_NUMBER","ERR_SSL_UNKNOWN_PROTOCOL","ERR_SSL_HTTP_REQUEST","ERR_SSL_UNEXPECTED_MESSAGE"))return "PROVIDER_TLS_PROTOCOL";
  if(match("CERT_HAS_EXPIRED","CERT_NOT_YET_VALID","DEPTH_ZERO_SELF_SIGNED_CERT","SELF_SIGNED_CERT_IN_CHAIN","UNABLE_TO_GET_ISSUER_CERT","UNABLE_TO_GET_ISSUER_CERT_LOCALLY","UNABLE_TO_VERIFY_LEAF_SIGNATURE","ERR_TLS_CERT_ALTNAME_INVALID","CERT_SIGNATURE_FAILURE"))return "PROVIDER_CERTIFICATE";
  if(match("ENOTFOUND","EAI_AGAIN"))return "PROVIDER_DNS_FAILED";
  if(match("ECONNREFUSED"))return "PROVIDER_CONNECTION_REFUSED";

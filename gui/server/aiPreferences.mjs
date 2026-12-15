@@ -14,9 +14,9 @@ const editable=[...preferences,...hosts,...Object.values(secrets),...Object.valu
 const keys=new Set(Object.values(secrets));
 const pick=(data,fields)=>Object.fromEntries(fields.filter(k=>Object.hasOwn(data,k)).map(k=>[k,data[k]]));
 export function publicPreferences(env){
- return {values:pick(env,editable.filter(k=>!keys.has(k))),hasKey:Object.fromEntries(Object.entries(secrets).map(([id,k])=>[id,Boolean(env[k])]))};
+ return {values:pick(env,[...editable.filter(k=>!keys.has(k)),"AI_GATEWAY_OPENWEBUI_HTTP_ALLOWED"]),hasKey:Object.fromEntries(Object.entries(secrets).map(([id,k])=>[id,Boolean(env[k])]))};
 }
-function validate(data){
+function validate(data,policy=data){
  if(!data||typeof data!=="object"||Array.isArray(data))fail();
  for(const [k,v] of Object.entries(data))if(!allowed.has(k)||typeof v!=="string"||v.length>10000||/[\u0000-\u001f\u007f]/.test(v))fail();
  for(const [key,min,max] of [["AI_UI_STANDARD_BYTES",1024,61440],["AI_UI_ISAP_BYTES",4096,61440],["AI_UI_MAX_TOKENS",1,4096],["AI_UI_MAX_CALLS",1,512]])
@@ -26,8 +26,9 @@ function validate(data){
  if(data.GIGACHAT_SCOPE&&!scopes.includes(data.GIGACHAT_SCOPE))fail();
  if(data.AI_GATEWAY_OPENWEBUI_API_VERSION&&!["api","api/v1"].includes(data.AI_GATEWAY_OPENWEBUI_API_VERSION))fail();
  for(const k of hosts)if(data[k]){
-  openWebUIOrigin(data[k],{allowHttp:!k.includes("WEBUI")});
-  if(!data[k].startsWith(k.includes("WEBUI")?"https://":"http://"))fail();
+  const web=k==="AI_GATEWAY_OPENWEBUI_ORIGIN";
+  openWebUIOrigin(data[k],{allowHttp:!web||policy.AI_GATEWAY_OPENWEBUI_HTTP_ALLOWED==="true"});
+  if(!web&&!data[k].startsWith("http://"))fail();
  }
  for(const k of keys)if(data[k]&&!/^[!-~]{8,2048}$/.test(data[k]))fail();
  for(const k of [...Object.values(modelLists),"ZAI_MODEL"])if(data[k]&&data[k].split(",").some(id=>!/^[A-Za-z0-9._:/-]{1,200}$/.test(id.trim())))fail();
@@ -69,9 +70,10 @@ export function preferenceSession(env,baseline,rootDir){
    return publicPreferences(draft.values);
   }
   if(action==="import"){
-   validate(input.file);
+   validate(input.file,draft.values);
    const patch=pick(input.file,editable);
    if(patch.AI_GATEWAY_OPENWEBUI_ORIGIN!==undefined&&patch.AI_GATEWAY_OPENWEBUI_ORIGIN!==draft.values.AI_GATEWAY_OPENWEBUI_ORIGIN&&!patch.OPENWEBUI_API_KEY)patch.OPENWEBUI_API_KEY="";
+   if((patch.AI_GATEWAY_OPENWEBUI_ORIGIN??draft.values.AI_GATEWAY_OPENWEBUI_ORIGIN)?.startsWith("http://"))patch.AI_GATEWAY_OPENWEBUI_ATTESTED="false";
    for(const name of Object.values(modelLists))if(baseline[name]?.trim())patch[name]=baseline[name];
    draft.values={...draft.values,...patch};
    return publicPreferences(draft.values);
@@ -93,7 +95,7 @@ export function preferenceSession(env,baseline,rootDir){
   }
   const fields=[...editable,...Object.values(flags)];
   const patch=pick(updated,fields);
-  validate(patch);
+  validate(patch,updated);
   if(action==="save"){savePreferences(patch,rootDir);Object.assign(baseline,patch);}
   Object.assign(env,patch);
   drafts.delete(session);
