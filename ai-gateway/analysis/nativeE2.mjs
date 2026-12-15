@@ -1,5 +1,5 @@
 import {GatewayError} from "../core/gateway.mjs";
-import {canonicalJSON} from "./canonical.mjs";
+import {canonicalSourceJSON} from "./canonical.mjs";
 import {VERSION as GENERAL_VERSION} from "../../gui/src/automaticDecisions/kernel.js";
 import {runEvidence,presentationResults} from "../../gui/src/automaticDecisions/generalAcceptance.js";
 import {MC_VERSION,validateMC,checkpointPlan} from "../../gui/src/automaticDecisions/monteCarlo.js";
@@ -9,7 +9,7 @@ import {normalizeMCRow} from "../../gui/src/automaticDecisions/mcResults.js";
 import {METRIC_CATALOG,METRIC_ALIASES} from "../../gui/src/automaticDecisions/metricCatalog.js";
 const fail=code=>{throw new GatewayError(code);};
 const finite=Number.isFinite,near=(a,b)=>finite(a)&&finite(b)&&Math.abs(a-b)<=1e-9*Math.max(1,Math.abs(a),Math.abs(b));
-const same=(a,b)=>canonicalJSON(a)===canonicalJSON(b);
+const same=(a,b)=>canonicalSourceJSON(a)===canonicalSourceJSON(b);
 const esc=k=>String(k).replaceAll("~","~0").replaceAll("/","~1");
 const modes={mcExtended:"A1",sensitivity:"A2",robustness:"A3",optimization:"A4",dynamics:"A5",queue:"A6"};
 const probabilities=new Set(["coverage","miss","false","fn","fp","correctAuto","autoError","violation","escalation","correct_auto","error_given_auto","miss_given_threat","false_given_no_threat","true_positive","true_negative","detectionRate","falseAlarm","failureAll","failureOperator","rejectOperator","timeoutOperator","slaSuccess","timelyCorrect","operatorRate","servedRate","autoFN","autoFP","endFN","endFP"]);

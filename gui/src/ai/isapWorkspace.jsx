@@ -1,6 +1,7 @@
 import {providerErrors} from "./providerErrors.mjs";
 import React,{useEffect,useState} from "react";
-import {hashJSON} from "../../../ai-gateway/analysis/canonical.mjs";
+import {SOURCE_MAX_MIB,SOURCE_REQUEST_MAX_BYTES} from "../../../ai-gateway/analysis/sourceLimits.mjs";
+import {hashJSON,hashSourceJSON} from "../../../ai-gateway/analysis/canonical.mjs";
 import {operatorOrigin} from "./client.mjs";
 import {downloadFile,makeDocx} from "./reportExport.mjs";
 import ReportDocument from "./ReportDocument.jsx";
@@ -10,7 +11,7 @@ const loopback="http://127.0.0.1:4174";
 const jsonMime="application/json;charset=utf-8";
 const states={paused:"Приостановлено",running:"Выполняется AI анализ",pausing:"Приостанавливается",
  cancelling:"Отменяется",cancelled:"Отменено",failed:"Остановлено с ошибкой",completed:"Завершено"};
-const errors={...providerErrors,LOCAL_ORIGIN_REQUIRED:"Локальный компонент не разрешил этот адрес.",
+const errors={...providerErrors,PAYLOAD_TOO_LARGE:`Превышен допустимый размер источника (${SOURCE_MAX_MIB} МиБ) или запроса.`,SOURCE_TOO_LARGE:`Превышен предел размера (${SOURCE_MAX_MIB} МиБ), числа элементов или глубины структуры источника.`,LOCAL_ORIGIN_REQUIRED:"Локальный компонент не разрешил этот адрес.",
  ROLE_MODEL_NOT_QUALIFIED:"Для парной рецензии выберите одиночный прогон E1 и локальную Gemma 4 E4B.",
  ROLE_MODEL_REVISION_UNAVAILABLE:"Проверьте доступность и допуск обеих локальных моделей в Ollama.",
  ROLE_MODEL_REVISION_CHANGED:"Версия модели изменилась. Создайте новое задание для текущих версий.",
@@ -120,10 +121,11 @@ export function IsapWorkspace({experiment,result,sourceFactory,sourceIdentity,fi
   try{await fn();}catch(e){setError(explain(e));}finally{setBusy(false);}
  }
  async function sourceBundle(){
-  const data=file?JSON.parse(await file.text()):sourceFactory?sourceFactory():result;
+  if(file&&file.size>SOURCE_REQUEST_MAX_BYTES)throw Error("PAYLOAD_TOO_LARGE");
+  const data=file?JSON.parse((await file.text()).replace(/^\uFEFF/,"")):sourceFactory?sourceFactory():result;
   const imported=data?.schemaVersion==="imas-isap-source-v1";
   const snapshot=imported?data.source.result:JSON.parse(JSON.stringify(data));
-  const sourceSha256=await hashJSON(snapshot);
+  const sourceSha256=await hashSourceJSON(snapshot);
   const source=imported?data.source:{experiment,runId:experiment+"-"+sourceSha256.slice(0,20),result:snapshot};
   if(source.experiment!==experiment)throw Error("Эксперимент в пакете не совпадает с текущим разделом.");
   if(imported&&data.sourceSha256!==sourceSha256)throw Error("PACKET_HASH_MISMATCH");

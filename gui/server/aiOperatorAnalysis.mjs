@@ -11,7 +11,8 @@ import {hashJSON} from "../../ai-gateway/analysis/canonical.mjs";
 import {localGateway,localTimeoutConfig} from "./aiLocalRuntime.mjs";
 import {discoverLocalCatalog} from "./aiLocalCatalog.mjs";
 import {approvedProxySource,proxyPublicEnabled,proxyProviderEnv} from "./aiProxyPolicy.mjs";
-export const OPERATOR_BODY_LIMIT=16*1024*1024;
+import {SOURCE_MAX_BYTES,SOURCE_MAX_NODES,SOURCE_REQUEST_MAX_BYTES} from "../../ai-gateway/analysis/sourceLimits.mjs";
+export const OPERATOR_BODY_LIMIT=SOURCE_REQUEST_MAX_BYTES;
 const RESPONSE_LIMIT=8*1024*1024;
 const paths=new Set(["/api/ai/local/connection","/api/ai/local/status","/api/ai/local/catalog","/api/ai/local/prepare","/api/ai/local/analyze"]);
 export const isOperatorAnalysisPath=path=>paths.has(path);
@@ -21,7 +22,7 @@ const plain=x=>x!==null&&typeof x==="object"&&!Array.isArray(x);
 const keys=(x,allowed,required=allowed)=>plain(x)&&Object.keys(x).every(k=>allowed.includes(k))&&required.every(k=>Object.hasOwn(x,k));
 const hash=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
 const id=x=>typeof x==="string"&&/^[A-Za-z0-9._:/-]{1,200}$/.test(x);
-const statusFor=code=>code==="CANCELLED"?499:code==="QUOTA_DENIED"?429:["DATA_POLICY_DENIED","PROXY_PUBLIC_ANALYSIS_DISABLED","PROXY_SOURCE_NOT_APPROVED","EXTERNAL_CONSENT_REQUIRED","PROVIDER_FORBIDDEN"].includes(code)?403:code==="PROVIDER_PAYMENT_REQUIRED"?402:code==="PROVIDER_AUTH_FAILED"?401:code==="PROVIDER_RATE_LIMIT"?429:code==="OPERATOR_BUSY"?409:code==="PAYLOAD_TOO_LARGE"||code==="RESPONSE_TOO_LARGE"?413:code==="TIMEOUT"?504:code==="PROVIDER_TLS_PROTOCOL"?502:code==="OPENWEBUI_HTTP_DISABLED"?403:["PROVIDER_FAILED","DISCOVERY_UNAVAILABLE","QUOTA_UNAVAILABLE","BAD_PROVIDER_RESPONSE","EMPTY_PROVIDER_RESPONSE","THINKING_ONLY","OUTPUT_TRUNCATED","MODEL_CATALOG_EXPIRED","PROVIDER_BUSY"].includes(code)?503:400;
+const statusFor=code=>code==="CANCELLED"?499:code==="QUOTA_DENIED"?429:["DATA_POLICY_DENIED","PROXY_PUBLIC_ANALYSIS_DISABLED","PROXY_SOURCE_NOT_APPROVED","EXTERNAL_CONSENT_REQUIRED","PROVIDER_FORBIDDEN"].includes(code)?403:code==="PROVIDER_PAYMENT_REQUIRED"?402:code==="PROVIDER_AUTH_FAILED"?401:code==="PROVIDER_RATE_LIMIT"?429:code==="OPERATOR_BUSY"?409:code==="PAYLOAD_TOO_LARGE"||code==="SOURCE_TOO_LARGE"||code==="RESPONSE_TOO_LARGE"?413:code==="TIMEOUT"?504:code==="PROVIDER_TLS_PROTOCOL"?502:code==="OPENWEBUI_HTTP_DISABLED"?403:["PROVIDER_FAILED","DISCOVERY_UNAVAILABLE","QUOTA_UNAVAILABLE","BAD_PROVIDER_RESPONSE","EMPTY_PROVIDER_RESPONSE","THINKING_ONLY","OUTPUT_TRUNCATED","MODEL_CATALOG_EXPIRED","PROVIDER_BUSY"].includes(code)?503:400;
 const safeError=e=>e instanceof GatewayError&&/^[A-Z_]{1,80}$/.test(e.code)?e.code:"ANALYSIS_FAILED";
 // Analysis requests cannot supply credentials, endpoints, messages or a data class.
 export function operatorProviderEnv(env,connectionId){
@@ -65,7 +66,7 @@ export function createOperatorAnalysisHandler({env,dist,settingsRoot,openGateway
    if(req.method!=="GET")return jsonSend(res,405,{error:"METHOD_NOT_ALLOWED"});
    const sessionIssued=trust&&enabled(env)&&req.headers["sec-fetch-site"]==="same-origin"&&req.headers["x-imas-local-session"]==="1";
    if(sessionIssued)res.setHeader("Set-Cookie","imas_ai_session="+localSession+"; HttpOnly; SameSite=Strict; Path=/api/ai/local");
-   return jsonSend(res,200,{trustedLocalSession:sessionIssued,runtime:"local",version:GATEWAY_VERSION,enabled:enabled(env),generationEnabled:enabled(env),policy:"LOCAL_ONLY",proxyPublicEnabled:proxyPublicEnabled(env),bodyLimit:OPERATOR_BODY_LIMIT,maxContextBytes:LIMITS.requestBytes-4096,maxOutputTokens:LIMITS.outputTokens,localTimeoutMs:localTimeoutConfig(env),temperature:0});
+   return jsonSend(res,200,{trustedLocalSession:sessionIssued,runtime:"local",version:GATEWAY_VERSION,enabled:enabled(env),generationEnabled:enabled(env),policy:"LOCAL_ONLY",proxyPublicEnabled:proxyPublicEnabled(env),bodyLimit:OPERATOR_BODY_LIMIT,sourceMaxBytes:SOURCE_MAX_BYTES,sourceMaxNodes:SOURCE_MAX_NODES,maxContextBytes:LIMITS.requestBytes-4096,maxOutputTokens:LIMITS.outputTokens,localTimeoutMs:localTimeoutConfig(env),temperature:0});
   }
   if(req.method!=="POST")return jsonSend(res,405,{error:"METHOD_NOT_ALLOWED"});
   if(path==="/api/ai/local/catalog"){

@@ -1,5 +1,5 @@
 import {GatewayError} from "../core/gateway.mjs";
-import {canonicalJSON} from "./canonical.mjs";
+import {canonicalSourceJSON} from "./canonical.mjs";
 import {runStability,STABILITY_VERSION} from "../../gui/src/automaticDecisions/lyapunov.js";
 import {P2_VERSION,delayCertificate,switchingStudy} from "../../gui/src/automaticDecisions/stabilityP2.js";
 
@@ -15,7 +15,7 @@ export function e2StabilityFacts(result,section){
  let recomputed;
  try{recomputed=runStability(result);}catch{throw new GatewayError("SOURCE_AUDIT_FAILED");}
  for(const key of ["summary","certificate"]){
-  if(canonicalJSON(result[key])!==canonicalJSON(recomputed[key]))throw new GatewayError("SOURCE_AUDIT_FAILED");
+  if(canonicalSourceJSON(result[key])!==canonicalSourceJSON(recomputed[key]))throw new GatewayError("SOURCE_AUDIT_FAILED");
  }
  const levels={
   stabilityTrajectory:["Траектория состояния",["summary","tolerance"]],
@@ -43,7 +43,7 @@ export function e2StabilityFacts(result,section){
   const providedDelay=p2.delay.certificate??p2.delay;
   const delay=delayCertificate(p2.config.gain,p2.config.delay);
   const periodic=switchingStudy(p2.config);
-  if(p2.version!==P2_VERSION||canonicalJSON(delay)!==canonicalJSON(providedDelay)||
+  if(p2.version!==P2_VERSION||canonicalSourceJSON(delay)!==canonicalSourceJSON(providedDelay)||
      periodic.periodMultiplier!==(p2.switching.periodMultiplier??p2.switching))throw new GatewayError("SOURCE_AUDIT_FAILED");
   add("delay","delay_status",delay.status,"enum","/p2/delay");
   add("switching","period_multiplier",periodic.periodMultiplier,"native","/p2/switching");

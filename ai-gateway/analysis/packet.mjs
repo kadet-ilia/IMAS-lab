@@ -7,7 +7,7 @@ import {LYAPUNOV_STUDY_VERSION} from "../../gui/src/lyapunovStudy.js";
 import {STABILITY_VERSION} from "../../gui/src/automaticDecisions/lyapunov.js";
 import {isNativeE2,extractNativeE2} from "./nativeE2.mjs";
 import {GatewayError} from "../core/gateway.mjs";
-import {canonicalJSON,hashJSON,sha256} from "./canonical.mjs";
+import {canonicalSourceJSON,hashJSON,sha256} from "./canonical.mjs";
 import {passportForStudy,auditResultMetrics,METRIC_PASSPORT_VERSION} from "../../gui/src/metricPassport.js";
 import {auditResearchInference} from "../../gui/src/researchStatisticalAudit.js";
 import {auditTrace} from "../../gui/src/trustTraceDiagnostics.js";
@@ -162,7 +162,7 @@ export async function buildExperimentPacket({experiment,runId,sourceCommit=null,
     typeof section.id!=="string"||Object.keys(section).some(key=>!["id","start","end","tick","relative","metric","method","shift"].includes(key))||
     ["metric","method"].some(key=>Object.hasOwn(section,key)&&(typeof section[key]!=="string"||!/^[a-z][a-z0-9_]{0,40}$/i.test(section[key])))))fail("BAD_ANALYSIS_SECTION");
  // Input must be an exported JSON object, not live mutable UI state.
- const source=canonicalJSON(result),r=JSON.parse(source);
+ const source=canonicalSourceJSON(result),r=JSON.parse(source);
  const e2Stability=experiment==="E2"&&r?.version===STABILITY_VERSION;
  if(!r||!text(r.modelVersion)&&!(experiment==="E1"&&text(r.runs?.[0]?.modelVersion))&&!(experiment==="E2"&&isNativeE2(r))&&!e2Stability)fail("INVALID_SOURCE");
  if(experiment==="E2"&&!isNativeE2(r)&&!e2Stability){

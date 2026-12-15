@@ -1,5 +1,6 @@
 // No external endpoints or persisted credentials. A local operator explicitly
 // initiates each request; loading an experiment never invokes AI.
+import {SOURCE_ENVELOPE_MAX_BYTES} from "../../../ai-gateway/analysis/sourceLimits.mjs";
 export function operatorOrigin(location=globalThis.location){
  return location?.protocol==="http:"&&location.hostname==="127.0.0.1"&&/^http:\/\/127\.0\.0\.1(?::\d+)?$/.test(location.origin)?location.origin:null;
 }
@@ -21,6 +22,6 @@ export const eligibleProxy=m=>m?.eligible===true&&m.executionLocation==="cloud"&
 export function snapshotSource(experiment,result,runId,section){
  if(!/^E[1-6]$/.test(experiment)||!/^[A-Za-z0-9._:/-]{1,200}$/.test(runId)||!result||typeof result!=="object"||Array.isArray(result))throw Error("INVALID_SOURCE_IDENTITY");
  const json=JSON.stringify({experiment,runId,result,...(section?{section}:{})});
- if(new TextEncoder().encode(json).length>16*1024*1024-4096)throw Error("PAYLOAD_TOO_LARGE");
+ if(new TextEncoder().encode(json).length>SOURCE_ENVELOPE_MAX_BYTES)throw Error("PAYLOAD_TOO_LARGE");
  return JSON.parse(json);
 }

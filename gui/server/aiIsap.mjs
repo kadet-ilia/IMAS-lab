@@ -1,4 +1,5 @@
 // Local operator CLI. Never imported by the browser or Worker. No cloud fallback.
+import {SOURCE_MAX_BYTES} from "../../ai-gateway/analysis/sourceLimits.mjs";
 import {readFile,stat,writeFile,lstat} from "node:fs/promises";
 import {GatewayError} from "../../ai-gateway/core/gateway.mjs";
 import {prepareIsap} from "../../ai-gateway/analysis/isap.mjs";
@@ -15,7 +16,7 @@ try{
   live&&!/^[a-f0-9]{64}$/.test(planSha256??""))throw new GatewayError("ISAP_BAD_COMMAND");
  try{await lstat(outputPath);throw new GatewayError("ISAP_OUTPUT_EXISTS");}catch(e){if(e.code!=="ENOENT")throw e;}
  const info=await stat(sourcePath);
- if(!info.isFile()||info.size>32*1024*1024)throw new GatewayError("INVALID_SOURCE_FILE");
+ if(!info.isFile()||info.size>SOURCE_MAX_BYTES)throw new GatewayError("INVALID_SOURCE_FILE");
  const result=JSON.parse((await readFile(sourcePath,"utf8")).replace(/^\uFEFF/,""));
  const source={experiment:"E1",runId,sourceCommit,result};
  const plan=await prepareIsap(source);

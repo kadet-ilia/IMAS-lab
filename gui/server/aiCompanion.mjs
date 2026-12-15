@@ -1,3 +1,4 @@
+import {SOURCE_REQUEST_MAX_BYTES} from "../../ai-gateway/analysis/sourceLimits.mjs";
 import {randomBytes,timingSafeEqual} from "node:crypto";
 import {GatewayError} from "../../ai-gateway/core/gateway.mjs";
 import {operatorAuthorized} from "../../ai-gateway/security/authorization.mjs";
@@ -101,7 +102,7 @@ export function createAiCompanion({env,root,execute,discover=discoverLocalCatalo
    }
    if(method==="GET"&&route==="/jobs")return send(200,{jobs:service().list()});
    if(method==="POST"&&route==="/jobs"){
-    const input=await json(req,34*1024*1024);
+    const input=await json(req,SOURCE_REQUEST_MAX_BYTES);
     if(isRemote&&["ollama-cloud","ollama-proxy","gemini","zai","gigachat"].includes(input?.connectionId))fail("LOCAL_ORIGIN_REQUIRED");
     const {job,created}=await service().create(input);
     return send(202,created?service().resume(job.id):job);
@@ -120,7 +121,7 @@ export function createAiCompanion({env,root,execute,discover=discoverLocalCatalo
   }catch(error){
    const code=error instanceof GatewayError?error.code:"ISAP_FAILED";
    const statuses={UNAUTHORIZED:401,LOCAL_ORIGIN_REQUIRED:403,COMPANION_PAIRING_DENIED:403,JOB_NOT_FOUND:404,
-    PAYLOAD_TOO_LARGE:413,JOB_REPORT_PENDING:409,OPERATOR_BUSY:409,ISAP_FAILED:500};
+    PAYLOAD_TOO_LARGE:413,SOURCE_TOO_LARGE:413,JOB_REPORT_PENDING:409,OPERATOR_BUSY:409,ISAP_FAILED:500};
    return send(statuses[code]??400,{error:code});
   }
  }

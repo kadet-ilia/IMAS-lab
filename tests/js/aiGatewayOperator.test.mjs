@@ -7,7 +7,9 @@ import {request as rawRequest} from "node:http";
 import {createLocalServer} from "../../gui/server/localServer.mjs";
 import {operatorProviderEnv} from "../../gui/server/aiOperatorAnalysis.mjs";
 import {createGateway} from "../../ai-gateway/core/gateway.mjs";
-import {hashJSON} from "../../ai-gateway/analysis/canonical.mjs";
+import {hashJSON,hashSourceJSON,canonicalJSON,canonicalSourceJSON} from "../../ai-gateway/analysis/canonical.mjs";
+import {SOURCE_MAX_BYTES,SOURCE_MAX_NODES,SOURCE_REQUEST_MAX_BYTES} from "../../ai-gateway/analysis/sourceLimits.mjs";
+import {LIMITS} from "../../ai-gateway/core/gateway.mjs";
 import {executeStudy} from "../../gui/src/research2027.js";
 import worker from "../../gui/server/worker.mjs";
 import {aiRequest,eligibleLocal,snapshotSource} from "../../gui/src/ai/client.mjs";
@@ -145,4 +147,38 @@ test("new cloud operators require source approval and consent before discovery, 
   assert.equal(record.dataClass,"PUBLIC");assert.equal(record.providerId,cloud);
   await verifyArchiveRecord(record);
  }
+});
+
+test("large research source passes snapshot, canonical digest and authenticated HTTP prepare without increasing LLM budgets",async t=>{
+ const s=await setup(t);
+ const status=await (await s.call("status")).json();
+ assert.equal(status.sourceMaxBytes,SOURCE_MAX_BYTES);
+ assert.equal(status.sourceMaxNodes,SOURCE_MAX_NODES);
+ assert.equal(status.bodyLimit,SOURCE_REQUEST_MAX_BYTES);
+ assert.equal(status.maxContextBytes,LIMITS.requestBytes-4096);
+ assert.equal(status.maxOutputTokens,LIMITS.outputTokens);
+ // Synthetic large attachment to a valid E4 result; deliberately not a scientific metric.
+ const result={...source.result,diagnosticPadding:"a".repeat(33*1024*1024)};
+ const snapshot=snapshotSource(source.experiment,result,source.runId);
+ assert.equal(snapshot.result.diagnosticPadding.length,result.diagnosticPadding.length);
+ assert.throws(()=>canonicalJSON(result),{code:"SOURCE_TOO_LARGE"});
+ const digest=await hashSourceJSON(result);
+ const response=await s.call("prepare",{source:snapshot});
+ assert.equal(response.status,200);
+ const prepared=await response.json();
+ assert.equal(prepared.sourceSha256,digest);
+ assert.equal(prepared.scientificAcceptance,false);
+ assert.equal(s.counters.opened,0);
+ // A changed source still has a different hash, even if its extracted facts are unchanged.
+ assert.notEqual(await hashSourceJSON({...result,diagnosticPadding:result.diagnosticPadding.slice(1)}),digest);
+ assert.equal(canonicalSourceJSON({z:1,a:2}),canonicalJSON({z:1,a:2}));
+});
+test("source request above hard safety cap returns 413 before parsing or provider use",async t=>{
+ const s=await setup(t);
+ const status=await new Promise((resolve,reject)=>{
+  const req=rawRequest(s.base+"/api/ai/local/prepare",{method:"POST",headers:{Authorization:"Bearer "+token,Origin:s.base,"Content-Type":"application/json","Content-Length":SOURCE_REQUEST_MAX_BYTES+1}},res=>{res.resume();res.on("end",()=>resolve(res.statusCode));});
+  req.on("error",reject);req.end();
+ });
+ assert.equal(status,413);
+ assert.equal(s.counters.opened,0);
 });

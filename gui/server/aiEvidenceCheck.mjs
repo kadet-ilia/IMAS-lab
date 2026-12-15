@@ -1,4 +1,5 @@
 // Offline check of a local native JSON export. No provider, token or network access.
+import {SOURCE_MAX_BYTES} from "../../ai-gateway/analysis/sourceLimits.mjs";
 import {readFile,stat} from "node:fs/promises";
 import {buildExperimentPacket} from "../../ai-gateway/analysis/packet.mjs";
 import {evidenceGroups} from "../../ai-gateway/analysis/narrative.mjs";
@@ -11,7 +12,7 @@ if(![3,4].includes(args.length)||!/^E[1-6]$/.test(args[0])||args.length===4&&!/^
 }else{
  try{
   const [experiment,path,runId,sourceCommit]=args;
-  const info=await stat(path);if(!info.isFile()||info.size>32*1024*1024)throw Error("INVALID_SOURCE_FILE");
+  const info=await stat(path);if(!info.isFile()||info.size>SOURCE_MAX_BYTES)throw Error("INVALID_SOURCE_FILE");
   const result=JSON.parse((await readFile(path,"utf8")).replace(/^\uFEFF/,""));
   const packet=await buildExperimentPacket({experiment,runId,sourceCommit,result});
   console.log(JSON.stringify({experiment,runId,mode:packet.mode,modelVersion:packet.modelVersion,sourceAudit:packet.sourceAudit,

@@ -1,3 +1,4 @@
+import {SOURCE_MAX_BYTES,SOURCE_MAX_NODES} from "./sourceLimits.mjs";
 import {GatewayError} from "../core/gateway.mjs";
 const fail=code=>{throw new GatewayError(code);};
 export function canonicalJSON(input,{maxBytes=32*1024*1024,maxNodes=2000000}={}){
@@ -21,3 +22,8 @@ export async function sha256(value){
  return Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,"0")).join("");
 }
 export const hashJSON=async value=>sha256(canonicalJSON(value));
+
+// Only source handling receives the larger structural budget. Hash format and
+// generic report/checkpoint limits are unchanged for existing data.
+export const canonicalSourceJSON=input=>canonicalJSON(input,{maxBytes:SOURCE_MAX_BYTES,maxNodes:SOURCE_MAX_NODES});
+export const hashSourceJSON=async input=>sha256(canonicalSourceJSON(input));

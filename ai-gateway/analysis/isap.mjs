@@ -1,6 +1,6 @@
 // ISAP with server-owned profiles and reference-checked scientific drafts.
 import {GatewayError,LIMITS} from "../core/gateway.mjs";
-import {canonicalJSON,hashJSON} from "./canonical.mjs";
+import {canonicalSourceJSON,hashJSON} from "./canonical.mjs";
 import {buildExperimentPacket} from "./packet.mjs";
 import {e1ScientificViews} from "./isapE1.mjs";
 import {verifyHypotheses,hypothesisReport} from "./isapHypotheses.mjs";
@@ -46,7 +46,7 @@ export async function prepareIsap(source,{maxBytes=24000}={}){
  if(!Number.isSafeInteger(maxBytes)||maxBytes<4096||maxBytes>LIMITS.requestBytes-4096)fail("BAD_CONTEXT_BUDGET");
  if(!source||source.section!==undefined)fail("ISAP_PROFILE_NOT_IMPLEMENTED");
  if(source.experiment!=="E1"||!source.result?.series||!source.result?.metrics)return prepareEvidenceIsap(source,maxBytes);
- const r=JSON.parse(canonicalJSON(source.result));
+ const r=JSON.parse(canonicalSourceJSON(source.result));
  const packet=await buildExperimentPacket({...source,result:r});
  if(packet.mode!=="trace")fail("ISAP_PROFILE_NOT_IMPLEMENTED");
  const blocks=e1ScientificViews(r),configuration=r.configuration;

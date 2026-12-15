@@ -1,11 +1,11 @@
 import {GatewayError} from "../core/gateway.mjs";
-import {canonicalJSON} from "./canonical.mjs";
+import {canonicalSourceJSON} from "./canonical.mjs";
 import {makePlan,assembleResult,TRUST_MODEL_VERSION} from "../../gui/src/trustEngine.js";
 import {TRUST_METHOD_IDS} from "../../gui/src/trustMethods.js";
 import {P2_MODES} from "../../gui/src/e1SensitivityP2.js";
 import {passportForStudy} from "../../gui/src/metricPassport.js";
 const fail=code=>{throw new GatewayError(code);};
-const same=(a,b)=>canonicalJSON(a)===canonicalJSON(b);
+const same=(a,b)=>canonicalSourceJSON(a)===canonicalSourceJSON(b);
 const finite=Number.isFinite;
 const passport=new Map(passportForStudy("trust").map(d=>[d.code,d]));
 const additional={mae_to_truth:"native_action",bias:"native_action",attack_rmse:"native_action",attack_coverage:"fraction",trust_separation:"fraction",trust_honest:"fraction",trust_bad:"fraction",trim_guarantee_rate:"fraction",trim_effective_mean:"count",trim_reduced_rate:"fraction",trust_comparable_ticks:"ticks",trim_evaluable_ticks:"ticks",no_available_ticks:"ticks",preserved_functionality:"fraction"};
