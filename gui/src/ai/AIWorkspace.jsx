@@ -20,7 +20,7 @@ const connections={
 const direct=m=>m?.executionLocation==="cloud"&&m.eligible&&
  (["ollama-cloud","gemini","zai","gigachat"].includes(m.connectionId)||m.connectionId==="openrouter-default"&&m.freeVerified);
 const remote=m=>eligibleProxy(m)||direct(m);
-const approved=(m,status,packet)=>direct(m)?packet?.publicApproved:status?.proxyPublicEnabled&&packet?.proxyPublicApproved;
+const cloudReady=(m,status)=>direct(m)||eligibleProxy(m)&&status?.proxyPublicEnabled===true;
 const key=m=>m.connectionId+"|"+m.modelId;
 const pct=v=>Number.isFinite(v)?(100*v).toFixed(1)+"%":"—";
 const val=v=>v===null||v===undefined?"—":typeof v==="object"?JSON.stringify(v):String(v);
@@ -341,7 +341,7 @@ function ProviderSettings({draft}){
    {id==="zai"?<p className="ai-note">Стандартный API Z.AI. Если кабинет показывает ID и секрет отдельно, используйте составной ключ ID.secret. Если скопирован готовый ключ, не добавляйте ID повторно. {row.apiKey&&!row.apiKey.includes(".")?"Введённый ключ не содержит точки: проверьте, не скопирован ли только ID или секрет.":""}</p>:null}
    {keyLinks[id]?<a href={keyLinks[id]} target="_blank" rel="noopener noreferrer">Получить ключ · {connections[id]}</a>:null}
    {port!==undefined&&id!=="ollama-proxy"?<label className="ai-group"><input type="checkbox" checked={attest&&!webHttp} disabled={webHttp} onChange={e=>change({attest:e.target.checked})}/>Подтверждаю локальное исполнение без передачи данных вовне. {id==="openwebui-local"?"Внешние подключения, инструменты и RAG отключены.":"В локальной сети HTTP не шифруется."}</label>:
-     <p className="ai-note">{id==="ollama-proxy"?"Облачные модели через приложение Ollama. Войдите в Ollama и добавьте облачную модель. Для передачи требуется допуск прокси.":id==="openrouter-default"?"Доступны бесплатные модели OpenRouter.":"Возможна оплата. Нужен допуск SHA-256 в AI_GATEWAY_COMPANION_PUBLIC_SHA256."} Данные передаются с вашего согласия.</p>}
+     <p className="ai-note">{id==="ollama-proxy"?"Облачные модели через приложение Ollama. Войдите в Ollama и добавьте облачную модель. Для передачи требуется допуск прокси.":id==="openrouter-default"?"Доступны бесплатные модели OpenRouter.":"Возможна оплата. Для стандартного анализа достаточно запуска; для ISAP сохраняется допуск SHA-256."} Данные передаются при ручном запуске анализа.</p>}
    {id==="openwebui-local"?<p className="ai-note">{webHttp?"HTTP: API-ключ передаётся по сети без шифрования. Только проверка каталога; научный анализ заблокирован. Используйте отдельный диагностический ключ.":!row.httpAllowed?"HTTP запрещён серверной политикой; для диагностики разрешение задаётся вручную в ai-secrets.local.json.":"Для научного анализа необходим доверенный TLS."}</p>:null}
    {!ai.status?.trustedLocalSession?<label className="ai-field">Токен оператора · оставьте пустым для доверенной сессии
     <input aria-label="Токен оператора AI" type="password" autoComplete="off" maxLength={512} value={ai.token} onChange={e=>ai.changeToken(e.target.value)}/>
@@ -452,11 +452,11 @@ function AnalysisBody({experiment,result,sourceFactory,sourceIdentity,running=fa
  const analyze=()=>{setRecord(null);return run(remote(ai.model)?"Выполняется облачный анализ":"Выполняется локальный анализ",async signal=>{
   const r=await requestAnalysis({source:snapshot,packet:prepared,groupIds:groups,model:ai.model,
    token:ai.token,trustedLocalSession:ai.status?.trustedLocalSession===true,maxBytes:ai.maxBytes,
-   maxOutputTokens:ai.maxOutputTokens,externalConsent:remote(ai.model)&&confirmed,signal});
+   maxOutputTokens:ai.maxOutputTokens,externalConsent:remote(ai.model),signal});
   if(!signal.aborted)setRecord(r);
  });};
  const canPrepare=(!local||ready)&&!stage&&!running&&(file||sourceIdentity);
- const canAnalyze=ready&&!stage&&!running&&prepared&&snapshot&&groups.length>0&&(eligibleLocal(ai.model)||remote(ai.model)&&approved(ai.model,ai.status,prepared)===true)&&confirmed&&Number.isSafeInteger(ai.maxBytes)&&ai.maxBytes>=1024&&ai.maxBytes<=61440&&Number.isSafeInteger(ai.maxOutputTokens)&&ai.maxOutputTokens>=1&&ai.maxOutputTokens<=4096;
+ const canAnalyze=ready&&!stage&&!running&&prepared&&snapshot&&groups.length>0&&(eligibleLocal(ai.model)&&confirmed||cloudReady(ai.model,ai.status))&&Number.isSafeInteger(ai.maxBytes)&&ai.maxBytes>=1024&&ai.maxBytes<=61440&&Number.isSafeInteger(ai.maxOutputTokens)&&ai.maxOutputTokens>=1&&ai.maxOutputTokens<=4096;
  const visible=prepared?.groups.filter(g=>(g.id+" "+JSON.stringify(g.scope)).toLowerCase().includes(query.toLowerCase()))??[],pages=Math.max(1,Math.ceil(visible.length/30)),index=Math.min(page,pages-1),chosen=new Set(groups);
  const selectedCount=prepared?.groups.filter(g=>chosen.has(g.id)).reduce((n,g)=>n+g.factIds.length,0)??0;
  return <div className="panel-body ai-body">
@@ -473,7 +473,7 @@ function AnalysisBody({experiment,result,sourceFactory,sourceIdentity,running=fa
  <label className="ai-field">Поиск по группам<input value={query} onChange={e=>{setQuery(e.target.value);setPage(0);}}/></label>
  <div className="ai-group-list">{visible.slice(index*30,(index+1)*30).map(g=><label key={g.id} className="ai-group"><input type="checkbox" disabled={!!stage} checked={chosen.has(g.id)} onChange={e=>{setRecord(null);setConfirmed(false);setGroups(old=>e.target.checked?[...old,g.id]:old.filter(x=>x!==g.id));}}/><span><strong>{g.id}</strong> · {g.factIds.length} фактов · {g.mandatoryIds.length} обязательных<br/>{JSON.stringify(g.scope)}</span></label>)}</div>
  <div className="ai-row"><button type="button" disabled={!index} onClick={()=>setPage(index-1)}>Предыдущая страница</button><span>{index+1}/{pages}</span><button type="button" disabled={index+1>=pages} onClick={()=>setPage(index+1)}>Следующая страница</button></div></details>
- <p>Выбранная модель: {ai.model?.modelId??"не выбрана"}</p>{remote(ai.model)?<p className="ai-note">Удалённая обработка, возможна оплата. {approved(ai.model,ai.status,prepared)?"Источник утверждён сервером.":"Источник не утверждён: передача заблокирована. Для заведомо открытых данных оператор может добавить sourceSha256 в локальную конфигурацию и перезапустить сервер."}</p>:null}<label className="ai-group"><input type="checkbox" checked={confirmed} disabled={!!stage} onChange={e=>setConfirmed(e.target.checked)}/>{remote(ai.model)?"Разрешаю передачу выбранных открытых данных в "+(connections[ai.model.connectionId]||"Ollama Proxy")+". Возможна оплата.":"Разрешаю анализ выбранных данных указанной локальной моделью в рамках LOCAL_ONLY."}</label>
+ <p>Выбранная модель: {ai.model?.modelId??"не выбрана"}</p>{remote(ai.model)?<p className="ai-note">{ai.model.connectionId==="openrouter-default"?"Удалённая обработка · модель с подтверждённой нулевой тарификацией.":"Удалённая обработка · возможна оплата."} При запуске анализа выбранные доказательные данные передаются в {connections[ai.model.connectionId]}. Используйте только данные, разрешённые к внешней обработке.{eligibleProxy(ai.model)&&!ai.status?.proxyPublicEnabled?" Облачный анализ через Ollama Proxy отключён на сервере.":""}</p>:<label className="ai-group"><input type="checkbox" checked={confirmed} disabled={!!stage} onChange={e=>setConfirmed(e.target.checked)}/>Разрешаю анализ выбранных данных указанной локальной моделью в рамках LOCAL_ONLY.</label>}
  <button type="button" className="primary-small" disabled={!canAnalyze} onClick={analyze}>Выполнить научный анализ</button></>}</div>:null}
  {record?<ReportView key={record.id} record={record} save/>:null}
  </div>;

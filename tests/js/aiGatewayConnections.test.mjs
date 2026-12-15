@@ -50,11 +50,10 @@ test("a configured model list cannot be expanded from the settings dialog",async
  await assert.rejects(connectProvider({env,body:{connectionId:"ollama-local",port:11434,permitModel:"another"}}),{code:"BAD_REQUEST"});
 });
 
-test("cloud analysis requires an approved source and consent; session reset drops credentials",async t=>{
+test("cloud analysis needs no source allowlist; explicit launch and session reset",async t=>{
  const token="test-operator-authorization-123456789";
  const source={experiment:"E4",runId:"operator-fixture",result:JSON.parse(JSON.stringify(executeStudy("petri",{runs:1,agents:7,steps:1,criticalCount:7})))};
- const env={...baseline,AI_GATEWAY_LOCAL_ANALYSIS_ENABLED:"true",AI_GATEWAY_OPERATOR_TOKEN:token,
-  AI_GATEWAY_COMPANION_PUBLIC_SHA256:await hashJSON(source.result)};
+ const env={...baseline,AI_GATEWAY_LOCAL_ANALYSIS_ENABLED:"true",AI_GATEWAY_OPERATOR_TOKEN:token};
  let opened=0;
  const server=createLocalServer({env,openAnalysisGateway:async({env:e})=>{
   opened++;
@@ -77,7 +76,7 @@ test("cloud analysis requires an approved source and consent; session reset drop
   headers:{Authorization:"Bearer "+credentials,Origin:base,"Content-Type":"application/json"},body:JSON.stringify(body)});
  assert.equal((await call("connection",{reset:true},"wrong")).status,401);
  const packet=await (await call("prepare",{source})).json();
- assert.equal(packet.publicApproved,true);
+ assert.equal(packet.publicApproved,undefined);
  for(const connectionId of ["openrouter-default","ollama-cloud"]){
   const catalog=await call("connection",{connectionId,apiKey:key});
   assert.equal(catalog.status,200);
@@ -90,6 +89,7 @@ test("cloud analysis requires an approved source and consent; session reset drop
   const record=await res.json();
   assert.equal(res.status,200,record.error);
   assert.equal(record.dataClass,"PUBLIC");
+  assert.equal(record.sourceApproval,"operator_launch");
   await verifyArchiveRecord(record);
  }
  assert.equal((await call("connection",{reset:true})).status,200);

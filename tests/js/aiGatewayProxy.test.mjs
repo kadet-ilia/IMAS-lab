@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {createLocalServer} from "../../gui/server/localServer.mjs";
 import {discoverLocalCatalog} from "../../gui/server/aiLocalCatalog.mjs";
-import {approvedProxySource,proxyProviderEnv} from "../../gui/server/aiProxyPolicy.mjs";
+import {approvedProxySource,proxyProviderEnv,proxyOperatorEnv} from "../../gui/server/aiProxyPolicy.mjs";
 import {operatorProviderEnv} from "../../gui/server/aiOperatorAnalysis.mjs";
 import {createConfiguredGateway} from "../../ai-gateway/core/configuredGateway.mjs";
 import {buildExperimentPacket} from "../../ai-gateway/analysis/packet.mjs";
@@ -33,10 +33,12 @@ test("proxy policy requires server opt-in, exact approval, explicit consent; loc
  assert.throws(()=>operatorProviderEnv(e,"ollama-local"),{code:"DATA_POLICY_DENIED"});
  assert.throws(()=>operatorProviderEnv(e,"ollama-proxy"),{code:"DATA_POLICY_DENIED"});
  assert.equal(proxyProviderEnv(e,{sourceSha256:hash,externalConsent:true}).AI_GATEWAY_OLLAMA_LOCAL_ENABLED,"false");
+ assert.equal(proxyOperatorEnv(env).AI_GATEWAY_OLLAMA_LOCAL_ENABLED,"false");
+ assert.throws(()=>proxyOperatorEnv({...env,AI_GATEWAY_OLLAMA_PROXY_PUBLIC_ANALYSIS_ENABLED:"false"}),{code:"PROXY_PUBLIC_ANALYSIS_DISABLED"});
 });
-test("real loopback HTTP proxy analysis authorizes exact source and uses cloud transport only via Ollama app",async t=>{
- const packet=await buildExperimentPacket(source);let opened=0,generated=0,reserved=0;
- const server=createLocalServer({env:{...env,AI_GATEWAY_OLLAMA_PROXY_PUBLIC_SHA256:packet.sourceSha256},openAnalysisGateway:async({env:e,signal})=>{
+test("real loopback HTTP proxy standard analysis needs no source allowlist and uses only Ollama app",async t=>{
+ let opened=0,generated=0,reserved=0;
+ const server=createLocalServer({env:{...env},openAnalysisGateway:async({env:e,signal})=>{
   opened++;assert.equal(e.AI_GATEWAY_OLLAMA_CLOUD_ENABLED,"false");assert.equal(e.AI_GATEWAY_OPENROUTER_ENABLED,"false");assert.equal(e.AI_GATEWAY_OLLAMA_LOCAL_ENABLED,"false");
   const session=await createConfiguredGateway({runtime:"local",env:e,subject:"operator",signal,reserve:async()=>{reserved++;return true;},fetchImpl:async(url,init)=>{
    assert.equal(init.headers.Authorization,undefined);
@@ -50,17 +52,18 @@ test("real loopback HTTP proxy analysis authorizes exact source and uses cloud t
  await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));t.after(()=>{server.closeAllConnections();return new Promise(resolve=>server.close(resolve));});
  const base="http://127.0.0.1:"+server.address().port;
  const call=(path,body)=>fetch(base+"/api/ai/local/"+path,{method:"POST",headers:{Origin:base,"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify(body)});
- const p=await (await call("prepare",{source})).json();assert.equal(p.proxyPublicApproved,true);assert.equal(opened,0);
+ const p=await (await call("prepare",{source})).json();assert.equal(p.proxyPublicApproved,undefined);assert.equal(opened,0);
  const b={source,packetSha256:p.packetSha256,groupIds:p.groups.map(g=>g.id),connectionId:"ollama-proxy",modelId:remote.name,maxBytes:48000,maxOutputTokens:1024,externalConsent:true};
  const badConsent=await call("analyze",{...b,externalConsent:false});assert.equal(badConsent.status,403);assert.equal((await badConsent.json()).error,"EXTERNAL_CONSENT_REQUIRED");
  const wrongHash=await call("analyze",{...b,packetSha256:"b".repeat(64)});assert.equal(wrongHash.status,400);
  const other={...source,result:JSON.parse(JSON.stringify(executeStudy("petri",{runs:1,agents:7,steps:2,criticalCount:7})))};
- const q=await (await call("prepare",{source:other})).json();assert.equal(q.proxyPublicApproved,false);
- const unapproved=await call("analyze",{...b,source:other,packetSha256:q.packetSha256,groupIds:q.groups.map(g=>g.id)});assert.equal(unapproved.status,403);assert.equal((await unapproved.json()).error,"PROXY_SOURCE_NOT_APPROVED");
+ const q=await (await call("prepare",{source:other})).json();assert.equal(q.proxyPublicApproved,undefined);
+ const mismatch=await call("analyze",{...b,source:other});assert.equal(mismatch.status,400);
  assert.equal(opened,0);assert.equal(generated,0);
  const response=await call("analyze",b);assert.equal(response.status,200);const record=await response.json();await verifyArchiveRecord(record);
- assert.equal(record.dataClass,"PUBLIC");assert.equal(record.executionLocation,"cloud");assert.equal(record.externalConsent,true);assert.equal(record.report.scientificAcceptance,false);
- assert.equal(opened,1);assert.equal(generated,1);assert.equal(reserved,2);
+ assert.equal(record.dataClass,"PUBLIC");assert.equal(record.executionLocation,"cloud");assert.equal(record.externalConsent,true);assert.equal(record.sourceApproval,"operator_launch");assert.equal(record.report.scientificAcceptance,false);
+ const next=await call("analyze",{...b,source:other,packetSha256:q.packetSha256,groupIds:q.groups.map(g=>g.id)});assert.equal(next.status,200);await verifyArchiveRecord(await next.json());
+ assert.equal(opened,2);assert.equal(generated,2);assert.equal(reserved,4);
 });
 test("proxy model cannot handle LOCAL_ONLY or FREE_ONLY or requests without consent",async()=>{
  let calls=0;const {gateway}=await createConfiguredGateway({runtime:"local",env:proxyProviderEnv({...env,AI_GATEWAY_OLLAMA_PROXY_PUBLIC_SHA256:"a".repeat(64)},{sourceSha256:"a".repeat(64),externalConsent:true}),subject:"operator",reserve:async()=>true,fetchImpl:async(url)=>{calls++;assert.ok(url.endsWith("/api/tags"));return Response.json({models:[remote]});}});

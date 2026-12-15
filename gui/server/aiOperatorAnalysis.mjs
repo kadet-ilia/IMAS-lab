@@ -1,5 +1,5 @@
 import {preferenceSession} from "./aiPreferences.mjs";
-import {connectProvider,directCloud,onlyProvider,publicSource} from "./aiConnection.mjs";
+import {connectProvider,directCloud,onlyProvider} from "./aiConnection.mjs";
 import {randomBytes} from "node:crypto";
 // Explicitly opt-in, single-operator loopback API. Never imported by Cloudflare.
 import {operatorAuthorized} from "../../ai-gateway/security/authorization.mjs";
@@ -10,7 +10,7 @@ import {generateNarrativeReport} from "../../ai-gateway/analysis/narrativeEngine
 import {hashJSON} from "../../ai-gateway/analysis/canonical.mjs";
 import {localGateway,localTimeoutConfig} from "./aiLocalRuntime.mjs";
 import {discoverLocalCatalog} from "./aiLocalCatalog.mjs";
-import {approvedProxySource,proxyPublicEnabled,proxyProviderEnv} from "./aiProxyPolicy.mjs";
+import {proxyPublicEnabled,proxyOperatorEnv} from "./aiProxyPolicy.mjs";
 import {SOURCE_MAX_BYTES,SOURCE_MAX_NODES,SOURCE_REQUEST_MAX_BYTES} from "../../ai-gateway/analysis/sourceLimits.mjs";
 export const OPERATOR_BODY_LIMIT=SOURCE_REQUEST_MAX_BYTES;
 const RESPONSE_LIMIT=8*1024*1024;
@@ -129,13 +129,17 @@ export function createOperatorAnalysisHandler({env,dist,settingsRoot,openGateway
    const packet=await buildExperimentPacket(source);
    if(controller.signal.aborted)fail("CANCELLED");
    if(path==="/api/ai/local/prepare"){
-    return jsonSend(res,200,{experiment:packet.experiment,mode:packet.mode,runId:packet.runId,sourceCommit:packet.sourceCommit,modelVersion:packet.modelVersion,sourceAudit:packet.sourceAudit,sourceSha256:packet.sourceSha256,packetSha256:packet.packetSha256,factCount:packet.facts.length,groups:evidenceGroups(packet),sourceInventory:packet.sourceInventory,limitations:packet.limitations,publicApproved:publicSource(env,packet.sourceSha256),proxyPublicApproved:approvedProxySource(env,packet.sourceSha256),scientificAcceptance:false});
+    return jsonSend(res,200,{experiment:packet.experiment,mode:packet.mode,runId:packet.runId,sourceCommit:packet.sourceCommit,modelVersion:packet.modelVersion,sourceAudit:packet.sourceAudit,sourceSha256:packet.sourceSha256,packetSha256:packet.packetSha256,factCount:packet.facts.length,groups:evidenceGroups(packet),sourceInventory:packet.sourceInventory,limitations:packet.limitations,scientificAcceptance:false});
    }
    if(packet.packetSha256!==body.packetSha256)fail("PACKET_HASH_MISMATCH");
    const prepared=await planNarrativeContext(packet,{groupIds:body.groupIds,maxBytes:body.maxBytes});
    // Reconstruct source and context before any provider discovery or inference.
-   if(direct&&(!publicSource(env,packet.sourceSha256)||body.externalConsent!==true))fail("PROXY_SOURCE_NOT_APPROVED");
-   const localEnv=direct?onlyProvider(env,body.connectionId):proxy?proxyProviderEnv(env,{sourceSha256:packet.sourceSha256,externalConsent:body.externalConsent}):operatorProviderEnv(env,body.connectionId);
+   // In the interactive operator UI, the deliberate Analyze action authorizes
+   // this single cloud request. No separate per-source registration is needed.
+   // Keep the explicit request flag at the API boundary, integrity verification
+   // above, provider isolation and proxy administrative opt-in below.
+   if(proxy&&body.externalConsent!==true)fail("EXTERNAL_CONSENT_REQUIRED");
+   const localEnv=direct?onlyProvider(env,body.connectionId):proxy?proxyOperatorEnv(env):operatorProviderEnv(env,body.connectionId);
    if(controller.signal.aborted)fail("CANCELLED");
    session=await openGateway({env:localEnv,dist,subject:"operator",signal:controller.signal});
    const model=session.gateway.listModels().find(m=>m.connectionId===body.connectionId&&m.modelId===body.modelId);
@@ -145,7 +149,7 @@ export function createOperatorAnalysisHandler({env,dist,settingsRoot,openGateway
    const {generated,report,attempts}=await generateNarrativeReport(session.gateway,packet,prepared,{
     connectionId:body.connectionId,modelId:body.modelId,dataClass,externalConsent:proxy,freeOnly:body.connectionId==="openrouter-default",maxOutputTokens:body.maxOutputTokens
    },{subject:"operator",signal:controller.signal,sourceResult:source.result});
-   const record={schemaVersion:"imas-ai-archive-v1",id:crypto.randomUUID(),createdAt:new Date().toISOString(),experiment:packet.experiment,mode:packet.mode,runId:packet.runId,sourceCommit:packet.sourceCommit,modelVersion:packet.modelVersion,sourceAudit:packet.sourceAudit,gatewayVersion:GATEWAY_VERSION,providerId:generated.providerId,connectionId:generated.connectionId,modelId:generated.modelId,dataClass,...(proxy?{externalConsent:true,executionLocation:"cloud",sourceApproval:"server_sha256_allowlist"}:{}),groupIds:prepared.context.groupIds,contextBytes:prepared.contextBytes,maxContextBytes:body.maxBytes,maxOutputTokens:body.maxOutputTokens,temperature:0,elapsedMs:Math.max(0,Date.now()-started),usage:generated.usage??null,report};
+   const record={schemaVersion:"imas-ai-archive-v1",id:crypto.randomUUID(),createdAt:new Date().toISOString(),experiment:packet.experiment,mode:packet.mode,runId:packet.runId,sourceCommit:packet.sourceCommit,modelVersion:packet.modelVersion,sourceAudit:packet.sourceAudit,gatewayVersion:GATEWAY_VERSION,providerId:generated.providerId,connectionId:generated.connectionId,modelId:generated.modelId,dataClass,...(proxy?{externalConsent:true,executionLocation:"cloud",sourceApproval:"operator_launch"}:{}),groupIds:prepared.context.groupIds,contextBytes:prepared.contextBytes,maxContextBytes:body.maxBytes,maxOutputTokens:body.maxOutputTokens,temperature:0,elapsedMs:Math.max(0,Date.now()-started),usage:generated.usage??null,report};
    const completed={...record,generationAttempts:attempts};
    const recordSha256=await hashJSON(completed);
    if(!controller.signal.aborted)jsonSend(res,200,{...completed,recordSha256});

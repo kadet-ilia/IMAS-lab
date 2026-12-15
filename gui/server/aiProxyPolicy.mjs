@@ -16,5 +16,11 @@ export function proxyProviderEnv(env,{sourceSha256,externalConsent}={}){
  if(!proxyPublicEnabled(env))fail("PROXY_PUBLIC_ANALYSIS_DISABLED");
  if(!approvedProxySource(env,sourceSha256))fail("PROXY_SOURCE_NOT_APPROVED");
  if(externalConsent!==true)fail("EXTERNAL_CONSENT_REQUIRED");
- return {...env,AI_GATEWAY_OPENROUTER_ENABLED:"false",AI_GATEWAY_OLLAMA_CLOUD_ENABLED:"false",AI_GATEWAY_OLLAMA_LOCAL_ENABLED:"false",AI_GATEWAY_OLLAMA_LOCAL_ATTESTED:"false",AI_GATEWAY_OPENWEBUI_ENABLED:"false",AI_GATEWAY_OLLAMA_PROXY_ENABLED:"true"};
+ return proxyOperatorEnv(env);
+}
+// Interactive standard analysis only: authorization is the operator's launch.
+// ISAP continues to call proxyProviderEnv with the exact source allowlist.
+export function proxyOperatorEnv(env){
+ if(!proxyPublicEnabled(env))fail("PROXY_PUBLIC_ANALYSIS_DISABLED");
+ return {...env,AI_GATEWAY_OPENROUTER_ENABLED:"false",AI_GATEWAY_OLLAMA_CLOUD_ENABLED:"false",AI_GATEWAY_OLLAMA_LOCAL_ENABLED:"false",AI_GATEWAY_OLLAMA_LOCAL_ATTESTED:"false",AI_GATEWAY_OPENWEBUI_ENABLED:"false",AI_GATEWAY_GEMINI_ENABLED:"false",AI_GATEWAY_ZAI_ENABLED:"false",AI_GATEWAY_GIGACHAT_ENABLED:"false",__selectedCloud:undefined,AI_GATEWAY_OLLAMA_PROXY_ENABLED:"true"};
 }

@@ -132,19 +132,18 @@ test("DOCX ZIP contains only required local parts and escaped XML",()=>{
  assert.match(entries.get("word/document.xml"),/Научный текст &lt;script&gt;&amp;/);assert.match(entries.get("word/document.xml"),/Вторая строка/);assert.doesNotMatch(entries.get("_rels/.rels"),/TargetMode="External"/);assert.equal(view.getUint32(offset,true),0x02014b50);
 });
 
-test("new cloud operators require source approval and consent before discovery, preserve PUBLIC archives",async t=>{
+test("direct cloud operators launch without source allowlist, preserve PUBLIC archives and integrity",async t=>{
  for(const cloud of ["gemini","zai","gigachat"]){
-  const disabled=await setup(t,{}, {cloud}),initial=await disabled.prepare();
-  const body={...disabled.analyzeBody(initial),connectionId:cloud,externalConsent:true};
-  assert.equal((await disabled.call("analyze",body)).status,403);
-  assert.equal(disabled.counters.opened,0);
-  const s=await setup(t,{AI_GATEWAY_COMPANION_PUBLIC_SHA256:initial.sourceSha256},{cloud});
+  const s=await setup(t,{["AI_GATEWAY_"+cloud.toUpperCase()+"_ENABLED"]:"true"},{cloud}),initial=await s.prepare();
+  const body={...s.analyzeBody(initial),connectionId:cloud,externalConsent:true};
   assert.equal((await s.call("analyze",{...body,externalConsent:false})).status,403);
+  assert.equal((await s.call("analyze",{...body,packetSha256:"b".repeat(64)})).status,400);
   assert.equal(s.counters.opened,0);
   const response=await s.call("analyze",body);
   const record=await response.json();
   assert.equal(response.status,200,record.error);
   assert.equal(record.dataClass,"PUBLIC");assert.equal(record.providerId,cloud);
+  assert.equal(record.sourceApproval,"operator_launch");
   await verifyArchiveRecord(record);
  }
 });
