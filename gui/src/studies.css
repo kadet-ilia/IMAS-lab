@@ -110,6 +110,8 @@
   #imas-app .r27-research-kpis .kpi-value {font-size:20px}
 }
 
+
+#imas-app .e2-study-navigation {padding:3px 20px}
 #imas-app .study-caption {color:var(--wb-secondary);font-size:13px;margin:6px 0}
 #imas-app .study-pair .r27-node[data-state=affected] circle {fill:#ff866b}
 #imas-app .study-pair .r27-playback-aside {margin-top:8px}
