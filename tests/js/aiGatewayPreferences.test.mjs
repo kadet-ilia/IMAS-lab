@@ -7,6 +7,7 @@ import {cloudGateway} from "../../gui/server/aiCloud.mjs";
 import {preferenceSession,savePreferences} from "../../gui/server/aiPreferences.mjs";
 import {networkErrorCode,openRouterTransport} from "../../ai-gateway/security/networkPolicy.mjs";
 import {connectionPatch} from "../../gui/server/aiConnection.mjs";
+import {composeZaiKey} from "../../gui/src/ai/client.mjs";
 
 for(const id of ["gemini","zai","gigachat"])test(id+" catalog, authentication and PUBLIC chat",async()=>{
  const key="fixture-"+id,headers=[],requests=[],reservations=[];
@@ -159,4 +160,28 @@ test("Gemini retries a transient catalog failure once, never a generation",async
  await assert.rejects(gateway.generate({connectionId:"gemini",modelId:"example",messages:[{role:"user",content:"test"}],maxOutputTokens:128,dataClass:"PUBLIC",externalConsent:true},{subject:"operator"}),{code:"PROVIDER_TEMPORARY_FAILURE"});
  assert.equal(requests,3);
  assert.equal(reservations,3);
+});
+
+test("Z.AI split credentials compose into the same opaque Bearer field",async()=>{
+ const key=composeZaiKey(" fixture-id "," fixture_secret ");
+ assert.equal(key,"fixture-id.fixture_secret");
+ assert.equal(composeZaiKey(),undefined);
+ for(const args of [["fixture-id",""],["","fixture-secret"],["fixture-id","fixture-id.fixture-secret"],["fixture id","fixture-secret"],["fixture-id","Bearer secret"]])
+  assert.throws(()=>composeZaiKey(...args),{message:"ZAI_KEY_PARTS_INVALID"});
+ const patch=connectionPatch({}, {connectionId:"zai",apiKey:key,modelName:"glm-4.7-flash"});
+ assert.equal(patch.ZAI_API_KEY,key);
+ const env={AI_GATEWAY_ENABLED:"true",...patch};
+ const result=await cloudGateway({id:"zai",env,reserve:async()=>true,fetchImpl:async(url,input)=>{
+  assert.equal(input.headers.Authorization,"Bearer "+key);
+  assert.equal(url,"https://api.z.ai/api/paas/v4/models");
+  return Response.json({data:[{id:"glm-4.7-flash"}]});
+ }});
+ assert.ok(!JSON.stringify(result.catalog).includes(key));
+});
+test("Z.AI explicit missing-route codes permit only unverified manual model fallback",async()=>{
+ const env={AI_GATEWAY_ENABLED:"true",AI_GATEWAY_ZAI_ENABLED:"true",ZAI_API_KEY:"fixture-key",ZAI_MODEL:"glm-4.7-flash"};
+ const invoke=(status,code)=>cloudGateway({id:"zai",env,reserve:async()=>true,fetchImpl:async()=>Response.json({error:{code}},{status})});
+ for(const code of ["1221","1222"])assert.equal((await invoke(400,code)).catalog[0].availability,"manual");
+ await assert.rejects(invoke(400,"1211"),{code:"PROVIDER_INVALID_REQUEST"});
+ await assert.rejects(invoke(401,"1222"),{code:"PROVIDER_AUTH_FAILED"});
 });

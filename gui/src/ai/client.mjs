@@ -25,3 +25,13 @@ export function snapshotSource(experiment,result,runId,section){
  if(new TextEncoder().encode(json).length>SOURCE_ENVELOPE_MAX_BYTES)throw Error("PAYLOAD_TOO_LARGE");
  return JSON.parse(json);
 }
+
+export function composeZaiKey(id="",secret=""){
+ if(typeof id!=="string"||typeof secret!=="string")throw Error("ZAI_KEY_PARTS_INVALID");
+ id=id.trim();secret=secret.trim();
+ if(!id&&!secret)return undefined;
+ const part=/^[A-Za-z0-9_-]+$/;
+ const key=id+"."+secret;
+ if(!part.test(id)||!part.test(secret)||key.length<8||key.length>2048)throw Error("ZAI_KEY_PARTS_INVALID");
+ return key;
+}

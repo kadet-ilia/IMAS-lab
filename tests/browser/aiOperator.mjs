@@ -86,12 +86,14 @@ try{
  await dialog.getByRole("button",{name:"Восстановить настройки"}).click();
  await dialog.getByText(/Восстановлены сохранённые параметры/).waitFor();
  assert.equal(await dialog.getByRole("radio",{name:"Z.AI"}).isChecked(),true);
- await dialog.getByLabel(/API-токен/).fill("fixture-zai");
+ await dialog.getByRole("checkbox",{name:"Ввести API Key ID и секретную часть отдельно"}).check();
+ await dialog.getByLabel("Z.AI API Key ID",{exact:true}).fill("fixture-zai");
+ await dialog.getByLabel("Z.AI API Key (секретная часть)",{exact:true}).fill("fixture-secret");
  await dialog.getByRole("radio",{name:"Ollama",exact:true}).check();
  await dialog.getByRole("button",{name:"Сохранить",exact:true}).click();
  await dialog.waitFor({state:"hidden"});
  const persisted=JSON.parse(readFileSync(settingsFile,"utf8"));
- assert.equal(persisted.ZAI_API_KEY,"fixture-zai");
+ assert.equal(persisted.ZAI_API_KEY,"fixture-zai.fixture-secret");
  assert.equal(persisted.GEMINI_API_KEY,undefined);
  assert.equal(persisted.AI_UI_STANDARD_BYTES,"48000");
  await page.getByTestId("ai-settings-button").click();

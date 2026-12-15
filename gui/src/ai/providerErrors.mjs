@@ -11,6 +11,6 @@ export const providerErrors={
  PROVIDER_AUTH_FAILED:"API-ключ провайдера отклонён."
 };
 export function catalogError(id,code){
- if(code==="PROVIDER_AUTH_FAILED"&&id==="zai")return "Z.AI отклонил ключ (HTTP 401). Проверьте ZAI_API_KEY или введите действующий ключ стандартного API Z.AI и повторите проверку.";
+ if(code==="PROVIDER_AUTH_FAILED"&&id==="zai")return "Z.AI отклонил ключ (HTTP 401). Проверьте полный ключ стандартного API Z.AI. Если ID и секрет выданы отдельно, используйте ID.secret или раздельный ввод. HTTP 401 каталога не подтверждает доступ к генерации.";
  return providerErrors[code];
 }

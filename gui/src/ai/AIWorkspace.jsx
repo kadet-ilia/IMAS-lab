@@ -1,6 +1,6 @@
 import {catalogError,providerErrors} from "./providerErrors.mjs";
 import React,{createContext,useContext,useEffect,useId,useRef,useState} from "react";
-import {aiRequest,eligibleLocal,eligibleProxy,operatorOrigin,snapshotSource} from "./client.mjs";
+import {aiRequest,eligibleLocal,eligibleProxy,operatorOrigin,snapshotSource,composeZaiKey} from "./client.mjs";
 import {verifyArchiveRecord,saveArchive,listArchive,deleteArchive,compareArchives} from "./reportArchive.mjs";
 import {downloadFile,downloadReport} from "./reportExport.mjs";
 import ReportDocument from "./ReportDocument.jsx";
@@ -217,7 +217,7 @@ function useProviderDraft(ai,onClose,local){
   }
   return post({...body,session:session.current});
  }
- function feedback(e){setNotice(({LOCAL_CONFIG_INVALID:"Проверьте структуру JSON, адреса и ограничения.",UNAUTHORIZED:"Введите токен оператора для доступа к конфигурации.",BAD_REQUEST:"Проверьте введённые поля.",BAD_PROVIDER_SECRET:"Нужен действующий ключ доступа.",NETWORK_POLICY_DENIED:"Допустим адрес IPv4 локальной сети или этого компьютера.",LOCAL_CONFIG_WRITE_FAILED:"Не удалось записать файл настроек.",OPENWEBUI_HTTP_DISABLED:"HTTP запрещён серверной политикой. Разрешение задаётся в локальном файле.",DATA_POLICY_DENIED:"Политика безопасности запрещает выбранный режим."})[e.message]||"Не удалось применить настройки.");}
+ function feedback(e){setNotice(({LOCAL_CONFIG_INVALID:"Проверьте структуру JSON, адреса и ограничения.",UNAUTHORIZED:"Введите токен оператора для доступа к конфигурации.",BAD_REQUEST:"Проверьте введённые поля.",BAD_PROVIDER_SECRET:"Нужен действующий ключ доступа.",ZAI_KEY_PARTS_INVALID:"Введите обе части ключа Z.AI без точки и пробелов. Готовый ключ вводите в режиме полного API-токена.",NETWORK_POLICY_DENIED:"Допустим адрес IPv4 локальной сети или этого компьютера.",LOCAL_CONFIG_WRITE_FAILED:"Не удалось записать файл настроек.",OPENWEBUI_HTTP_DISABLED:"HTTP запрещён серверной политикой. Разрешение задаётся в локальном файле.",DATA_POLICY_DENIED:"Политика безопасности запрещает выбранный режим."})[e.message]||"Не удалось применить настройки.");}
  useEffect(()=>{if(local){setPending(true);request().catch(feedback).finally(()=>setPending(false));}},[]);
  const row=profiles[selected]??{};
  const change=patch=>{ai.invalidate();setProfiles(old=>({...old,[selected]:{...old[selected],...patch,dirty:true}}));setNotice("");};
@@ -228,6 +228,7 @@ function useProviderDraft(ai,onClose,local){
    if(!/^[A-Za-z0-9._-]+$/.test(r.clientId||"")||!/^[!-~]+$/.test(r.clientSecret||""))throw Error("BAD_PROVIDER_SECRET");
    apiKey=btoa(r.clientId+":"+r.clientSecret);
   }
+  if(id==="zai"&&r.pair)apiKey=composeZaiKey(r.clientId,r.clientSecret);
   return {connectionId:id,...(localPrefixes[id]?{ip:r.ip||"127.0.0.1",port:Number(ai.ports[id]),...(id==="ollama-proxy"?{}:{attest:!!r.attest}),...(id==="openwebui-local"?{protocol:r.protocol??"https"}:{})}:{}),
    ...(apiKey?{apiKey}:{}),...(id==="gigachat"?{scope:r.scope}:{}),...(id==="zai"?{modelName:r.modelName}:{} )};
  }
@@ -325,15 +326,19 @@ function ProviderSettings({draft}){
      <input aria-label="Порт сервера" type="number" min="1" max="65535" value={port} onChange={e=>{change({attest:false,apiKey:""});ai.setPorts({...ai.ports,[id]:e.target.value});}}/>
     </label></>:null}
     {id==="gigachat"?<label className="ai-group"><input type="checkbox" checked={!!row.pair} onChange={e=>change({pair:e.target.checked,apiKey:"",clientId:"",clientSecret:""})}/>Использовать Client ID и Client Secret</label>:null}
-    {id==="gigachat"&&row.pair?<><label className="ai-field">Client ID<input value={row.clientId??""} autoComplete="off" onChange={e=>change({clientId:e.target.value})}/></label>
+    {id==="zai"?<label className="ai-group"><input type="checkbox" checked={!!row.pair} onChange={e=>change({pair:e.target.checked,apiKey:"",clientId:"",clientSecret:""})}/>Ввести API Key ID и секретную часть отдельно</label>:null}
+    {id==="zai"&&row.pair?<><label className="ai-field">API Key ID<input aria-label="Z.AI API Key ID" value={row.clientId??""} autoComplete="off" maxLength={1024} onChange={e=>change({clientId:e.target.value})}/></label>
+     <label className="ai-field">API Key (секретная часть)<input aria-label="Z.AI API Key (секретная часть)" type="password" autoComplete="new-password" maxLength={1024} value={row.clientSecret??""} placeholder={row.hasKey?"Ключ сохранён · введите обе части для замены":"Введите секретную часть"} onChange={e=>change({clientSecret:e.target.value})}/></label></>:
+    id==="gigachat"&&row.pair?<><label className="ai-field">Client ID<input value={row.clientId??""} autoComplete="off" onChange={e=>change({clientId:e.target.value})}/></label>
      <label className="ai-field">Client Secret<input type="password" autoComplete="off" value={row.clientSecret??""} placeholder={row.hasKey?"Есть ключ авторизации":"Введите секрет"} onChange={e=>change({clientSecret:e.target.value})}/></label></>:
     id!=="ollama-local"&&id!=="ollama-proxy"?<label className="ai-field">{id==="gigachat"?"Ключ авторизации (Base64)":"API-токен"} · {connections[id]}
      <input key={id} name={"ai-key-"+id} type="password" autoComplete="new-password" maxLength={2048} value={row.apiKey??""} placeholder={row.hasKey?"Ключ сохранён · введите для замены":"Введите ключ"} onChange={e=>change({apiKey:e.target.value.trim().replace(/^(?:Bearer +)/i,"")})}/>
     </label>:null}
     {id==="gigachat"?<label className="ai-field">Тип доступа<select value={row.scope??"GIGACHAT_API_PERS"} onChange={e=>change({scope:e.target.value})}>
     <option value="GIGACHAT_API_PERS">Физическое лицо</option><option value="GIGACHAT_API_B2B">Бизнес · пакеты</option><option value="GIGACHAT_API_CORP">Бизнес · по потреблению</option></select></label>:null}
-    {id==="zai"?<label className="ai-field">ID модели при отсутствии каталога<input value={row.modelName??""} onChange={e=>change({modelName:e.target.value})} placeholder="glm-4.7"/></label>:null}
+    {id==="zai"?<label className="ai-field">ID модели при отсутствии каталога<input value={row.modelName??""} onChange={e=>change({modelName:e.target.value})} placeholder="glm-4.7-flash"/></label>:null}
    </div>
+   {id==="zai"?<p className="ai-note">Стандартный API Z.AI. Если кабинет показывает ID и секрет отдельно, используйте составной ключ ID.secret. Если скопирован готовый ключ, не добавляйте ID повторно. {row.apiKey&&!row.apiKey.includes(".")?"Введённый ключ не содержит точки: проверьте, не скопирован ли только ID или секрет.":""}</p>:null}
    {keyLinks[id]?<a href={keyLinks[id]} target="_blank" rel="noopener noreferrer">Получить ключ · {connections[id]}</a>:null}
    {port!==undefined&&id!=="ollama-proxy"?<label className="ai-group"><input type="checkbox" checked={attest&&!webHttp} disabled={webHttp} onChange={e=>change({attest:e.target.checked})}/>Подтверждаю локальное исполнение без передачи данных вовне. {id==="openwebui-local"?"Внешние подключения, инструменты и RAG отключены.":"В локальной сети HTTP не шифруется."}</label>:
      <p className="ai-note">{id==="ollama-proxy"?"Облачные модели через приложение Ollama. Войдите в Ollama и добавьте облачную модель. Для передачи требуется допуск прокси.":id==="openrouter-default"?"Доступны бесплатные модели OpenRouter.":"Возможна оплата. Нужен допуск SHA-256 в AI_GATEWAY_COMPANION_PUBLIC_SHA256."} Данные передаются с вашего согласия.</p>}

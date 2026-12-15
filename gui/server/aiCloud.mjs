@@ -39,6 +39,7 @@ async function responseError(r,id){
   if(/user location is not supported/i.test(error?.message??""))return "GEMINI_LOCATION_UNSUPPORTED";
   if(error?.status==="FAILED_PRECONDITION")return "GEMINI_PRECONDITION";
  }
+ if(id==="zai"&&r.status===400&&["1221","1222"].includes(String(error?.code)))return "PROVIDER_NOT_AVAILABLE";
  if(temporary.has(r.status))return "PROVIDER_TEMPORARY_FAILURE";
  return ({400:"PROVIDER_INVALID_REQUEST",401:"PROVIDER_AUTH_FAILED",403:"PROVIDER_FORBIDDEN",402:"PROVIDER_PAYMENT_REQUIRED",
   429:"PROVIDER_RATE_LIMIT",404:"PROVIDER_NOT_AVAILABLE",405:"PROVIDER_NOT_AVAILABLE",422:"PROVIDER_INVALID_REQUEST"})[r.status]??"PROVIDER_FAILED";
