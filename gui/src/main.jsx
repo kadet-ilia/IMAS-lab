@@ -592,7 +592,6 @@ function SingleRun({ data, config, trajectoryStatistics, onRunBands, running,onE
           </LineChart>
         </ResponsiveContainer>
       </section>
-      <TraceTopology replay={trustReplay} compact overview onExportSvg={onExportSvg} />
       <Panel title="Сводная таблица результатов расчёта доверия" subtitle="Результаты одного прогона для всех методов агрегирования">
         <div className="table-wrap trust-summary-table"><table><thead><tr><th>Метод</th><th>RMSE</th><th>MAE</th><th>Смещение со знаком</th><th>Правильность (все такты)</th><th>Покрытие</th><th>Точность при выдаче</th></tr></thead>
         <tbody>{data.metrics.map(item=><tr key={item.method} data-method={item.method}
@@ -602,6 +601,7 @@ function SingleRun({ data, config, trajectoryStatistics, onRunBands, running,onE
             disabled={!methodAvailable(item.method)} onClick={()=>links.chooseMethod(item.method)}>
             {METHODS[item.method]||item.method}</button></td><td>{metricNumber(item.rmse,4)}</td><td>{metricNumber(item.mae,4)}</td><td>{metricNumber(item.bias,4)}</td><td>{metricPercent(item.probability_correct)}</td><td>{metricPercent(item.decision_coverage)}</td><td>{metricPercent(item.accuracy_accepted)}</td></tr>)}</tbody></table></div>
       </Panel>
+      <TraceTopology replay={trustReplay} compact overview onExportSvg={onExportSvg} />
     </div>
     {data.partial ? <div className="partial-banner">Отображены частичные результаты: выполнено {data.summary.completed_steps} из {config.n_steps} шагов.</div> : null}
     {!data.analytics&&<div className="kpi-grid"><Kpi label="RMSE M4" value={metricNumber(robust.rmse)} note="По выданным оценкам за весь прогон" /><Kpi label="Эффект M4 относительно M3" value={metricPercent(effect,3)} note="Отрицательное значение — ухудшение" /><Kpi label="Выявлено нарушителей" value={detection?detection.detected_count+" / "+detection.attack_eligible_count:"—"} note={detection?"Полнота: "+metricPercent(detection.detection_rate)+"; без возможности атаки: "+detection.unexposed_count:"Нет диагностики"} /><Kpi label="Ложная изоляция корректных" value={detection?detection.false_honest_count+" / "+detection.honest_count:"—"} note={detection?"FPR: "+metricPercent(detection.false_honest_rate)+"; преждевременные: "+detection.premature_byzantine_count:"Нет диагностики"} /></div>}

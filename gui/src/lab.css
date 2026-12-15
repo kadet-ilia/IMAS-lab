@@ -116,12 +116,28 @@
 #imas-app .kpi-grid[aria-label="Основные показатели E1"] .kpi:first-child {
   background:linear-gradient(110deg,color-mix(in srgb,var(--wb-accent) 12%,var(--wb-surface)),var(--wb-surface));
 }
+/* E1 trace: the left column contains two stacked analytical panels.
+   The right track is 2/3 of the former 40% track (390px minimum). */
 #imas-app .lab-overview {
   display:grid;
-  grid-template-columns:minmax(0,1.5fr) minmax(390px,1fr);
+  grid-template-columns:minmax(0,2.75fr) minmax(260px,1fr);
+  grid-template-areas:"trend network" "summary network";
+  grid-template-rows:auto auto;
   gap:14px;
+  align-items:stretch;
 }
-#imas-app .lab-overview>.panel {grid-column:1/-1}
+#imas-app .lab-overview>.lab-trend {grid-area:trend}
+#imas-app .lab-overview>.panel {grid-area:summary;margin:0}
+#imas-app .lab-overview>.r27-replay {
+  grid-area:network;
+  align-self:stretch;
+  height:auto;
+  margin:0;
+}
+#imas-app .lab-overview .r27-replay-heading {flex-wrap:wrap}
+#imas-app .lab-overview .r27-playback-figure {width:100%}
+#imas-app .lab-overview .r27-playback-svg {width:100%;height:auto;aspect-ratio:1 / 1}
+#imas-app .lab-overview .r27-playback-controls input[type=range] {min-width:70px;flex:1 1 85px}
 #imas-app .lab-overview>section {
   min-width:0;
   border-radius:11px;
@@ -175,7 +191,15 @@
   #imas-app .workspace:has(>aside.sidebar) {grid-template-columns:clamp(280px,21vw,340px) minmax(0,1fr)}
 }
 @media(max-width:1250px){
-  #imas-app .lab-overview {grid-template-columns:minmax(0,1fr)}
+  #imas-app .lab-overview {
+    grid-template-columns:minmax(0,1fr);
+    grid-template-areas:"trend" "summary" "network";
+    grid-template-rows:auto auto auto;
+  }
+  #imas-app .lab-overview .r27-playback-figure {
+    max-width:440px;
+    margin-inline:auto;
+  }
 }
 @media(max-width:760px){
   #imas-app {--experiment-gutter:9px;--experiment-gap:10px}

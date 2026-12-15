@@ -475,12 +475,26 @@ if((await replay.locator(".r27-replay-notes summary").count())!==1)throw Error("
 
 const trendBox=await trustOverview.locator(".lab-trend").boundingBox();
 if (!trendBox || !topologyBox || !summaryBox ||
-    trendBox.x+trendBox.width>topologyBox.x || Math.abs(trendBox.y-topologyBox.y)>2 ||
-    Math.abs(trendBox.height-topologyBox.height)>2 ||
-    summaryBox.y<topologyBox.y+topologyBox.height ||
-    summaryBox.width<trendBox.width+topologyBox.width) {
-  throw Error("E1 requires a trend and network above the full-width method table");
+    trendBox.x+trendBox.width>topologyBox.x+2 || Math.abs(trendBox.y-topologyBox.y)>2 ||
+    Math.abs(trendBox.x-summaryBox.x)>2 || Math.abs(trendBox.width-summaryBox.width)>2 ||
+    summaryBox.y<trendBox.y+trendBox.height-2 ||
+    Math.abs(summaryBox.y+summaryBox.height-topologyBox.y-topologyBox.height)>2 ||
+    Math.abs(topologyBox.width-Math.max(260,(trendBox.width+topologyBox.width)*4/15))>2 ||
+    Math.abs(figureBox.width-figureBox.height)>2) {
+  throw Error("E1 requires two stacked left panels and a proportionally smaller network spanning both rows");
 }
+const traceViewport=page.viewportSize();
+try{
+  await page.setViewportSize({width:1024,height:900});
+  const stacked=await trustOverview.evaluate(el=>{
+    const rect=selector=>el.querySelector(selector).getBoundingClientRect();
+    const trend=rect(".lab-trend"),summary=rect(":scope > .panel"),network=rect(".r27-replay"),graph=rect(".r27-playback-svg");
+    return Math.abs(trend.x-summary.x)<=2&&Math.abs(trend.x-network.x)<=2&&
+      summary.y>=trend.bottom-2&&network.y>=summary.bottom-2&&
+      Math.abs(graph.width-graph.height)<=2&&graph.width<=440.5;
+  });
+  if(!stacked)throw Error("Narrow E1 layout must stack trend, summary and network in reading order");
+}finally{await page.setViewportSize(traceViewport);}
 const pairedPanels = page.locator(".trust-synced-grid > .panel");
 if ((await pairedPanels.count()) !== 2) throw new Error("Two synchronized charts are required");
 const decisionBounds = await pairedPanels.nth(0).boundingBox();
@@ -681,7 +695,7 @@ for (let i=0; i<researchTabs.length; i++) {
    return {...rest,mainParts,overview:{display:structure.overview.display,gap:structure.overview.gap}};
   };
   const base=comparable(baselineChrome),actual=comparable(currentChrome);
-  // E1 alone uses the full-width table and the smaller network card.
+  // E1 alone stacks the trend and summary beside the smaller network card.
   for(const node of ["topology","summary"]){
     if(currentChrome[node].borderRadius==="0px") throw Error("Missing card radius: "+node);
   }
