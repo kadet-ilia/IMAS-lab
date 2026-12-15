@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {EXTRA_DEFAULTS,studyPlan,evaluateUnit,summarizeStudy} from "../../../gui/src/automaticDecisions/extendedStudies.js";
-import {batchPlan,batchDesign,sobolPoints} from "../../../gui/src/automaticDecisions/batchStudy.js";
+import {batchPlan,batchDesign,sobolPoints,batchSummary} from "../../../gui/src/automaticDecisions/batchStudy.js";
 const c={...EXTRA_DEFAULTS,groups:[2,2],u:[[.15,.2],[.85,.8]],rho:[.2,.3],m:300,reps:2,batchTarget:"exact",factor:"prior",from:.1,to:.6,factor2:"drop",from2:0,to2:.9,levels:3,levels2:4,batchN:128};
 test("Full grid has distinct input configurations and unique repeat seeds",()=>{const p=studyPlan("batch",c);assert.equal(p.length,24);assert.equal(new Set(p.map(v=>JSON.stringify(v.values))).size,12);assert.equal(new Set(p.map(v=>v.seed)).size,24);assert.deepEqual(p,batchPlan(c));});
 test("LHS covers each one-dimensional stratum exactly once",()=>{const z={...c,batchDesign:"lhs"},p=batchDesign(z);assert.equal(p.length,128);for(const [k,l,h] of [["prior",.1,.6],["drop",0,.9]])assert.equal(new Set(p.map(v=>Math.floor(128*(v[k]-l)/(h-l)))).size,128);assert.deepEqual(p,batchDesign(z));});
@@ -28,4 +28,13 @@ test("Extended target executes actual rare, joint and POMDP kernels; incompatibl
  assert.throws(()=>batchPlan({...z,batchTarget:"pomdp",batchOptions:{}}));
  const v={...z,batchTarget:"pomdp",factor2:"c",from2:.5,to2:1.5,batchOptions:{pomdpHorizon:1}};
  assert.equal(evaluateUnit("batch",v,batchPlan(v)[0]).summary.length,6);
+});
+
+test("Batch summary preserves authoritative run metadata and export column order",()=>{
+ const records=[{unit:{case:7,rep:2,seed:123,values:{case:90,rep:91,seed:92,prior:.3}},summary:[{case:80,rep:81,seed:82,policy:"M6",loss:.1,coverage:1,ms:99}],ms:12}];
+ const {rows,aux}=batchSummary(records);
+ assert.deepEqual(rows,[{case:7,rep:2,seed:123,prior:.3,policy:"M6",loss:.1,coverage:1,ms:12}]);
+ assert.deepEqual(Object.keys(rows[0]).slice(0,3),["case","rep","seed"]);
+ assert.equal(aux[0].case,7);
+ assert.equal(aux[0].reps,1);
 });
