@@ -1,4 +1,5 @@
-import {selectE2Mode,selectE2Route,selectE2Service,selectE2Analysis} from "./e2Navigation.mjs";
+import {selectE2Mode,selectE2Route,assertNoE2Services,selectE2Analysis} from "./e2Navigation.mjs";
+import {seedHistoricalBatch} from "./historicalBatchFixture.js";
 import fs, { createReadStream, createWriteStream } from "node:fs";
 import { mkdir, chmod, rm } from "node:fs/promises";
 import path from "node:path";
@@ -672,7 +673,8 @@ for (let i=0; i<researchTabs.length; i++) {
     if (index < 0) throw Error("Missing shared mode tabs");
     expectedNavigation.splice(index + 1, 0, {tag:"div",className:"e2-study-navigation",role:"group",type:null});
     const routes = page.locator("nav.r27-experiment-navigation > .e2-study-navigation");
-    for (const name of ["Исследование E2", "Общие службы E2"]) {
+    await assertNoE2Services(page);
+    for (const name of ["Исследование E2"]) {
       const select = routes.getByRole("combobox", {name, exact:true});
       if (!await select.isVisible() || !await select.locator("option").count()) throw Error("Missing E2 selector: "+name);
     }
@@ -878,16 +880,7 @@ await page.getByRole("combobox",{name:"Таблица результатов"}).
 const topologyVisibleOnResearch = await page.locator(".r27-playback-svg").count();
 const researchScreenshot = path.join(here, "research2027.png");
 await page.screenshot({ path: researchScreenshot, fullPage: false });
-await selectE2Service(page,"verification");
-await page.getByText("Реестр всех 50 этапов, источники и ограничения",{exact:true}).click();
-if(await page.locator(".e2-research-table tbody tr").count()!==50)throw Error("E2 P2: incomplete historical catalog");
-await page.getByRole("textbox",{name:"Поиск по результатам E2"}).fill("E2.50");
-if(await page.locator(".e2-research-table tbody tr").count()!==1||!await page.locator('[data-stage="E2.50"]').getByRole("link",{name:"CI 47107133631"}).count())throw Error("E2 P2: E2.50 closure source absent");
-await page.getByRole("textbox",{name:"Поиск по результатам E2"}).fill("");
-await page.getByText("Реестр всех 50 этапов, источники и ограничения",{exact:true}).click();
-await page.getByText("Реестр всех 50 этапов, источники и ограничения",{exact:true}).click();
-await page.getByRole("combobox",{name:"Научное направление E2"}).selectOption("A3");
-if(await page.locator(".e2-research-table tbody tr").count()!==9)throw Error("R3 historical ownership filter");
+await assertNoE2Services(page);
 await selectE2Mode(page,"Монте-Карло");
 await page.getByRole("spinbutton",{name:"N — число имитаций"}).fill("3000");
 await page.getByRole("spinbutton",{name:"M — объём калибровки"}).fill("500");
@@ -1314,25 +1307,9 @@ if(interE2.records.length!==9||interE2.tables.rows.length!==9||interE2.tables.au
 await page.getByRole("heading",{name:"Карта локального взаимодействия",exact:true}).waitFor();
 extensionEvidence["Взаимодействие факторов"]={points:9,pairedCells:4};
 
-const configureBatch = async () => {
-  await selectE2Mode(page,"Серии экспериментов");
-  await page.getByRole("combobox",{name:"План конфигураций"}).selectOption("lhs");
-  await page.getByRole("spinbutton",{name:"Число различных конфигураций"}).fill("4");
-  await page.getByRole("spinbutton",{name:"Параллельных потоков"}).fill("2");
-  await page.getByRole("textbox",{name:"Размеры групп (через запятую)"}).fill("2,2,2");
-  await page.getByRole("spinbutton",{name:"M — объём калибровки на закон"}).fill("100");
-  await page.getByRole("spinbutton",{name:"R — калибровок на точку"}).fill("2");
-};
-await configureBatch();
-await runE2();
-const batchE2=await downloadE2();
-if(batchE2.mode!=="batch"||batchE2.records.length!==8||batchE2.tables.aux.length!==4||new Set(batchE2.records.map(r=>r.unit.seed)).size!==8)throw Error("E2.31 batch incomplete");
-await runE2();
-const restoredBatchE2=await downloadE2();
-if(JSON.stringify(restoredBatchE2.records)!==JSON.stringify(batchE2.records))throw Error("E2.31 checkpoint not restored identically");
-extensionEvidence["Серии экспериментов"]={configurations:4,runs:8,workers:2,restored:true};
-await page.getByRole("button",{name:"Перейти к анализу закономерностей",exact:true}).click();
-await page.locator('[data-e2-active="A2.4"]').waitFor();
+await seedHistoricalBatch(page,{batchN:4,reps:2});
+await selectE2Route(page,"A2.4");
+await page.getByRole("combobox",{name:"Внутренняя завершённая серия"}).locator("option").filter({hasText:"8 ед."}).waitFor({state:"attached"});
 await page.getByRole("button",{name:"Открыть внутреннюю серию",exact:true}).click();
 await page.getByRole("heading",{name:"Выявление закономерностей и контрпримеров",exact:true}).waitFor();
 await page.getByRole("spinbutton",{name:"Минимум конфигураций в правиле"}).fill("2");
@@ -1345,59 +1322,8 @@ const patternFile=await patternDownload;
 if(patternFile.suggestedFilename()!=="imas_e2_patterns.json")throw Error("E2.32 analysis export absent");
 extensionEvidence["Анализ закономерностей"]={discovery:2,confirmation:2,export:true};
 
-// E2.33: actual application checkpoint, legacy migration and integrity failure.
-await configureBatch();
-const checkpointKey=await page.evaluate(async({version,mode,config})=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify([version,mode,config])))),v=>v.toString(16).padStart(2,"0")).join(""),batchE2);
-const checkpointProbe=async(action,key,payload=null)=>page.evaluate(async({action,key,payload})=>{
- const db=await new Promise((ok,no)=>{const r=indexedDB.open("imas-e2-research-v1");r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});
- try{
-  const hash=payload===null?null:Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(payload))),v=>v.toString(16).padStart(2,"0")).join("");
-  return await new Promise((ok,no)=>{
-   const t=db.transaction(["series","records-v2"],action==="inspect"?"readonly":"readwrite"),s=t.objectStore("series"),r=t.objectStore("records-v2"),range=IDBKeyRange.bound([key,0],[key,Number.MAX_SAFE_INTEGER]);let result;
-   if(action==="inspect"){const m=s.get(key),v=r.getAll(range);t.oncomplete=()=>ok({meta:m.result,records:v.result.length,bytes:v.result.reduce((a,b)=>a+b.bytes,0)});}
-   else if(action==="legacy"){r.delete(range);s.put({payload,hash},key);t.oncomplete=()=>ok(true);}
-   else if(action==="corrupt"){const a=r.get([key,0]);a.onsuccess=()=>{r.put({...a.result,payload:a.result.payload+" "},[key,0]);};t.oncomplete=()=>ok(true);}
-   else if(action==="repair"){const a=r.get([key,0]);a.onsuccess=()=>{r.put({...a.result,payload:a.result.payload.slice(0,-1)},[key,0]);};t.oncomplete=()=>ok(true);}
-   t.onerror=()=>no(t.error);t.onabort=()=>no(t.error);
-  });
- }finally{db.close();}
-},{action,key,payload});
-let stored=await checkpointProbe("inspect",checkpointKey);
-if(stored.meta.format!=="append-v2"||stored.records!==8||stored.meta.payloadBytes!==stored.bytes)throw Error("E2.33 append manifest");
-await checkpointProbe("legacy",checkpointKey,JSON.stringify(batchE2.records));
-await runE2();
-const migratedBatchE2=await downloadE2();
-if(JSON.stringify(migratedBatchE2.records)!==JSON.stringify(batchE2.records)||(await checkpointProbe("inspect",checkpointKey)).meta.format!=="append-v2")throw Error("E2.33 legacy migration");
-await checkpointProbe("corrupt",checkpointKey);
-await runE2();
-await page.locator(".error-banner").filter({hasText:"Нарушена целостность контрольной точки"}).waitFor();
-await checkpointProbe("repair",checkpointKey);
-await runE2();
-const recoveredBatchE2=await downloadE2();
-if(JSON.stringify(recoveredBatchE2.records)!==JSON.stringify(batchE2.records))throw Error("E2.33 recovered records differ");
-extensionEvidence["Дозапись и целостность"]={records:8,migration:true,corruptionRejected:true,recovered:true};
-
-// Actual 128-configuration browser run. Main-renderer heap snapshots only;
-// not worker memory or peak physical RSS. JSON bytes exclude IDB metadata.
-await page.getByRole("spinbutton",{name:"Число различных конфигураций"}).fill("128");
-await page.getByRole("spinbutton",{name:"R — калибровок на точку"}).fill("1");
-await page.getByRole("spinbutton",{name:"Параллельных потоков"}).fill("4");
-const e2cdp=await page.context().newCDPSession(page);
-const heapBefore=await e2cdp.send("Runtime.getHeapUsage"),profileStart=performance.now();
-await runE2();
-const profileBatchE2=await downloadE2();
-const profileMs=performance.now()-profileStart,heapAfter=await e2cdp.send("Runtime.getHeapUsage");await e2cdp.detach();
-if(profileBatchE2.records.length!==128||profileBatchE2.tables.aux.length!==128)throw Error("E2.33 128-case profiling incomplete");
-const sizes=profileBatchE2.records.map(r=>Buffer.byteLength(JSON.stringify(r))),newBytes=sizes.reduce((a,b)=>a+b,0);
-let oldBytes=0,prefix=0;for(let i=0;i<sizes.length;i++){prefix+=sizes[i];if((i+1)%4===0||i===sizes.length-1)oldBytes+=prefix+i+2;}
-const profileKey=await page.evaluate(async({version,mode,config})=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify([version,mode,config])))),v=>v.toString(16).padStart(2,"0")).join(""),profileBatchE2);
-const profileStored=await checkpointProbe("inspect",profileKey);
-if(profileStored.records!==128||profileStored.bytes!==newBytes)throw Error("E2.33 actual stored bytes differ");
-const scalingEvidence={configurations:128,workers:4,wave:4,newBytes,oldBytes,ratio:oldBytes/newBytes,wallMs:profileMs,heapBefore:heapBefore.usedSize,heapAfter:heapAfter.usedSize,heapScope:"main renderer snapshots; no peak or worker heap"};
-extensionEvidence["Масштабирование хранения"]=scalingEvidence;
-console.log("E2_STORAGE_PROFILE "+JSON.stringify(scalingEvidence));
-
-
+// Retired batch launch is covered by native archive/backend tests.
+await assertNoE2Services(page);
 
 await selectE2Mode(page,"Робастность");
 await page.getByRole("combobox",{name:"Тип нарушения"}).selectOption("dependenceRobust");

@@ -72,7 +72,7 @@ const launchEnv = usingSystemBrowser
 
 const browser = await playwright.launch({ executablePath, args: launchArgs, headless: true, env: launchEnv });
 import assert from "node:assert/strict";
-import {selectE2Route,selectE2Service} from "./e2Navigation.mjs";
+import {selectE2Route,assertNoE2Services} from "./e2Navigation.mjs";
 import {E2_AREAS,SENSITIVITY_OWNERS} from "../../gui/src/automaticDecisions/researchNavigation.js";
 const page=await browser.newPage({viewport:{width:1491,height:1023}});
 const errors=[];page.on("pageerror",e=>errors.push(e.message));
@@ -117,24 +117,13 @@ try{
    }
    visited++;
   }
-  const last=area.routes.at(-1).id;
-  await selectE2Service(page,"batch");
-  assert.equal(await combo("Исследование E2").isDisabled(),true);
-  assert.equal(await group.locator('[aria-pressed="true"]').getAttribute("data-e2-area"),area.id);
-  await page.getByRole("button",{name:"К исследованию",exact:true}).click();
-  await page.locator('[data-e2-active="'+last+'"]').waitFor();
-  assert.equal(await combo("Исследование E2").inputValue(),last);
+  await assertNoE2Services(page);
+  assert.equal(await combo("Исследование E2").inputValue(),area.routes.at(-1).id);
  }
- await selectE2Service(page,"verification");
- await page.getByText("Реестр всех 50 этапов, источники и ограничения",{exact:true}).click();
- assert.equal(await page.locator(".e2-research-table tbody tr").count(),50);
- await combo("Научное направление E2").selectOption("archive");
- assert.deepEqual(await page.locator(".e2-research-table tbody tr").evaluateAll(a=>a.map(r=>r.dataset.stage)),["E2.8","E2.34"]);
- assert.equal(await group.getByRole("button").count(),6);
  await combo("Выбор эксперимента").selectOption("trace");
  await group.getByRole("button",{name:"Динамика доверия и выявление нарушителей",exact:true}).waitFor();
  assert.equal(await group.locator("[data-e2-area]").count(),0);
  assert.equal(await group.getByRole("button").count(),5);
  assert.deepEqual(errors,[]);
- console.log("E2_R3_BROWSER_ACCEPTANCE "+JSON.stringify({areas:6,routes:visited,checkboxes,archiveOnly:true,sharedServices:true,e1Unchanged:true}));
+ console.log("E2_R3_BROWSER_ACCEPTANCE "+JSON.stringify({areas:6,routes:visited,checkboxes,sharedServicesRemoved:true,e1Unchanged:true}));
 }finally{await browser.close();}

@@ -74,7 +74,8 @@ const browser = await playwright.launch({ executablePath, args: launchArgs, head
 import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
 import {E2_AREAS} from "../../gui/src/automaticDecisions/researchNavigation.js";
-import {selectE2Route,selectE2Service} from "./e2Navigation.mjs";
+import {selectE2Route} from "./e2Navigation.mjs";
+import {seedHistoricalBatch} from "./historicalBatchFixture.js";
 const area=process.argv[2]??"all",output=process.argv[3]??"r5-routes.json";
 const routes=E2_AREAS.filter(a=>area==="all"||a.id===area).flatMap(a=>a.routes);
 assert.ok(routes.length,"Unknown area "+area);
@@ -130,9 +131,8 @@ async function runRoute(r){
    case "A2.3":
     await common();await configure([["Уровней по каждой оси",2],["R — калибровок на точку",1]]);await start();await done();break;
    case "A2.4":
-    await selectE2Service(page,"batch",{detailed:false});await select("План конфигураций","lhs");
-    await groups();await configure([["Число различных конфигураций",40],["Параллельных потоков",2],["M — объём калибровки на закон",100],["R — калибровок на точку",1]]);
-    await start();await done();await selectE2Route(page,r.id,{detailed:false});
+    await seedHistoricalBatch(page,{batchN:40,reps:1});
+    await page.getByRole("button",{name:"Обновить список серий",exact:true}).click();
     await combo("Внутренняя завершённая серия").locator("option").filter({hasText:"40 ед."}).waitFor({state:"attached"});
     await button("Открыть внутреннюю серию").click();
     await page.getByRole("status").filter({hasText:"Внутренняя серия готова к анализу"}).waitFor({timeout:30000});
