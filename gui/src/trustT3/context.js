@@ -2,7 +2,7 @@
 // external source before observing the current quality. Cross-target statistics
 // are diagnostic only and never select a more permissive baseline.
 import {configT3,detectorThresholdT3,createDetectorT3,stepDetectorT3} from "./core.js";
-export const T3_CONTEXT_VERSION="t3-context-0.7.0";
+export const T3_CONTEXT_VERSION="t3-context-0.10.0";
 const ok=(v,m)=>{if(!v)throw new RangeError(m)};
 const unit=x=>Number.isFinite(x)&&x>=0&&x<=1;
 const id=x=>typeof x==="string"&&x.length>0&&x.length<=128;
@@ -41,3 +41,34 @@ export function diagnoseContextT3(values,{targetBadBound,lowThreshold=.5,residua
  return {available:true,observed:observed.length,median:m,lowFraction:observed.filter(v=>v<lowThreshold).length/observed.length,
   commonDegradation:m<lowThreshold,residuals,individualDeficit:residuals.map(v=>v!==null&&v>=residualThreshold)};
 }
+
+ // Finite-horizon mixture of changepoint e-processes. A predictable baseline b
+ // must lower-bound E[Q | past, observed] under the null. Missing => factor 1.
+ // Each component starts with mass 1/T; unused mass stays at one.
+ const ratios=Object.freeze([.05,.25,.5,.75]);
+ const logAdd=(a,b)=>{if(a===-Infinity)return b;if(b===-Infinity)return a;const m=Math.max(a,b);return m+Math.log1p(Math.exp(Math.min(a,b)-m));};
+ export function createContextEDetectorT3(cfg){
+   const c=contextConfigT3(cfg.model,cfg.profiles);
+   return {...createContextDetectorT3(c),logActive:ratios.map(()=>null),logE:0,
+     logThreshold:Math.log(2*c.model.agents*c.model.contexts*c.model.detectors/c.model.systemRisk),method:"eprocess"};
+ }
+ export function stepContextEDetectorT3(state,q,profile,cfg){
+   const c=contextConfigT3(cfg.model,cfg.profiles);
+   ok(state.method==="eprocess"&&state.profileKey===c.key&&Array.isArray(state.logActive)&&state.logActive.length===ratios.length,"invalid e-process state");
+   ok(q===null||unit(q),"invalid quality");
+   ok(profile===null||(id(profile)&&Object.hasOwn(c.profiles,profile)),"unknown context profile");
+   const base=stepDetectorT3(state,null,c.model),b=profile===null?null:Math.min(c.profiles[profile],1-1e-12);
+   const observed=q!==null&&b!==null,logMass=-Math.log(c.model.horizon);
+   const logActive=ratios.map((r,i)=>{
+     const prior=logAdd(state.logActive[i]??-Infinity,logMass);
+     // Affine likelihood ratio: q=1 => r; q=0 => (1-r*b)/(1-b).
+     const factor=observed?q*r+(1-q)*(1-r*b)/(1-b):1;
+     return prior+Math.log(factor);
+   });
+   const active=logActive.reduce(logAdd,-Infinity)-Math.log(ratios.length);
+   const idle=base.tick===c.model.horizon?-Infinity:Math.log1p(-base.tick/c.model.horizon);
+   const logE=logAdd(active,idle);
+   const logThreshold=Math.log(2*c.model.agents*c.model.contexts*c.model.detectors/c.model.systemRisk);
+   return {...base,s:0,threshold:null,latched:state.latched||logE>=logThreshold,observations:state.observations+Number(observed),
+     profileKey:c.key,profile,baseline:b,missingContext:state.missingContext+Number(profile===null),logActive,logE,logThreshold,method:"eprocess"};
+ }
