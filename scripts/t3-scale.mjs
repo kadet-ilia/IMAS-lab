@@ -1,7 +1,7 @@
 import {createT3SimulationController} from "../gui/src/trustT3/simulation.js";
 import {pathToFileURL} from "node:url";
 // Dense nominal benchmark. No claims about browser or deployed performance.
-export function runScale({sizes=[21,50,100,160],horizon=40,clock=()=>performance.now()}={}){
+export function runScale({sizes=[21,50,100,160],horizon=100,clock=()=>performance.now()}={}){
  if(!Array.isArray(sizes)||sizes.some(n=>!Number.isSafeInteger(n)||n<3||n>160)||!Number.isSafeInteger(horizon)||horizon<5||horizon>500)throw new RangeError("invalid scale configuration");
  const rows=[];
  for(const n of sizes){
@@ -20,4 +20,4 @@ export function runScale({sizes=[21,50,100,160],horizon=40,clock=()=>performance
  }
  return {rows,scope:"dense deterministic nominal workload, fixed synthetic evidence; timing depends on runtime and hardware"};
 }
-if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)console.log(JSON.stringify(runScale(),null,2));
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)console.log(JSON.stringify(runScale({horizon:Number(process.argv[2]??100)}),null,2));
