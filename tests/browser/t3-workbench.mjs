@@ -1,0 +1,36 @@
+import assert from "node:assert/strict";
+import {createRequire} from "node:module";
+import {pathToFileURL} from "node:url";
+const require=createRequire(new URL("../../gui/package.json",import.meta.url));
+const {chromium}=require("playwright-core");
+const pkg=(await import(pathToFileURL(require.resolve("@sparticuz/chromium")).href)).default;
+const executablePath=process.env.IMAS_CHROMIUM_PATH||process.env.CHROME_PATH||(process.platform==="linux"?await pkg.executablePath():undefined);
+if(!executablePath)throw Error("Set IMAS_CHROMIUM_PATH to an installed Chromium/Chrome executable");
+const browser=await chromium.launch({executablePath,args:process.platform==="linux"&&!process.env.IMAS_CHROMIUM_PATH&&!process.env.CHROME_PATH?pkg.args:["--no-sandbox","--disable-dev-shm-usage"],headless:true});
+try{
+ const page=await browser.newPage({acceptDownloads:true}),errors=[];
+ page.on("pageerror",e=>errors.push(e.message));
+ await page.goto("http://127.0.0.1:4173",{waitUntil:"domcontentloaded"});
+ await page.getByRole("button",{name:"T3 — исследование",exact:true}).click();
+ await page.getByRole("heading",{name:"Модель доверия T3"}).waitFor();
+ const panel=page.locator(".t3-workbench");
+ await panel.getByLabel("Число агентов",{exact:true}).fill("7");
+ await panel.getByLabel("Число нарушителей в генераторе",{exact:true}).fill("1");
+ await panel.getByLabel("Проектная верхняя граница нарушителей",{exact:true}).fill("1");
+ await panel.getByLabel("Детектор",{exact:true}).selectOption("eprocess");
+ await panel.getByLabel("Статистика детектора",{exact:true}).selectOption("boundedMean");
+ await panel.getByLabel("Общая деградация качества на тактах 41–100").check();
+ await panel.getByLabel("Повторная квалификация после ранней деградации").check();
+ await panel.getByLabel("Заранее объявленная неопределённость контекста",{exact:false}).check();
+ await panel.getByRole("button",{name:"Запустить T3",exact:true}).click();
+ await panel.getByRole("heading",{name:"Показатели полного горизонта"}).waitFor({timeout:60000});
+ const downloadPromise=page.waitForEvent("download");
+ await panel.getByRole("button",{name:"Экспорт JSON"}).click();
+ const download=await downloadPromise,stream=await download.createReadStream(),parts=[];
+ for await(const part of stream)parts.push(part);
+ const result=JSON.parse(Buffer.concat(parts).toString("utf8"));
+ assert.equal(result.trajectory.length,140);assert.equal(result.passport.contextDetector.statistic,"boundedMean");assert.equal(result.passport.contextSchedule[1].profile,"uncertain");assert.equal(result.assumptions.operationalAuthorization,false);assert.equal(result.rows.length,3);
+ await page.getByRole("button",{name:"Динамика доверия и выявление нарушителей",exact:true}).click();
+ assert.equal(await panel.count(),0);assert.deepEqual(errors,[]);
+ console.log("T3_BROWSER_SMOKE_PASS");
+}finally{await browser.close();}
