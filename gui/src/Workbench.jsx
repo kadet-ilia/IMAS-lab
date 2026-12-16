@@ -37,7 +37,8 @@ export function ThemeToggle() {
     /* Совместимость: легаси-CSS адресует [data-theme="dark"|"light"] — для них
        всегда остаётся производная схема; сам эскиз пишется в data-sketch. */
     const derived = (sketch === "light" || sketch === "mono") ? "light" : "dark";
-    document.documentElement.dataset.theme = isSketch(mode) ? derived : mode;
+    document.documentElement.dataset.theme = derived;
+    document.documentElement.dataset.themeMode = mode;
     document.documentElement.dataset.sketch = sketch;
     const t = setTimeout(() => document.documentElement.classList.remove("theme-morph"), 620);
     return () => clearTimeout(t);
@@ -56,18 +57,41 @@ export function ThemeToggle() {
     mono:     { label: "Mono Research", hint: "Эскиз №5 · печатный монохром", swatch: "linear-gradient(120deg,#17150f,#857e70)" },
   };
 
+  const PREVIEW={
+    obsidian:["#0f1526","#4f8dff","#7c6cff","#2dd4bf","#19243c","#405578"],
+    aurora:["#101a30","#5eead4","#a78bfa","#f472b6","#1d2948","#536b89"],
+    neon:["#0b0b18","#22d3ee","#818cf8","#e879f9","#20203a","#6655a2"],
+    light:["#ffffff","#2563eb","#7c3aed","#0d9488","#eef2fa","#a5b4ce"],
+    mono:["#faf9f5","#17150f","#4b463c","#8b8170","#e9e5db","#a49b88"],
+  };
   return <div className="theme-switch">
     <div className="sketch-picker" role="radiogroup" aria-label="Эскиз оформления">
       {THEME_SKETCHES.map(id => (
         <button key={id} type="button" role="radio" aria-checked={sketch === id}
           className={"sketch-dot" + (sketch === id ? " active" : "")}
-          style={{ "--swatch": SKETCH_META[id].swatch }}
+          style={{"--preview-bg":PREVIEW[id][0],"--preview-accent":PREVIEW[id][1],"--preview-secondary":PREVIEW[id][2],"--preview-chart":PREVIEW[id][3],"--preview-panel":PREVIEW[id][4],"--preview-border":PREVIEW[id][5]}}
+          aria-label={SKETCH_META[id].label}
           title={SKETCH_META[id].label + " — " + SKETCH_META[id].hint}
-          onClick={() => choose(id)}>
-          <span className="sketch-dot-core" aria-hidden="true" />
+          onClick={() => choose(id)}
+          onKeyDown={event=>{
+            const step=event.key==="ArrowRight"||event.key==="ArrowDown"?1:event.key==="ArrowLeft"||event.key==="ArrowUp"?-1:0;
+            if(!step)return;
+            event.preventDefault();
+            const next=(THEME_SKETCHES.indexOf(id)+step+THEME_SKETCHES.length)%THEME_SKETCHES.length;
+            choose(THEME_SKETCHES[next]);
+            event.currentTarget.parentElement?.querySelectorAll('[role="radio"]')[next]?.focus();
+          }}>
+          <svg viewBox="0 0 28 28" aria-hidden="true" focusable="false">
+            <rect className="sketch-preview-top" x="1" y="2" width="26" height="5" rx="1.1"/>
+            <rect className="sketch-preview-rail" x="1" y="9" width="5.5" height="17" rx="1"/>
+            <rect className="sketch-preview-panel" x="9" y="9" width="18" height="17" rx="1"/>
+            <path className="sketch-preview-chart" d="M11 22l4-5 4 2 5-7"/>
+            {sketch===id?<circle className="sketch-preview-selected" cx="24" cy="4.5" r="2.3"/>:null}
+          </svg>
         </button>
       ))}
     </div>
+    <button type="button" className="theme-auto" aria-pressed={mode==="system"} aria-label="Автоматическая тема" title="Использовать системную цветовую схему" onClick={()=>choose("system")}>Авто</button>
     <button type="button" className="icon-button" aria-label="Быстрое переключение тема/свет"
       title="Переключить светлое/тёмное восприятие"
       onClick={() => choose(sketch === "light" || sketch === "mono" ? "obsidian" : "light")}>

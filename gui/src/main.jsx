@@ -48,6 +48,7 @@ import {ExperimentLayout,ExperimentPanel as Panel,ExperimentKpi as Kpi,Experimen
 import "./experimentChrome.css";
 import "./lab.css";
 import "./studies.css";
+import ResearchTopbar from "./ResearchTopbar.jsx";
 
 const METHODS=TRUST_METHOD_LABELS;
 const SHORT_METHODS=TRUST_METHOD_SHORT_LABELS;
@@ -914,12 +915,7 @@ function App() {
 </nav>
   );
 
-  return <div id="imas-app" className="app-shell"><SkipToExperiment/><header className="topbar"><div className="brand">
-  <span className="brand-orbit" aria-hidden="true"><span className="brand-core"/></span>
-  <h1 title={document.title}>
-  <svg width="32" height="32" viewBox="0 0 36 36" aria-hidden="true" fill="var(--wb-accent)">
-    <path d="M1 10L18 1 35 10 18 19ZM1 15L18 24 35 15V20L18 29 1 20ZM1 24L18 33 35 24V27L18 36 1 27Z"/>
-  </svg>IMAS-Lab</h1></div><label htmlFor="imas-experiment-select" className="lab-study">
+  return <div id="imas-app" className="app-shell"><SkipToExperiment/><ResearchTopbar><label htmlFor="imas-experiment-select" className="lab-study">
 <select id="imas-experiment-select" aria-label="Выбор эксперимента" value={activeTab.startsWith("study-")?activeTab:"trace"} onChange={e=>setActiveTab(e.target.value)}>
 <option value="trace">Расчет доверия</option>
 <option value="study-uncertainty">Автоматические решения</option>
@@ -940,7 +936,7 @@ function App() {
 <FigureExportPicker activeTab={activeTab}/>
 <ThemeToggle/>
 <button className="icon-button" title="Полноэкранный режим" onClick={toggleFullscreen}><Icon name="fullscreen"/></button>
-</div></header>
+</div></ResearchTopbar>
     <div className={"workspace"+(activeTab==="help2027"?" research-2027-workspace":"")}>
       {isResearch
         ? <ResearchStudy key={activeTab} studyId={activeTab.slice(6)} navigation={experimentNavigation} ref={researchActionsRef} onRuntimeChange={setResearchRuntime} onExportSvg={exportVisibleCharts}/>

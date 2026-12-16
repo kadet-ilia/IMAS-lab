@@ -101,7 +101,7 @@ try {
   throw error;
 }
 
-const standardHeading = "Лабораторно-исследовательский стенд интеллектуальной мультиагентной системы поддержки принятия решений по обеспечению кибербезопасности";
+const standardHeading = "Экспериментально-исследовательский стенд интеллектуальной мультиагентной системы поддержки принятия решений по обеспечению кибербезопасности";
 async function assertStandardWorkspace(section) {
   const workspace = page.locator(".workspace");
   const structure = await workspace.evaluate(el => ({
@@ -134,7 +134,7 @@ const titleGeometry=await page.locator(".topbar").evaluate(el=>{
  const select=document.getElementById("imas-experiment-select");
  return {
   text:brand.innerText.replace(/\s+/g," ").trim(),left:a.left,right:a.right,top:a.top,bottom:a.bottom,
-  toolbarLeft:b.left,barLeft:bar.left,barRight:bar.right,barTop:bar.top,barBottom:bar.bottom,
+  toolbarLeft:b.left,toolbarTop:b.top,toolbarRight:b.right,toolbarBottom:b.bottom,barLeft:bar.left,barRight:bar.right,barTop:bar.top,barBottom:bar.bottom,
   scrollWidth:brand.scrollWidth,clientWidth:brand.clientWidth,scrollHeight:brand.scrollHeight,clientHeight:brand.clientHeight,
   font:getComputedStyle(brand).fontSize,
   selectFont:getComputedStyle(select).fontSize,
@@ -142,24 +142,68 @@ const titleGeometry=await page.locator(".topbar").evaluate(el=>{
   optionFont:getComputedStyle(select.options[0]).fontSize
  };
 });
-if(titleGeometry.text!=="IMAS-Lab"||
- titleGeometry.right>titleGeometry.toolbarLeft+2||
+if(titleGeometry.text!==standardHeading||
+ (titleGeometry.right>titleGeometry.toolbarLeft+2 && titleGeometry.left<titleGeometry.toolbarRight-2 &&
+  titleGeometry.bottom>titleGeometry.toolbarTop+2 && titleGeometry.top<titleGeometry.toolbarBottom-2)||
  titleGeometry.top<titleGeometry.barTop-2||titleGeometry.bottom>titleGeometry.barBottom+2||
  titleGeometry.scrollWidth>titleGeometry.clientWidth+2||
  titleGeometry.scrollHeight>titleGeometry.clientHeight+2||
  !await page.locator(".topbar #imas-experiment-select").isVisible()){
- throw Error("Compact IMAS-Lab header or study picker is clipped: "+JSON.stringify(titleGeometry));
+ throw Error("Unified IMAS-Lab header or study picker is clipped: "+JSON.stringify(titleGeometry));
 }
-const themeMode=page.getByRole("combobox",{name:"Оформление",exact:true});
-await themeMode.selectOption("system");
+// A4/B2/C1/D4 browser regression checks.
+await page.emulateMedia({reducedMotion:"no-preference"});
+const redesignHeader=page.locator(".topbar");
+await redesignHeader.getByRole("heading",{name:standardHeading,level:1,exact:true}).waitFor();
+if(await redesignHeader.locator(".brand-core .brand-agent").count()!==6 || await redesignHeader.locator(".brand-core .brand-packet").count()!==9)throw Error("A4 graph incomplete");
+await page.waitForFunction(()=>document.querySelector(".stand-letter")?.getAnimations().length>0);
+const samples=await redesignHeader.locator(".stand-letter").evaluateAll(letters=>{
+ const anim=letters.flatMap(letter=>letter.getAnimations());
+ for(const a of anim){a.pause();a.currentTime=100;}
+ const first=letters.filter(x=>Number(getComputedStyle(x).opacity)>.9).length;
+ for(const a of anim)a.currentTime=6000;
+ const full=letters.filter(x=>Number(getComputedStyle(x).opacity)>.9).length;
+ for(const a of anim)a.currentTime=13900;
+ const blank=letters.filter(x=>Number(getComputedStyle(x).opacity)>.05).length;
+ for(const a of anim){a.currentTime=0;a.play();}
+ return {first,full,blank,total:letters.length};
+});
+if(samples.first>=samples.total||samples.full!==samples.total||samples.blank!==0)throw Error("B2 phases incorrect: "+JSON.stringify(samples));
+const dotMatrix=redesignHeader.locator(".topbar-dot-matrix");
+await page.waitForFunction(()=>document.querySelector(".topbar-dot-matrix")?.width>300);
+await redesignHeader.evaluate(node=>node.dispatchEvent(new PointerEvent("pointerleave")));
+await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+const baselineDots=await dotMatrix.evaluate(node=>node.toDataURL());
+await dotMatrix.evaluate(node=>{const r=node.getBoundingClientRect();node.parentElement.dispatchEvent(new PointerEvent("pointermove",{pointerType:"mouse",clientX:r.left+r.width*.5,clientY:r.top+r.height*.5}));});
+await page.waitForFunction(before=>document.querySelector(".topbar-dot-matrix").toDataURL()!==before,baselineDots);
+await redesignHeader.evaluate(node=>node.dispatchEvent(new PointerEvent("pointerleave")));
+await page.waitForFunction(before=>document.querySelector(".topbar-dot-matrix").toDataURL()===before,baselineDots);
+const pauseMotion=redesignHeader.getByRole("button",{name:"Отключить анимацию верхней панели"});
+await pauseMotion.click();
+await page.waitForFunction(()=>document.querySelector(".topbar")?.dataset.motion==="still"&&[...document.querySelectorAll(".stand-letter")].every(el=>Number(getComputedStyle(el).opacity)===1));
+await pauseMotion.click();
+await page.emulateMedia({reducedMotion:"reduce"});
+await page.waitForFunction(()=>document.querySelector(".topbar")?.dataset.motion==="still");
+if(!await pauseMotion.isDisabled())throw Error("Reduced motion must take precedence");
+const redesignPicker=redesignHeader.getByRole("radiogroup",{name:"Эскиз оформления"});
+if(await redesignPicker.getByRole("radio").count()!==5 || await redesignPicker.locator(".sketch-preview-chart").count()!==5)throw Error("D4 miniatures missing");
+await redesignHeader.getByRole("button",{name:"Автоматическая тема"}).click();
 for (const colorScheme of ["dark","light"]) {
   await page.emulateMedia({colorScheme});
   await page.waitForFunction(mode=>document.documentElement.dataset.theme===mode,colorScheme);
 }
-await themeMode.selectOption("dark");
+for(const [label,s,t] of [["Deep Obsidian","obsidian","dark"],["Aurora Glass","aurora","dark"],["Neon Grid","neon","dark"],["Mono Research","mono","light"],["Porcelain","light","light"]]){
+  const button=redesignPicker.getByRole("radio",{name:label,exact:true});
+  await button.click();
+  await page.waitForFunction(([s,t])=>document.documentElement.dataset.sketch===s&&document.documentElement.dataset.theme===t&&localStorage.getItem("imas.ui.theme")===s,[s,t]);
+  if(await button.getAttribute("aria-checked")!=="true")throw Error("Invalid theme selection: "+label);
+}
+await redesignPicker.getByRole("radio",{name:"Porcelain",exact:true}).press("ArrowRight");
+await page.waitForFunction(()=>document.documentElement.dataset.sketch==="mono");
+await redesignPicker.getByRole("radio",{name:"Deep Obsidian",exact:true}).click();
 await page.emulateMedia({colorScheme:"light"});
-if(await page.locator("html").getAttribute("data-theme")!=="dark") throw Error("Explicit theme overridden");
-await themeMode.selectOption("light");
+if(await page.locator("html").getAttribute("data-theme")!=="dark")throw Error("Explicit theme overridden");
+await redesignPicker.getByRole("radio",{name:"Porcelain",exact:true}).click();
 const trustSummary=page.locator(".trust-summary-table tbody tr");
 if((await trustSummary.count())!==4)throw Error("One-run results must contain four shared trust methods");
 const trustNames=await trustSummary.locator("td:first-child").allTextContents();
@@ -1693,7 +1737,7 @@ await page.locator(".topbar").getByRole("button",{name:"Запустить",exac
 await page.locator(".progress-strip").getByText("Результат восстановлен из IndexedDB",{exact:false}).waitFor({timeout:30000});
 report.researchCacheAfterNavigation=true;
 await page.reload({waitUntil:"domcontentloaded"});
-await page.getByRole("heading",{name:"IMAS-Lab",level:1,exact:true}).waitFor();
+await page.getByRole("heading",{name:standardHeading,level:1,exact:true}).waitFor();
 await page.getByRole("combobox",{name:"Выбор эксперимента"}).selectOption("study-uncertainty");
 await page.getByRole("combobox",{name:"Режим исследования"}).selectOption("custom");
 await page.getByRole("spinbutton",{name:"R — число калибровок"}).fill("2");
@@ -1820,7 +1864,7 @@ if(!report.ablationCacheHit)throw Error("UP-35: repeated ablation was not cached
 // Reload discards the JS in-memory Map. A cache hit after reconstructing the
 // identical configuration confirms that the result survived in IndexedDB.
 await page.reload({waitUntil:"domcontentloaded"});
-await page.getByRole("heading",{name:"IMAS-Lab",level:1,exact:true}).waitFor();
+await page.getByRole("heading",{name:standardHeading,level:1,exact:true}).waitFor();
 await page.locator("aside.sidebar summary").filter({hasText:"Дополнительно"}).click();
 await field("Усечение с каждой стороны",2);
 await field("f — число византийских агентов",2);
@@ -2072,7 +2116,7 @@ await browser.close();
 
 const controlsPresent = Object.values(report.requiredControls).every((count) => count > 0);
 if (
-  report.title !== "Лабораторно-исследовательский стенд интеллектуальной мультиагентной системы поддержки принятия решений по обеспечению кибербезопасности" ||
+  report.title !== "Экспериментально-исследовательский стенд интеллектуальной мультиагентной системы поддержки принятия решений по обеспечению кибербезопасности" ||
   report.bodyLength < 2000 ||
   report.helpSections < 18 ||
   !controlsPresent ||
