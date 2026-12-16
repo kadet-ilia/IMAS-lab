@@ -1,0 +1,43 @@
+{
+  "config": {
+    "n": 160,
+    "horizon": 45,
+    "badBound": 32,
+    "policy": {
+      "qualificationMode": "sequential",
+      "qualificationRevocationPatience": 3
+    }
+  },
+  "predictions": [
+    {
+      "n": 21,
+      "firstCertificate": 33,
+      "firstDecisionPrediction": 34
+    },
+    {
+      "n": 50,
+      "firstCertificate": 36,
+      "firstDecisionPrediction": 37
+    },
+    {
+      "n": 100,
+      "firstCertificate": 39,
+      "firstDecisionPrediction": 40
+    },
+    {
+      "n": 160,
+      "firstCertificate": 41,
+      "firstDecisionPrediction": 42
+    }
+  ],
+  "n": 160,
+  "horizon": 45,
+  "processedEvidence": 1144800,
+  "firstDecision": 42,
+  "coverage": 0.08888888888888889,
+  "finalAdmitted": 160,
+  "finalQuarantined": 0,
+  "meanTickMs": 631.7111111111111,
+  "p95TickMs": 745,
+  "scope": "single deterministic dense nominal run in adapted V8, not 100-tick acceptance"
+}
