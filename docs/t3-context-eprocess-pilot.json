@@ -204,5 +204,5 @@
       "observedFraction": 1
     }
   ],
-  "scope": "paired scalar synthetic stipulated conditional baseline; not calibration; optimistic/pessimistic stress violates the null"
+  "scope": "paired scalar synthetic stipulated conditional baseline; not calibration; optimistic profile can violate the null; pessimistic profile is conservative"
 }
