@@ -1,0 +1,9 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {sequentialConfig,createSequential,stepSequential} from "../../gui/src/trustT3/sequential.js";
+import {createT3Policy} from "../../gui/src/trustT3/policy.js";
+const c=sequentialConfig({revocationPatience:3});
+const advance=(s,q,n=1)=>{for(let i=0;i<n;i++)s=stepSequential(s,q,c);return s;};
+test("isolated bad tick suspends certificate without spending restart episode",()=>{let s=advance(createSequential(c),.98,50);assert.ok(s.certificate);s=advance(s,.1);assert.equal(s.suspended,true);assert.equal(s.pendingRestart,false);assert.equal(s.episode,1);s=advance(s,.98);assert.equal(s.suspended,false);assert.equal(s.episode,1);assert.ok(s.certificate);});
+test("persistent failure revokes certificate and starts preallocated episode",()=>{let s=advance(createSequential(c),.98,50);s=advance(s,.1,3);assert.equal(s.certificate,null);assert.equal(s.pendingRestart,true);s=advance(s,.98);assert.equal(s.episode,2);assert.equal(s.n,1);assert.equal(s.certificate,null);});
+test("no policy eligibility during suspension; no fresh evidence bypass",()=>{const A=["a","b","c","d","e"],p=createT3Policy({agents:A,contexts:["x"],model:{horizon:100},policy:{qualificationMode:"sequential",qualificationRevocationPatience:3,badBound:1},verifyEvidence:e=>({verified:true,group:e.observer}),verifyRecovery:()=>false});let r;for(let t=1;t<=50;t++)r=p.advance(A.slice(1).map(observer=>({eventId:observer+":"+t,tick:t,observer,target:"a",context:"x",q:.98,weight:1}))).results[0];assert.equal(r.eligible,true);r=p.advance().results[0];assert.equal(r.eligible,false);assert.equal(r.qualificationSuspended,true);assert.equal(r.qualificationEpisode,1);r=p.advance(A.slice(1).map(observer=>({eventId:observer+":52",tick:52,observer,target:"a",context:"x",q:.98,weight:1}))).results[0];assert.equal(r.eligible,true);});
