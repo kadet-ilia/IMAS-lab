@@ -41,7 +41,7 @@ function makePolicy({agents,contexts,model={},policy={},verifyEvidence,verifyRec
   const bounded=policy.contextStatistic==="boundedMean";
   ok(policy.contextStatistic===undefined||contextual&&["median","boundedMean"].includes(policy.contextStatistic),"invalid context statistic");
   const meanDesign=bounded?Object.freeze({groups:policy.contextExpectedGroups,badBound:p.badBound}):null;
-  if(bounded)ok(meanDesign.groups<=agents.length-1,"expected groups exceed observer identities");
+  if(bounded)ok(meanDesign.groups===agents.length-1,"bounded mean requires complete distinct observer groups per target");
   const dc=contextual?contextConfigT3(c,bounded?boundedMeanProfilesT3(policy.contextProfiles,meanDesign):policy.contextProfiles):null;
   const targetBadBound=policy.contextTargetBadBound??p.badBound;
   ok(!contextual||nat(targetBadBound),"invalid target diagnostic bound");
