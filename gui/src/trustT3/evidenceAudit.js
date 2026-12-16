@@ -1,3 +1,4 @@
+import {eventRateUpper} from "./contextCalibration.js";
 // Structural and arithmetic validation of archived comparison evidence.
 // A valid archive is not proof of its provenance or of model assumptions.
 const ok=(v,m)=>{if(!v)throw new RangeError(m)};
@@ -67,4 +68,42 @@ export function auditScale(archive,{requiredHorizon=100}={}){
   rows.push({n:r.n,horizon:r.horizon,complete:r.horizon>=requiredHorizon&&r.finalAdmitted===r.n&&r.finalQuarantined===0&&r.firstDecision!==null});
  }
  return {valid:true,requiredHorizon,rows,fullHorizon:[21,50,100,160].every(n=>rows.some(r=>r.n===n&&r.complete)),scope:"structural check only; deterministic nominal scale"};
+}
+
+export function auditContextValidation(archive){
+ const {runs,trainingUnits,holdoutUnits,calibration,summary}=archive??{};
+ ok([runs,trainingUnits,holdoutUnits].every(x=>Number.isSafeInteger(x)&&x>=100&&x<=1000000),"invalid validation design");
+ const {rows,alpha,margin,candidateProfiles,supportedProfiles}=calibration??{};
+ ok(Array.isArray(rows)&&rows.length===3&&alpha>0&&alpha<1&&Number.isFinite(margin)&&margin>=0&&margin<1&&calibration.readyForDeployment===false,"invalid calibration report");
+ const profileIds=["nominal","mild","degraded"];
+ const candidates={},supported={};
+ for(const profile of profileIds){
+  const rr=rows.filter(r=>r.profile===profile);ok(rr.length===1,"missing or duplicate profile");const r=rr[0];
+  for(const [phase,n] of [["training",trainingUnits],["holdout",holdoutUnits]]){
+   const x=r[phase],radius=Math.sqrt(Math.log(rows.length/(alpha/2))/(2*n));
+   ok(x?.profile===profile&&x.n===n&&Number.isFinite(x.mean)&&x.mean>=0&&x.mean<=1&&close(x.radius,radius)&&close(x.lower,Math.max(0,x.mean-radius)),"calibration bound mismatch");
+  }
+  ok(close(r.candidate,r.training.lower)&&r.usable===(r.candidate>margin)&&r.holdoutSupported===(r.holdout.lower>=r.training.lower),"calibration decision mismatch");
+  if(r.usable)candidates[profile]=r.candidate;if(r.usable&&r.holdoutSupported)supported[profile]=r.candidate;
+ }
+ const match=(a,b)=>a&&Object.keys(a).length===Object.keys(b).length&&Object.keys(b).every(k=>close(a[k],b[k]));
+ ok(match(candidateProfiles,candidates)&&match(supportedProfiles,supported),"profile registry mismatch");
+ const laws=["correct","missing_20","optimistic_20","pessimistic_20","attack_correct","attack_missing_20","attack_pessimistic_20"],modes=["fixed","stipulated","calibrated"];
+ ok(Array.isArray(summary)&&summary.length===laws.length*modes.length,"incomplete detector validation");
+ const rate=x=>Number.isFinite(x)&&x>=0&&x<=1;
+ const countRate=x=>rate(x)&&Math.abs(x*runs-Math.round(x*runs))<1e-6;
+ const result=[];
+ for(const scenario of laws)for(const mode of modes){
+  const rr=summary.filter(r=>r.scenario===scenario&&r.mode===mode);ok(rr.length===1,"missing or duplicate detector cell");
+  const r=rr[0],attacked=scenario.startsWith("attack");
+  ok(r.n===runs&&countRate(r.alarmRate)&&countRate(r.preAttackAlarm)&&[r.missingFraction,r.observedFraction,r.baselineViolationFraction].every(rate)&&close(r.missingFraction+r.observedFraction,1)&&r.baselineViolationFraction<=r.observedFraction,"invalid detector rates");
+  if(attacked){
+   ok(r.alarmUpper95===null&&countRate(r.detectionRate)&&countRate(r.detectionBy100)&&r.detectionBy100<=r.detectionRate&&r.preAttackAlarm+r.detectionRate<=r.alarmRate+1e-10,"invalid attack outcomes");
+   ok(r.detectionRate>0?Number.isFinite(r.meanDelay)&&r.meanDelay>=1&&r.meanDelay<=70:r.meanDelay===null,"invalid mean delay");
+  }else{
+   ok(r.preAttackAlarm===0&&r.detectionRate===null&&r.detectionBy100===null&&r.meanDelay===null&&close(r.alarmUpper95,eventRateUpper(Math.round(r.alarmRate*runs),runs)),"false-alarm bound mismatch");
+  }
+  result.push({scenario,mode,alarmRate:r.alarmRate,detectionRate:r.detectionRate,meanDelay:r.meanDelay,baselineViolationFraction:r.baselineViolationFraction});
+ }
+ return {valid:true,runs,cells:result.length,detectorExecutions:runs*result.length,supportedProfiles:supported,conditionalCalibration:false,scope:"arithmetic consistency only; no proof of predictable conditional calibration"};
 }
