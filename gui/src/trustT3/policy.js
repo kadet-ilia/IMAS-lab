@@ -1,0 +1,110 @@
+// Trusted boundary: verifier callbacks MUST authenticate canonical event contents,
+// resolve identity/group from an independent registry and attest recovery authorization.
+// This module is synchronous and in-memory; no persistence or cryptographic PKI included.
+import {configT3,createDirectT3,stepDirectT3,summarizeDirectT3,robustReputationT3,fuseT3,createDetectorT3,stepDetectorT3} from "./core.js";
+export const T3_POLICY_VERSION="t3-policy-0.2.0";
+const ok=(v,m)=>{if(!v)throw new RangeError(m)};
+const unit=x=>Number.isFinite(x)&&x>=0&&x<=1;
+const nat=x=>Number.isSafeInteger(x)&&x>=0;
+const id=x=>typeof x==="string"&&x.length>0&&x.length<=128;
+const key=(...x)=>JSON.stringify(x);
+const median=a=>{const s=[...a].sort((a,b)=>a-b);return (s[Math.floor((s.length-1)/2)]+s[Math.ceil((s.length-1)/2)])/2};
+export function createT3Policy({agents,contexts,model={},policy={},verifyEvidence,verifyRecovery}){
+  ok(Array.isArray(agents)&&agents.length>0&&agents.every(id)&&new Set(agents).size===agents.length,"invalid agents");
+  ok(Array.isArray(contexts)&&contexts.length>0&&contexts.every(id)&&new Set(contexts).size===contexts.length,"invalid contexts");
+  ok(typeof verifyEvidence==="function"&&typeof verifyRecovery==="function","trusted verifiers required");
+  const c=configT3({...model,agents:agents.length,contexts:contexts.length,detectors:1});
+  const p=Object.freeze({admitLower:.6,retainLower:.5,minMass:20,minEss:30,maxAge:2,fastFloor:.5,
+    badBound:1,weightRatio:2,recoveryTicks:5,maxEventsPerTick:10000,...policy});
+  ok([p.admitLower,p.retainLower,p.fastFloor].every(unit)&&p.retainLower<=p.admitLower,"invalid thresholds");
+  ok([p.minMass,p.minEss].every(x=>Number.isFinite(x)&&x>0)&&[p.maxAge,p.badBound,p.recoveryTicks,p.maxEventsPerTick].every(nat)&&p.recoveryTicks>0&&p.maxEventsPerTick>0&&Number.isFinite(p.weightRatio)&&p.weightRatio>=1,"invalid policy");
+  const A=[...agents],C=[...contexts],allowed=new Set(A),ctx=new Set(C);
+  let tick=0,tracks=new Map(),states=new Map(),seen=new Set(),bindings=new Map(),recoverySeen=new Set();
+  for(const z of C)for(const target of A){
+    states.set(key(z,target),{status:"PROBATION",detector:createDetectorT3(c),recoveryCount:0});
+    for(const observer of A)if(observer!==target)tracks.set(key(z,target,observer),createDirectT3(c));
+  }
+  function advance(events=[],authorizations=[]){
+    ok(tick<c.horizon,"horizon exhausted");
+    ok(Array.isArray(events)&&events.length<=p.maxEventsPerTick&&Array.isArray(authorizations)&&authorizations.length<=A.length*C.length,"invalid batch");
+    const next=tick+1, localSeen=new Set(seen),localBindings=new Map(bindings),localRecovery=new Set(recoverySeen),rows=new Map(),groups=new Map(),auth=new Map();
+    const rejected={invalid:0,replay:0,duplicatePair:0,groupConflict:0};
+    // Reject malformed/unverified inputs without altering the evidence state.
+    for(const e of events){
+      if(!e||!id(e.eventId)||e.tick!==next||!allowed.has(e.observer)||!allowed.has(e.target)||e.observer===e.target||!ctx.has(e.context)||!unit(e.q)||!unit(e.weight)||e.weight===0){rejected.invalid++;continue;}
+      const canonical=Object.freeze({eventId:e.eventId,tick:e.tick,observer:e.observer,target:e.target,context:e.context,q:e.q,weight:e.weight});
+      const v=verifyEvidence(canonical,e.proof);
+      if(!v||v.verified!==true||!id(v.group)){rejected.invalid++;continue;}
+      if(localSeen.has(e.eventId)){rejected.replay++;continue;}
+      localSeen.add(e.eventId);
+      const old=localBindings.get(e.observer);
+      if(old!==undefined&&old!==v.group){rejected.groupConflict++;continue;}
+      localBindings.set(e.observer,v.group);
+      const k=key(e.context,e.target,e.observer);
+      if(!rows.has(k))rows.set(k,[]);
+      rows.get(k).push({...canonical,group:v.group});
+    }
+    // Multiple distinct events for one ordered pair/tick are ambiguous: reject all.
+    for(const [k,list] of rows){
+      if(list.length!==1){rejected.duplicatePair+=list.length;rows.delete(k);continue;}
+      const e=list[0],gk=key(e.context,e.target,e.group);
+      if(!groups.has(gk))groups.set(gk,[]);
+      groups.get(gk).push(e);
+    }
+    for(const a of authorizations){
+      if(!a||!id(a.authorizationId)||a.tick!==next||!allowed.has(a.target)||!ctx.has(a.context)||localRecovery.has(a.authorizationId))continue;
+      const canonical=Object.freeze({authorizationId:a.authorizationId,tick:a.tick,target:a.target,context:a.context});
+      if(verifyRecovery(canonical,a.proof)!==true)continue;
+      localRecovery.add(a.authorizationId);auth.set(key(a.context,a.target),true);
+    }
+    const nt=new Map(),ns=new Map(),results=[];
+    for(const z of C)for(const target of A){
+      const sk=key(z,target),old=states.get(sk),fresh=[],byGroup=new Map();
+      for(const observer of A)if(observer!==target){
+        const k=key(z,target,observer),e=rows.get(k)?.[0],group=localBindings.get(observer);
+        // Group mass cap across identities, per target/context/tick.
+        const groupMass=e?groups.get(key(z,target,e.group)).reduce((s,x)=>s+x.weight,0):0;
+        const s=stepDirectT3(tracks.get(k),e?{verified:true,q:e.q,weight:e.weight/Math.max(1,groupMass)}:null,c);
+        nt.set(k,s);
+        if(e){if(!byGroup.has(group))byGroup.set(group,[]);byGroup.get(group).push(summarizeDirectT3(s,c));}
+      }
+      for(const [g,list] of byGroup){
+        const med=k=>median(list.map(x=>x.channels[2][k]));
+        fresh.push({id:g,mu:med("mu"),lower:med("lower"),upper:med("upper"),weight:1,
+          mass:med("mass"),neff:med("neff"),fast:median(list.map(x=>x.channels[0].empirical))});
+      }
+      const rep=robustReputationT3(fresh,{badBound:p.badBound,weightRatio:p.weightRatio});
+      const quorum=rep.available;
+      // Detector statistic is one equally weighted group median per tick.
+      const q=quorum?median([...groups.entries()].filter(([k])=>{const [zz,tt]=JSON.parse(k);return zz===z&&tt===target}).map(([,list])=>median(list.map(x=>x.q)))):null;
+      let detector=stepDetectorT3(old.detector,q,c),status=old.status,count=old.recoveryCount,reason="insufficient_evidence";
+      const sufficient=quorum&&fresh.filter(g=>g.mass>=p.minMass&&g.neff>=p.minEss).length>2*p.badBound;
+      // Recompute strict quorum from qualified groups, not all available groups.
+      const qualified=fresh.filter(g=>g.mass>=p.minMass&&g.neff>=p.minEss);
+      const strict=robustReputationT3(qualified,{badBound:p.badBound,weightRatio:p.weightRatio});
+      const fast=quorum?median(fresh.map(g=>g.fast)):null;
+      const good=sufficient&&strict.available&&strict.lower>=p.admitLower&&fast>=p.fastFloor;
+      const retain=sufficient&&strict.available&&strict.lower>=p.retainLower&&fast>=p.fastFloor;
+      if(old.status==="QUARANTINED"){
+        status="QUARANTINED";reason="latched";
+        if(auth.has(sk)){status="RECOVERY";count=0;reason="authorized_recovery";}
+      }else if(old.status==="RECOVERY"){
+        // Original latch is retained; recovery cannot erase the statistical budget.
+        // No readmission in this horizon: independent new risk allocation required.
+        count=good?count+1:0;status="RECOVERY";reason=count>=p.recoveryTicks?"new_epoch_required":"recovery_observation";
+        if(q!==null&&q<p.fastFloor){status="QUARANTINED";count=0;reason="recovery_failed";}
+      }else if(detector.latched){status="QUARANTINED";reason="cusum";}
+      else if(old.status==="ADMITTED"&&retain){status="ADMITTED";reason="retained";}
+      else if(good){status="ADMITTED";reason="strict_admission";}
+      else {status="PROBATION";reason=quorum?"bounds_or_fast_gate":"no_quorum";}
+      ns.set(sk,{status,detector,recoveryCount:count});
+      results.push({context:z,target,status,eligible:status==="ADMITTED",reason,groups:fresh.length,qualifiedGroups:qualified.length,
+        slowLower:strict.available?strict.lower:0,fast,detector:{...detector},recoveryCount:count,
+        score:rep.available?rep.mu:null,conditionalBounds:true});
+    }
+    // Commit only after all verifier calls and calculations succeed.
+    tracks=nt;states=ns;seen=localSeen;bindings=localBindings;recoverySeen=localRecovery;tick=next;
+    return {tick,rejected,results};
+  }
+  return Object.freeze({advance,get tick(){return tick;},model:c,policy:p});
+}
