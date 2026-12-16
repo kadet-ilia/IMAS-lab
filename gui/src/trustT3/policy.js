@@ -5,7 +5,7 @@ import {configT3,createDirectT3,stepDirectT3,summarizeDirectT3,robustReputationT
 import {qualificationConfig,createQualification,stepQualification} from "./qualification.js";
 import {sequentialConfig,createSequential,stepSequential} from "./sequential.js";
 import {contextConfigT3,createContextDetectorT3,stepContextDetectorT3,diagnoseContextT3} from "./context.js";
-export const T3_POLICY_VERSION="t3-policy-0.7.1";
+export const T3_POLICY_VERSION="t3-policy-0.9.0";
 export const T3_RESEARCH_ARMS=Object.freeze(["baseline","without_cusum","without_fast_history","without_certificate"]);
 const ok=(v,m)=>{if(!v)throw new RangeError(m)};
 const unit=x=>Number.isFinite(x)&&x>=0&&x<=1;
@@ -44,10 +44,16 @@ function makePolicy({agents,contexts,model={},policy={},verifyEvidence,verifyRec
     states.set(key(z,target),{status:"PROBATION",detector:dc?createContextDetectorT3(dc):createDetectorT3(c),recoveryCount:0,qualification:sc?createSequential(sc):qc?createQualification(qc):null});
     for(const observer of A)if(observer!==target)tracks.set(key(z,target,observer),createDirectT3(c));
   }
+  let advancing=false;
   function advance(events=[],authorizations=[],contextRecords=[]){
+    ok(!advancing,"reentrant advance forbidden");
+    advancing=true;
+    try{return advanceInternal(events,authorizations,contextRecords);}finally{advancing=false;}
+  }
+  function advanceInternal(events,authorizations,contextRecords){
     ok(tick<c.horizon,"horizon exhausted");
     ok(Array.isArray(events)&&events.length<=p.maxEventsPerTick&&Array.isArray(authorizations)&&authorizations.length<=A.length*C.length,"invalid batch");
-    const next=tick+1, localSeen=new Set(seen),localBindings=new Map(bindings),localRecovery=new Set(recoverySeen),rows=new Map(),groups=new Map(),auth=new Map();
+    const next=tick+1, localSeen=new Set(),localBindings=new Map(bindings),localRecovery=new Set(recoverySeen),rows=new Map(),groups=new Map(),auth=new Map();
     // Context assertions are verified before processing current observations.
     // Authenticity alone does not establish predictability or model validity.
     ok(Array.isArray(contextRecords)&&contextRecords.length<=C.length,"invalid context batch");
@@ -161,7 +167,7 @@ function makePolicy({agents,contexts,model={},policy={},verifyEvidence,verifyRec
         score:currentScore,slowScore:rep.available?rep.mu:null,conditionalBounds:true,researchArm,authorizationGuarantee:researchArm==="baseline"?"conditional":"none"});
     }
     // Commit only after all verifier calls and calculations succeed.
-    tracks=nt;states=ns;seen=localSeen;bindings=localBindings;recoverySeen=localRecovery;tick=next;
+    tracks=nt;states=ns;for(const eventId of localSeen)seen.add(eventId);bindings=localBindings;recoverySeen=localRecovery;tick=next;
     if(dc){
       const diagnostics=C.map(z=>{
         const local=results.filter(r=>r.context===z);
