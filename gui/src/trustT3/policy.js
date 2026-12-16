@@ -36,6 +36,8 @@ function makePolicy({agents,contexts,model={},policy={},verifyEvidence,verifyRec
   ok(policy.detectorMode===undefined||["fixed","contextual"].includes(policy.detectorMode),"invalid detector mode");
   ok(!contextual||typeof verifyContext==="function","trusted context verifier required");
   const dc=contextual?contextConfigT3(c,policy.contextProfiles):null;
+  const targetBadBound=policy.contextTargetBadBound??p.badBound;
+  ok(!contextual||nat(targetBadBound),"invalid target diagnostic bound");
   const A=[...agents],C=[...contexts],allowed=new Set(A),ctx=new Set(C);
   let tick=0,tracks=new Map(),states=new Map(),seen=new Set(),bindings=new Map(),recoverySeen=new Set();
   for(const z of C)for(const target of A){
@@ -163,7 +165,7 @@ function makePolicy({agents,contexts,model={},policy={},verifyEvidence,verifyRec
     if(dc){
       const diagnostics=C.map(z=>{
         const local=results.filter(r=>r.context===z);
-        const d=diagnoseContextT3(local.map(r=>r.rawQuality),{targetBadBound:p.badBound,lowThreshold:p.fastFloor});
+        const d=diagnoseContextT3(local.map(r=>r.rawQuality),{targetBadBound,lowThreshold:p.fastFloor});
         return {context:z,profile:verifiedProfiles.get(z)??null,...d,targets:local.map(r=>r.target)};
       });
       return {tick,rejected,results,contextDiagnostics:diagnostics};
