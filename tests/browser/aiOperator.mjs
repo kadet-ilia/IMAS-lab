@@ -82,7 +82,7 @@ try{
  assert.equal(existsSync(settingsFile),false);
  await page.getByTestId("ai-settings-button").click();
  await dialog.getByRole("radio",{name:"Z.AI"}).check();
- await dialog.getByRole("button",{name:"Загрузить настройки сервера"}).click();
+ await dialog.getByText("Серверный профиль загружен. Ключи не возвращаются в браузер.",{exact:true}).waitFor();
  await dialog.getByRole("button",{name:"Восстановить настройки"}).click();
  await dialog.getByText(/Восстановлены сохранённые параметры/).waitFor();
  assert.equal(await dialog.getByRole("radio",{name:"Z.AI"}).isChecked(),true);
@@ -156,8 +156,8 @@ try{
  assert.equal(await dialog.getByLabel("Токен оператора AI").count(),0);
  await dialog.getByText("Серверный профиль загружен. Ключи не возвращаются в браузер.",{exact:true}).waitFor();
  await dialog.getByRole("radio",{name:"Z.AI"}).check();
- assert.equal(await dialog.getByLabel(/API-токен/).getAttribute("placeholder"),"Ключ сохранён · введите для замены");
- await dialog.getByRole("button",{name:"Загрузить настройки сервера",exact:true}).click();
+ assert.equal(await dialog.getByLabel(/API-токен/).getAttribute("placeholder"),"Ключ загружен · введите только для замены");
+
  await dialog.getByRole("radio",{name:"Ollama",exact:true}).check();
  await dialog.getByRole("button",{name:"Архив заключений",exact:true}).click();
  await dialog.getByRole("button",{name:"Загрузить локальный архив"}).click();

@@ -31,7 +31,7 @@ export function createGateway({runtime, connections = [], reserve,audit,localTim
       models.set(m.modelId, Object.freeze({modelId:m.modelId, executionLocation:m.executionLocation,
         ...(typeof m.modelRevision==="string"&&/^[a-f0-9]{64}$/.test(m.modelRevision)?{modelRevision:m.modelRevision}:{}),
         verifiedLocal:m.verifiedLocal === true, freeVerified:m.freeVerified === true,
-        publicOnly:runtime==="local"&&c.providerId==="openwebui"&&c.connectionId==="openwebui-local"&&m.transportSecurity==="plaintext"&&m.publicOnly===true,
+        ...(runtime==="local"&&c.providerId==="openwebui"&&c.connectionId==="openwebui-local"&&m.transportSecurity==="plaintext"&&m.publicOnly===true?{publicOnly:true}:{}),
         capabilities:Object.freeze(Array.isArray(m.capabilities)?m.capabilities.filter(x=>typeof x==="string"&&/^[a-z_]{1,40}$/.test(x)).slice(0,30):[]),
         contextWindow:Number.isSafeInteger(m.contextWindow)&&m.contextWindow>0?m.contextWindow:null,
         structuredOutput:typeof m.structuredOutput==="string"&&["supported_by_api","unsupported_or_unknown","unknown"].includes(m.structuredOutput)?m.structuredOutput:"unknown",

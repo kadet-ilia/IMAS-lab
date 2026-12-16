@@ -185,3 +185,25 @@ test("Z.AI explicit missing-route codes permit only unverified manual model fall
  await assert.rejects(invoke(400,"1211"),{code:"PROVIDER_INVALID_REQUEST"});
  await assert.rejects(invoke(401,"1222"),{code:"PROVIDER_AUTH_FAILED"});
 });
+
+test("Open WebUI file key refresh preserves origin binding and never exposes the secret",t=>{
+ const root=mkdtempSync(join(tmpdir(),"imas-webui-reload-"));
+ t.after(()=>rmSync(root,{recursive:true,force:true}));
+ const file=join(root,"ai-secrets.local.json");
+ const origin="http://192.168.10.20:8080";
+ const env={AI_GATEWAY_OPENWEBUI_HTTP_ALLOWED:"true",AI_GATEWAY_OPENWEBUI_ORIGIN:origin,OPENWEBUI_API_KEY:"fixture-before"};
+ writeFileSync(file,JSON.stringify(env));
+ const configure=preferenceSession(env,{...env},root);
+ const {session}=configure({action:"begin"});
+ writeFileSync(file,JSON.stringify({...env,OPENWEBUI_API_KEY:"fixture-after"}));
+ assert.equal(configure({action:"preview",session}).OPENWEBUI_API_KEY,"fixture-after");
+ const snapshot=configure({action:"begin"});
+ assert.equal(snapshot.hasKey["openwebui-local"],true);
+ assert.ok(!JSON.stringify(snapshot).includes("fixture-after"));
+ const changed="http://192.168.10.21:8080";
+ writeFileSync(file,JSON.stringify({...env,AI_GATEWAY_OPENWEBUI_ORIGIN:changed,OPENWEBUI_API_KEY:"fixture-new"}));
+ const preview=configure({action:"preview",session});
+ assert.equal(preview.AI_GATEWAY_OPENWEBUI_ORIGIN,changed);
+ assert.equal(preview.OPENWEBUI_API_KEY,"fixture-new");
+ assert.equal(preview.AI_GATEWAY_OPENWEBUI_ATTESTED,"false");
+});

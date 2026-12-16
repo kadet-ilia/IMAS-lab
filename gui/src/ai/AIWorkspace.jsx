@@ -293,13 +293,7 @@ function useProviderDraft(ai,onClose,local){
    setNotice("Восстановлены сохранённые параметры. Для применения нажмите ОК.");
   }catch(e){feedback(e);}finally{setPending(false);}
  }
- async function loadSettings(){
-  setPending(true);
-  chosenProvider.current=selected;
-  try{setReady(false);if(session.current)await request({action:"cancel"});session.current=null;await request(undefined,ai.token,true);}
-  catch(e){feedback(e);}finally{setPending(false);}
- }
- return {row,switchProvider,change,choose,check,cancel,commit,pending,ready,notice,importFile,reset,loadSettings};
+ return {row,switchProvider,change,choose,check,cancel,commit,pending,ready,notice,importFile,reset};
 }
 function ProviderSettings({draft}){
  const ai=useAI(),id=ai.connection,port=ai.ports[id];
