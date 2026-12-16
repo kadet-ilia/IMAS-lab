@@ -27,6 +27,7 @@ import {MonteCarloPlanner} from "./MonteCarloPlanner.jsx";
 import { TopologyPlayback,baselineReplay } from "./ExperimentVisuals.jsx";
 import LyapunovPanel from "./LyapunovPanel.jsx";
 import TrustAnalyticsPanel from "./TrustAnalyticsPanel.jsx";
+import TrustT3Workbench from "./TrustT3Workbench.jsx";
 import {decisionDomain,relativeDecisionRow,decisionTicks} from "./trustPresentation.js";
 import {T2_DEFAULTS} from "./trustArticleModel.js";
 import {pairedEffect} from "./trustAnalytics.js";
@@ -894,17 +895,17 @@ function App() {
     });
   };
   const toggleFullscreen = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
-  const isResearch=activeTab.startsWith("study-");
+  const isResearch=activeTab.startsWith("study-"),isT3=activeTab==="t3";
   const researchReady=isResearch&&researchRuntime?.studyId===activeTab.slice(6);
-  const visibleRunning=isResearch?(researchReady&&Boolean(researchRuntime.running)):activeTab==="stability"?Boolean(lyapunovRuntime?.running):running;
-  const visibleSeed=isResearch?(researchReady?researchRuntime.seed:"—"):config.seed;
+  const visibleRunning=isT3?false:isResearch?(researchReady&&Boolean(researchRuntime.running)):activeTab==="stability"?Boolean(lyapunovRuntime?.running):running;
+  const visibleSeed=isT3?"—":isResearch?(researchReady?researchRuntime.seed:"—"):config.seed;
   const lastTimestamp=isResearch?(researchReady&&researchRuntime.lastCompletedAt?new Date(researchRuntime.lastCompletedAt).toLocaleString("ru-RU"):"—"):(activeTab==="stability"?(lyapunovRuntime?.hasResult?"Результат расчёта":"—"):(lastRun?.at ? lastRun.at.toLocaleString("ru-RU") : "—"));
   const experimentNavigation = (
 <nav className={"r27-experiment-navigation"+(activeTab==="help2027"?" r27-help-navigation":"")} aria-label="Выбор эксперимента">
 
 <div className="r27-mode-tabs" role="group" aria-label="Режим эксперимента">
- {["trace","mc","sensitivity","stability","data"].includes(activeTab)
-   ? [["trace","Динамика доверия и выявление нарушителей"],["mc","Монте-Карло"],["sensitivity","Чувствительность"],["stability","Устойчивость и точность"],["data","Данные"]].map(([id,name])=>
+ {["trace","mc","sensitivity","stability","data","t3"].includes(activeTab)
+   ? [["trace","Динамика доверия и выявление нарушителей"],["mc","Монте-Карло"],["sensitivity","Чувствительность"],["stability","Устойчивость и точность"],["data","Данные"],["t3","T3 — исследование"]].map(([id,name])=>
       <ModeButton key={id} active={activeTab===id} onClick={()=>setActiveTab(id)}>{name}</ModeButton>)
    : <span className="r27-mode-placeholder">Основной режим</span>}
 </div>
@@ -925,22 +926,22 @@ function App() {
 <option value="study-petri">Опасные состояния</option>
 <option value="study-cascade">Каскадные последствия</option>
 <option value="study-misinformation">Нарушение коллективного решения</option>
-</select></label><div className="top-meta"><strong role="status" aria-atomic="true" className={visibleRunning?"busy-text":"ready-text"}>{visibleRunning?"Выполняется":"Готов к запуску"}</strong><span className="meta-separator"/><span>Сид:</span><strong>{visibleSeed}</strong>{!isResearch&&(activeTab==="stability"?lyapunovRuntime?.cacheHit:lastRun?.cacheHit)?<span className="cache-badge">кэш</span>:null}</div><div className="toolbar">
-{activeTab!=="help2027"?<>
+</select></label><div className="top-meta"><strong role="status" aria-atomic="true" className={visibleRunning?"busy-text":"ready-text"}>{isT3?"Экспериментальный режим T3":visibleRunning?"Выполняется":"Готов к запуску"}</strong><span className="meta-separator"/><span>Сид:</span><strong>{visibleSeed}</strong>{!isResearch&&!isT3&&(activeTab==="stability"?lyapunovRuntime?.cacheHit:lastRun?.cacheHit)?<span className="cache-badge">кэш</span>:null}</div><div className="toolbar">
+{activeTab!=="help2027"&&!isT3?<>
 <button onClick={isResearch?()=>researchActionsRef.current?.newSeed():newSeed} disabled={isResearch?(!researchReady||visibleRunning):running}><Icon name="seed"/>Новый сид</button>
 <button className="primary-small" onClick={isResearch?()=>researchActionsRef.current?.start():runForTab} disabled={isResearch?(!researchReady||visibleRunning):(visibleRunning||activeTab==="data")}><Icon name="play"/>Запустить</button>
 <button className="stop-run" title="Остановить" aria-label="Остановить" onClick={isResearch?()=>researchActionsRef.current?.stop():activeTab==="stability"?()=>lyapunovActionsRef.current?.stop():stop} disabled={isResearch?(!researchReady||!visibleRunning):!visibleRunning}><Icon name="stop"/>Остановить</button>
 <button onClick={isResearch?()=>researchActionsRef.current?.reset():reset} disabled={isResearch?(!researchReady||visibleRunning):visibleRunning}><Icon name="reset"/>Сбросить</button>
 </>:null}
-{activeTab!=="help2027" && <SettingsToggle/>}
+{activeTab!=="help2027"&&!isT3 && <SettingsToggle/>}
 <button type="button" className={"r27-nav-right"+(activeTab==="help2027"?" active":"")} onClick={()=>setActiveTab("help2027")}>Справка</button>
 <AISettingsButton/>
-<FigureExportPicker activeTab={activeTab}/>
+{!isT3&&<FigureExportPicker activeTab={activeTab}/>}
 <ThemeToggle/>
 <button className="icon-button" title="Полноэкранный режим" onClick={toggleFullscreen}><Icon name="fullscreen"/></button>
 </div></header>
     <div className={"workspace"+(activeTab==="help2027"?" research-2027-workspace":"")}>
-      {isResearch
+      {isT3?<TrustT3Workbench navigation={experimentNavigation}/> : isResearch
         ? <ResearchStudy key={activeTab} studyId={activeTab.slice(6)} navigation={experimentNavigation} ref={researchActionsRef} onRuntimeChange={setResearchRuntime} onExportSvg={exportVisibleCharts}/>
         : activeTab==="help2027"
           ? <main className="content r27-research-content">{experimentNavigation}<ResearchHelp baselineArticle={<TrustHelpArticle/>} baselineSections={HELP_SECTIONS}/></main>
@@ -971,12 +972,14 @@ function App() {
             </ExperimentLayout></MotionProvider>}
     </div>
     <footer className="statusbar">
+      {isT3?<span>Независимый исследовательский режим T3 · синтетические данные</span>:<>
       <span>Шаги: {isResearch?(researchReady?(researchRuntime?.steps??"—"):"—"):activeTab==="stability"?(lyapunovRuntime?.completed??0)+" прогонов / "+(lyapunovRuntime?.total??0):(currentTrace?.series?.at(-1)?.step??0)+" / "+config.n_steps}</span>
       <span>Время: {isResearch?(researchReady&&researchRuntime?.elapsedMs!=null?formatSeconds(researchRuntime.elapsedMs/1000):"—"):(lastRun?formatSeconds(lastRun.seconds):"—")}</span>
       <span>{isResearch?(visibleRunning?"Вычисляется":researchRuntime?.hasResult?"Завершено":"—"):(progress?String(progress.completed??0)+" / "+String(progress.total??0):"—")}</span>
       <span>Сид: {activeTab==="help2027"?"—":visibleSeed}</span>
       <span>Последний прогон: {lastTimestamp}</span>
       <span className="status-log">{isResearch?"Синтетическая модель — результаты требуют независимой валидации":activeTab==="help2027"?"Единая справка по шести экспериментам":lastRun?.log?"Лог: "+lastRun.log:""}</span>
+      </>}
     </footer>
   </div>;
 }
