@@ -218,7 +218,7 @@ function useProviderDraft(ai,onClose,local){
   return post({...body,session:session.current});
  }
  function feedback(e){setNotice(({LOCAL_CONFIG_INVALID:"Проверьте структуру JSON, адреса и ограничения.",UNAUTHORIZED:"Введите токен оператора для доступа к конфигурации.",BAD_REQUEST:"Проверьте введённые поля.",BAD_PROVIDER_SECRET:"Нужен действующий ключ доступа.",ZAI_KEY_PARTS_INVALID:"Введите обе части ключа Z.AI без точки и пробелов. Готовый ключ вводите в режиме полного API-токена.",NETWORK_POLICY_DENIED:"Допустим адрес IPv4 локальной сети или этого компьютера.",LOCAL_CONFIG_WRITE_FAILED:"Не удалось записать файл настроек.",OPENWEBUI_HTTP_DISABLED:"HTTP запрещён серверной политикой. Разрешение задаётся в локальном файле.",DATA_POLICY_DENIED:"Политика безопасности запрещает выбранный режим."})[e.message]||"Не удалось применить настройки.");}
- useEffect(()=>{if(local){setPending(true);request().catch(feedback).finally(()=>setPending(false));}},[]);
+ useEffect(()=>{if(local&&!ready&&!session.current){setPending(true);request().catch(feedback).finally(()=>setPending(false));}},[local,ai.token,ready]);
  const row=profiles[selected]??{};
  const change=patch=>{ai.invalidate();setProfiles(old=>({...old,[selected]:{...old[selected],...patch,dirty:true}}));setNotice("");};
  function input(id){
@@ -229,13 +229,13 @@ function useProviderDraft(ai,onClose,local){
    apiKey=btoa(r.clientId+":"+r.clientSecret);
   }
   if(id==="zai"&&r.pair)apiKey=composeZaiKey(r.clientId,r.clientSecret);
-  return {connectionId:id,...(localPrefixes[id]?{ip:r.ip||"127.0.0.1",port:Number(ai.ports[id]),...(id==="ollama-proxy"?{}:{attest:!!r.attest}),...(id==="openwebui-local"?{protocol:"http"}:{})}:{}),
+  return {connectionId:id,...(localPrefixes[id]?{ip:r.ip||"127.0.0.1",port:Number(ai.ports[id]),...(id==="ollama-local"?{attest:!!r.attest}:{}),...(id==="openwebui-local"?{protocol:"http"}:{})}:{}),
    ...(apiKey?{apiKey}:{}),...(id==="gigachat"?{scope:r.scope}:{}),...(id==="zai"?{modelName:r.modelName}:{} )};
  }
  async function check(permitModel){
   setNotice("");setPending(true);
   try{
-   if(!ready||!session.current){setNotice("Сначала загрузите настройки сервера.");return;}
+   if(!ready||!session.current){setNotice("Сначала авторизуйтесь в локальном стенде.");return;}
    const catalog=await ai.refresh({action:"preview",session:session.current,input:{...input(selected),permitModel}});
    if(catalog){
     const preferred=permitModel?selected+"|"+permitModel:row.preferred;
@@ -316,7 +316,6 @@ function ProviderSettings({draft}){
    <div className="ai-providers">{Object.entries(connections).map(([value,label])=>
     <label key={value}><input type="radio" name="ai-provider" checked={id===value} onChange={()=>draft.switchProvider(value)}/>{label}</label>)}</div>
    <div className="ai-limit-fields">
-    {webHttp?<p className="ai-note">Протокол Open WebUI: HTTP</p>:null}
     {port!==undefined?<><label className="ai-field">IPv4 · HTTP
      <input aria-label="IP сервера" value={row.ip??"127.0.0.1"} onChange={e=>change({ip:e.target.value,attest:false,apiKey:""})}/>
     </label><label className="ai-field">Порт
@@ -329,7 +328,7 @@ function ProviderSettings({draft}){
     id==="gigachat"&&row.pair?<><label className="ai-field">Client ID<input value={row.clientId??""} autoComplete="off" onChange={e=>change({clientId:e.target.value})}/></label>
      <label className="ai-field">Client Secret<input type="password" autoComplete="off" value={row.clientSecret??""} placeholder={row.hasKey?"Есть ключ авторизации":"Введите секрет"} onChange={e=>change({clientSecret:e.target.value})}/></label></>:
     id!=="ollama-local"&&id!=="ollama-proxy"?<label className="ai-field">{id==="gigachat"?"Ключ авторизации (Base64)":"API-токен"} · {connections[id]}
-     <input key={id} name={"ai-key-"+id} type="password" autoComplete="new-password" maxLength={2048} value={row.apiKey??""} placeholder={row.hasKey?"Ключ сохранён · введите для замены":"Введите ключ"} onChange={e=>change({apiKey:e.target.value.trim().replace(/^(?:Bearer +)/i,"")})}/>
+     <input key={id} name={"ai-key-"+id} type="password" autoComplete="new-password" maxLength={2048} value={row.apiKey??""} placeholder={row.hasKey?"Ключ загружен · введите только для замены":"Введите ключ"} onChange={e=>change({apiKey:e.target.value.trim().replace(/^(?:Bearer +)/i,"")})}/>
     </label>:null}
     {id==="gigachat"?<label className="ai-field">Тип доступа<select value={row.scope??"GIGACHAT_API_PERS"} onChange={e=>change({scope:e.target.value})}>
     <option value="GIGACHAT_API_PERS">Физическое лицо</option><option value="GIGACHAT_API_B2B">Бизнес · пакеты</option><option value="GIGACHAT_API_CORP">Бизнес · по потреблению</option></select></label>:null}
@@ -337,14 +336,13 @@ function ProviderSettings({draft}){
    </div>
    {id==="zai"?<p className="ai-note">Стандартный API Z.AI. Если кабинет показывает ID и секрет отдельно, используйте составной ключ ID.secret. Если скопирован готовый ключ, не добавляйте ID повторно. {row.apiKey&&!row.apiKey.includes(".")?"Введённый ключ не содержит точки: проверьте, не скопирован ли только ID или секрет.":""}</p>:null}
    {keyLinks[id]?<a href={keyLinks[id]} target="_blank" rel="noopener noreferrer">Получить ключ · {connections[id]}</a>:null}
-   {port!==undefined&&id!=="ollama-proxy"?<label className="ai-group"><input type="checkbox" checked={attest} onChange={e=>change({attest:e.target.checked})}/>Подтверждаю локальное исполнение без передачи данных вовне. {id==="openwebui-local"?"Внешние подключения, инструменты и RAG отключены.":"В локальной сети HTTP не шифруется."}</label>:
+   {id==="ollama-local"?<label className="ai-group"><input type="checkbox" checked={attest} onChange={e=>change({attest:e.target.checked})}/>Подтверждаю локальное исполнение без передачи данных вовне. В локальной сети HTTP не шифруется.</label>:webHttp?null:
      <p className="ai-note">{id==="ollama-proxy"?"Облачные модели через приложение Ollama. Войдите в Ollama и добавьте облачную модель. Для передачи требуется допуск прокси.":id==="openrouter-default"?"Доступны бесплатные модели OpenRouter.":"Возможна оплата. Для стандартного анализа достаточно запуска; для ISAP сохраняется допуск SHA-256."} Данные передаются при ручном запуске анализа.</p>}
-   {id==="openwebui-local"?<p className="ai-note">{!row.httpAllowed?"HTTP запрещён серверной политикой; задайте AI_GATEWAY_OPENWEBUI_HTTP_ALLOWED=true в ai-secrets.local.json и перезапустите сервер.":"HTTP: ключ и данные передаются без шифрования. Только открытые данные (PUBLIC), изолированная сеть и отдельный сервисный ключ. LOCAL_ONLY и ISAP недоступны."}</p>:null}
+   {id==="openwebui-local"?<p className="ai-note">{!row.httpAllowed?"HTTP запрещён серверной политикой; задайте AI_GATEWAY_OPENWEBUI_HTTP_ALLOWED=true в ai-secrets.local.json и перезапустите сервер.":"Только открытые данные (PUBLIC): канал не шифруется, фактическое размещение модели может быть неизвестно. LOCAL_ONLY и ISAP недоступны."}</p>:null}
    {!ai.status?.trustedLocalSession?<label className="ai-field">Токен оператора · оставьте пустым для доверенной сессии
     <input aria-label="Токен оператора AI" type="password" autoComplete="off" maxLength={512} value={ai.token} onChange={e=>ai.changeToken(e.target.value)}/>
    </label>:<p className="ai-note">Доверенная локальная сессия активна. Токен оператора не требуется.</p>}
-   <button type="button" onClick={draft.loadSettings}>Загрузить настройки сервера</button>
-   <p role="status" className="ai-note">{draft.ready?"Серверный профиль загружен. Ключи не возвращаются в браузер.":"Профиль не загружен. При необходимости введите токен оператора и загрузите настройки сервера."}</p>
+   <p role="status" className="ai-note">{draft.ready?"Серверный профиль загружен. Ключи не возвращаются в браузер.":"Профиль загружается автоматически после авторизации. При необходимости введите токен оператора."}</p>
    <div className="ai-row"><button type="button" className="ai-connect" disabled={!draft.ready||webHttp&&!row.httpAllowed||port!==undefined&&(!Number.isInteger(+port)||+port<1||+port>65535)} onClick={()=>check()}>{ai.busy?"Проверка…":"Проверить сервер и обновить модели"}</button>
     <button type="button" disabled={!draft.ready} onClick={draft.reset}>Восстановить настройки</button></div>
    {ai.error?<p role="alert" className="ai-error">{ai.error}</p>:null}
@@ -470,7 +468,7 @@ function AnalysisBody({experiment,result,sourceFactory,sourceIdentity,running=fa
  <label className="ai-field">Поиск по группам<input value={query} onChange={e=>{setQuery(e.target.value);setPage(0);}}/></label>
  <div className="ai-group-list">{visible.slice(index*30,(index+1)*30).map(g=><label key={g.id} className="ai-group"><input type="checkbox" disabled={!!stage} checked={chosen.has(g.id)} onChange={e=>{setRecord(null);setConfirmed(false);setGroups(old=>e.target.checked?[...old,g.id]:old.filter(x=>x!==g.id));}}/><span><strong>{g.id}</strong> · {g.factIds.length} фактов · {g.mandatoryIds.length} обязательных<br/>{JSON.stringify(g.scope)}</span></label>)}</div>
  <div className="ai-row"><button type="button" disabled={!index} onClick={()=>setPage(index-1)}>Предыдущая страница</button><span>{index+1}/{pages}</span><button type="button" disabled={index+1>=pages} onClick={()=>setPage(index+1)}>Следующая страница</button></div></details>
- <p>Выбранная модель: {ai.model?.modelId??"не выбрана"}</p>{remote(ai.model)?<p className="ai-note">{ai.model.connectionId==="openrouter-default"?"Удалённая обработка · модель с подтверждённой нулевой тарификацией.":"Удалённая обработка · возможна оплата."} При запуске анализа выбранные доказательные данные передаются в {connections[ai.model.connectionId]}. Используйте только данные, разрешённые к внешней обработке.{eligibleProxy(ai.model)&&!ai.status?.proxyPublicEnabled?" Облачный анализ через Ollama Proxy отключён на сервере.":""}</p>:<label className="ai-group"><input type="checkbox" checked={confirmed} disabled={!!stage} onChange={e=>setConfirmed(e.target.checked)}/>{eligibleWebHttp(ai.model)?"Подтверждаю, что выбранные данные открытые (PUBLIC), и разрешаю их передачу по незашифрованному HTTP.":"Разрешаю анализ выбранных данных указанной локальной моделью в рамках LOCAL_ONLY."}</label>}
+ <p>Выбранная модель: {ai.model?.modelId??"не выбрана"}</p>{remote(ai.model)?<p className="ai-note">{ai.model.connectionId==="openrouter-default"?"Удалённая обработка · модель с подтверждённой нулевой тарификацией.":"Удалённая обработка · возможна оплата."} При запуске анализа выбранные доказательные данные передаются в {connections[ai.model.connectionId]}. Используйте только данные, разрешённые к внешней обработке.{eligibleProxy(ai.model)&&!ai.status?.proxyPublicEnabled?" Облачный анализ через Ollama Proxy отключён на сервере.":""}</p>:<label className="ai-group"><input type="checkbox" checked={confirmed} disabled={!!stage} onChange={e=>setConfirmed(e.target.checked)}/>{eligibleWebHttp(ai.model)?"Подтверждаю, что данные открытые (PUBLIC), и разрешаю их передачу через Open WebUI по HTTP, включая возможную внешнюю обработку.":"Разрешаю анализ выбранных данных указанной локальной моделью в рамках LOCAL_ONLY."}</label>}
  <button type="button" className="primary-small" disabled={!canAnalyze} onClick={analyze}>Выполнить научный анализ</button></>}</div>:null}
  {record?<ReportView key={record.id} record={record} save/>:null}
  </div>;

@@ -56,7 +56,8 @@ export function preferenceSession(env,baseline,rootDir){
  // Only fixed-endpoint cloud credentials can be refreshed independently of
  // server policy. WebUI keys must remain bound to their specific origin.
  const managed=Object.values(secrets).filter(k=>k!=="OPENWEBUI_API_KEY");
- const readKeys=()=>rootDir?pick(loadLocalSecrets({env:{},rootDir,resolveQuota:false}),managed):{};
+ const webFields=["AI_GATEWAY_OPENWEBUI_ORIGIN","OPENWEBUI_API_KEY"];
+ const readKeys=()=>rootDir?pick(loadLocalSecrets({env:{},rootDir,resolveQuota:false}),[...managed,...webFields]):{};
  let disk=readKeys();
  function refreshKeys(){
   const next=readKeys();
@@ -67,6 +68,16 @@ export function preferenceSession(env,baseline,rootDir){
     if(draft.values[key]===env[key])draft.values[key]=value;
    }
    baseline[key]=env[key]=value;
+  }
+  // Refresh WebUI origin and credential atomically; never reuse an old key at a new origin.
+  if(webFields.some(k=>next[k]!==disk[k])){
+   const priorOrigin=env.AI_GATEWAY_OPENWEBUI_ORIGIN??"http://127.0.0.1:3000";
+   const origin=next.AI_GATEWAY_OPENWEBUI_ORIGIN??priorOrigin;
+   if(origin!==priorOrigin&&!next.OPENWEBUI_API_KEY)fail();
+   openWebUIOrigin(origin,{allowHttp:env.AI_GATEWAY_OPENWEBUI_HTTP_ALLOWED==="true"});
+   const patch={AI_GATEWAY_OPENWEBUI_ORIGIN:origin,OPENWEBUI_API_KEY:next.OPENWEBUI_API_KEY??"",...(origin!==priorOrigin?{AI_GATEWAY_OPENWEBUI_ATTESTED:"false"}:{})};
+   for(const draft of drafts.values())if(webFields.every(k=>draft.values[k]===env[k]))Object.assign(draft.values,patch);
+   Object.assign(baseline,patch);Object.assign(env,patch);
   }
   disk=next;
  }

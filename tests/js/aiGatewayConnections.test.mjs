@@ -41,9 +41,9 @@ for(const id of ["ollama-local","openwebui-local","ollama-cloud","openrouter-def
   assert.equal(requests.length,1);
   assert.equal(requests[0],local?"http://127.0.0.1:3040/api/tags":web?origin+"/api/models":router?"https://openrouter.ai/api/v1/models":"https://ollama.com/api/tags");
   assert.ok(!JSON.stringify(first).includes(key));
-  const result=router?first:await connect({...body,permitModel:model});
+  const result=router||web?first:await connect({...body,permitModel:model});
   assert.equal(result.models.find(m=>m.modelId===model)?.eligible,true);
-  if(!router)await assert.rejects(connect({...body,permitModel:"absent"}),{code:"DATA_POLICY_DENIED"});
+  if(!router&&!web)await assert.rejects(connect({...body,permitModel:"absent"}),{code:"DATA_POLICY_DENIED"});
  });
 }
 test("a configured model list cannot be expanded from the settings dialog",async()=>{
@@ -139,8 +139,8 @@ test("real loopback HTTP Open WebUI: public scientific report, consent and archi
  t.after(()=>upstream.close());
  const endpoint="http://127.0.0.1:"+upstream.address().port;
  const env={AI_GATEWAY_ENABLED:"true",AI_GATEWAY_LOCAL_ANALYSIS_ENABLED:"true",AI_GATEWAY_OPERATOR_TOKEN:token,
-  AI_GATEWAY_OPENWEBUI_ENABLED:"true",AI_GATEWAY_OPENWEBUI_HTTP_ALLOWED:"true",AI_GATEWAY_OPENWEBUI_ATTESTED:"true",
-  AI_GATEWAY_OPENWEBUI_ORIGIN:endpoint,AI_GATEWAY_OPENWEBUI_MODELS:modelId,OPENWEBUI_API_KEY:key};
+  AI_GATEWAY_OPENWEBUI_ENABLED:"true",AI_GATEWAY_OPENWEBUI_HTTP_ALLOWED:"true",AI_GATEWAY_OPENWEBUI_ATTESTED:"false",
+  AI_GATEWAY_OPENWEBUI_ORIGIN:endpoint,OPENWEBUI_API_KEY:key};
  const server=createLocalServer({env,openAnalysisGateway:async({env:e,signal})=>({
   ...await createConfiguredGateway({env:e,runtime:"local",subject:"operator",signal,reserve:async()=>true}),close(){}
  })});
@@ -158,12 +158,12 @@ test("real loopback HTTP Open WebUI: public scientific report, consent and archi
  const response=await call("analyze",{...body,externalConsent:true});
  const record=await response.json();
  assert.equal(response.status,200,record.error);
- assert.equal(record.dataClass,"PUBLIC");assert.equal(record.executionLocation,"local");
+ assert.equal(record.dataClass,"PUBLIC");assert.equal(record.executionLocation,"unknown");
  assert.equal(record.transportSecurity,"plaintext");assert.equal(record.sourceApproval,"operator_launch");
  assert.equal(record.externalConsent,true);await verifyArchiveRecord(record);
  assert.ok(calls.some(c=>c.method==="POST"&&c.url==="/api/chat/completions"));
  assert.ok(calls.every(c=>c.authorized));
  const before=calls.filter(c=>c.method==="POST").length;
- assert.equal((await call("analyze",{...body,modelId:"unapproved",externalConsent:true})).status,403);
+ assert.equal((await call("analyze",{...body,modelId:"absent",externalConsent:true})).status,403);
  assert.equal(calls.filter(c=>c.method==="POST").length,before);
 });

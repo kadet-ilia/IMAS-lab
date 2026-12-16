@@ -50,7 +50,7 @@ export function connectionPatch(env,body){
   const prefix=web?"AI_GATEWAY_OPENWEBUI":proxy?"AI_GATEWAY_OLLAMA_PROXY":"AI_GATEWAY_OLLAMA_LOCAL";
   if(proxy)patch.AI_GATEWAY_OLLAMA_LOCAL_ENABLED="false";
   else if(!web&&body.ip!==undefined)patch.AI_GATEWAY_OLLAMA_PROXY_ENABLED="false";
-  const prior=env[prefix+"_ORIGIN"]||(!web?"http://127.0.0.1:11434":"");
+  const prior=env[prefix+"_ORIGIN"]||(!web?"http://127.0.0.1:11434":"http://127.0.0.1:3000");
   const ip=body.ip??"127.0.0.1";
   if(typeof ip!=="string"||!/^[0-9.]+$/.test(ip))fail("BAD_REQUEST");
   // Open WebUI uses HTTP by default. Existing explicit TLS profiles remain valid.
@@ -83,7 +83,8 @@ export const modelLists={
 export async function connectProvider({env,baseline=env,body,discover,openGateway,signal,dist,fetchImpl}){
  const {permitModel,...input}=body;
  const list=Object.hasOwn(modelLists,input.connectionId)?modelLists[input.connectionId]:null;
- const sessionChoice=!!list&&!baseline[list]?.trim();
+ const publicWeb=input.connectionId==="openwebui-local"&&(input.protocol??"http")==="http";
+ const sessionChoice=!publicWeb&&!!list&&!baseline[list]?.trim();
  if(permitModel!==undefined&&(!sessionChoice||typeof permitModel!=="string"||!/^[A-Za-z0-9._:/-]{1,200}$/.test(permitModel)))fail("BAD_REQUEST");
  const id=body.connectionId,patch=connectionPatch(env,input);
  if(permitModel!==undefined)patch[list]=permitModel;
@@ -95,7 +96,7 @@ export async function connectProvider({env,baseline=env,body,discover,openGatewa
   if(provider?.status==="error")fail(provider.code||"DISCOVERY_UNAVAILABLE");
   models=catalog.models.filter(m=>m.connectionId===id);
  }else if(id==="openwebui-local"){
-  const adapter=createOpenWebUIAdapter({...openWebUIConfig(selected,"local"),fetchImpl});
+  const adapter=createOpenWebUIAdapter({...openWebUIConfig({...selected,__openWebUIPublicCatalog:publicWeb},"local"),fetchImpl});
   models=(await adapter.listModels({signal})).map(m=>({...m,connectionId:id,providerId:"openwebui"}));
  }else{
   const session=await openGateway({env:selected,subject:"operator",dist,signal});

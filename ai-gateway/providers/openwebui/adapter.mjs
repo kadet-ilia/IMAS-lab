@@ -6,11 +6,12 @@ import {createLocalQueue} from "../../core/localQueue.mjs";
 const sharedQueue=createLocalQueue();
 const fail=code=>{throw new GatewayError(code);};
 const idOk=x=>typeof x==="string"&&/^[A-Za-z0-9._:/-]{1,200}$/.test(x);
-export function createOpenWebUIAdapter({origin,apiKey,allowHttp=false,apiVersion="api",localTimeoutMs,attested=false,allowedModels=[],fetchImpl,clock=Date.now,queue=sharedQueue}){
+export function createOpenWebUIAdapter({origin,apiKey,allowHttp=false,apiVersion="api",localTimeoutMs,attested=false,publicCatalog=false,allowedModels=[],fetchImpl,clock=Date.now,queue=sharedQueue}){
  const base=openWebUIOrigin(origin,{allowHttp});
  const transport=openWebUITransport({origin:base,apiKey,allowHttp,apiVersion,fetchImpl,localTimeoutMs});
  if(!Array.isArray(allowedModels)||allowedModels.some(m=>!idOk(m)))fail("BAD_PROVIDER_CONFIG");
  const allow=new Set(allowedModels);
+ const publicHttp=publicCatalog===true&&allowHttp&&base.startsWith("http://");
  let catalog=null,checkedAt=null;
  function eligible(id){
   if(!catalog||checkedAt===null||clock()<checkedAt||clock()-checkedAt>60000)fail("MODEL_CATALOG_EXPIRED");
@@ -27,7 +28,7 @@ export function createOpenWebUIAdapter({origin,apiKey,allowHttp=false,apiVersion
   catalog=r.data.filter(row=>idOk(row?.id)&&counts.get(row.id)===1).map(row=>({
    modelId:row.id,executionLocation:attested===true&&allow.has(row.id)?"local":"unknown",
    verifiedLocal:attested===true&&allow.has(row.id)&&base.startsWith("https:"),freeVerified:attested===true&&allow.has(row.id),
-   eligible:attested===true&&allow.has(row.id),availability:"listed",structuredOutput:"unknown",capabilities:["completion","streaming"],
+   eligible:attested===true&&allow.has(row.id)||publicHttp&&(!allow.size||allow.has(row.id)),publicOnly:publicHttp,availability:"listed",structuredOutput:"unknown",capabilities:["completion","streaming"],
    transportSecurity:base.startsWith("https:")?"tls":"plaintext"
   }));
   checkedAt=clock();return catalog.map(m=>({...m,capabilities:[...m.capabilities]}));

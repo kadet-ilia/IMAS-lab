@@ -50,5 +50,5 @@ export function openWebUIConfig(env={},runtime){
  if(typeof raw!=="string"||raw.length>10000)throw new GatewayError("BAD_PROVIDER_CONFIG");
  const allowedModels=raw.split(",").map(x=>x.trim()).filter(Boolean);
  if(new Set(allowedModels).size!==allowedModels.length||allowedModels.some(m=>!/^[A-Za-z0-9._:/-]{1,200}$/.test(m)))throw new GatewayError("BAD_PROVIDER_CONFIG");
- return Object.freeze({origin,apiKey,apiVersion,allowHttp,attested:env.AI_GATEWAY_OPENWEBUI_ATTESTED==="true",allowedModels:Object.freeze(allowedModels)});
+ return Object.freeze({origin,apiKey,apiVersion,allowHttp,publicCatalog:env.__openWebUIPublicCatalog===true&&origin.startsWith("http://"),attested:env.AI_GATEWAY_OPENWEBUI_ATTESTED==="true",allowedModels:Object.freeze(allowedModels)});
 }
