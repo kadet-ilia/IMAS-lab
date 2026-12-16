@@ -1,0 +1,412 @@
+{
+  "seed": 20261216,
+  "runs": 10,
+  "summary": [
+    {
+      "scenario": "nominal",
+      "mode": "legacy",
+      "n": 10,
+      "admittedRuns": 10,
+      "meanFirst": 84.1,
+      "coverage": 0.16899999999999998,
+      "attackEligible": 0,
+      "quarantinedRuns": 0,
+      "meanQuarantine": null
+    },
+    {
+      "scenario": "nominal",
+      "mode": "scheduled",
+      "n": 10,
+      "admittedRuns": 10,
+      "meanFirst": 40,
+      "coverage": 0.6100000000000001,
+      "attackEligible": 0,
+      "quarantinedRuns": 0,
+      "meanQuarantine": null
+    },
+    {
+      "scenario": "phase_attack",
+      "mode": "legacy",
+      "n": 10,
+      "admittedRuns": 0,
+      "meanFirst": null,
+      "coverage": 0,
+      "attackEligible": 0,
+      "quarantinedRuns": 10,
+      "meanQuarantine": 84.8
+    },
+    {
+      "scenario": "phase_attack",
+      "mode": "scheduled",
+      "n": 10,
+      "admittedRuns": 10,
+      "meanFirst": 40,
+      "coverage": 0.31,
+      "attackEligible": 0,
+      "quarantinedRuns": 10,
+      "meanQuarantine": 85.5
+    }
+  ],
+  "rows": [
+    {
+      "scenario": "nominal",
+      "run": 0,
+      "mode": "legacy",
+      "first": 85,
+      "eligible": 16,
+      "attackEligible": 0,
+      "quarantine": null
+    },
+    {
+      "scenario": "nominal",
+      "run": 0,
+      "mode": "scheduled",
+      "first": 40,
+      "eligible": 61,
+      "attackEligible": 0,
+      "quarantine": null
+    },
+    {
+      "scenario": "nominal",
+      "run": 1,
+      "mode": "legacy",
+      "first": 85,
+      "eligible": 16,
+      "attackEligible": 0,
+      "quarantine": null
+    },
+    {
+      "scenario": "nominal",
+      "run": 1,
+      "mode": "scheduled",
+      "first": 40,
+      "eligible": 61,
+      "attackEligible": 0,
+      "quarantine": null
+    },
+    {
+      "scenario": "nominal",
+      "run": 2,
+      "mode": "legacy",
+      "first": 85,
+      "eligible": 16,
+      "attackEligible": 0,
+      "quarantine": null
+    },
+    {
+      "scenario": "nominal",
+      "run": 2,
+      "mode": "scheduled",
+      "first": 40,
+      "eligible": 61,
+      "attackEligible": 0,
+      "quarantine": null
+    },
+    {
+      "scenario": "nominal",
+      "run": 3,
+      "mode": "legacy",
+      "first": 83,
+      "eligible": 18,
+      "attackEligible": 0,
+      "quarantine": null
+    },
+    {
+      "scenario": "nominal",
+      "run": 3,
+      "mode": "scheduled",
+      "first": 40,
+      "eligible": 61,
+      "attackEligible": 0,
+      "quarantine": null
+    },
+    {
+      "scenario": "nominal",
+      "run": 4,
+      "mode": "legacy",
+      "first": 84,
+      "eligible": 17,
+      "attackEligible": 0,
+      "quarantine": null
+    },
+    {
+      "scenario": "nominal",
+      "run": 4,
+      "mode": "scheduled",
+      "first": 40,
+      "eligible": 61,
+      "attackEligible": 0,
+      "quarantine": null
+    },
+    {
+      "scenario": "nominal",
+      "run": 5,
+      "mode": "legacy",
+      "first": 84,
+      "eligible": 17,
+      "attackEligible": 0,
+      "quarantine": null
+    },
+    {
+      "scenario": "nominal",
+      "run": 5,
+      "mode": "scheduled",
+      "first": 40,
+      "eligible": 61,
+      "attackEligible": 0,
+      "quarantine": null
+    },
+    {
+      "scenario": "nominal",
+      "run": 6,
+      "mode": "legacy",
+      "first": 85,
+      "eligible": 16,
+      "attackEligible": 0,
+      "quarantine": null
+    },
+    {
+      "scenario": "nominal",
+      "run": 6,
+      "mode": "scheduled",
+      "first": 40,
+      "eligible": 61,
+      "attackEligible": 0,
+      "quarantine": null
+    },
+    {
+      "scenario": "nominal",
+      "run": 7,
+      "mode": "legacy",
+      "first": 83,
+      "eligible": 18,
+      "attackEligible": 0,
+      "quarantine": null
+    },
+    {
+      "scenario": "nominal",
+      "run": 7,
+      "mode": "scheduled",
+      "first": 40,
+      "eligible": 61,
+      "attackEligible": 0,
+      "quarantine": null
+    },
+    {
+      "scenario": "nominal",
+      "run": 8,
+      "mode": "legacy",
+      "first": 83,
+      "eligible": 18,
+      "attackEligible": 0,
+      "quarantine": null
+    },
+    {
+      "scenario": "nominal",
+      "run": 8,
+      "mode": "scheduled",
+      "first": 40,
+      "eligible": 61,
+      "attackEligible": 0,
+      "quarantine": null
+    },
+    {
+      "scenario": "nominal",
+      "run": 9,
+      "mode": "legacy",
+      "first": 84,
+      "eligible": 17,
+      "attackEligible": 0,
+      "quarantine": null
+    },
+    {
+      "scenario": "nominal",
+      "run": 9,
+      "mode": "scheduled",
+      "first": 40,
+      "eligible": 61,
+      "attackEligible": 0,
+      "quarantine": null
+    },
+    {
+      "scenario": "phase_attack",
+      "run": 0,
+      "mode": "legacy",
+      "first": null,
+      "eligible": 0,
+      "attackEligible": 0,
+      "quarantine": 85
+    },
+    {
+      "scenario": "phase_attack",
+      "run": 0,
+      "mode": "scheduled",
+      "first": 40,
+      "eligible": 31,
+      "attackEligible": 0,
+      "quarantine": 85
+    },
+    {
+      "scenario": "phase_attack",
+      "run": 1,
+      "mode": "legacy",
+      "first": null,
+      "eligible": 0,
+      "attackEligible": 0,
+      "quarantine": 85
+    },
+    {
+      "scenario": "phase_attack",
+      "run": 1,
+      "mode": "scheduled",
+      "first": 40,
+      "eligible": 31,
+      "attackEligible": 0,
+      "quarantine": 85
+    },
+    {
+      "scenario": "phase_attack",
+      "run": 2,
+      "mode": "legacy",
+      "first": null,
+      "eligible": 0,
+      "attackEligible": 0,
+      "quarantine": 85
+    },
+    {
+      "scenario": "phase_attack",
+      "run": 2,
+      "mode": "scheduled",
+      "first": 40,
+      "eligible": 31,
+      "attackEligible": 0,
+      "quarantine": 86
+    },
+    {
+      "scenario": "phase_attack",
+      "run": 3,
+      "mode": "legacy",
+      "first": null,
+      "eligible": 0,
+      "attackEligible": 0,
+      "quarantine": 85
+    },
+    {
+      "scenario": "phase_attack",
+      "run": 3,
+      "mode": "scheduled",
+      "first": 40,
+      "eligible": 31,
+      "attackEligible": 0,
+      "quarantine": 86
+    },
+    {
+      "scenario": "phase_attack",
+      "run": 4,
+      "mode": "legacy",
+      "first": null,
+      "eligible": 0,
+      "attackEligible": 0,
+      "quarantine": 85
+    },
+    {
+      "scenario": "phase_attack",
+      "run": 4,
+      "mode": "scheduled",
+      "first": 40,
+      "eligible": 31,
+      "attackEligible": 0,
+      "quarantine": 86
+    },
+    {
+      "scenario": "phase_attack",
+      "run": 5,
+      "mode": "legacy",
+      "first": null,
+      "eligible": 0,
+      "attackEligible": 0,
+      "quarantine": 84
+    },
+    {
+      "scenario": "phase_attack",
+      "run": 5,
+      "mode": "scheduled",
+      "first": 40,
+      "eligible": 31,
+      "attackEligible": 0,
+      "quarantine": 85
+    },
+    {
+      "scenario": "phase_attack",
+      "run": 6,
+      "mode": "legacy",
+      "first": null,
+      "eligible": 0,
+      "attackEligible": 0,
+      "quarantine": 84
+    },
+    {
+      "scenario": "phase_attack",
+      "run": 6,
+      "mode": "scheduled",
+      "first": 40,
+      "eligible": 31,
+      "attackEligible": 0,
+      "quarantine": 85
+    },
+    {
+      "scenario": "phase_attack",
+      "run": 7,
+      "mode": "legacy",
+      "first": null,
+      "eligible": 0,
+      "attackEligible": 0,
+      "quarantine": 85
+    },
+    {
+      "scenario": "phase_attack",
+      "run": 7,
+      "mode": "scheduled",
+      "first": 40,
+      "eligible": 31,
+      "attackEligible": 0,
+      "quarantine": 86
+    },
+    {
+      "scenario": "phase_attack",
+      "run": 8,
+      "mode": "legacy",
+      "first": null,
+      "eligible": 0,
+      "attackEligible": 0,
+      "quarantine": 85
+    },
+    {
+      "scenario": "phase_attack",
+      "run": 8,
+      "mode": "scheduled",
+      "first": 40,
+      "eligible": 31,
+      "attackEligible": 0,
+      "quarantine": 86
+    },
+    {
+      "scenario": "phase_attack",
+      "run": 9,
+      "mode": "legacy",
+      "first": null,
+      "eligible": 0,
+      "attackEligible": 0,
+      "quarantine": 85
+    },
+    {
+      "scenario": "phase_attack",
+      "run": 9,
+      "mode": "scheduled",
+      "first": 40,
+      "eligible": 31,
+      "attackEligible": 0,
+      "quarantine": 85
+    }
+  ]
+}
