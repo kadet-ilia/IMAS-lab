@@ -15,7 +15,9 @@ function canonical(x){
 function frameJSON(frame,n){
   ok(frame&&Array.isArray(frame.values)&&frame.values.length===n&&Array.isArray(frame.available)&&frame.available.length===n&&frame.available.every(x=>typeof x==="boolean")&&Array.isArray(frame.evidence)&&frame.evidence.length===n&&frame.evidence.every(r=>Array.isArray(r)&&r.length===n),"invalid journal frame");
   const numeric=x=>{ok(x===null||typeof x==="number"&&(Number.isFinite(x)||Number.isNaN(x)),"invalid journal number");return Number.isNaN(x)?null:x;};
-  return {values:frame.values.map(numeric),available:[...frame.available],evidence:frame.evidence.map(r=>r.map(numeric))};
+  const profile=frame.contextProfile;
+  ok(profile===undefined||profile===null||typeof profile==="string"&&profile.length>0&&profile.length<=128,"invalid journal context profile");
+  return {values:frame.values.map(numeric),available:[...frame.available],evidence:frame.evidence.map(r=>r.map(numeric)),...(profile===undefined?{}:{contextProfile:profile})};
 }
 export function createJournaledT3({runId,options,store,seal,verify}){
   ok(typeof runId==="string"&&runId.length>0&&runId.length<=128&&typeof store?.read==="function"&&typeof store?.commit==="function"&&typeof seal==="function"&&typeof verify==="function","trusted journal adapters required");
