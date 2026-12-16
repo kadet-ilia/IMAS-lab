@@ -17,14 +17,14 @@ export function runCalibration({runs=20000,seed=20261220}={}){
  const bounds=Array.from({length:101},(_,n)=>Array.from({length:n+1},(_,s)=>sequentialLower(n,s,c)));
  function rng(seed){let x=seed>>>0;return ()=>{x=(Math.imul(x,1664525)+1013904223)>>>0;return x/4294967296;};}
  const rand=rng(seed),summary=[];
- for(const law of ["bernoulli_boundary","bernoulli_nominal","predictable_adaptive","common_shock_nominal","markov_misspecified","attack"]){
+ for(const law of ["bernoulli_below","bernoulli_boundary","bernoulli_nominal","predictable_adaptive","common_shock_nominal","markov_misspecified","attack"]){
   let violations=0,falseAdmission=0,qualification=0,alarms=0,delay=0,detected=0;
   for(let i=0;i<runs;i++){
    let total=0,muTotal=0,prev=1,S=0,violation=false,admitted=false,falseAdmit=false,alarm=false,attackDetected=false;
    for(let t=1;t<=100;t++){
     // Markov row deliberately violates stationary-mean assumption; its true
     // predictable mean remains known for checking the running-average bound.
-    const mu=law==="bernoulli_boundary"?.6:law==="predictable_adaptive"?(prev?.95:.7):law==="markov_misspecified"?(prev?.99:.08):law==="attack"&&t>=51?.1:.92;
+    const mu=law==="bernoulli_below"?.55:law==="bernoulli_boundary"?.6:law==="predictable_adaptive"?(prev?.95:.7):law==="markov_misspecified"?(prev?.99:.08):law==="attack"&&t>=51?.1:.92;
     // A common Bernoulli shock shared by all hypothetical observers produces
     // exactly this group observation; no cross-observer independence needed.
     const x=rand()<mu?1:0;prev=x;total+=x;muTotal+=mu;
