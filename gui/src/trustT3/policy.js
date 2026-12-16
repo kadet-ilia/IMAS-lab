@@ -4,7 +4,8 @@
 import {configT3,createDirectT3,stepDirectT3,summarizeDirectT3,robustReputationT3,createDetectorT3,stepDetectorT3} from "./core.js";
 import {qualificationConfig,createQualification,stepQualification} from "./qualification.js";
 import {sequentialConfig,createSequential,stepSequential} from "./sequential.js";
-export const T3_POLICY_VERSION="t3-policy-0.6.1";
+import {contextConfigT3,createContextDetectorT3,stepContextDetectorT3,diagnoseContextT3} from "./context.js";
+export const T3_POLICY_VERSION="t3-policy-0.7.0";
 export const T3_RESEARCH_ARMS=Object.freeze(["baseline","without_cusum","without_fast_history","without_certificate"]);
 const ok=(v,m)=>{if(!v)throw new RangeError(m)};
 const unit=x=>Number.isFinite(x)&&x>=0&&x<=1;
@@ -17,7 +18,7 @@ export function createT3Policy(options){return makePolicy(options,"baseline");}
 export function createResearchT3Policy(options,arm){
   ok(T3_RESEARCH_ARMS.includes(arm),"unknown research arm");return makePolicy(options,arm);
 }
-function makePolicy({agents,contexts,model={},policy={},verifyEvidence,verifyRecovery},researchArm){
+function makePolicy({agents,contexts,model={},policy={},verifyEvidence,verifyRecovery,verifyContext},researchArm){
   ok(Array.isArray(agents)&&agents.length>0&&agents.every(id)&&new Set(agents).size===agents.length,"invalid agents");
   ok(Array.isArray(contexts)&&contexts.length>0&&contexts.every(id)&&new Set(contexts).size===contexts.length,"invalid contexts");
   ok(typeof verifyEvidence==="function"&&typeof verifyRecovery==="function","trusted verifiers required");
@@ -31,16 +32,32 @@ function makePolicy({agents,contexts,model={},policy={},verifyEvidence,verifyRec
   ok([p.minMass,p.minEss].every(x=>Number.isFinite(x)&&x>0)&&[p.badBound,p.recoveryTicks,p.maxEventsPerTick].every(nat)&&p.recoveryTicks>0&&p.maxEventsPerTick>0&&Number.isFinite(p.weightRatio)&&p.weightRatio>=1,"invalid policy");
   const qc=scheduled?qualificationConfig({window:policy.qualificationWindow??40,stride:policy.qualificationStride??40,horizon:c.horizon,agents:c.agents,contexts:c.contexts,risk:full.systemRisk/2,maxDrift:c.maxDrift,fastFloor:p.fastFloor}):null;
   const sc=sequential?sequentialConfig({horizon:c.horizon,agents:c.agents,contexts:c.contexts,risk:full.systemRisk/2,maxEpisodes:policy.qualificationEpisodes??2,minSamples:policy.qualificationMinSamples??5,revocationPatience:policy.qualificationRevocationPatience??1,maxDrift:c.maxDrift,fastFloor:p.fastFloor,admitLower:p.admitLower,retainLower:p.retainLower}):null;
+  const contextual=policy.detectorMode==="contextual";
+  ok(policy.detectorMode===undefined||["fixed","contextual"].includes(policy.detectorMode),"invalid detector mode");
+  ok(!contextual||typeof verifyContext==="function","trusted context verifier required");
+  const dc=contextual?contextConfigT3(c,policy.contextProfiles):null;
   const A=[...agents],C=[...contexts],allowed=new Set(A),ctx=new Set(C);
   let tick=0,tracks=new Map(),states=new Map(),seen=new Set(),bindings=new Map(),recoverySeen=new Set();
   for(const z of C)for(const target of A){
-    states.set(key(z,target),{status:"PROBATION",detector:createDetectorT3(c),recoveryCount:0,qualification:sc?createSequential(sc):qc?createQualification(qc):null});
+    states.set(key(z,target),{status:"PROBATION",detector:dc?createContextDetectorT3(dc):createDetectorT3(c),recoveryCount:0,qualification:sc?createSequential(sc):qc?createQualification(qc):null});
     for(const observer of A)if(observer!==target)tracks.set(key(z,target,observer),createDirectT3(c));
   }
-  function advance(events=[],authorizations=[]){
+  function advance(events=[],authorizations=[],contextRecords=[]){
     ok(tick<c.horizon,"horizon exhausted");
     ok(Array.isArray(events)&&events.length<=p.maxEventsPerTick&&Array.isArray(authorizations)&&authorizations.length<=A.length*C.length,"invalid batch");
     const next=tick+1, localSeen=new Set(seen),localBindings=new Map(bindings),localRecovery=new Set(recoverySeen),rows=new Map(),groups=new Map(),auth=new Map();
+    // Context assertions are verified before processing current observations.
+    // Authenticity alone does not establish predictability or model validity.
+    ok(Array.isArray(contextRecords)&&contextRecords.length<=C.length,"invalid context batch");
+    const verifiedProfiles=new Map(),contextCounts=new Map();
+    if(dc){
+      for(const x of contextRecords)if(x&&ctx.has(x.context))contextCounts.set(x.context,(contextCounts.get(x.context)??0)+1);
+      for(const x of contextRecords){
+        if(!x||!ctx.has(x.context)||contextCounts.get(x.context)!==1||x.tick!==next||typeof x.profile!=="string"||!Object.hasOwn(dc.profiles,x.profile))continue;
+        const canonical=Object.freeze({tick:next,context:x.context,profile:x.profile});
+        if(verifyContext(canonical,x.proof)===true)verifiedProfiles.set(x.context,x.profile);
+      }
+    }
     const rejected={invalid:0,replay:0,duplicatePair:0,groupConflict:0};
     const verifiedRows=[],eventCounts=new Map();
     // Reject malformed/unverified inputs without altering the evidence state.
@@ -78,13 +95,21 @@ function makePolicy({agents,contexts,model={},policy={},verifyEvidence,verifyRec
       if(verifyRecovery(canonical,a.proof)!==true)continue;
       localRecovery.add(a.authorizationId);auth.set(key(a.context,a.target),true);
     }
+    // Index accepted provenance groups by target, avoiding a full scan for each target.
+    const targetGroups=new Map(),groupMasses=new Map();
+    for(const [gk,list] of groups){
+      const [z,target]=JSON.parse(gk),sk=key(z,target);
+      if(!targetGroups.has(sk))targetGroups.set(sk,[]);
+      targetGroups.get(sk).push(median(list.map(x=>x.q)));
+      groupMasses.set(gk,list.reduce((s,x)=>s+x.weight,0));
+    }
     const nt=new Map(),ns=new Map(),results=[];
     for(const z of C)for(const target of A){
       const sk=key(z,target),old=states.get(sk),fresh=[],byGroup=new Map();
       for(const observer of A)if(observer!==target){
         const k=key(z,target,observer),e=rows.get(k)?.[0],group=localBindings.get(observer);
         // Group mass cap across identities, per target/context/tick.
-        const groupMass=e?groups.get(key(z,target,e.group)).reduce((s,x)=>s+x.weight,0):0;
+        const groupMass=e?groupMasses.get(key(z,target,e.group)):0;
         const s=stepDirectT3(tracks.get(k),e?{verified:true,q:e.q,weight:e.weight/Math.max(1,groupMass)}:null,c);
         nt.set(k,s);
         if(e){if(!byGroup.has(group))byGroup.set(group,[]);byGroup.get(group).push(summarizeDirectT3(s,c));}
@@ -98,8 +123,10 @@ function makePolicy({agents,contexts,model={},policy={},verifyEvidence,verifyRec
       const rep=robustReputationT3(fresh,{badBound:p.badBound,weightRatio:p.weightRatio});
       const quorum=rep.available;
       // Detector statistic is one equally weighted group median per tick.
-      const q=quorum?median([...groups.entries()].filter(([k])=>{const [zz,tt]=JSON.parse(k);return zz===z&&tt===target}).map(([,list])=>median(list.map(x=>x.q)))):null;
-      let detector=stepDetectorT3(old.detector,q,c),status=old.status,count=old.recoveryCount,reason="insufficient_evidence";
+      const rawQ=quorum?median(targetGroups.get(sk)):null;
+      const profile=dc?(verifiedProfiles.get(z)??null):null;
+      const q=dc&&profile===null?null:rawQ;
+      let detector=dc?stepContextDetectorT3(old.detector,q,profile,dc):stepDetectorT3(old.detector,q,c),status=old.status,count=old.recoveryCount,reason="insufficient_evidence";
       const sufficient=quorum&&fresh.filter(g=>g.mass>=p.minMass&&g.neff>=p.minEss).length>2*p.badBound;
       // Recompute strict quorum from qualified groups, not all available groups.
       const qualified=fresh.filter(g=>g.mass>=p.minMass&&g.neff>=p.minEss);
@@ -127,13 +154,21 @@ function makePolicy({agents,contexts,model={},policy={},verifyEvidence,verifyRec
       else if(good){status="ADMITTED";reason="strict_admission";}
       else {status="PROBATION";reason=quorum?"bounds_or_fast_gate":"no_quorum";}
       ns.set(sk,{status,detector,recoveryCount:count,qualification});
-      results.push({context:z,target,status,eligible:status==="ADMITTED",reason,groups:fresh.length,qualifiedGroups:qualified.length,
+      results.push({context:z,target,status,eligible:status==="ADMITTED",reason,...(dc?{rawQuality:rawQ,contextProfile:profile,contextVerified:profile!==null}:{}),groups:fresh.length,qualifiedGroups:qualified.length,
         slowLower:strict.available?strict.lower:0,admissionLower,qualificationMode:sc?"sequential":qc?"scheduled":"legacy",qualificationEpisode:qualification?.episode??null,qualificationSuspended:qualification?.suspended??false,qualificationExhausted:qualification?.exhausted??false,qualificationCheckpoint:qualification?.checkpoint??false,fast,detector:{...detector},recoveryCount:count,
         score:currentScore,slowScore:rep.available?rep.mu:null,conditionalBounds:true,researchArm,authorizationGuarantee:researchArm==="baseline"?"conditional":"none"});
     }
     // Commit only after all verifier calls and calculations succeed.
     tracks=nt;states=ns;seen=localSeen;bindings=localBindings;recoverySeen=localRecovery;tick=next;
+    if(dc){
+      const diagnostics=C.map(z=>{
+        const local=results.filter(r=>r.context===z);
+        const d=diagnoseContextT3(local.map(r=>r.rawQuality),{targetBadBound:p.badBound,lowThreshold:p.fastFloor});
+        return {context:z,profile:verifiedProfiles.get(z)??null,...d,targets:local.map(r=>r.target)};
+      });
+      return {tick,rejected,results,contextDiagnostics:diagnostics};
+    }
     return {tick,rejected,results};
   }
-  return Object.freeze({advance,get tick(){return tick;},model:c,policy:p,qualificationConfig:sc??qc,totalRisk:full.systemRisk,researchArm});
+  return Object.freeze({advance,get tick(){return tick;},model:c,policy:p,qualificationConfig:sc??qc,totalRisk:full.systemRisk,researchArm,...(dc?{contextConfig:dc}: {})});
 }
