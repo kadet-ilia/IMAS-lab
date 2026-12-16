@@ -40,9 +40,10 @@ function makePolicy({agents,contexts,model={},policy={},verifyEvidence,verifyRec
   ok(policy.contextDetectorMethod===undefined||contextual&&["cusum","eprocess"].includes(policy.contextDetectorMethod),"invalid context detector method");
   const bounded=policy.contextStatistic==="boundedMean";
   ok(policy.contextStatistic===undefined||contextual&&["median","boundedMean"].includes(policy.contextStatistic),"invalid context statistic");
+  ok(policy.contextProfileSets===undefined||bounded,"profile sets require bounded mean");
   const meanDesign=bounded?Object.freeze({groups:policy.contextExpectedGroups,badBound:p.badBound}):null;
   if(bounded)ok(meanDesign.groups===agents.length-1,"bounded mean requires complete distinct observer groups per target");
-  const dc=contextual?contextConfigT3(c,bounded?boundedMeanProfilesT3(policy.contextProfiles,meanDesign):policy.contextProfiles):null;
+  const dc=contextual?contextConfigT3(c,bounded?boundedMeanProfilesT3(policy.contextProfiles,meanDesign,policy.contextProfileSets):policy.contextProfiles):null;
   const targetBadBound=policy.contextTargetBadBound??p.badBound;
   ok(!contextual||nat(targetBadBound),"invalid target diagnostic bound");
   const A=[...agents],C=[...contexts],allowed=new Set(A),ctx=new Set(C);
