@@ -1,8 +1,8 @@
 // Trusted boundary: verifier callbacks MUST authenticate canonical event contents,
 // resolve identity/group from an independent registry and attest recovery authorization.
 // This module is synchronous and in-memory; no persistence or cryptographic PKI included.
-import {configT3,createDirectT3,stepDirectT3,summarizeDirectT3,robustReputationT3,fuseT3,createDetectorT3,stepDetectorT3} from "./core.js";
-export const T3_POLICY_VERSION="t3-policy-0.2.0";
+import {configT3,createDirectT3,stepDirectT3,summarizeDirectT3,robustReputationT3,createDetectorT3,stepDetectorT3} from "./core.js";
+export const T3_POLICY_VERSION="t3-policy-0.2.1";
 const ok=(v,m)=>{if(!v)throw new RangeError(m)};
 const unit=x=>Number.isFinite(x)&&x>=0&&x<=1;
 const nat=x=>Number.isSafeInteger(x)&&x>=0;
@@ -70,7 +70,8 @@ export function createT3Policy({agents,contexts,model={},policy={},verifyEvidenc
       }
       for(const [g,list] of byGroup){
         const med=k=>median(list.map(x=>x.channels[2][k]));
-        fresh.push({id:g,mu:med("mu"),lower:med("lower"),upper:med("upper"),weight:1,
+        const current=median(list.map(x=>x.mu));
+        fresh.push({id:g,mu:med("mu"),current,lower:med("lower"),upper:med("upper"),weight:1,
           mass:med("mass"),neff:med("neff"),fast:median(list.map(x=>x.channels[0].empirical))});
       }
       const rep=robustReputationT3(fresh,{badBound:p.badBound,weightRatio:p.weightRatio});
@@ -83,11 +84,12 @@ export function createT3Policy({agents,contexts,model={},policy={},verifyEvidenc
       const qualified=fresh.filter(g=>g.mass>=p.minMass&&g.neff>=p.minEss);
       const strict=robustReputationT3(qualified,{badBound:p.badBound,weightRatio:p.weightRatio});
       const fast=quorum?median(fresh.map(g=>g.fast)):null;
-      const good=sufficient&&strict.available&&strict.lower>=p.admitLower&&fast>=p.fastFloor;
-      const retain=sufficient&&strict.available&&strict.lower>=p.retainLower&&fast>=p.fastFloor;
+      const currentScore=quorum?median(fresh.map(g=>g.current)):null;
+      const good=sufficient&&strict.available&&strict.lower>=p.admitLower&&fast>=p.fastFloor&&q>=p.fastFloor;
+      const retain=sufficient&&strict.available&&strict.lower>=p.retainLower&&fast>=p.fastFloor&&q>=p.fastFloor;
       if(old.status==="QUARANTINED"){
         status="QUARANTINED";reason="latched";
-        if(auth.has(sk)){status="RECOVERY";count=0;reason="authorized_recovery";}
+        if(auth.has(sk)&&q!==null&&q>=p.fastFloor){status="RECOVERY";count=0;reason="authorized_recovery";}
       }else if(old.status==="RECOVERY"){
         // Original latch is retained; recovery cannot erase the statistical budget.
         // No readmission in this horizon: independent new risk allocation required.
@@ -100,7 +102,7 @@ export function createT3Policy({agents,contexts,model={},policy={},verifyEvidenc
       ns.set(sk,{status,detector,recoveryCount:count});
       results.push({context:z,target,status,eligible:status==="ADMITTED",reason,groups:fresh.length,qualifiedGroups:qualified.length,
         slowLower:strict.available?strict.lower:0,fast,detector:{...detector},recoveryCount:count,
-        score:rep.available?rep.mu:null,conditionalBounds:true});
+        score:currentScore,slowScore:rep.available?rep.mu:null,conditionalBounds:true});
     }
     // Commit only after all verifier calls and calculations succeed.
     tracks=nt;states=ns;seen=localSeen;bindings=localBindings;recoverySeen=localRecovery;tick=next;
