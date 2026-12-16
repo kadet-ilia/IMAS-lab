@@ -9,3 +9,7 @@ Contract: call each direct tracker once per tick with null or a verified observa
 Known blocker: conservative per-pair simultaneous bounds may be too wide for short E1 runs. Do not silently relax the bounds or equate score with a certified lower bound. Need separate feasibility study, independently calibrated evidence and risk budget. Next: evidence adapter + fixed-config context state, strict policy and shadow evaluation; then paired experiments, ablations and UI.
 
 Run: node --test tests/js/trustT3.test.mjs
+
+## Revision 0.1.1
+
+Fixed-run configuration is now bound to both direct and detector states. The mixed ESS uses the exact squared-weight cross term of overlapping fast and medium memories; it is descriptive, not an independence guarantee. Added regression tests. Under the default 100-tick stationary example with constant verified q=0.92 and unit weights, the medium lower bound is 0.461917 and ESS is 38.540917. A threshold of 0.60 cannot be attained under these assumptions with that medium-memory confidence bound even at steady state for q=0.92. The strict mode therefore needs a separately justified longer-memory or additional independent-evidence design before integration. Default systemRisk=0.05, 21 agents, 100 ticks, margin=0.15, half-risk detector threshold 9.448810, deterministic delay bound 15 observed ticks when q<=0.1. These are analytical illustrative calculations, not campaign results.
