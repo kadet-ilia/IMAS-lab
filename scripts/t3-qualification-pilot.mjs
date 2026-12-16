@@ -1,6 +1,7 @@
 // Reproducible pilot, not a T1/T2 comparison or statistical acceptance campaign.
 // Same exogenous evidence arrays for both policy variants. Only one target
 // is evaluated; nominal quality is synthetic and source biases are not modeled.
+import {pathToFileURL} from "node:url";
 import {createT3Policy} from "../gui/src/trustT3/policy.js";
 export function runT3QualificationPilot({runs=10,seed=20261216}={}){
   if(!Number.isSafeInteger(runs)||runs<1||runs>1000||!Number.isSafeInteger(seed))throw new RangeError("invalid pilot config");
@@ -36,4 +37,4 @@ export function runT3QualificationPilot({runs=10,seed=20261216}={}){
 }
 
 // CLI: node scripts/t3-qualification-pilot.mjs [runs]
-if(process.argv[1]&&new URL(import.meta.url).pathname.endsWith("/t3-qualification-pilot.mjs"))console.log(JSON.stringify(runT3QualificationPilot({runs:process.argv[2]===undefined?10:Number(process.argv[2])}),null,2));
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)console.log(JSON.stringify(runT3QualificationPilot({runs:process.argv[2]===undefined?10:Number(process.argv[2])}),null,2));
