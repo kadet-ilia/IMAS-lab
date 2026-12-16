@@ -4,23 +4,26 @@
 // In-memory reference only: persistent anti-rollback and PKI remain external.
 import {createT3Policy} from "./policy.js";
 import {epochRiskPlan} from "./qualification.js";
-export function createT3EpochCoordinator({agents,contexts,model={},policy={},epochs=1,totalRisk=.05,verifyEvidence,verifyRecovery,verifyEpoch}){
+export function createT3EpochCoordinator({agents,contexts,model={},policy={},epochs=1,totalRisk=.05,verifyEvidence,verifyRecovery,verifyEpoch,verifyContext}){
   if(typeof verifyEpoch!=="function"||typeof verifyEvidence!=="function"||typeof verifyRecovery!=="function")throw new TypeError("trusted verifiers required");
+  if(policy.detectorMode==="contextual"&&typeof verifyContext!=="function")throw new TypeError("trusted context verifier required");
   const plan=epochRiskPlan({totalRisk,epochs});
   const A=[...agents],C=[...contexts],m={...model},p={...policy};
+  if(p.contextProfiles)p.contextProfiles=Object.freeze({...p.contextProfiles});
   if(Array.isArray(m.lambdas))m.lambdas=Object.freeze([...m.lambdas]);
   let epoch=1,last=null,used=new Set();
   function build(n){
     return createT3Policy({agents:A,contexts:C,model:{...m,systemRisk:plan[n-1].risk},policy:p,
       verifyEvidence:(e,proof)=>verifyEvidence(Object.freeze({...e,epoch:n}),proof),
-      verifyRecovery:(a,proof)=>verifyRecovery(Object.freeze({...a,epoch:n}),proof)});
+      verifyRecovery:(a,proof)=>verifyRecovery(Object.freeze({...a,epoch:n}),proof),
+      verifyContext:typeof verifyContext==="function"?(a,proof)=>verifyContext(Object.freeze({...a,epoch:n}),proof):undefined});
   }
   let active=build(epoch);
-  function advance(events=[],authorizations=[]){
-    if(!Array.isArray(events)||!Array.isArray(authorizations))throw new TypeError("invalid batch");
+  function advance(events=[],authorizations=[],contextRecords=[]){
+    if(!Array.isArray(events)||!Array.isArray(authorizations)||!Array.isArray(contextRecords))throw new TypeError("invalid batch");
     // All submitted messages must bind the epoch in their authenticated contents.
-    if(events.some(e=>e?.epoch!==epoch)||authorizations.some(a=>a?.epoch!==epoch))throw new RangeError("wrong evidence epoch");
-    const result=active.advance(events,authorizations);
+    if(events.some(e=>e?.epoch!==epoch)||authorizations.some(a=>a?.epoch!==epoch)||contextRecords.some(a=>a?.epoch!==epoch))throw new RangeError("wrong evidence epoch");
+    const result=active.advance(events,authorizations,contextRecords);
     last=result.results.map(r=>Object.freeze({context:r.context,target:r.target,status:r.status,recoveryCount:r.recoveryCount}));
     return {...result,epoch,risk:plan[epoch-1].risk};
   }
