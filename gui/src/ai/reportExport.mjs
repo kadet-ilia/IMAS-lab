@@ -20,7 +20,7 @@ function zip(entries){
 const xml=s=>Array.from(String(s)).filter(c=>{const n=c.codePointAt(0);return n===9||n===10||n===13||n>=32&&n<=0xd7ff||n>=0xe000&&n<=0xfffd||n>=0x10000&&n<=0x10ffff;}).join("").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
 const header='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
 const details=r=>r.report.presentation==="reader_report"?r.report.text:[r.report.text,"## Сведения о формировании отчёта","Модель: "+r.providerId+" / "+r.modelId,
- "Подключение: "+r.connectionId+"; класс данных: "+r.dataClass,"Дата: "+r.createdAt,
+ "Подключение: "+r.connectionId+"; класс данных: "+r.dataClass+(r.transportSecurity==="plaintext"?"; транспорт: HTTP без шифрования":""),"Дата: "+r.createdAt,
  ...(r.sourceCommit?["Исходная ревизия: "+r.sourceCommit]:[]),"Хеш записи: "+r.recordSha256].join("\n\n");
 export function makeDocx(text){
  const p=(line,level=0,bold=false)=>{

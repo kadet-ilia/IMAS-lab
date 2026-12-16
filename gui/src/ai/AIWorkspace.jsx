@@ -185,7 +185,7 @@ function useProviderDraft(ai,onClose,local){
     const url=origin?new URL(origin):null;
     row.ip=url?.hostname??"127.0.0.1";
     if(id==="openwebui-local"){row.protocol="http";row.httpAllowed=v.AI_GATEWAY_OPENWEBUI_HTTP_ALLOWED==="true";if(url?.protocol==="https:"){row.attest=false;row.hasKey=false;}}
-    if(url)ports[id]=url.port||(url.protocol==="https:"?"443":"80");
+    if(url)ports[id]=url.port||(url.protocol==="https:"?(id==="openwebui-local"?"3000":"443"):"80");
    }
    if(id==="gigachat")row.scope=v.GIGACHAT_SCOPE||"GIGACHAT_API_PERS";
    if(id==="zai")row.modelName=v.ZAI_MODEL||"";
@@ -440,7 +440,7 @@ function AnalysisBody({experiment,result,sourceFactory,sourceIdentity,running=fa
    if(file&&file.size>SOURCE_MAX_BYTES)throw Error("PAYLOAD_TOO_LARGE");
    const value=file?JSON.parse((await file.text()).replace(/^\uFEFF/,"")):sourceFactory?sourceFactory():result;
    if(signal.aborted)return;
-   const source=currentSource({experiment,value,runId,raw:!!file||remote(ai.model)});
+   const source=currentSource({experiment,value,runId,raw:!!file||remote(ai.model)||eligibleWebHttp(ai.model)});
    const p=await preparePacket(source,{local,token:ai.token,trustedLocalSession:ai.status?.trustedLocalSession===true,signal});
    if(signal.aborted)return;
    setSnapshot(source);setPrepared(p);setGroups(p.groups.map(g=>g.id));setQuery("");setPage(0);

@@ -1,3 +1,4 @@
+import {createServer} from "node:http";
 import {createLocalServer} from "../../gui/server/localServer.mjs";
 import {createGateway} from "../../ai-gateway/core/gateway.mjs";
 import {hashJSON} from "../../ai-gateway/analysis/canonical.mjs";
@@ -116,4 +117,53 @@ test("Open WebUI HTTP requires server opt-in, attestation and exact model permis
  assert.equal(result.models[0].verifiedLocal,false);
  assert.equal(result.models[0].eligible,true);
  assert.equal(env.AI_GATEWAY_OPENWEBUI_ATTESTED,"true");
+});
+
+test("real loopback HTTP Open WebUI: public scientific report, consent and archive provenance",async t=>{
+ const token="test-operator-authorization-123456789";
+ const modelId="fixture:local";
+ const calls=[];
+ const upstream=createServer(async(req,res)=>{
+  calls.push({url:req.url,method:req.method,authorized:req.headers.authorization==="Bearer "+key});
+  if(req.headers.authorization!=="Bearer "+key){res.writeHead(401).end();return;}
+  res.setHeader("Content-Type","application/json");
+  if(req.url==="/api/models"&&req.method==="GET"){res.end(JSON.stringify({data:[{id:modelId},{id:"unapproved"}]}));return;}
+  if(req.url!=="/api/chat/completions"||req.method!=="POST"){res.writeHead(404).end();return;}
+  const chunks=[];for await(const chunk of req)chunks.push(chunk);
+  const input=JSON.parse(Buffer.concat(chunks).toString());
+  const context=JSON.parse(input.messages[1].content);
+  const content=JSON.stringify({contextSha256:await hashJSON(context),highlights:[{evidenceId:context.facts[0].id,interpretation:context.facts[0].allowedInterpretation}]});
+  res.end(JSON.stringify({model:modelId,choices:[{finish_reason:"stop",message:{role:"assistant",content}}],usage:{prompt_tokens:5,completion_tokens:10}}));
+ });
+ await new Promise(resolve=>upstream.listen(0,"127.0.0.1",resolve));
+ t.after(()=>upstream.close());
+ const endpoint="http://127.0.0.1:"+upstream.address().port;
+ const env={AI_GATEWAY_ENABLED:"true",AI_GATEWAY_LOCAL_ANALYSIS_ENABLED:"true",AI_GATEWAY_OPERATOR_TOKEN:token,
+  AI_GATEWAY_OPENWEBUI_ENABLED:"true",AI_GATEWAY_OPENWEBUI_HTTP_ALLOWED:"true",AI_GATEWAY_OPENWEBUI_ATTESTED:"true",
+  AI_GATEWAY_OPENWEBUI_ORIGIN:endpoint,AI_GATEWAY_OPENWEBUI_MODELS:modelId,OPENWEBUI_API_KEY:key};
+ const server=createLocalServer({env,openAnalysisGateway:async({env:e,signal})=>({
+  ...await createConfiguredGateway({env:e,runtime:"local",subject:"operator",signal,reserve:async()=>true}),close(){}
+ })});
+ await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
+ t.after(()=>server.close());
+ const base="http://127.0.0.1:"+server.address().port;
+ const call=(path,body)=>fetch(base+"/api/ai/local/"+path,{method:"POST",headers:{Authorization:"Bearer "+token,Origin:base,"Content-Type":"application/json"},body:JSON.stringify(body)});
+ const source={experiment:"E4",runId:"webui-http-fixture",result:JSON.parse(JSON.stringify(executeStudy("petri",{runs:1,agents:7,steps:1,criticalCount:7})))};
+ const packet=await (await call("prepare",{source})).json();
+ const body={source,packetSha256:packet.packetSha256,groupIds:packet.groups.map(g=>g.id),connectionId:"openwebui-local",modelId,maxBytes:48000,maxOutputTokens:4096};
+ assert.equal((await call("analyze",{...body,externalConsent:false})).status,403);
+ assert.equal(calls.length,0);
+ assert.equal((await call("analyze",{...body,externalConsent:true,dataClass:"LOCAL_ONLY"})).status,400);
+ assert.equal(calls.length,0);
+ const response=await call("analyze",{...body,externalConsent:true});
+ const record=await response.json();
+ assert.equal(response.status,200,record.error);
+ assert.equal(record.dataClass,"PUBLIC");assert.equal(record.executionLocation,"local");
+ assert.equal(record.transportSecurity,"plaintext");assert.equal(record.sourceApproval,"operator_launch");
+ assert.equal(record.externalConsent,true);await verifyArchiveRecord(record);
+ assert.ok(calls.some(c=>c.method==="POST"&&c.url==="/api/chat/completions"));
+ assert.ok(calls.every(c=>c.authorized));
+ const before=calls.filter(c=>c.method==="POST").length;
+ assert.equal((await call("analyze",{...body,modelId:"unapproved",externalConsent:true})).status,403);
+ assert.equal(calls.filter(c=>c.method==="POST").length,before);
 });
