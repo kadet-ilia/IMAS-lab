@@ -1,21 +1,22 @@
 // Time-uniform lower bound on the running average of conditional means
 // of bounded group observations. No independence across identities required.
 // Finite risk spending across data-dependent restart episodes.
-export const T3_SEQUENTIAL_VERSION="t3-sequential-0.6.1";
+export const T3_SEQUENTIAL_VERSION="t3-sequential-0.7.1";
 const ok=(x,m)=>{if(!x)throw new RangeError(m)};
 const pos=x=>Number.isSafeInteger(x)&&x>0;
 const unit=x=>Number.isFinite(x)&&x>=0&&x<=1;
 export function sequentialConfig(raw={}){
- const c={horizon:100,agents:21,contexts:1,risk:.025,maxEpisodes:2,minSamples:5,revocationPatience:1,
+ const c={horizon:100,agents:21,contexts:1,risk:.025,maxEpisodes:2,minSamples:5,revocationPatience:1,restartAfterGood:false,
   lambdas:[.25,.5,1,1.5,2,3,4],maxDrift:0,fastFloor:.5,admitLower:.6,retainLower:.5,...raw};
  ok([c.horizon,c.agents,c.contexts,c.maxEpisodes,c.minSamples,c.revocationPatience].every(pos)&&c.minSamples<=c.horizon&&c.maxEpisodes<=c.horizon&&c.revocationPatience<=c.horizon,"invalid sequential horizon or episodes");
+ ok(typeof c.restartAfterGood==="boolean","invalid restart mode");
  ok(c.risk>0&&c.risk<1&&[c.maxDrift,c.fastFloor,c.admitLower,c.retainLower].every(unit)&&c.retainLower<=c.admitLower,"invalid sequential policy");
  ok(Array.isArray(c.lambdas)&&c.lambdas.length>0&&c.lambdas.length<=64&&c.lambdas.every(x=>Number.isFinite(x)&&x>0&&x<=20)&&new Set(c.lambdas).size===c.lambdas.length,"invalid mixture");
  const delta=c.risk/(c.agents*c.contexts*c.maxEpisodes);
  ok(delta>0,"risk allocation underflow");
  return Object.freeze({...c,lambdas:Object.freeze([...c.lambdas]),delta});
 }
-const key=c=>JSON.stringify([c.horizon,c.agents,c.contexts,c.risk,c.maxEpisodes,c.minSamples,c.revocationPatience,c.lambdas,c.maxDrift,c.fastFloor,c.admitLower,c.retainLower]);
+const key=c=>JSON.stringify([c.horizon,c.agents,c.contexts,c.risk,c.maxEpisodes,c.minSamples,c.revocationPatience,c.restartAfterGood,c.lambdas,c.maxDrift,c.fastFloor,c.admitLower,c.retainLower]);
 // Jensen lower bound on the log mixture of exponential supermartingales.
 // For each lambda: log M >= lambda*S - n*log(1+p*(exp(lambda)-1)),
 // when p is the running mean of predictable conditional means.
@@ -47,6 +48,12 @@ export function stepSequential(state,q,raw={}){
  let {episode,n,sum,certificate,pendingRestart,exhausted,badStreak}=state;
  if(pendingRestart){
   if(episode>=c.maxEpisodes)exhausted=true;
+  else if(c.restartAfterGood){
+   // A good observation only selects the next episode's start. It is not
+   // counted: future increments begin at the next tick, preserving predictability.
+   if(q===null||q<c.fastFloor)return {...state,tick,certificate:null,lower:0,suspended:false,checkpoint:false,waitingRestart:true};
+   return {tick,episode:episode+1,n:0,sum:0,certificate:null,lower:0,badStreak:0,suspended:false,pendingRestart:false,exhausted:false,checkpoint:false,waitingRestart:false,configKey:state.configKey};
+  }
   else{episode++;n=0;sum=0;}
   pendingRestart=false;certificate=null;badStreak=0;
  }
@@ -66,5 +73,5 @@ export function stepSequential(state,q,raw={}){
  }else if(gate&&n>=c.minSamples&&lower>=(prior?c.retainLower:c.admitLower)){
   certificate={tick,episode,n,lower};
  }else certificate=null;
- return {tick,episode,n,sum,certificate,lower,badStreak,suspended,pendingRestart,exhausted,checkpoint:true,configKey:state.configKey};
+ return {tick,episode,n,sum,certificate,lower,badStreak,suspended,pendingRestart,exhausted,checkpoint:true,waitingRestart:false,configKey:state.configKey};
 }
