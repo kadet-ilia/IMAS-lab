@@ -8,7 +8,7 @@ export function runT3Comparison({runs=10,seed=20261217,warmup=0,beta=.1}={}){
  const rows=[];
  for(const scenario of ["nominal","dynamic","on_off","collusion"])for(let i=0;i<runs;i++){
   const c={...config,n_byzantine:scenario==="nominal"?0:4},s=scenario==="nominal"?"dynamic":scenario;
-  const add=(arm,method,trace)=>{const phases=evaluateDecisions(trace,method,{warmup,tolerance:c.correctness_tolerance});const v=phases.operational;rows.push({scenario,run:i,arm,coverage:v.coverage,correct:v.correct,incorrect:v.incorrect,abstain:v.abstain,rmse:v.rmse,loss:expectedLoss(v,beta),phases});};
+  const add=(arm,method,trace)=>{const phases=evaluateDecisions(scenario==="nominal"?trace.map(x=>({...x,attack_active:0})):trace,method,{warmup,tolerance:c.correctness_tolerance});const v=phases.operational;rows.push({scenario,run:i,arm,coverage:v.coverage,correct:v.correct,incorrect:v.incorrect,abstain:v.abstain,rmse:v.rmse,loss:expectedLoss(v,beta),phases});};
   for(const model of ["T1","T2"]){
    const r=simulateRun({...c,trust_model:model},s,i,0,false);
    add(model,"proposed_robust",r.trajectory);
@@ -23,7 +23,7 @@ export function runT3Comparison({runs=10,seed=20261217,warmup=0,beta=.1}={}){
  for(const scenario of [...new Set(rows.map(x=>x.scenario))])for(const arm of [...new Set(rows.map(x=>x.arm))]){
   const r=rows.filter(x=>x.scenario===scenario&&x.arm===arm),b=rows.filter(x=>x.scenario===scenario&&x.arm==="T2");
   const d=r.map((x,i)=>x.correct-b[i].correct),m=mean(d),sd=runs>1?Math.sqrt(d.reduce((s,x)=>s+(x-m)**2,0)/(runs-1)):null;
-  summary.push({scenario,arm,n:r.length,coverage:mean(r.map(x=>x.coverage)),correct:mean(r.map(x=>x.correct)),incorrect:mean(r.map(x=>x.incorrect)),abstain:mean(r.map(x=>x.abstain)),rmse:mean(r.map(x=>x.rmse).filter(Number.isFinite)),rmse_n:r.filter(x=>Number.isFinite(x.rmse)).length,deltaCorrectVsT2:m,pairedNormal95:sd===null?null:[m-1.96*sd/Math.sqrt(runs),m+1.96*sd/Math.sqrt(runs)]});
+  summary.push({scenario,arm,n:r.length,coverage:mean(r.map(x=>x.coverage)),correct:mean(r.map(x=>x.correct)),incorrect:mean(r.map(x=>x.incorrect)),abstain:mean(r.map(x=>x.abstain)),rmse:mean(r.map(x=>x.rmse).filter(Number.isFinite)),rmse_n:r.filter(x=>Number.isFinite(x.rmse)).length,loss:mean(r.map(x=>x.loss)),fullCoverage:mean(r.map(x=>x.phases.full.coverage)),fullCorrect:mean(r.map(x=>x.phases.full.correct)),qualificationCoverage:mean(r.map(x=>x.phases.qualification.coverage).filter(Number.isFinite)),deltaCorrectVsT2:m,pairedNormal95:sd===null?null:[m-1.96*sd/Math.sqrt(runs),m+1.96*sd/Math.sqrt(runs)]});
  }
  const frontier=Object.fromEntries([...new Set(rows.map(x=>x.scenario))].map(s=>[s,paretoDecisions(summary.filter(x=>x.scenario===s)).map(x=>x.arm)]));
  return {config,runs,warmup,beta,summary,frontier,rows};
