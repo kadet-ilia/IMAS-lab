@@ -2,7 +2,7 @@
 // resolve identity/group from an independent registry and attest recovery authorization.
 // This module is synchronous and in-memory; no persistence or cryptographic PKI included.
 import {configT3,createDirectT3,stepDirectT3,summarizeDirectT3,robustReputationT3,createDetectorT3,stepDetectorT3} from "./core.js";
-export const T3_POLICY_VERSION="t3-policy-0.2.1";
+export const T3_POLICY_VERSION="t3-policy-0.2.2";
 const ok=(v,m)=>{if(!v)throw new RangeError(m)};
 const unit=x=>Number.isFinite(x)&&x>=0&&x<=1;
 const nat=x=>Number.isSafeInteger(x)&&x>=0;
@@ -14,10 +14,10 @@ export function createT3Policy({agents,contexts,model={},policy={},verifyEvidenc
   ok(Array.isArray(contexts)&&contexts.length>0&&contexts.every(id)&&new Set(contexts).size===contexts.length,"invalid contexts");
   ok(typeof verifyEvidence==="function"&&typeof verifyRecovery==="function","trusted verifiers required");
   const c=configT3({...model,agents:agents.length,contexts:contexts.length,detectors:1});
-  const p=Object.freeze({admitLower:.6,retainLower:.5,minMass:20,minEss:30,maxAge:2,fastFloor:.5,
+  const p=Object.freeze({admitLower:.6,retainLower:.5,minMass:20,minEss:30,fastFloor:.5,
     badBound:1,weightRatio:2,recoveryTicks:5,maxEventsPerTick:10000,...policy});
   ok([p.admitLower,p.retainLower,p.fastFloor].every(unit)&&p.retainLower<=p.admitLower,"invalid thresholds");
-  ok([p.minMass,p.minEss].every(x=>Number.isFinite(x)&&x>0)&&[p.maxAge,p.badBound,p.recoveryTicks,p.maxEventsPerTick].every(nat)&&p.recoveryTicks>0&&p.maxEventsPerTick>0&&Number.isFinite(p.weightRatio)&&p.weightRatio>=1,"invalid policy");
+  ok([p.minMass,p.minEss].every(x=>Number.isFinite(x)&&x>0)&&[p.badBound,p.recoveryTicks,p.maxEventsPerTick].every(nat)&&p.recoveryTicks>0&&p.maxEventsPerTick>0&&Number.isFinite(p.weightRatio)&&p.weightRatio>=1,"invalid policy");
   const A=[...agents],C=[...contexts],allowed=new Set(A),ctx=new Set(C);
   let tick=0,tracks=new Map(),states=new Map(),seen=new Set(),bindings=new Map(),recoverySeen=new Set();
   for(const z of C)for(const target of A){
@@ -29,20 +29,28 @@ export function createT3Policy({agents,contexts,model={},policy={},verifyEvidenc
     ok(Array.isArray(events)&&events.length<=p.maxEventsPerTick&&Array.isArray(authorizations)&&authorizations.length<=A.length*C.length,"invalid batch");
     const next=tick+1, localSeen=new Set(seen),localBindings=new Map(bindings),localRecovery=new Set(recoverySeen),rows=new Map(),groups=new Map(),auth=new Map();
     const rejected={invalid:0,replay:0,duplicatePair:0,groupConflict:0};
+    const verifiedRows=[],eventCounts=new Map();
     // Reject malformed/unverified inputs without altering the evidence state.
     for(const e of events){
       if(!e||!id(e.eventId)||e.tick!==next||!allowed.has(e.observer)||!allowed.has(e.target)||e.observer===e.target||!ctx.has(e.context)||!unit(e.q)||!unit(e.weight)||e.weight===0){rejected.invalid++;continue;}
       const canonical=Object.freeze({eventId:e.eventId,tick:e.tick,observer:e.observer,target:e.target,context:e.context,q:e.q,weight:e.weight});
       const v=verifyEvidence(canonical,e.proof);
       if(!v||v.verified!==true||!id(v.group)){rejected.invalid++;continue;}
-      if(localSeen.has(e.eventId)){rejected.replay++;continue;}
+      verifiedRows.push({...canonical,group:v.group});
+      eventCounts.set(e.eventId,(eventCounts.get(e.eventId)??0)+1);
+    }
+    const candidateGroups=new Map();
+    for(const e of verifiedRows){if(seen.has(e.eventId)||eventCounts.get(e.eventId)>1)continue;
+      if(!candidateGroups.has(e.observer))candidateGroups.set(e.observer,new Set());candidateGroups.get(e.observer).add(e.group);}
+    for(const e of verifiedRows){
+      if(seen.has(e.eventId)||eventCounts.get(e.eventId)>1){rejected.replay++;localSeen.add(e.eventId);continue;}
       localSeen.add(e.eventId);
       const old=localBindings.get(e.observer);
-      if(old!==undefined&&old!==v.group){rejected.groupConflict++;continue;}
-      localBindings.set(e.observer,v.group);
+      if((old===undefined&&candidateGroups.get(e.observer).size!==1)||(old!==undefined&&old!==e.group)){rejected.groupConflict++;continue;}
+      localBindings.set(e.observer,e.group);
       const k=key(e.context,e.target,e.observer);
       if(!rows.has(k))rows.set(k,[]);
-      rows.get(k).push({...canonical,group:v.group});
+      rows.get(k).push(e);
     }
     // Multiple distinct events for one ordered pair/tick are ambiguous: reject all.
     for(const [k,list] of rows){
