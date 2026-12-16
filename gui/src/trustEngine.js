@@ -397,8 +397,10 @@ function configDetail(c){return {...c,modelVersion:TRUST_MODEL_VERSION,
  topology_semantics:c.network_enabled&&c.n_sybil_agents>0&&c.network_topology!=="complete"?
   "base_"+c.network_topology+"+forced_sybil_clique_and_index_anchors":
   c.network_enabled?c.network_topology:"complete_without_transport_constraints"};}
-export function simulateRun(rawConfig={},scenario="collusion",runIndex=0,scenarioIndex=0,detail=false,onStep=null,collectMc=false,collectScience=false,collectSensitivity=false){
+export function simulateRun(rawConfig={},scenario="collusion",runIndex=0,scenarioIndex=0,detail=false,onStep=null,collectMc=false,collectScience=false,collectSensitivity=false,researchOptions=null){
  const c=validateConfig(rawConfig),startWall=performance.now(),n=c.n_agents+c.n_sybil_agents,r=createRng(c.seed,scenarioIndex,runIndex);
+ const decisionOnly=researchOptions?.isolationScope==="decision_only";
+ if(researchOptions!==null&&(!decisionOnly||c.trust_model!=="T2"||c.n_sybil_agents!==0||detail||collectMc||collectScience||collectSensitivity||!c.paired_exogenous_events))throw Error("decision-only research requires paired T2 scalar summary without dynamic enrollment");
  const sybil=all(n).map(i=>i>=c.n_agents),bad=sybil.slice(),badIds=r.choice(all(c.n_agents),c.n_byzantine);badIds.forEach(i=>bad[i]=true);
  const a=buildAdjacency(c,r,bad),groups=Array(n).fill(0);
  r.choice(all(n),clamp(Math.round(n*c.partition_fraction),1,n-1)).forEach(i=>groups[i]=1);
@@ -427,7 +429,7 @@ export function simulateRun(rawConfig={},scenario="collusion",runIndex=0,scenari
  for(let t=0;t<c.n_steps;t++){
   const eligible=all(n).map(i=>!sybil[i]||t+1>=c.sybil_activation_step);
   for(let i=0;i<n;i++){if(!active[i]&&eligible[i]&&(sybil[i]&&until[i]<0||until[i]>=0&&until[i]<t)){active[i]=true;low[i]=0;if(isT2)t2.cusum[i]=0;}}
-  const running=active.map((x,i)=>x&&eligible[i]),partition=Boolean(c.network_enabled&&c.partition_enabled&&t+1>=c.partition_start_step&&t+1<=c.partition_end_step);
+  const running=active.map((x,i)=>(decisionOnly||x)&&eligible[i]),partition=Boolean(c.network_enabled&&c.partition_enabled&&t+1>=c.partition_start_step&&t+1<=c.partition_end_step);
   const {comps,labels}=components(a,running,groups,partition);
   const proposalsRng=c.paired_exogenous_events?exogenousEventRng(c.seed,runIndex,"proposal",t):r;
   const proposed=samples(t,scenario,c,bad,sybil,proposalsRng),trustT0=performance.now(),direct=isT2?t2.direct:betaTrust(hist,c,n),scores=isT2?[...t2.local]:Array(n).fill(c.initial_trust);
@@ -439,7 +441,7 @@ export function simulateRun(rawConfig={},scenario="collusion",runIndex=0,scenari
   const tx=transport(t,proposed,running,comps,queue,lastValues,lastSteps,c,r,runIndex,record);
   transportWallMs+=performance.now()-transportT0;
   const deliveredAvailable=tx.available.filter(Boolean).length;
-  if(isT2)tx.available=t2Admission(tx.available,rep,c);
+  if(isT2)tx.available=t2Admission(decisionOnly?tx.available.map((v,i)=>v&&active[i]):tx.available,rep,c);
   const aggregateT0=performance.now();
   const decisions=aggregateProposals(tx.values,rep,tx.available,c);
   const scienceAudit=collectScience?aggregationTrace(tx.values,rep,tx.available,bad,c,true):null;
@@ -481,9 +483,9 @@ export function simulateRun(rawConfig={},scenario="collusion",runIndex=0,scenari
   trustWallMs+=performance.now()-evidenceT0;
   if(c.isolation_enabled&&t+1>=c.minimum_evidence_steps){
    for(let i=0;i<n;i++){
-    low[i]=running[i]&&(!isT2||t2.hasEvidence[i])&&newScores[i]<c.isolation_threshold?low[i]+1:0;
+    low[i]=active[i]&&running[i]&&(!isT2||t2.hasEvidence[i])&&newScores[i]<c.isolation_threshold?low[i]+1:0;
     const cumulative=isT2&&c.t2_cusum_enabled&&t2.hasEvidence[i]&&t2.cusum[i]>c.t2_cusum_limit;
-    if(running[i]&&(low[i]>=c.isolation_patience||cumulative)){
+    if(active[i]&&running[i]&&(low[i]>=c.isolation_patience||cumulative)){
      if(isolatedAt[i]===null)isolatedAt[i]=t+1;
      const postAttack=attackOpportunity[i]!==null&&t+1>=attackOpportunity[i];
      if(bad[i]&&postAttack&&firstAttackIsolationAt[i]===null)firstAttackIsolationAt[i]=t+1;
@@ -531,7 +533,7 @@ export function simulateRun(rawConfig={},scenario="collusion",runIndex=0,scenari
       communication_messages:delivered,communication_attempted:attempted,communication_lost:lost,communication_bandwidth_dropped:dropped,communication_expired:expired,communication_queued:queued,
       delivery_ratio:ratio,simulation_wall_ms:performance.now()-startWall,aggregation_bundle_wall_ms:aggregateBundleWallMs,trust_evidence_wall_ms:trustWallMs,transport_wall_ms:transportWallMs,completed_steps:c.n_steps};
  });
- if(!detail)return{rows,trajectory:series,...(collectScience||collectSensitivity?{detection}: {}),...(sensitivityTrust?{sensitivityTrust}: {})};
+ if(!detail)return{rows,trajectory:series,...(decisionOnly?{researchPassport:{isolationScope:"decision_only",trustModel:"T2",cooldown:c.isolation_cooldown_steps,decisionTiming:"pre_evidence",scope:"research only; T2 admission and cooldown retained"}}:{}),...(collectScience||collectSensitivity?{detection}: {}),...(sensitivityTrust?{sensitivityTrust}: {})};
  const sourceEventLog=sourceJournal?{
     schemaVersion:2,modelVersion:TRUST_MODEL_VERSION,seed:c.seed,runIndex,scenario,
     totalEvents:sourceJournal.events.length,limit:sourceJournal.limit,complete:true,
