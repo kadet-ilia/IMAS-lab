@@ -28,7 +28,9 @@ function makePolicy({agents,contexts,model={},policy={},verifyEvidence,verifyRec
   ok(policy.qualificationMode===undefined||["legacy","scheduled","sequential"].includes(policy.qualificationMode),"invalid qualification mode");
   const c=configT3({...full,systemRisk:scheduled||sequential?full.systemRisk/2:full.systemRisk});
   const p=Object.freeze({admitLower:.6,retainLower:.5,minMass:20,minEss:30,fastFloor:.5,
-    badBound:1,weightRatio:2,recoveryTicks:5,maxEventsPerTick:10000,...policy});
+    badBound:1,weightRatio:2,recoveryTicks:5,maxEventsPerTick:10000,...policy,
+    ...(policy.contextProfiles&&Object.getPrototypeOf(policy.contextProfiles)===Object.prototype?{contextProfiles:Object.freeze({...policy.contextProfiles})}:{}),
+    ...(policy.contextProfileSets&&Object.getPrototypeOf(policy.contextProfileSets)===Object.prototype?{contextProfileSets:Object.freeze(Object.fromEntries(Object.entries(policy.contextProfileSets).map(([k,v])=>[k,Array.isArray(v)?Object.freeze([...v]):v])))}:{})});
   ok([p.admitLower,p.retainLower,p.fastFloor].every(unit)&&p.retainLower<=p.admitLower,"invalid thresholds");
   ok([p.minMass,p.minEss].every(x=>Number.isFinite(x)&&x>0)&&[p.badBound,p.recoveryTicks,p.maxEventsPerTick].every(nat)&&p.recoveryTicks>0&&p.maxEventsPerTick>0&&Number.isFinite(p.weightRatio)&&p.weightRatio>=1,"invalid policy");
   const qc=scheduled?qualificationConfig({window:policy.qualificationWindow??40,stride:policy.qualificationStride??40,horizon:c.horizon,agents:c.agents,contexts:c.contexts,risk:full.systemRisk/2,maxDrift:c.maxDrift,fastFloor:p.fastFloor}):null;
