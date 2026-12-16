@@ -14,7 +14,7 @@ function makeController({n,horizon,badBound,groupBadBound=badBound,model={},poli
   const agents=Array.from({length:n},(_,i)=>"a"+i);
   const make=arm===null?createT3Policy:options=>createResearchT3Policy(options,arm);
   const p=make({agents,contexts:["decision"],model:{...model,horizon},
-    policy:{qualificationMode:"scheduled",...policy,badBound:groupBadBound,maxEventsPerTick:n*(n-1)},
+    policy:{qualificationMode:"scheduled",...policy,badBound:groupBadBound,contextTargetBadBound:policy.contextTargetBadBound??badBound,maxEventsPerTick:n*(n-1)},
     verifyEvidence:e=>({verified:true,group:e.observer}),verifyRecovery:()=>false,
     verifyContext:(e,proof)=>proof==="synthetic-pre-observation-context"});
   let previous=agents.map(target=>({target,status:"PROBATION",eligible:false,score:null,admissionLower:0}));
