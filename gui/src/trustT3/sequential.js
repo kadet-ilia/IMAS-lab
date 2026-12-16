@@ -1,11 +1,14 @@
 // Time-uniform lower bound on the running average of conditional means
 // of bounded group observations. No independence across identities required.
 // Finite risk spending across data-dependent restart episodes.
-export const T3_SEQUENTIAL_VERSION="t3-sequential-0.7.1";
+export const T3_SEQUENTIAL_VERSION="t3-sequential-0.9.0";
 const ok=(x,m)=>{if(!x)throw new RangeError(m)};
 const pos=x=>Number.isSafeInteger(x)&&x>0;
 const unit=x=>Number.isFinite(x)&&x>=0&&x<=1;
+const validatedConfigs=new WeakSet();
+const configKeys=new WeakMap();
 export function sequentialConfig(raw={}){
+ if(validatedConfigs.has(raw))return raw;
  const c={horizon:100,agents:21,contexts:1,risk:.025,maxEpisodes:2,minSamples:5,revocationPatience:1,restartAfterGood:false,
   lambdas:[.25,.5,1,1.5,2,3,4],maxDrift:0,fastFloor:.5,admitLower:.6,retainLower:.5,...raw};
  ok([c.horizon,c.agents,c.contexts,c.maxEpisodes,c.minSamples,c.revocationPatience].every(pos)&&c.minSamples<=c.horizon&&c.maxEpisodes<=c.horizon&&c.revocationPatience<=c.horizon,"invalid sequential horizon or episodes");
@@ -14,14 +17,15 @@ export function sequentialConfig(raw={}){
  ok(Array.isArray(c.lambdas)&&c.lambdas.length>0&&c.lambdas.length<=64&&c.lambdas.every(x=>Number.isFinite(x)&&x>0&&x<=20)&&new Set(c.lambdas).size===c.lambdas.length,"invalid mixture");
  const delta=c.risk/(c.agents*c.contexts*c.maxEpisodes);
  ok(delta>0,"risk allocation underflow");
- return Object.freeze({...c,lambdas:Object.freeze([...c.lambdas]),delta});
+ const frozen=Object.freeze({...c,lambdas:Object.freeze([...c.lambdas]),delta});
+ validatedConfigs.add(frozen);return frozen;
 }
-const key=c=>JSON.stringify([c.horizon,c.agents,c.contexts,c.risk,c.maxEpisodes,c.minSamples,c.revocationPatience,c.restartAfterGood,c.lambdas,c.maxDrift,c.fastFloor,c.admitLower,c.retainLower]);
+const key=c=>{let k=configKeys.get(c);if(k===undefined){k=JSON.stringify([c.horizon,c.agents,c.contexts,c.risk,c.maxEpisodes,c.minSamples,c.revocationPatience,c.restartAfterGood,c.lambdas,c.maxDrift,c.fastFloor,c.admitLower,c.retainLower]);configKeys.set(c,k);}return k;};
 // Jensen lower bound on the log mixture of exponential supermartingales.
 // For each lambda: log M >= lambda*S - n*log(1+p*(exp(lambda)-1)),
 // when p is the running mean of predictable conditional means.
-function logEvidence(n,sum,p,lambdas){
- const logs=lambdas.map(l=>l*sum-n*Math.log1p(p*Math.expm1(l)));
+function logEvidence(n,p,terms){
+ const logs=terms.map(([ls,em])=>ls-n*Math.log1p(p*em));
  const max=Math.max(...logs);
  return max+Math.log(logs.reduce((s,x)=>s+Math.exp(x-max),0)/logs.length);
 }
@@ -29,10 +33,10 @@ export function sequentialLower(n,sum,raw={}){
  const c=sequentialConfig(raw);
  ok(Number.isSafeInteger(n)&&n>=0&&n<=c.horizon&&Number.isFinite(sum)&&sum>=0&&sum<=n,"invalid sufficient statistics");
  if(!n)return 0;
- const threshold=-Math.log(c.delta);
- if(logEvidence(n,sum,0,c.lambdas)<threshold)return 0;
+ const threshold=-Math.log(c.delta),terms=c.lambdas.map(l=>[l*sum,Math.expm1(l)]);
+ if(logEvidence(n,0,terms)<threshold)return 0;
  let lo=0,hi=1;
- for(let i=0;i<48;i++){const m=(lo+hi)/2;if(logEvidence(n,sum,m,c.lambdas)>=threshold)lo=m;else hi=m;}
+ for(let i=0;i<48;i++){const m=(lo+hi)/2;if(logEvidence(n,m,terms)>=threshold)lo=m;else hi=m;}
  // Correct for drift between average predictable means and current mean.
  return Math.max(0,lo-c.maxDrift*(n-1)/2);
 }
