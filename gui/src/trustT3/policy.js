@@ -5,7 +5,7 @@ import {configT3,createDirectT3,stepDirectT3,summarizeDirectT3,robustReputationT
 import {qualificationConfig,createQualification,stepQualification} from "./qualification.js";
 import {sequentialConfig,createSequential,stepSequential} from "./sequential.js";
 import {contextConfigT3,createContextDetectorT3,stepContextDetectorT3,diagnoseContextT3,createContextEDetectorT3,stepContextEDetectorT3} from "./context.js";
-import {boundedMeanT3,boundedMeanProfilesT3} from "./boundedMean.js";
+import {boundedMeanT3,boundedMeanProfilesT3,diagnoseBoundedContextT3} from "./boundedMean.js";
 export const T3_POLICY_VERSION="t3-policy-0.11.0";
 export const T3_RESEARCH_ARMS=Object.freeze(["baseline","without_cusum","without_fast_history","without_certificate"]);
 const ok=(v,m)=>{if(!v)throw new RangeError(m)};
@@ -32,7 +32,7 @@ function makePolicy({agents,contexts,model={},policy={},verifyEvidence,verifyRec
   ok([p.admitLower,p.retainLower,p.fastFloor].every(unit)&&p.retainLower<=p.admitLower,"invalid thresholds");
   ok([p.minMass,p.minEss].every(x=>Number.isFinite(x)&&x>0)&&[p.badBound,p.recoveryTicks,p.maxEventsPerTick].every(nat)&&p.recoveryTicks>0&&p.maxEventsPerTick>0&&Number.isFinite(p.weightRatio)&&p.weightRatio>=1,"invalid policy");
   const qc=scheduled?qualificationConfig({window:policy.qualificationWindow??40,stride:policy.qualificationStride??40,horizon:c.horizon,agents:c.agents,contexts:c.contexts,risk:full.systemRisk/2,maxDrift:c.maxDrift,fastFloor:p.fastFloor}):null;
-  const sc=sequential?sequentialConfig({horizon:c.horizon,agents:c.agents,contexts:c.contexts,risk:full.systemRisk/2,maxEpisodes:policy.qualificationEpisodes??2,minSamples:policy.qualificationMinSamples??5,revocationPatience:policy.qualificationRevocationPatience??1,restartAfterGood:policy.qualificationRestartAfterGood??false,maxDrift:c.maxDrift,fastFloor:p.fastFloor,admitLower:p.admitLower,retainLower:p.retainLower}):null;
+  const sc=sequential?sequentialConfig({horizon:c.horizon,agents:c.agents,contexts:c.contexts,risk:full.systemRisk/2,maxEpisodes:policy.qualificationEpisodes??2,minSamples:policy.qualificationMinSamples??5,revocationPatience:policy.qualificationRevocationPatience??1,restartAfterGood:policy.qualificationRestartAfterGood??false,restartUnqualified:policy.qualificationRestartUnqualified??false,maxDrift:c.maxDrift,fastFloor:p.fastFloor,admitLower:p.admitLower,retainLower:p.retainLower}):null;
   const contextual=policy.detectorMode==="contextual";
   ok(policy.detectorMode===undefined||["fixed","contextual"].includes(policy.detectorMode),"invalid detector mode");
   ok(!contextual||typeof verifyContext==="function","trusted context verifier required");
@@ -182,7 +182,7 @@ function makePolicy({agents,contexts,model={},policy={},verifyEvidence,verifyRec
       const diagnostics=C.map(z=>{
         const local=results.filter(r=>r.context===z);
         const d=diagnoseContextT3(local.map(r=>r.rawQuality),{targetBadBound,lowThreshold:p.fastFloor});
-        return {context:z,profile:verifiedProfiles.get(z)??null,...d,targets:local.map(r=>r.target)};
+        return {context:z,profile:verifiedProfiles.get(z)??null,...d,targets:local.map(r=>r.target),...(bounded?{boundedMean:diagnoseBoundedContextT3(local.map(r=>r.meanEvidence),{targetBadBound,lowThreshold:p.fastFloor})}:{})};
       });
       return {tick,rejected,results,contextDiagnostics:diagnostics};
     }
