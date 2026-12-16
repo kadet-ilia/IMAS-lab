@@ -122,7 +122,9 @@ export function createOperatorAnalysisHandler({env,dist,settingsRoot,openGateway
    const fields=path==="/api/ai/local/prepare"?["source"]:["source","packetSha256","groupIds","connectionId","modelId","maxBytes","maxOutputTokens"];
    const direct=path==="/api/ai/local/analyze"&&directCloud(body?.connectionId);
    const proxy=direct||path==="/api/ai/local/analyze"&&body?.connectionId==="ollama-proxy";
-   if(!keys(body,proxy?[...fields,"externalConsent"]:fields))fail("BAD_REQUEST");
+   const webHttp=path==="/api/ai/local/analyze"&&body?.connectionId==="openwebui-local"&&String(env.AI_GATEWAY_OPENWEBUI_ORIGIN??"").startsWith("http://");
+   const publicRequest=proxy||webHttp;
+   if(!keys(body,publicRequest?[...fields,"externalConsent"]:fields))fail("BAD_REQUEST");
    const source=checkSource(body.source);
    if(controller.signal.aborted)fail("CANCELLED");
    if(path==="/api/ai/local/analyze"&&(!hash(body.packetSha256)||!id(body.connectionId)||!id(body.modelId)||!Array.isArray(body.groupIds)||!body.groupIds.length||body.groupIds.length>10000||body.groupIds.some(g=>typeof g!=="string"||!/^G\d{5}$/.test(g))||!Number.isSafeInteger(body.maxBytes)||body.maxBytes<1024||body.maxBytes>LIMITS.requestBytes-4096||!Number.isSafeInteger(body.maxOutputTokens)||body.maxOutputTokens<1||body.maxOutputTokens>LIMITS.outputTokens))fail("BAD_REQUEST");
@@ -138,18 +140,19 @@ export function createOperatorAnalysisHandler({env,dist,settingsRoot,openGateway
    // this single cloud request. No separate per-source registration is needed.
    // Keep the explicit request flag at the API boundary, integrity verification
    // above, provider isolation and proxy administrative opt-in below.
-   if(proxy&&body.externalConsent!==true)fail("EXTERNAL_CONSENT_REQUIRED");
-   const localEnv=direct?onlyProvider(env,body.connectionId):proxy?proxyOperatorEnv(env):operatorProviderEnv(env,body.connectionId);
+   if(publicRequest&&body.externalConsent!==true)fail("EXTERNAL_CONSENT_REQUIRED");
+   if(webHttp&&(env.AI_GATEWAY_OPENWEBUI_ENABLED!=="true"||env.AI_GATEWAY_OPENWEBUI_HTTP_ALLOWED!=="true"||env.AI_GATEWAY_OPENWEBUI_ATTESTED!=="true"))fail("DATA_POLICY_DENIED");
+   const localEnv=direct||webHttp?onlyProvider(env,body.connectionId):proxy?proxyOperatorEnv(env):operatorProviderEnv(env,body.connectionId);
    if(controller.signal.aborted)fail("CANCELLED");
    session=await openGateway({env:localEnv,dist,subject:"operator",signal:controller.signal});
    const model=session.gateway.listModels().find(m=>m.connectionId===body.connectionId&&m.modelId===body.modelId);
-   if(!model||(proxy?(model.executionLocation!=="cloud"||model.verifiedLocal===true||(body.connectionId==="openrouter-default"?model.providerId!=="openrouter"||!model.freeVerified:model.providerId!==(direct&&body.connectionId!=="ollama-cloud"?body.connectionId:"ollama"))):(model.executionLocation!=="local"||model.verifiedLocal!==true||model.transportSecurity==="plaintext")))fail("DATA_POLICY_DENIED");
-   const dataClass=proxy?"PUBLIC":"LOCAL_ONLY";
+   if(!model||(webHttp?(model.providerId!=="openwebui"||model.executionLocation!=="local"||model.verifiedLocal===true||model.transportSecurity!=="plaintext"):proxy?(model.executionLocation!=="cloud"||model.verifiedLocal===true||(body.connectionId==="openrouter-default"?model.providerId!=="openrouter"||!model.freeVerified:model.providerId!==(direct&&body.connectionId!=="ollama-cloud"?body.connectionId:"ollama"))):(model.executionLocation!=="local"||model.verifiedLocal!==true||model.transportSecurity==="plaintext")))fail("DATA_POLICY_DENIED");
+   const dataClass=publicRequest?"PUBLIC":"LOCAL_ONLY";
    // Byte limit is not a token counter. The provider may reject a small context window.
    const {generated,report,attempts}=await generateNarrativeReport(session.gateway,packet,prepared,{
-    connectionId:body.connectionId,modelId:body.modelId,dataClass,externalConsent:proxy,freeOnly:body.connectionId==="openrouter-default",maxOutputTokens:body.maxOutputTokens
+    connectionId:body.connectionId,modelId:body.modelId,dataClass,externalConsent:publicRequest,freeOnly:body.connectionId==="openrouter-default",maxOutputTokens:body.maxOutputTokens
    },{subject:"operator",signal:controller.signal,sourceResult:source.result});
-   const record={schemaVersion:"imas-ai-archive-v1",id:crypto.randomUUID(),createdAt:new Date().toISOString(),experiment:packet.experiment,mode:packet.mode,runId:packet.runId,sourceCommit:packet.sourceCommit,modelVersion:packet.modelVersion,sourceAudit:packet.sourceAudit,gatewayVersion:GATEWAY_VERSION,providerId:generated.providerId,connectionId:generated.connectionId,modelId:generated.modelId,dataClass,...(proxy?{externalConsent:true,executionLocation:"cloud",sourceApproval:"operator_launch"}:{}),groupIds:prepared.context.groupIds,contextBytes:prepared.contextBytes,maxContextBytes:body.maxBytes,maxOutputTokens:body.maxOutputTokens,temperature:0,elapsedMs:Math.max(0,Date.now()-started),usage:generated.usage??null,report};
+   const record={schemaVersion:"imas-ai-archive-v1",id:crypto.randomUUID(),createdAt:new Date().toISOString(),experiment:packet.experiment,mode:packet.mode,runId:packet.runId,sourceCommit:packet.sourceCommit,modelVersion:packet.modelVersion,sourceAudit:packet.sourceAudit,gatewayVersion:GATEWAY_VERSION,providerId:generated.providerId,connectionId:generated.connectionId,modelId:generated.modelId,dataClass,...(webHttp?{externalConsent:true,executionLocation:"local",transportSecurity:"plaintext",sourceApproval:"operator_launch"}:proxy?{externalConsent:true,executionLocation:"cloud",sourceApproval:"operator_launch"}:{}),groupIds:prepared.context.groupIds,contextBytes:prepared.contextBytes,maxContextBytes:body.maxBytes,maxOutputTokens:body.maxOutputTokens,temperature:0,elapsedMs:Math.max(0,Date.now()-started),usage:generated.usage??null,report};
    const completed={...record,generationAttempts:attempts};
    const recordSha256=await hashJSON(completed);
    if(!controller.signal.aborted)jsonSend(res,200,{...completed,recordSha256});

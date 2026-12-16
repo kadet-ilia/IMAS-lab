@@ -53,9 +53,9 @@ export function connectionPatch(env,body){
   const prior=env[prefix+"_ORIGIN"]||(!web?"http://127.0.0.1:11434":"");
   const ip=body.ip??"127.0.0.1";
   if(typeof ip!=="string"||!/^[0-9.]+$/.test(ip))fail("BAD_REQUEST");
-  // Respect the saved scheme unless an operator explicitly selects another.
-  // HTTP is a server-side opt-in; no fallback or automatic downgrade.
-  const protocol=web?(body.protocol??(prior.startsWith("http://")?"http":"https")):"http";
+  // Open WebUI uses HTTP by default. Existing explicit TLS profiles remain valid.
+  // HTTP is a server-side opt-in; no automatic retry or downgrade.
+  const protocol=web?(body.protocol??"http"):"http";
   if(web&&protocol==="http"&&env.AI_GATEWAY_OPENWEBUI_HTTP_ALLOWED!=="true")fail("OPENWEBUI_HTTP_DISABLED");
   const origin=openWebUIOrigin(protocol+"://"+ip+":"+body.port,{allowHttp:true});
   const previous=prior?openWebUIOrigin(prior,{allowHttp:true}):"";
@@ -63,10 +63,7 @@ export function connectionPatch(env,body){
    if(web&&!body.apiKey)fail("BAD_PROVIDER_SECRET");
    if(!proxy)patch[prefix+"_ATTESTED"]="false";
   }
-  if(web&&protocol==="http"){
-   if(body.attest===true)fail("DATA_POLICY_DENIED");
-   patch[prefix+"_ATTESTED"]="false";
-  }else if(!proxy&&body.attest!==undefined)patch[prefix+"_ATTESTED"]=String(body.attest);
+  if(!proxy&&body.attest!==undefined)patch[prefix+"_ATTESTED"]=String(body.attest);
   if(!web&&body.ip===undefined&&env.AI_GATEWAY_OLLAMA_PROXY_ENABLED==="true"&&patch[prefix+"_ATTESTED"]==="true")fail("LOCAL_ATTESTATION_CONFLICT");
   patch[prefix+"_ORIGIN"]=origin;
  }
@@ -86,7 +83,7 @@ export const modelLists={
 export async function connectProvider({env,baseline=env,body,discover,openGateway,signal,dist,fetchImpl}){
  const {permitModel,...input}=body;
  const list=Object.hasOwn(modelLists,input.connectionId)?modelLists[input.connectionId]:null;
- const sessionChoice=!!list&&!baseline[list]?.trim()&&!(input.connectionId==="openwebui-local"&&(input.protocol==="http"||input.protocol===undefined&&env.AI_GATEWAY_OPENWEBUI_ORIGIN?.startsWith("http://")));
+ const sessionChoice=!!list&&!baseline[list]?.trim();
  if(permitModel!==undefined&&(!sessionChoice||typeof permitModel!=="string"||!/^[A-Za-z0-9._:/-]{1,200}$/.test(permitModel)))fail("BAD_REQUEST");
  const id=body.connectionId,patch=connectionPatch(env,input);
  if(permitModel!==undefined)patch[list]=permitModel;
@@ -109,7 +106,7 @@ export async function connectProvider({env,baseline=env,body,discover,openGatewa
  }
  if(signal.aborted)fail("CANCELLED");
  if(permitModel!==undefined&&!models.some(m=>m.modelId===permitModel&&m.eligible&&
-   (id==="ollama-cloud"||id==="ollama-proxy"?m.executionLocation==="cloud":m.verifiedLocal&&m.transportSecurity!=="plaintext")))fail("DATA_POLICY_DENIED");
+   (id==="ollama-cloud"||id==="ollama-proxy"?m.executionLocation==="cloud":(m.verifiedLocal&&m.transportSecurity!=="plaintext"||id==="openwebui-local"&&m.executionLocation==="local"&&m.transportSecurity==="plaintext"&&selected.AI_GATEWAY_OPENWEBUI_HTTP_ALLOWED==="true"))))fail("DATA_POLICY_DENIED");
  Object.assign(env,patch);
  return {models,providers:[{connectionId:id,sessionChoice,status:"reachable",modelCount:models.length}]};
 }

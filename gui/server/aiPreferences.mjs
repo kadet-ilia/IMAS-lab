@@ -91,7 +91,8 @@ export function preferenceSession(env,baseline,rootDir){
    validate(input.file,draft.values);
    const patch=pick(input.file,editable);
    if(patch.AI_GATEWAY_OPENWEBUI_ORIGIN!==undefined&&patch.AI_GATEWAY_OPENWEBUI_ORIGIN!==draft.values.AI_GATEWAY_OPENWEBUI_ORIGIN&&!patch.OPENWEBUI_API_KEY)patch.OPENWEBUI_API_KEY="";
-   if((patch.AI_GATEWAY_OPENWEBUI_ORIGIN??draft.values.AI_GATEWAY_OPENWEBUI_ORIGIN)?.startsWith("http://"))patch.AI_GATEWAY_OPENWEBUI_ATTESTED="false";
+   // Imported endpoint changes require fresh operator attestation, regardless of scheme.
+   if(patch.AI_GATEWAY_OPENWEBUI_ORIGIN!==undefined&&patch.AI_GATEWAY_OPENWEBUI_ORIGIN!==draft.values.AI_GATEWAY_OPENWEBUI_ORIGIN)patch.AI_GATEWAY_OPENWEBUI_ATTESTED="false";
    for(const name of Object.values(modelLists))if(baseline[name]?.trim())patch[name]=baseline[name];
    draft.values={...draft.values,...patch};
    return publicPreferences(draft.values);

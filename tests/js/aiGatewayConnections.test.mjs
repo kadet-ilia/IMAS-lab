@@ -11,8 +11,8 @@ import {discoverLocalCatalog} from "../../gui/server/aiLocalCatalog.mjs";
 import {OPENROUTER_MODELS} from "../../ai-gateway/providers/openrouter/models.mjs";
 
 const key="fixture-session-key";
-const origin="https://127.0.0.1:3040";
-const baseline={AI_GATEWAY_ENABLED:"true",AI_GATEWAY_OLLAMA_LOCAL_ENABLED:"true"};
+const origin="http://127.0.0.1:3040";
+const baseline={AI_GATEWAY_ENABLED:"true",AI_GATEWAY_OLLAMA_LOCAL_ENABLED:"true",AI_GATEWAY_OPENWEBUI_HTTP_ALLOWED:"true"};
 test("operator connection rejects arbitrary origins and never reuses a saved WebUI token on another port",()=>{
  const env={...baseline,AI_GATEWAY_OPENWEBUI_ORIGIN:origin,OPENWEBUI_API_KEY:key};
  const input={connectionId:"openwebui-local",port:3041};
@@ -97,23 +97,23 @@ test("cloud analysis needs no source allowlist; explicit launch and session rese
  assert.equal(env.OPENROUTER_API_KEY,undefined);
 });
 
-test("Open WebUI preserves explicit HTTP scheme only with server opt-in and never reuses a key across schemes",async()=>{
+test("Open WebUI HTTP requires server opt-in, attestation and exact model permission",async()=>{
  const httpOrigin="http://192.168.10.20:8080";
  const env={...baseline,AI_GATEWAY_OPENWEBUI_ORIGIN:httpOrigin,AI_GATEWAY_OPENWEBUI_HTTP_ALLOWED:"true",OPENWEBUI_API_KEY:key,AI_GATEWAY_OPENWEBUI_MODELS:"fixture"};
  const input={connectionId:"openwebui-local",ip:"192.168.10.20",port:8080};
  assert.equal(connectionPatch(env,input).AI_GATEWAY_OPENWEBUI_ORIGIN,httpOrigin);
  assert.throws(()=>connectionPatch({...env,AI_GATEWAY_OPENWEBUI_HTTP_ALLOWED:"false"},input),{code:"OPENWEBUI_HTTP_DISABLED"});
- assert.throws(()=>connectionPatch(env,{...input,attest:true}),{code:"DATA_POLICY_DENIED"});
+ assert.equal(connectionPatch(env,{...input,attest:true}).AI_GATEWAY_OPENWEBUI_ATTESTED,"true");
  assert.throws(()=>connectionPatch(env,{...input,protocol:"https"}),{code:"BAD_PROVIDER_SECRET"});
  assert.throws(()=>connectionPatch({...env,AI_GATEWAY_OPENWEBUI_ORIGIN:httpOrigin.replace("http:","https:")},{...input,protocol:"http"}),{code:"BAD_PROVIDER_SECRET"});
  const calls=[];
- const result=await connectProvider({env,body:input,signal:new AbortController().signal,fetchImpl:async(url,init)=>{
+ const result=await connectProvider({env,body:{...input,attest:true},signal:new AbortController().signal,fetchImpl:async(url,init)=>{
   calls.push(url);assert.equal(new Headers(init.headers).get("authorization"),"Bearer "+key);return Response.json({data:[{id:"fixture"}]});
  }});
  assert.deepEqual(calls,[httpOrigin+"/api/models"]);
  assert.equal(result.providers[0].sessionChoice,false);
  assert.equal(result.models[0].transportSecurity,"plaintext");
  assert.equal(result.models[0].verifiedLocal,false);
- assert.equal(result.models[0].eligible,false);
- assert.equal(env.AI_GATEWAY_OPENWEBUI_ATTESTED,"false");
+ assert.equal(result.models[0].eligible,true);
+ assert.equal(env.AI_GATEWAY_OPENWEBUI_ATTESTED,"true");
 });

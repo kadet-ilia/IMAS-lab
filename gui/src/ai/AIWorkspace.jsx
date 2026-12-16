@@ -1,6 +1,6 @@
 import {catalogError,providerErrors} from "./providerErrors.mjs";
 import React,{createContext,useContext,useEffect,useId,useRef,useState} from "react";
-import {aiRequest,eligibleLocal,eligibleProxy,operatorOrigin,snapshotSource,composeZaiKey} from "./client.mjs";
+import {aiRequest,eligibleLocal,eligibleProxy,eligibleWebHttp,operatorOrigin,snapshotSource,composeZaiKey} from "./client.mjs";
 import {verifyArchiveRecord,saveArchive,listArchive,deleteArchive,compareArchives} from "./reportArchive.mjs";
 import {downloadFile,downloadReport} from "./reportExport.mjs";
 import ReportDocument from "./ReportDocument.jsx";
@@ -12,7 +12,7 @@ import "./aiWorkspace.css";
 const AIContext=createContext(null);
 const useAI=()=>useContext(AIContext);
 const providerNames={openrouter:"OpenRouter",ollama:"Ollama",openwebui:"Open WebUI"};
-const errorText={...providerErrors,PROVIDER_CERTIFICATE:"Не удалось проверить сертификат API.",PROXY_PUBLIC_ANALYSIS_DISABLED:"На сервере не разрешён облачный анализ PUBLIC.",PROXY_SOURCE_NOT_APPROVED:"Хеш источника отсутствует в серверном списке разрешённых к облачной передаче.",EXTERNAL_CONSENT_REQUIRED:"Необходимо явное согласие на облачную обработку.",LOCAL_ATTESTATION_CONFLICT:"Ollama Proxy включён: LOCAL_ONLY недоступен. Для локального режима отключите Proxy.",PROVIDER_PAYMENT_REQUIRED:"Сервис требует оплаты или кредитов.",PROVIDER_FORBIDDEN:"Провайдер запретил доступ.",CATALOG_RATE_LIMIT:"Повторите обновление каталога не ранее чем через 5 секунд.",PROVIDER_NETWORK_FAILED:"Не удалось подключиться к API провайдера: проверьте сеть, прокси и доступность сервиса.",PROVIDER_TLS_PROTOCOL:"Ошибка протокола TLS: проверьте, поддерживает ли сервер HTTPS на указанном порту.",OPENWEBUI_HTTP_DISABLED:"HTTP Open WebUI запрещён серверной политикой. Для диагностики каталога требуется явное разрешение в локальном файле.",PROVIDER_DNS_FAILED:"Не удалось разрешить DNS-имя провайдера.",PROVIDER_CONNECTION_REFUSED:"Соединение отклонено: проверьте адрес, порт и запуск сервиса.",PROVIDER_CONNECTION_RESET:"Соединение с провайдером было разорвано.",PROVIDER_SOCKET_TIMEOUT:"Сетевое соединение превысило время ожидания.",PROVIDER_NETWORK_UNREACHABLE:"Сеть или узел провайдера недоступны.",BAD_PROVIDER_SECRET:"На сервере отсутствует или некорректен API-ключ провайдера.",NETWORK_POLICY_DENIED:"Адрес или HTTP не разрешён серверной политикой.",PROVIDER_NOT_AVAILABLE:"Маршрут API или каталог моделей провайдера недоступен. Для Z.AI при недоступности каталога укажите ID модели вручную и повторите проверку.",LOCAL_ORIGIN_REQUIRED:"Доступно только с локального сервера 127.0.0.1.",LOCAL_RUNTIME_REQUIRED:"AI Gateway недоступен по этому адресу. Откройте локальный адрес, который выводит start_gui.bat или npm run dev.",LOCAL_ANALYSIS_DISABLED:"Локальный анализ отключён администратором.",UNAUTHORIZED:"Неверный или отсутствующий токен оператора.",DATA_POLICY_DENIED:"Модель, транспорт или класс данных не допущены серверной политикой.",QUOTA_DENIED:"Исчерпана серверная квота.",CONTEXT_BUDGET_EXCEEDED:"Выбранный контекст слишком велик. Уменьшите число групп.",PACKET_HASH_MISMATCH:"Источник изменился. Подготовьте новый пакет.",INCOMPLETE_SOURCE:"Расчётная серия не завершена.",SOURCE_AUDIT_FAILED:"Исходный результат не прошёл внутренний аудит.",UNSUPPORTED_E1_RESULT:"Этот режим E1 пока не адаптирован.",UNSUPPORTED_E2_RESULT:"Этот формат E2 пока не адаптирован.",OPERATOR_BUSY:"Локальный аналитический контур занят.",PAYLOAD_TOO_LARGE:`Превышен допустимый размер источника (${SOURCE_MAX_MIB} МиБ) или запроса.`,SOURCE_TOO_LARGE:`Превышен предел размера (${SOURCE_MAX_MIB} МиБ), числа элементов или глубины структуры источника.`,RESPONSE_TOO_LARGE:"Превышен лимит размера ответа сервера. Выберите более узкую область анализа.",ARCHIVE_FULL:"Достигнут предел 100 записей. Экспортируйте и удалите ненужные записи.",ARCHIVE_HASH_MISMATCH:"Контрольная сумма записи не совпадает.",INCOMPARABLE_REPORTS:"Сопоставимы только анализы одного пакета и одного контекста.",TIMEOUT:"Истекло время выполнения запроса.",OUTPUT_TRUNCATED:"Модель исчерпала бюджет вывода.",SEMANTIC_INTERPRETATION_INVALID:"Интерпретация модели не прошла проверку.",REPORT_SCHEMA_INVALID:"Модель нарушила формат научного доклада.",REPORT_JSON_INVALID:"Модель вернула ответ в неверном формате.",REPORT_FORMAT_FAILED:"Модель дважды вернула ответ в неверном формате. Выберите другую модель или увеличьте лимит токенов ответа.",THINKING_ONLY:"Модель не вернула итоговый ответ."};
+const errorText={...providerErrors,PROVIDER_CERTIFICATE:"Не удалось проверить сертификат API.",PROXY_PUBLIC_ANALYSIS_DISABLED:"На сервере не разрешён облачный анализ PUBLIC.",PROXY_SOURCE_NOT_APPROVED:"Хеш источника отсутствует в серверном списке разрешённых к облачной передаче.",EXTERNAL_CONSENT_REQUIRED:"Необходимо явное согласие на облачную обработку.",LOCAL_ATTESTATION_CONFLICT:"Ollama Proxy включён: LOCAL_ONLY недоступен. Для локального режима отключите Proxy.",PROVIDER_PAYMENT_REQUIRED:"Сервис требует оплаты или кредитов.",PROVIDER_FORBIDDEN:"Провайдер запретил доступ.",CATALOG_RATE_LIMIT:"Повторите обновление каталога не ранее чем через 5 секунд.",PROVIDER_NETWORK_FAILED:"Не удалось подключиться к API провайдера: проверьте сеть, прокси и доступность сервиса.",PROVIDER_TLS_PROTOCOL:"Ошибка протокола TLS: проверьте, поддерживает ли сервер HTTPS на указанном порту.",OPENWEBUI_HTTP_DISABLED:"HTTP Open WebUI запрещён серверной политикой. Для HTTP требуется явное разрешение в локальном файле.",PROVIDER_DNS_FAILED:"Не удалось разрешить DNS-имя провайдера.",PROVIDER_CONNECTION_REFUSED:"Соединение отклонено: проверьте адрес, порт и запуск сервиса.",PROVIDER_CONNECTION_RESET:"Соединение с провайдером было разорвано.",PROVIDER_SOCKET_TIMEOUT:"Сетевое соединение превысило время ожидания.",PROVIDER_NETWORK_UNREACHABLE:"Сеть или узел провайдера недоступны.",BAD_PROVIDER_SECRET:"На сервере отсутствует или некорректен API-ключ провайдера.",NETWORK_POLICY_DENIED:"Адрес или HTTP не разрешён серверной политикой.",PROVIDER_NOT_AVAILABLE:"Маршрут API или каталог моделей провайдера недоступен. Для Z.AI при недоступности каталога укажите ID модели вручную и повторите проверку.",LOCAL_ORIGIN_REQUIRED:"Доступно только с локального сервера 127.0.0.1.",LOCAL_RUNTIME_REQUIRED:"AI Gateway недоступен по этому адресу. Откройте локальный адрес, который выводит start_gui.bat или npm run dev.",LOCAL_ANALYSIS_DISABLED:"Локальный анализ отключён администратором.",UNAUTHORIZED:"Неверный или отсутствующий токен оператора.",DATA_POLICY_DENIED:"Модель, транспорт или класс данных не допущены серверной политикой.",QUOTA_DENIED:"Исчерпана серверная квота.",CONTEXT_BUDGET_EXCEEDED:"Выбранный контекст слишком велик. Уменьшите число групп.",PACKET_HASH_MISMATCH:"Источник изменился. Подготовьте новый пакет.",INCOMPLETE_SOURCE:"Расчётная серия не завершена.",SOURCE_AUDIT_FAILED:"Исходный результат не прошёл внутренний аудит.",UNSUPPORTED_E1_RESULT:"Этот режим E1 пока не адаптирован.",UNSUPPORTED_E2_RESULT:"Этот формат E2 пока не адаптирован.",OPERATOR_BUSY:"Локальный аналитический контур занят.",PAYLOAD_TOO_LARGE:`Превышен допустимый размер источника (${SOURCE_MAX_MIB} МиБ) или запроса.`,SOURCE_TOO_LARGE:`Превышен предел размера (${SOURCE_MAX_MIB} МиБ), числа элементов или глубины структуры источника.`,RESPONSE_TOO_LARGE:"Превышен лимит размера ответа сервера. Выберите более узкую область анализа.",ARCHIVE_FULL:"Достигнут предел 100 записей. Экспортируйте и удалите ненужные записи.",ARCHIVE_HASH_MISMATCH:"Контрольная сумма записи не совпадает.",INCOMPARABLE_REPORTS:"Сопоставимы только анализы одного пакета и одного контекста.",TIMEOUT:"Истекло время выполнения запроса.",OUTPUT_TRUNCATED:"Модель исчерпала бюджет вывода.",SEMANTIC_INTERPRETATION_INVALID:"Интерпретация модели не прошла проверку.",REPORT_SCHEMA_INVALID:"Модель нарушила формат научного доклада.",REPORT_JSON_INVALID:"Модель вернула ответ в неверном формате.",REPORT_FORMAT_FAILED:"Модель дважды вернула ответ в неверном формате. Выберите другую модель или увеличьте лимит токенов ответа.",THINKING_ONLY:"Модель не вернула итоговый ответ."};
 const message=e=>e?.name==="AbortError"?"Запрос отменён":e?.message==="ANALYSIS_SECTION_EMPTY"?"Для выбранного такта или интервала данных для анализа нет.":errorText[e?.message]??(/^[A-Z_]{1,80}$/.test(e?.message??"")?e.message:"Операция не выполнена.");
 const connections={
  "ollama-proxy":"Ollama Proxy", "gemini":"Google Gemini","zai":"Z.AI","gigachat":"GigaChat", "ollama-local":"Ollama", "ollama-cloud":"Ollama Cloud", "openrouter-default":"OpenRouter", "openwebui-local":"Open WebUI"
@@ -184,7 +184,7 @@ function useProviderDraft(ai,onClose,local){
     const origin=v[prefix+"_ORIGIN"]||(id==="ollama-proxy"&&v.AI_GATEWAY_OLLAMA_LOCAL_ORIGIN);
     const url=origin?new URL(origin):null;
     row.ip=url?.hostname??"127.0.0.1";
-    if(id==="openwebui-local"){row.protocol=url?.protocol==="http:"?"http":"https";row.httpAllowed=v.AI_GATEWAY_OPENWEBUI_HTTP_ALLOWED==="true";if(row.protocol==="http")row.attest=false;}
+    if(id==="openwebui-local"){row.protocol="http";row.httpAllowed=v.AI_GATEWAY_OPENWEBUI_HTTP_ALLOWED==="true";if(url?.protocol==="https:"){row.attest=false;row.hasKey=false;}}
     if(url)ports[id]=url.port||(url.protocol==="https:"?"443":"80");
    }
    if(id==="gigachat")row.scope=v.GIGACHAT_SCOPE||"GIGACHAT_API_PERS";
@@ -229,7 +229,7 @@ function useProviderDraft(ai,onClose,local){
    apiKey=btoa(r.clientId+":"+r.clientSecret);
   }
   if(id==="zai"&&r.pair)apiKey=composeZaiKey(r.clientId,r.clientSecret);
-  return {connectionId:id,...(localPrefixes[id]?{ip:r.ip||"127.0.0.1",port:Number(ai.ports[id]),...(id==="ollama-proxy"?{}:{attest:!!r.attest}),...(id==="openwebui-local"?{protocol:r.protocol??"https"}:{})}:{}),
+  return {connectionId:id,...(localPrefixes[id]?{ip:r.ip||"127.0.0.1",port:Number(ai.ports[id]),...(id==="ollama-proxy"?{}:{attest:!!r.attest}),...(id==="openwebui-local"?{protocol:"http"}:{})}:{}),
    ...(apiKey?{apiKey}:{}),...(id==="gigachat"?{scope:r.scope}:{}),...(id==="zai"?{modelName:r.modelName}:{} )};
  }
  async function check(permitModel){
@@ -305,9 +305,9 @@ function ProviderSettings({draft}){
  const ai=useAI(),id=ai.connection,port=ai.ports[id];
  const {row,change,check}=draft,attest=!!row.attest;
  const checked=ai.providers.length>0;
- const allowed=m=>eligibleLocal(m)||direct(m)||eligibleProxy(m);
- const webHttp=id==="openwebui-local"&&row.protocol==="http";
- const canPermit=!webHttp&&ai.providers[0]?.sessionChoice;
+ const allowed=m=>eligibleLocal(m)||direct(m)||eligibleProxy(m)||eligibleWebHttp(m);
+ const webHttp=id==="openwebui-local";
+ const canPermit=ai.providers[0]?.sessionChoice;
  return <div className="ai-setup">
   <fieldset disabled={ai.busy||draft.pending}><legend>01　Сервис LLM</legend>
    <label className="ai-field">Загрузить настройки · ai-secrets.local.json
@@ -316,11 +316,8 @@ function ProviderSettings({draft}){
    <div className="ai-providers">{Object.entries(connections).map(([value,label])=>
     <label key={value}><input type="radio" name="ai-provider" checked={id===value} onChange={()=>draft.switchProvider(value)}/>{label}</label>)}</div>
    <div className="ai-limit-fields">
-    {id==="openwebui-local"?<label className="ai-field">Протокол Open WebUI
-     <select aria-label="Протокол Open WebUI" value={row.protocol??"https"} onChange={e=>change({protocol:e.target.value,attest:false,apiKey:"",hasKey:false})}>
-      <option value="https">HTTPS</option><option value="http" disabled={!row.httpAllowed}>HTTP · только диагностика</option>
-     </select></label>:null}
-    {port!==undefined?<><label className="ai-field">IPv4 · {id==="openwebui-local"?(webHttp?"HTTP":"HTTPS"):"HTTP"}
+    {webHttp?<p className="ai-note">Протокол Open WebUI: HTTP</p>:null}
+    {port!==undefined?<><label className="ai-field">IPv4 · HTTP
      <input aria-label="IP сервера" value={row.ip??"127.0.0.1"} onChange={e=>change({ip:e.target.value,attest:false,apiKey:""})}/>
     </label><label className="ai-field">Порт
      <input aria-label="Порт сервера" type="number" min="1" max="65535" value={port} onChange={e=>{change({attest:false,apiKey:""});ai.setPorts({...ai.ports,[id]:e.target.value});}}/>
@@ -340,9 +337,9 @@ function ProviderSettings({draft}){
    </div>
    {id==="zai"?<p className="ai-note">Стандартный API Z.AI. Если кабинет показывает ID и секрет отдельно, используйте составной ключ ID.secret. Если скопирован готовый ключ, не добавляйте ID повторно. {row.apiKey&&!row.apiKey.includes(".")?"Введённый ключ не содержит точки: проверьте, не скопирован ли только ID или секрет.":""}</p>:null}
    {keyLinks[id]?<a href={keyLinks[id]} target="_blank" rel="noopener noreferrer">Получить ключ · {connections[id]}</a>:null}
-   {port!==undefined&&id!=="ollama-proxy"?<label className="ai-group"><input type="checkbox" checked={attest&&!webHttp} disabled={webHttp} onChange={e=>change({attest:e.target.checked})}/>Подтверждаю локальное исполнение без передачи данных вовне. {id==="openwebui-local"?"Внешние подключения, инструменты и RAG отключены.":"В локальной сети HTTP не шифруется."}</label>:
+   {port!==undefined&&id!=="ollama-proxy"?<label className="ai-group"><input type="checkbox" checked={attest} onChange={e=>change({attest:e.target.checked})}/>Подтверждаю локальное исполнение без передачи данных вовне. {id==="openwebui-local"?"Внешние подключения, инструменты и RAG отключены.":"В локальной сети HTTP не шифруется."}</label>:
      <p className="ai-note">{id==="ollama-proxy"?"Облачные модели через приложение Ollama. Войдите в Ollama и добавьте облачную модель. Для передачи требуется допуск прокси.":id==="openrouter-default"?"Доступны бесплатные модели OpenRouter.":"Возможна оплата. Для стандартного анализа достаточно запуска; для ISAP сохраняется допуск SHA-256."} Данные передаются при ручном запуске анализа.</p>}
-   {id==="openwebui-local"?<p className="ai-note">{webHttp?"HTTP: API-ключ передаётся по сети без шифрования. Только проверка каталога; научный анализ заблокирован. Используйте отдельный диагностический ключ.":!row.httpAllowed?"HTTP запрещён серверной политикой; для диагностики разрешение задаётся вручную в ai-secrets.local.json.":"Для научного анализа необходим доверенный TLS."}</p>:null}
+   {id==="openwebui-local"?<p className="ai-note">{!row.httpAllowed?"HTTP запрещён серверной политикой; задайте AI_GATEWAY_OPENWEBUI_HTTP_ALLOWED=true в ai-secrets.local.json и перезапустите сервер.":"HTTP: ключ и данные передаются без шифрования. Только открытые данные (PUBLIC), изолированная сеть и отдельный сервисный ключ. LOCAL_ONLY и ISAP недоступны."}</p>:null}
    {!ai.status?.trustedLocalSession?<label className="ai-field">Токен оператора · оставьте пустым для доверенной сессии
     <input aria-label="Токен оператора AI" type="password" autoComplete="off" maxLength={512} value={ai.token} onChange={e=>ai.changeToken(e.target.value)}/>
    </label>:<p className="ai-note">Доверенная локальная сессия активна. Токен оператора не требуется.</p>}
@@ -449,14 +446,14 @@ function AnalysisBody({experiment,result,sourceFactory,sourceIdentity,running=fa
    setSnapshot(source);setPrepared(p);setGroups(p.groups.map(g=>g.id));setQuery("");setPage(0);
   });
  };
- const analyze=()=>{setRecord(null);return run(remote(ai.model)?"Выполняется облачный анализ":"Выполняется локальный анализ",async signal=>{
+ const analyze=()=>{setRecord(null);return run(eligibleWebHttp(ai.model)?"Выполняется анализ Open WebUI по HTTP":remote(ai.model)?"Выполняется облачный анализ":"Выполняется локальный анализ",async signal=>{
   const r=await requestAnalysis({source:snapshot,packet:prepared,groupIds:groups,model:ai.model,
    token:ai.token,trustedLocalSession:ai.status?.trustedLocalSession===true,maxBytes:ai.maxBytes,
-   maxOutputTokens:ai.maxOutputTokens,externalConsent:remote(ai.model),signal});
+   maxOutputTokens:ai.maxOutputTokens,externalConsent:remote(ai.model)||eligibleWebHttp(ai.model),signal});
   if(!signal.aborted)setRecord(r);
  });};
  const canPrepare=(!local||ready)&&!stage&&!running&&(file||sourceIdentity);
- const canAnalyze=ready&&!stage&&!running&&prepared&&snapshot&&groups.length>0&&(eligibleLocal(ai.model)&&confirmed||cloudReady(ai.model,ai.status))&&Number.isSafeInteger(ai.maxBytes)&&ai.maxBytes>=1024&&ai.maxBytes<=61440&&Number.isSafeInteger(ai.maxOutputTokens)&&ai.maxOutputTokens>=1&&ai.maxOutputTokens<=4096;
+ const canAnalyze=ready&&!stage&&!running&&prepared&&snapshot&&groups.length>0&&((eligibleLocal(ai.model)||eligibleWebHttp(ai.model))&&confirmed||cloudReady(ai.model,ai.status))&&Number.isSafeInteger(ai.maxBytes)&&ai.maxBytes>=1024&&ai.maxBytes<=61440&&Number.isSafeInteger(ai.maxOutputTokens)&&ai.maxOutputTokens>=1&&ai.maxOutputTokens<=4096;
  const visible=prepared?.groups.filter(g=>(g.id+" "+JSON.stringify(g.scope)).toLowerCase().includes(query.toLowerCase()))??[],pages=Math.max(1,Math.ceil(visible.length/30)),index=Math.min(page,pages-1),chosen=new Set(groups);
  const selectedCount=prepared?.groups.filter(g=>chosen.has(g.id)).reduce((n,g)=>n+g.factIds.length,0)??0;
  return <div className="panel-body ai-body">
@@ -473,7 +470,7 @@ function AnalysisBody({experiment,result,sourceFactory,sourceIdentity,running=fa
  <label className="ai-field">Поиск по группам<input value={query} onChange={e=>{setQuery(e.target.value);setPage(0);}}/></label>
  <div className="ai-group-list">{visible.slice(index*30,(index+1)*30).map(g=><label key={g.id} className="ai-group"><input type="checkbox" disabled={!!stage} checked={chosen.has(g.id)} onChange={e=>{setRecord(null);setConfirmed(false);setGroups(old=>e.target.checked?[...old,g.id]:old.filter(x=>x!==g.id));}}/><span><strong>{g.id}</strong> · {g.factIds.length} фактов · {g.mandatoryIds.length} обязательных<br/>{JSON.stringify(g.scope)}</span></label>)}</div>
  <div className="ai-row"><button type="button" disabled={!index} onClick={()=>setPage(index-1)}>Предыдущая страница</button><span>{index+1}/{pages}</span><button type="button" disabled={index+1>=pages} onClick={()=>setPage(index+1)}>Следующая страница</button></div></details>
- <p>Выбранная модель: {ai.model?.modelId??"не выбрана"}</p>{remote(ai.model)?<p className="ai-note">{ai.model.connectionId==="openrouter-default"?"Удалённая обработка · модель с подтверждённой нулевой тарификацией.":"Удалённая обработка · возможна оплата."} При запуске анализа выбранные доказательные данные передаются в {connections[ai.model.connectionId]}. Используйте только данные, разрешённые к внешней обработке.{eligibleProxy(ai.model)&&!ai.status?.proxyPublicEnabled?" Облачный анализ через Ollama Proxy отключён на сервере.":""}</p>:<label className="ai-group"><input type="checkbox" checked={confirmed} disabled={!!stage} onChange={e=>setConfirmed(e.target.checked)}/>Разрешаю анализ выбранных данных указанной локальной моделью в рамках LOCAL_ONLY.</label>}
+ <p>Выбранная модель: {ai.model?.modelId??"не выбрана"}</p>{remote(ai.model)?<p className="ai-note">{ai.model.connectionId==="openrouter-default"?"Удалённая обработка · модель с подтверждённой нулевой тарификацией.":"Удалённая обработка · возможна оплата."} При запуске анализа выбранные доказательные данные передаются в {connections[ai.model.connectionId]}. Используйте только данные, разрешённые к внешней обработке.{eligibleProxy(ai.model)&&!ai.status?.proxyPublicEnabled?" Облачный анализ через Ollama Proxy отключён на сервере.":""}</p>:<label className="ai-group"><input type="checkbox" checked={confirmed} disabled={!!stage} onChange={e=>setConfirmed(e.target.checked)}/>{eligibleWebHttp(ai.model)?"Подтверждаю, что выбранные данные открытые (PUBLIC), и разрешаю их передачу по незашифрованному HTTP.":"Разрешаю анализ выбранных данных указанной локальной моделью в рамках LOCAL_ONLY."}</label>}
  <button type="button" className="primary-small" disabled={!canAnalyze} onClick={analyze}>Выполнить научный анализ</button></>}</div>:null}
  {record?<ReportView key={record.id} record={record} save/>:null}
  </div>;
