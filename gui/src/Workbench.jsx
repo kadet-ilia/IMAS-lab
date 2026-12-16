@@ -67,7 +67,7 @@ export function ThemeToggle() {
   return <div className="theme-switch">
     <div className="sketch-picker" role="radiogroup" aria-label="Эскиз оформления">
       {THEME_SKETCHES.map(id => (
-        <button key={id} type="button" role="radio" aria-checked={sketch === id}
+        <button key={id} type="button" role="radio" aria-checked={sketch === id} tabIndex={sketch === id ? 0 : -1}
           className={"sketch-dot" + (sketch === id ? " active" : "")}
           style={{"--preview-bg":PREVIEW[id][0],"--preview-accent":PREVIEW[id][1],"--preview-secondary":PREVIEW[id][2],"--preview-chart":PREVIEW[id][3],"--preview-panel":PREVIEW[id][4],"--preview-border":PREVIEW[id][5]}}
           aria-label={SKETCH_META[id].label}

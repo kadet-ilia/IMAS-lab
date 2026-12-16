@@ -185,6 +185,10 @@ await pauseMotion.click();
 await page.emulateMedia({reducedMotion:"reduce"});
 await page.waitForFunction(()=>document.querySelector(".topbar")?.dataset.motion==="still");
 if(!await pauseMotion.isDisabled())throw Error("Reduced motion must take precedence");
+// Restore the original browser motion policy; freeze only the header for later screenshots.
+await page.emulateMedia({reducedMotion:"no-preference"});
+await page.waitForFunction(()=>document.querySelector(".topbar")?.dataset.motion==="animated");
+await pauseMotion.click();
 const redesignPicker=redesignHeader.getByRole("radiogroup",{name:"Эскиз оформления"});
 if(await redesignPicker.getByRole("radio").count()!==5 || await redesignPicker.locator(".sketch-preview-chart").count()!==5)throw Error("D4 miniatures missing");
 await redesignHeader.getByRole("button",{name:"Автоматическая тема"}).click();

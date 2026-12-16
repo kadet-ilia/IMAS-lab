@@ -5,6 +5,7 @@ on:
       - 'IMAS_Lab'
       - 'IMAS_Lab_test'
       - 'IMAS_Lab_test_AI'
+      - 'feature/ui-redesign-2026'
     paths:
       - 'gui/**'
       - 'ai-gateway/**'
