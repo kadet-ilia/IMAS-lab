@@ -6,6 +6,20 @@
   "detectorPerStreamBound": 0.0005952380952380955,
   "summary": [
     {
+      "law": "bernoulli_below",
+      "runs": 20000,
+      "violations": 8,
+      "violationRate": 0.0004,
+      "violationUpper95": 0.0007216163854100258,
+      "falseAdmission": 2,
+      "qualificationRate": 0.0001,
+      "alarms": 19935,
+      "alarmRate": 0.99675,
+      "alarmUpper95": 0.997382680117035,
+      "detected": 0,
+      "meanDelay": null
+    },
+    {
       "law": "bernoulli_boundary",
       "runs": 20000,
       "violations": 6,
@@ -13,9 +27,9 @@
       "violationUpper95": 0.0005920333003467937,
       "falseAdmission": 0,
       "qualificationRate": 0.0003,
-      "alarms": 19200,
-      "alarmRate": 0.96,
-      "alarmUpper95": 0.9622545665656681,
+      "alarms": 19134,
+      "alarmRate": 0.9567,
+      "alarmUpper95": 0.9590430020881756,
       "detected": 0,
       "meanDelay": null
     },
@@ -26,7 +40,7 @@
       "violationRate": 0,
       "violationUpper95": 0.00014977539622296285,
       "falseAdmission": 0,
-      "qualificationRate": 1,
+      "qualificationRate": 0.99995,
       "alarms": 0,
       "alarmRate": 0,
       "alarmUpper95": 0.00014977539622296285,
@@ -68,10 +82,10 @@
       "violationRate": 0,
       "violationUpper95": 0.00014977539622296285,
       "falseAdmission": 0,
-      "qualificationRate": 0.94485,
-      "alarms": 5166,
-      "alarmRate": 0.2583,
-      "alarmUpper95": 0.263441617076528,
+      "qualificationRate": 0.94125,
+      "alarms": 5215,
+      "alarmRate": 0.26075,
+      "alarmUpper95": 0.26590698321138345,
       "detected": 0,
       "meanDelay": null
     },
@@ -82,12 +96,12 @@
       "violationRate": 0,
       "violationUpper95": 0.00014977539622296285,
       "falseAdmission": 0,
-      "qualificationRate": 0.9271,
+      "qualificationRate": 0.92715,
       "alarms": 20000,
       "alarmRate": 1,
       "alarmUpper95": 1,
       "detected": 20000,
-      "meanDelay": 15.2985
+      "meanDelay": 15.30575
     }
   ],
   "scope": "first qualification episode only; scalar stream; running predictable mean; detector guarantee only when conditional mean >= q0"
