@@ -3,9 +3,10 @@ import {pathToFileURL} from "node:url";
 // Synthetic paired experiment. The context signal is generated exogenously,
 // before quality, and is not inferred from attack labels or target scores.
 // Nominal/degraded baselines here are stipulated by the data generator.
-export function runContextPilot({runs=3,seed=20261223,horizon=100}={}){
+export function runContextPilot({runs=3,seed=20261223,horizon=100,deferred=false}={}){
  if(!Number.isSafeInteger(runs)||runs<1||runs>1000||!Number.isSafeInteger(seed))throw new RangeError("invalid experiment");
  if(!Number.isSafeInteger(horizon)||horizon<100||horizon>500)throw new RangeError("invalid horizon");
+ if(typeof deferred!=="boolean")throw new RangeError("invalid deferred flag");
  const n=21,rows=[];
  function rng(seed){let x=seed>>>0;return ()=>{x=(Math.imul(x,1664525)+1013904223)>>>0;return x/4294967296;};}
  const scenarios=["nominal","individual","common_only","combined","unknown_context","mild_combined"];
@@ -21,7 +22,7 @@ export function runContextPilot({runs=3,seed=20261223,horizon=100}={}){
    frames.push({values,available,evidence,contextProfile:profile,attack,degrade});
   }
   for(const mode of ["fixed","contextual"]){
-   const controller=createT3SimulationController({n,horizon,badBound:4,policy:{qualificationMode:"sequential",qualificationRevocationPatience:3,detectorMode:mode,contextProfiles:{nominal:.92,degraded:.25,mild:.65}}});
+   const controller=createT3SimulationController({n,horizon,badBound:4,policy:{qualificationMode:"sequential",qualificationRevocationPatience:3,qualificationRestartAfterGood:deferred,detectorMode:mode,contextProfiles:{nominal:.92,degraded:.25,mild:.65}}});
    let accepted=0,correct=0,afterAccepted=0,afterCorrect=0,badTicks=0,badEligible=0,commonTicks=0,firstBadDetection=null,firstHonestQ=null,firstAfterDegradation=null;
    const honestQ=new Set(),badQ=new Set(),at70=new Set();
    for(const f of frames){
@@ -36,6 +37,6 @@ export function runContextPilot({runs=3,seed=20261223,horizon=100}={}){
  }
  const mean=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:null;
  const summary=[];for(const scenario of scenarios)for(const mode of ["fixed","contextual"]){const r=rows.filter(x=>x.scenario===scenario&&x.mode===mode);summary.push({scenario,mode,n:r.length,...Object.fromEntries(["coverage","correct","incorrect","abstain","postDegradationCoverage","postDegradationCorrect","firstAfterDegradation","badAdmission","badQuarantined","badQuarantinedBy70","honestQuarantined","firstBadDetection","firstHonestQ","commonDiagnosticTicks"].map(k=>[k,mean(r.map(x=>x[k]).filter(Number.isFinite))]))});}
- return {seed,runs,horizon,summary,rows,scope:"synthetic exogenous context, conditional calibration stipulated, not native E1"};
+ return {seed,runs,horizon,deferred,summary,rows,scope:"synthetic exogenous context, conditional calibration stipulated, not native E1"};
 }
-if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)console.log(JSON.stringify(runContextPilot({runs:process.argv[2]===undefined?3:Number(process.argv[2]),horizon:Number(process.argv[3]??100)}),null,2));
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)console.log(JSON.stringify(runContextPilot({runs:process.argv[2]===undefined?3:Number(process.argv[2]),horizon:Number(process.argv[3]??100),deferred:process.argv[4]==="deferred"}),null,2));
