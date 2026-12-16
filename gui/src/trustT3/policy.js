@@ -5,7 +5,7 @@ import {configT3,createDirectT3,stepDirectT3,summarizeDirectT3,robustReputationT
 import {qualificationConfig,createQualification,stepQualification} from "./qualification.js";
 import {sequentialConfig,createSequential,stepSequential} from "./sequential.js";
 import {contextConfigT3,createContextDetectorT3,stepContextDetectorT3,diagnoseContextT3} from "./context.js";
-export const T3_POLICY_VERSION="t3-policy-0.7.0";
+export const T3_POLICY_VERSION="t3-policy-0.7.1";
 export const T3_RESEARCH_ARMS=Object.freeze(["baseline","without_cusum","without_fast_history","without_certificate"]);
 const ok=(v,m)=>{if(!v)throw new RangeError(m)};
 const unit=x=>Number.isFinite(x)&&x>=0&&x<=1;
@@ -31,7 +31,7 @@ function makePolicy({agents,contexts,model={},policy={},verifyEvidence,verifyRec
   ok([p.admitLower,p.retainLower,p.fastFloor].every(unit)&&p.retainLower<=p.admitLower,"invalid thresholds");
   ok([p.minMass,p.minEss].every(x=>Number.isFinite(x)&&x>0)&&[p.badBound,p.recoveryTicks,p.maxEventsPerTick].every(nat)&&p.recoveryTicks>0&&p.maxEventsPerTick>0&&Number.isFinite(p.weightRatio)&&p.weightRatio>=1,"invalid policy");
   const qc=scheduled?qualificationConfig({window:policy.qualificationWindow??40,stride:policy.qualificationStride??40,horizon:c.horizon,agents:c.agents,contexts:c.contexts,risk:full.systemRisk/2,maxDrift:c.maxDrift,fastFloor:p.fastFloor}):null;
-  const sc=sequential?sequentialConfig({horizon:c.horizon,agents:c.agents,contexts:c.contexts,risk:full.systemRisk/2,maxEpisodes:policy.qualificationEpisodes??2,minSamples:policy.qualificationMinSamples??5,revocationPatience:policy.qualificationRevocationPatience??1,maxDrift:c.maxDrift,fastFloor:p.fastFloor,admitLower:p.admitLower,retainLower:p.retainLower}):null;
+  const sc=sequential?sequentialConfig({horizon:c.horizon,agents:c.agents,contexts:c.contexts,risk:full.systemRisk/2,maxEpisodes:policy.qualificationEpisodes??2,minSamples:policy.qualificationMinSamples??5,revocationPatience:policy.qualificationRevocationPatience??1,restartAfterGood:policy.qualificationRestartAfterGood??false,maxDrift:c.maxDrift,fastFloor:p.fastFloor,admitLower:p.admitLower,retainLower:p.retainLower}):null;
   const contextual=policy.detectorMode==="contextual";
   ok(policy.detectorMode===undefined||["fixed","contextual"].includes(policy.detectorMode),"invalid detector mode");
   ok(!contextual||typeof verifyContext==="function","trusted context verifier required");
@@ -155,7 +155,7 @@ function makePolicy({agents,contexts,model={},policy={},verifyEvidence,verifyRec
       else {status="PROBATION";reason=quorum?"bounds_or_fast_gate":"no_quorum";}
       ns.set(sk,{status,detector,recoveryCount:count,qualification});
       results.push({context:z,target,status,eligible:status==="ADMITTED",reason,...(dc?{rawQuality:rawQ,contextProfile:profile,contextVerified:profile!==null}:{}),groups:fresh.length,qualifiedGroups:qualified.length,
-        slowLower:strict.available?strict.lower:0,admissionLower,qualificationMode:sc?"sequential":qc?"scheduled":"legacy",qualificationEpisode:qualification?.episode??null,qualificationSuspended:qualification?.suspended??false,qualificationExhausted:qualification?.exhausted??false,qualificationCheckpoint:qualification?.checkpoint??false,fast,detector:{...detector},recoveryCount:count,
+        slowLower:strict.available?strict.lower:0,admissionLower,qualificationMode:sc?"sequential":qc?"scheduled":"legacy",qualificationEpisode:qualification?.episode??null,qualificationSuspended:qualification?.suspended??false,qualificationWaitingRestart:qualification?.waitingRestart??false,qualificationExhausted:qualification?.exhausted??false,qualificationCheckpoint:qualification?.checkpoint??false,fast,detector:{...detector},recoveryCount:count,
         score:currentScore,slowScore:rep.available?rep.mu:null,conditionalBounds:true,researchArm,authorizationGuarantee:researchArm==="baseline"?"conditional":"none"});
     }
     // Commit only after all verifier calls and calculations succeed.
