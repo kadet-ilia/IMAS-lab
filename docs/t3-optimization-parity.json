@@ -1,0 +1,78 @@
+{
+  "base": "73078c88798977c4504e7f59c2f8e468cc434653",
+  "checked": 4440,
+  "tests": [
+    {
+      "mode": "legacy",
+      "detectorMode": "fixed",
+      "ticks": 100,
+      "equal": true
+    },
+    {
+      "mode": "legacy",
+      "detectorMode": "contextual",
+      "ticks": 100,
+      "equal": true
+    },
+    {
+      "mode": "scheduled",
+      "detectorMode": "fixed",
+      "ticks": 100,
+      "equal": true
+    },
+    {
+      "mode": "scheduled",
+      "detectorMode": "contextual",
+      "ticks": 100,
+      "equal": true
+    },
+    {
+      "mode": "sequential",
+      "detectorMode": "fixed",
+      "ticks": 100,
+      "equal": true
+    },
+    {
+      "mode": "sequential",
+      "detectorMode": "contextual",
+      "ticks": 100,
+      "equal": true
+    }
+  ],
+  "timing": [
+    {
+      "n": 21,
+      "before": [
+        13.2,
+        16.3
+      ],
+      "after": [
+        11.2,
+        10.2
+      ]
+    },
+    {
+      "n": 50,
+      "before": [
+        80.4,
+        70.2
+      ],
+      "after": [
+        46.7,
+        53.7
+      ]
+    },
+    {
+      "n": 100,
+      "before": [
+        292.5,
+        332.1
+      ],
+      "after": [
+        213.3,
+        228.8
+      ]
+    }
+  ],
+  "scope": "exact scalar parity and JSON trace parity; two alternating 10-tick timings in adapted V8 isolate"
+}
