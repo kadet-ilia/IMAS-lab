@@ -6,19 +6,21 @@ export const T3_CONTEXT_VERSION="t3-context-0.10.0";
 const ok=(v,m)=>{if(!v)throw new RangeError(m)};
 const unit=x=>Number.isFinite(x)&&x>=0&&x<=1;
 const id=x=>typeof x==="string"&&x.length>0&&x.length<=128;
+const validatedContext=new WeakSet();
+function resolveContext(cfg){return validatedContext.has(cfg)?cfg:contextConfigT3(cfg.model,cfg.profiles);}
 export function contextConfigT3(model={},profiles={nominal:.92,degraded:.25}){
  const c=configT3(model);
  ok(profiles&&Object.getPrototypeOf(profiles)===Object.prototype,"invalid profiles");
  const entries=Object.entries(profiles).sort(([a],[b])=>a<b?-1:a>b?1:0);
  ok(entries.length>0&&entries.length<=32&&entries.every(([k,v])=>id(k)&&unit(v)&&v>c.margin),"invalid baseline");
- return Object.freeze({model:c,profiles:Object.freeze(Object.fromEntries(entries)),key:JSON.stringify([createDetectorT3(c).configKey,entries])});
+ const frozen=Object.freeze({model:c,profiles:Object.freeze(Object.fromEntries(entries)),key:JSON.stringify([createDetectorT3(c).configKey,entries])});validatedContext.add(frozen);return frozen;
 }
 export function createContextDetectorT3(cfg){
- const c=contextConfigT3(cfg.model,cfg.profiles);
+ const c=resolveContext(cfg);
  return {...createDetectorT3(c.model),profileKey:c.key,profile:null,baseline:null,missingContext:0};
 }
 export function stepContextDetectorT3(state,q,profile,cfg){
- const c=contextConfigT3(cfg.model,cfg.profiles);
+ const c=resolveContext(cfg);
  ok(state.profileKey===c.key,"fixed profile configuration mismatch");
  ok(q===null||unit(q),"invalid quality");
  ok(profile===null||(id(profile)&&Object.hasOwn(c.profiles,profile)),"unknown context profile");
@@ -48,13 +50,13 @@ export function diagnoseContextT3(values,{targetBadBound,lowThreshold=.5,residua
  const ratios=Object.freeze([.05,.25,.5,.75]);
  const logAdd=(a,b)=>{if(a===-Infinity)return b;if(b===-Infinity)return a;const m=Math.max(a,b);return m+Math.log1p(Math.exp(Math.min(a,b)-m));};
  export function createContextEDetectorT3(cfg){
-   const c=contextConfigT3(cfg.model,cfg.profiles);
-   return {...createContextDetectorT3(c),logActive:ratios.map(()=>null),logE:0,
+   const c=resolveContext(cfg);
+   return {...createContextDetectorT3(c),logActive:Object.freeze(ratios.map(()=>null)),logE:0,
      logThreshold:Math.log(2*c.model.agents*c.model.contexts*c.model.detectors/c.model.systemRisk),method:"eprocess"};
  }
  export function stepContextEDetectorT3(state,q,profile,cfg){
-   const c=contextConfigT3(cfg.model,cfg.profiles);
-   ok(state.method==="eprocess"&&state.profileKey===c.key&&Array.isArray(state.logActive)&&state.logActive.length===ratios.length,"invalid e-process state");
+   const c=resolveContext(cfg);
+   ok(state.method==="eprocess"&&state.profileKey===c.key&&Array.isArray(state.logActive)&&state.logActive.length===ratios.length&&state.logActive.every(x=>x===null||Number.isFinite(x)),"invalid e-process state");
    ok(q===null||unit(q),"invalid quality");
    ok(profile===null||(id(profile)&&Object.hasOwn(c.profiles,profile)),"unknown context profile");
    const base=stepDetectorT3(state,null,c.model),b=profile===null?null:Math.min(c.profiles[profile],1-1e-12);
@@ -70,5 +72,5 @@ export function diagnoseContextT3(values,{targetBadBound,lowThreshold=.5,residua
    const logE=logAdd(active,idle);
    const logThreshold=Math.log(2*c.model.agents*c.model.contexts*c.model.detectors/c.model.systemRisk);
    return {...base,s:0,threshold:null,latched:state.latched||logE>=logThreshold,observations:state.observations+Number(observed),
-     profileKey:c.key,profile,baseline:b,missingContext:state.missingContext+Number(profile===null),logActive,logE,logThreshold,method:"eprocess"};
+     profileKey:c.key,profile,baseline:b,missingContext:state.missingContext+Number(profile===null),logActive:Object.freeze(logActive),logE,logThreshold,method:"eprocess"};
  }
