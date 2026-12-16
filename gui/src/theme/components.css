@@ -1,0 +1,271 @@
+/* ============================================================================
+   IMAS LAB — Design System 2026 · Component Layer
+   Стеклянные панели, KPI-карточки, анимированные вкладки, кнопки со свечением,
+   бегущие прогресс-бары, reveal-анимации, живой фон.
+   Подключается ПОСЛЕ styles.css и переопределяет визуальный слой.
+   ============================================================================ */
+
+/* ---------- Живой фон приложения ---------- */
+body {
+  background: var(--bg-deep) !important;
+  color: var(--ink) !important;
+  transition: background var(--dur-slow) var(--ease-in-out-soft), color var(--dur-slow);
+}
+
+.app-shell { position: relative; }
+
+.app-shell::before {
+  content: "";
+  position: fixed;
+  inset: -20%;
+  z-index: var(--z-canvas);
+  pointer-events: none;
+  background:
+    radial-gradient(38% 30% at 18% 12%, var(--accent-soft) 0%, transparent 70%),
+    radial-gradient(30% 26% at 85% 8%, var(--violet-soft) 0%, transparent 70%),
+    radial-gradient(40% 34% at 60% 95%, var(--teal-soft) 0%, transparent 72%);
+  filter: blur(4px);
+  animation: aurora-drift var(--dur-ambient) var(--ease-in-out-soft) infinite alternate;
+}
+
+.app-shell::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-canvas);
+  pointer-events: none;
+  background-image:
+    linear-gradient(var(--grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(75% 65% at 50% 40%, #000 0%, transparent 100%);
+  animation: grid-breathe 12s ease-in-out infinite alternate;
+}
+
+@keyframes aurora-drift {
+  0%   { transform: translate3d(-2%, -1%, 0) scale(1); }
+  50%  { transform: translate3d(2%, 2%, 0) scale(1.06); }
+  100% { transform: translate3d(-1%, 1.5%, 0) scale(1.02); }
+}
+@keyframes grid-breathe {
+  from { opacity: .5; }
+  to   { opacity: 1; }
+}
+
+/* ---------- Верхняя панель: стекло + градиентная кромка ---------- */
+.topbar {
+  background: var(--bg-panel) !important;
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  border-bottom: 1px solid var(--stroke) !important;
+  position: relative;
+  z-index: var(--z-topbar);
+}
+.topbar::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; bottom: -1px;
+  height: 1px;
+  background: var(--grad-brand);
+  opacity: .55;
+  background-size: 200% 100%;
+  animation: sheen-slide 8s linear infinite;
+}
+@keyframes sheen-slide {
+  from { background-position: 0% 0; }
+  to   { background-position: 200% 0; }
+}
+
+.brand h1 {
+  font-family: var(--font-display);
+  letter-spacing: var(--tracking-tight);
+  background: var(--grad-brand);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: brand-flow 10s ease infinite;
+}
+@keyframes brand-flow {
+  0%, 100% { background-position: 0% center; }
+  50%      { background-position: 100% center; }
+}
+
+/* ---------- Боковой рельс ---------- */
+.sidebar {
+  background: var(--bg-panel) !important;
+  backdrop-filter: blur(16px) saturate(1.3);
+  -webkit-backdrop-filter: blur(16px) saturate(1.3);
+  border-right: 1px solid var(--stroke) !important;
+  z-index: var(--z-rail);
+}
+.sidebar-scroll::-webkit-scrollbar,
+.content::-webkit-scrollbar { width: 8px; height: 8px; }
+.sidebar-scroll::-webkit-scrollbar-thumb,
+.content::-webkit-scrollbar-thumb {
+  background: var(--stroke-strong);
+  border-radius: var(--radius-pill);
+}
+.sidebar-scroll::-webkit-scrollbar-thumb:hover,
+.content::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+
+/* ---------- Поля ввода ---------- */
+.field input, .field select {
+  background: var(--bg-input) !important;
+  border: 1px solid var(--stroke) !important;
+  border-radius: var(--radius-xs) !important;
+  color: var(--ink) !important;
+  transition: border-color var(--dur-fast), box-shadow var(--dur-fast), transform var(--dur-fast) var(--ease-spring);
+}
+.field input:hover, .field select:hover { border-color: var(--stroke-strong) !important; }
+.field input:focus, .field select:focus {
+  border-color: var(--stroke-focus) !important;
+  box-shadow: 0 0 0 3px var(--accent-soft), var(--shadow-glow) !important;
+  transform: translateY(-1px);
+}
+.field span, .field small { color: var(--ink-muted); }
+
+/* ---------- Кнопки ---------- */
+.toolbar button, .tabs .export-button {
+  border-radius: var(--radius-sm) !important;
+  background: var(--bg-elevated) !important;
+  border: 1px solid var(--stroke) !important;
+  color: var(--ink-soft) !important;
+  transition: all var(--dur-base) var(--ease-out-expo);
+}
+.toolbar button:hover:not(:disabled), .tabs .export-button:hover {
+  transform: translateY(-2px);
+  border-color: var(--stroke-focus) !important;
+  color: var(--ink) !important;
+  box-shadow: var(--shadow-md), var(--shadow-glow);
+}
+.toolbar button:active:not(:disabled) { transform: translateY(0) scale(.97); }
+
+.run-button {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-md) !important;
+  background: var(--grad-brand) !important;
+  background-size: 180% auto !important;
+  box-shadow: var(--shadow-md), 0 0 0 1px var(--stroke-focus) inset !important;
+  transition: background-position var(--dur-slow) var(--ease-out-expo),
+              transform var(--dur-base) var(--ease-spring),
+              box-shadow var(--dur-base);
+}
+.run-button::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--grad-sheen);
+  transform: translateX(-120%);
+  transition: transform .7s var(--ease-out-expo);
+}
+.run-button:hover:not(:disabled) {
+  background-position: right center !important;
+  transform: translateY(-2px) scale(1.01);
+  box-shadow: var(--shadow-lg), var(--shadow-glow) !important;
+}
+.run-button:hover:not(:disabled)::after { transform: translateX(120%); }
+.run-button:active:not(:disabled) { transform: scale(.98); }
+
+/* Пульсация готовности к запуску */
+@keyframes run-pulse {
+  0%, 100% { box-shadow: var(--shadow-md), 0 0 0 0 var(--accent-glow); }
+  50%      { box-shadow: var(--shadow-md), 0 0 0 8px transparent; }
+}
+.run-button:not(:disabled) { animation: run-pulse 2.6s var(--ease-in-out-soft) infinite; }
+.run-button:not(:disabled):hover { animation: none; }
+
+/* ---------- Вкладки с «бегущим» подчёркиванием ---------- */
+.tabs { background: transparent !important; border-bottom: 1px solid var(--stroke) !important; }
+.tabs > button:not(.export-button) {
+  position: relative;
+  color: var(--ink-muted) !important;
+  border-bottom: none !important;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  transition: color var(--dur-base), transform var(--dur-base) var(--ease-out-expo);
+}
+.tabs > button:not(.export-button)::after {
+  content: "";
+  position: absolute;
+  left: 50%; right: 50%; bottom: 0;
+  height: 2.5px;
+  border-radius: 3px 3px 0 0;
+  background: var(--grad-brand);
+  transition: left var(--dur-slow) var(--ease-out-expo), right var(--dur-slow) var(--ease-out-expo);
+}
+.tabs > button:hover { color: var(--ink-soft) !important; transform: translateY(-1px); }
+.tabs > button.active { color: var(--ink) !important; }
+.tabs > button.active::after { left: 12%; right: 12%; }
+
+/* ---------- Панели / карточки: glassmorphism + hover-lift ---------- */
+.panel, .card, [class*="panel"], [class*="card"] {
+  scrollbar-width: thin;
+}
+
+/* Reveal-анимация появления секций */
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(18px) scale(.985); filter: blur(4px); }
+  to   { opacity: 1; transform: none; filter: blur(0); }
+}
+.content > * { animation: rise-in var(--dur-reveal) var(--ease-out-expo) both; }
+.content > *:nth-child(2) { animation-delay: 70ms; }
+.content > *:nth-child(3) { animation-delay: 140ms; }
+.content > *:nth-child(4) { animation-delay: 210ms; }
+.content > *:nth-child(n+5) { animation-delay: 280ms; }
+
+/* ---------- Статус-бар: «сканлайны» ---------- */
+.statusbar, .app-shell > div:last-child {
+  background: var(--bg-panel) !important;
+  border-top: 1px solid var(--stroke) !important;
+  color: var(--ink-muted) !important;
+  backdrop-filter: blur(12px);
+}
+
+/* ---------- Индикатор «живой системы» ---------- */
+@keyframes ping-dot {
+  0%   { box-shadow: 0 0 0 0 var(--accent-glow); }
+  70%  { box-shadow: 0 0 0 9px transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+.top-meta .ready-text::before,
+.top-meta .busy-text::before {
+  content: "";
+  display: inline-block;
+  width: 8px; height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: ping-dot 1.8s var(--ease-out-expo) infinite;
+}
+.busy-text { color: var(--amber) !important; }
+.ready-text { color: var(--success) !important; }
+
+/* ---------- Error banner ---------- */
+.error-banner {
+  border-radius: var(--radius-sm);
+  border-color: var(--coral) !important;
+  background: color-mix(in srgb, var(--coral) 12%, transparent) !important;
+  color: var(--ink) !important;
+  animation: shake-in .5s var(--ease-spring) both;
+}
+@keyframes shake-in {
+  0% { opacity: 0; transform: translateX(-14px); }
+  55% { transform: translateX(5px); }
+  100% { opacity: 1; transform: none; }
+}
+
+/* ---------- Числа «перетекают» при обновлении ---------- */
+@keyframes value-pop {
+  0%   { transform: scale(1); text-shadow: none; }
+  35%  { transform: scale(1.12); text-shadow: 0 0 18px var(--accent-glow); }
+  100% { transform: scale(1); text-shadow: none; }
+}
+[data-animate-value] { animation: value-pop .6s var(--ease-spring); display: inline-block; }
+
+/* ---------- Тонкая анимация SVG-графиков ---------- */
+svg path.recharts-line-curve, svg path.recharts-area-area {
+  transition: filter var(--dur-slow);
+}
+svg:hover path.recharts-line-curve { filter: drop-shadow(0 0 6px var(--accent-glow)); }
+.recharts-wrapper { animation: rise-in var(--dur-slow) var(--ease-out-expo) both; }

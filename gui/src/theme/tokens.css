@@ -1,0 +1,230 @@
+/* ============================================================================
+   IMAS LAB — Design System 2026 · Foundation Tokens
+   Единая система токенов для всех тем (obsidian / light / aurora / neon / mono).
+   Переключается атрибутом [data-theme] на <html>.
+   ============================================================================ */
+
+:root {
+  /* --- Типографика ------------------------------------------------------- */
+  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-display: "Space Grotesk", "Inter", "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", ui-monospace, monospace;
+
+  --text-2xs: 10px;
+  --text-xs: 11.5px;
+  --text-sm: 13px;
+  --text-md: 15px;
+  --text-lg: 18px;
+  --text-xl: 24px;
+  --text-2xl: 32px;
+  --text-hero: clamp(34px, 4.2vw, 56px);
+
+  --tracking-tight: -0.025em;
+  --tracking-wide: 0.08em;
+
+  /* --- Геометрия --------------------------------------------------------- */
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+  --radius-xl: 32px;
+  --radius-pill: 999px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+
+  --rail-w: 288px;
+  --topbar-h: 68px;
+  --statusbar-h: 34px;
+
+  /* --- Движение ---------------------------------------------------------- */
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out-soft: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  --dur-fast: 140ms;
+  --dur-base: 240ms;
+  --dur-slow: 420ms;
+  --dur-reveal: 720ms;
+  --dur-ambient: 18s;
+
+  /* --- Слои -------------------------------------------------------------- */
+  --z-canvas: 0;
+  --z-content: 10;
+  --z-rail: 40;
+  --z-topbar: 50;
+  --z-overlay: 80;
+  --z-toast: 90;
+
+  /* =============== ТЕМА ПО УМОЛЧАНИЮ: DEEP OBSIDIAN (dark) ============== */
+  color-scheme: dark;
+
+  --bg-void: #05070e;
+  --bg-deep: #090d1a;
+  --bg-panel: rgba(15, 21, 38, 0.72);
+  --bg-panel-solid: #0f1526;
+  --bg-elevated: rgba(24, 32, 56, 0.85);
+  --bg-input: rgba(8, 12, 24, 0.6);
+
+  --stroke: rgba(120, 150, 220, 0.14);
+  --stroke-strong: rgba(140, 170, 240, 0.28);
+  --stroke-focus: rgba(96, 165, 250, 0.55);
+
+  --ink: #eaf0fb;
+  --ink-soft: #b7c3da;
+  --ink-muted: #7684a0;
+  --ink-faint: #4a566e;
+
+  --accent: #4f8dff;
+  --accent-soft: rgba(79, 141, 255, 0.16);
+  --accent-glow: rgba(79, 141, 255, 0.45);
+  --teal: #2dd4bf;
+  --teal-soft: rgba(45, 212, 191, 0.14);
+  --violet: #a78bfa;
+  --violet-soft: rgba(167, 139, 250, 0.14);
+  --amber: #fbbf24;
+  --coral: #fb7185;
+  --success: #34d399;
+
+  --grad-brand: linear-gradient(120deg, #4f8dff 0%, #7c6cff 45%, #2dd4bf 100%);
+  --grad-hot: linear-gradient(120deg, #fb7185, #fbbf24);
+  --grad-sheen: linear-gradient(105deg, transparent 40%, rgba(255,255,255,0.09) 48%, rgba(255,255,255,0.14) 52%, transparent 60%);
+
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 10px 30px -8px rgba(0, 0, 0, 0.55);
+  --shadow-lg: 0 24px 60px -12px rgba(0, 0, 0, 0.65);
+  --shadow-glow: 0 0 24px var(--accent-glow);
+
+  --grid-line: rgba(110, 140, 200, 0.06);
+  --noise-opacity: 0.05;
+}
+
+/* ======================= LIGHT — «PORCELAIN» ============================= */
+[data-sketch="light"], [data-theme="light"]:not([data-sketch]) {
+  color-scheme: light;
+  --bg-void: #eef1f8;
+  --bg-deep: #f6f8fd;
+  --bg-panel: rgba(255, 255, 255, 0.82);
+  --bg-panel-solid: #ffffff;
+  --bg-elevated: rgba(255, 255, 255, 0.95);
+  --bg-input: rgba(238, 243, 251, 0.9);
+
+  --stroke: rgba(30, 60, 120, 0.12);
+  --stroke-strong: rgba(30, 60, 120, 0.24);
+  --stroke-focus: rgba(37, 99, 235, 0.5);
+
+  --ink: #101a2e;
+  --ink-soft: #3c4a63;
+  --ink-muted: #64748b;
+  --ink-faint: #9aa8bd;
+
+  --accent: #2563eb;
+  --accent-soft: rgba(37, 99, 235, 0.1);
+  --accent-glow: rgba(37, 99, 235, 0.3);
+  --teal: #0d9488;
+  --violet: #7c3aed;
+  --amber: #d97706;
+  --coral: #e11d48;
+  --success: #059669;
+
+  --grad-brand: linear-gradient(120deg, #2563eb, #7c3aed 50%, #0d9488);
+  --shadow-sm: 0 1px 4px rgba(20, 40, 90, 0.08);
+  --shadow-md: 0 12px 28px -10px rgba(20, 40, 90, 0.18);
+  --shadow-lg: 0 28px 60px -18px rgba(20, 40, 90, 0.25);
+  --grid-line: rgba(40, 80, 160, 0.05);
+  --noise-opacity: 0.03;
+}
+
+/* ======================= AURORA GLASS ==================================== */
+[data-sketch="aurora"] {
+  color-scheme: dark;
+  --bg-void: #060a14;
+  --bg-deep: #0a1020;
+  --bg-panel: rgba(20, 30, 55, 0.42);
+  --bg-panel-solid: #101a30;
+  --bg-elevated: rgba(28, 40, 70, 0.55);
+
+  --accent: #5eead4;
+  --accent-soft: rgba(94, 234, 212, 0.12);
+  --accent-glow: rgba(94, 234, 212, 0.4);
+  --violet: #c084fc;
+  --teal: #5eead4;
+
+  --grad-brand: linear-gradient(120deg, #34d399, #22d3ee 40%, #a78bfa 75%, #f472b6);
+  --stroke: rgba(150, 200, 255, 0.16);
+  --grid-line: rgba(120, 200, 255, 0.05);
+}
+
+/* ======================= NEON GRID ======================================= */
+[data-sketch="neon"] {
+  color-scheme: dark;
+  --bg-void: #030308;
+  --bg-deep: #07070f;
+  --bg-panel: rgba(12, 12, 26, 0.8);
+  --bg-panel-solid: #0b0b18;
+  --bg-elevated: rgba(20, 18, 40, 0.85);
+
+  --ink: #f2ecff;
+  --ink-soft: #c9bfe8;
+  --ink-muted: #8d82ad;
+
+  --accent: #22d3ee;
+  --accent-soft: rgba(34, 211, 238, 0.12);
+  --accent-glow: rgba(34, 211, 238, 0.55);
+  --violet: #e879f9;
+  --teal: #22d3ee;
+  --coral: #fb3b84;
+  --amber: #facc15;
+
+  --grad-brand: linear-gradient(120deg, #22d3ee, #818cf8 50%, #e879f9);
+  --stroke: rgba(160, 120, 255, 0.22);
+  --stroke-strong: rgba(200, 140, 255, 0.4);
+  --grid-line: rgba(140, 90, 255, 0.1);
+}
+
+/* ======================= MONO RESEARCH =================================== */
+[data-sketch="mono"] {
+  color-scheme: light;
+  --bg-void: #f4f2ed;
+  --bg-deep: #faf9f5;
+  --bg-panel: rgba(255, 255, 255, 0.9);
+  --bg-panel-solid: #ffffff;
+  --bg-elevated: #ffffff;
+  --bg-input: #f7f5f0;
+
+  --ink: #17150f;
+  --ink-soft: #4b463c;
+  --ink-muted: #857e70;
+  --ink-faint: #b3ac9d;
+
+  --accent: #17150f;
+  --accent-soft: rgba(23, 21, 15, 0.07);
+  --accent-glow: rgba(23, 21, 15, 0.2);
+  --teal: #4d7c6f;
+  --violet: #6b5b95;
+  --coral: #c0533f;
+  --amber: #a87b2d;
+  --success: #4d7c6f;
+
+  --grad-brand: linear-gradient(120deg, #17150f, #4b463c);
+  --stroke: rgba(23, 21, 15, 0.14);
+  --stroke-strong: rgba(23, 21, 15, 0.3);
+  --grid-line: rgba(23, 21, 15, 0.05);
+  --shadow-glow: none;
+}
+
+/* Respect reduced motion globally */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

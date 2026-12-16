@@ -914,7 +914,9 @@ function App() {
 </nav>
   );
 
-  return <div id="imas-app" className="app-shell"><SkipToExperiment/><header className="topbar"><div className="brand"><h1 title={document.title}>
+  return <div id="imas-app" className="app-shell"><SkipToExperiment/><header className="topbar"><div className="brand">
+  <span className="brand-orbit" aria-hidden="true"><span className="brand-core"/></span>
+  <h1 title={document.title}>
   <svg width="32" height="32" viewBox="0 0 36 36" aria-hidden="true" fill="var(--wb-accent)">
     <path d="M1 10L18 1 35 10 18 19ZM1 15L18 24 35 15V20L18 29 1 20ZM1 24L18 33 35 24V27L18 36 1 27Z"/>
   </svg>IMAS-Lab</h1></div><label htmlFor="imas-experiment-select" className="lab-study">
