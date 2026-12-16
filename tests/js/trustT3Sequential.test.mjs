@@ -1,0 +1,14 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {sequentialConfig,sequentialLower,createSequential,stepSequential} from "../../gui/src/trustT3/sequential.js";
+import {createT3Policy} from "../../gui/src/trustT3/policy.js";
+const c=sequentialConfig();
+const advance=(s,q,n=1,config=c)=>{for(let i=0;i<n;i++)s=stepSequential(s,q,config);return s;};
+test("risk allocation includes contexts and restart episodes",()=>{const p=sequentialConfig({contexts:2,maxEpisodes:4});assert.ok(Math.abs(p.delta*21*2*4-.025)<1e-12);});
+test("zero and missing evidence never qualify",()=>{const s=advance(createSequential(c),null,100);assert.equal(s.lower,0);assert.equal(s.certificate,null);});
+test("nominal sequential qualification occurs before tick 40",()=>{let s=createSequential(c),first=null;for(let i=1;i<=100;i++){s=stepSequential(s,.92,c);if(s.certificate)first??=i;}assert.ok(first>0&&first<40);});
+test("bound monotone in cumulative score and penalized for drift",()=>{assert.ok(sequentialLower(40,38,c)>sequentialLower(40,32,c));assert.ok(sequentialLower(40,38,{...c,maxDrift:.01})<sequentialLower(40,38,c));});
+test("revoked certificate requires fresh episode; exhaustion fails closed",()=>{let s=advance(createSequential(c),1,30);assert.ok(s.certificate);s=stepSequential(s,.1,c);assert.equal(s.certificate,null);s=stepSequential(s,1,c);assert.equal(s.episode,2);assert.equal(s.n,1);assert.equal(s.certificate,null);s=advance(s,1,30);assert.ok(s.certificate);s=stepSequential(s,null,c);s=stepSequential(s,1,c);assert.equal(s.exhausted,true);assert.equal(s.certificate,null);});
+test("changing risk and continuing beyond horizon prohibited",()=>{assert.throws(()=>stepSequential(createSequential(c),1,{...c,risk:.03}));assert.throws(()=>stepSequential(advance(createSequential(c),1,100),1,c));});
+test("invalid inputs rejected",()=>{assert.throws(()=>sequentialConfig({lambdas:[0]}));assert.throws(()=>sequentialLower(1,2,c));assert.throws(()=>stepSequential(createSequential(c),NaN,c));});
+test("sequential policy uses bounded risk and revokes immediately",()=>{const agents=["a","b","c","d","e"],p=createT3Policy({agents,contexts:["x"],model:{horizon:100},policy:{qualificationMode:"sequential",badBound:1},verifyEvidence:e=>({verified:true,group:e.observer}),verifyRecovery:()=>false});let r;for(let t=1;t<=35;t++)r=p.advance(agents.slice(1).map(observer=>({eventId:observer+":"+t,tick:t,observer,target:"a",context:"x",q:.92,weight:1}))).results[0];assert.equal(r.eligible,true);assert.equal(r.qualificationMode,"sequential");assert.equal(p.model.systemRisk+p.qualificationConfig.risk,p.totalRisk);r=p.advance().results[0];assert.equal(r.eligible,false);});
