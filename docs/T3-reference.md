@@ -1,0 +1,11 @@
+# T3 reference kernel — T3.02/T3.03, iteration 1
+
+Base: 18ecf49b4096476ad1b8e36b36640f11a7670008. Experimental branch only. T1/T2 untouched. Not integrated in UI or trustEngine.
+
+Implemented: three discount accumulators, empirical degradation adaptation, conditional finite-horizon Hoeffding bounds and conservative drift correction, provenance-group weighted median with deterministic weight cap and abstention, direct/reputation fusion, latched reflected CUSUM with a finite-horizon threshold. No truth labels.
+
+Contract: call each direct tracker once per tick with null or a verified observation, weight in (0,1], bounded q. Authentication, deduplication across ticks, group construction and group mass capping are obligations of the future trusted evidence adapter, NOT implemented by this kernel. Weights/missingness must satisfy predictability and conditional mean assumptions. Separate contexts and ordered pairs. Configuration fixed for each run; finite horizon exhaustion fails closed. maxDrift=0 is a stationary hypothesis, not a universally valid assumption. Confidence budget splits systemRisk equally between direct intervals and detector family; intervals include all ordered pairs, three scales, contexts and ticks. Detector bound assumes conditional mean >= q0 in nominal state, including the observation selection process; group majority alone does not establish this. No reset across horizons without allocating additional risk. Beta-style mu is a discounted score, not a calibrated posterior. ESS is not independent sample count and is unchanged by common discounting when observations stop; mass and age are separate. Group estimates must target a common quantity and honest weight majority is conditional on a correct bound. Fused intervals are conditional on all used bounds covering the same quantity; conflict is diagnostic. No full admission, quarantine, recovery, M5, simulation campaign or FL integration yet.
+
+Known blocker: conservative per-pair simultaneous bounds may be too wide for short E1 runs. Do not silently relax the bounds or equate score with a certified lower bound. Need separate feasibility study, independently calibrated evidence and risk budget. Next: evidence adapter + fixed-config context state, strict policy and shadow evaluation; then paired experiments, ablations and UI.
+
+Run: node --test tests/js/trustT3.test.mjs
