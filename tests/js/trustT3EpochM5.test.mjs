@@ -1,0 +1,14 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createT3EpochCoordinator} from "../../gui/src/trustT3/epoch.js";
+import {aggregateM5} from "../../gui/src/trustT3/aggregation.js";
+const agents=["a","b","c","d","e"],make=()=>createT3EpochCoordinator({agents,contexts:["x"],model:{horizon:40},policy:{badBound:1},epochs:2,totalRisk:.05,verifyEvidence:(e,p)=>p===e.epoch?{verified:true,group:e.observer}:null,verifyRecovery:()=>false,verifyEpoch:(e,p)=>p==="admin"});
+const events=(t,epoch,q=.92)=>agents.slice(1).map(observer=>({epoch,eventId:observer+":"+t,tick:t,observer,target:"a",context:"x",q,weight:1,proof:epoch}));
+test("epoch transition cannot occur early or without authorization",()=>{const p=make();assert.throws(()=>p.nextEpoch({id:"r",from:1,to:2},"admin"));for(let i=1;i<=40;i++)p.advance(events(i,1));assert.throws(()=>p.nextEpoch({id:"r",from:1,to:2},"bad"));assert.equal(p.epoch,1);const r=p.nextEpoch({id:"r",from:1,to:2},"admin");assert.equal(r.risk,.025);assert.equal(r.tick,0);assert.equal(r.eligibility,"none_until_requalified");});
+test("epoch replay blocked and new evidence required",()=>{const p=make();for(let i=1;i<=40;i++)p.advance(events(i,1));p.nextEpoch({id:"r",from:1,to:2},"admin");assert.throws(()=>p.advance(events(1,1)));assert.equal(p.tick,0);const r=p.advance(events(1,2).map(e=>({...e,proof:1})));assert.equal(r.rejected.invalid,4);assert.equal(r.results[0].eligible,false);for(let i=2;i<=40;i++)p.advance(events(i,2));assert.throws(()=>p.nextEpoch({id:"z",from:2,to:3},"admin"));});
+test("unresolved quarantine blocks new epoch",()=>{const p=make();for(let i=1;i<=40;i++)p.advance(events(i,1,.1));assert.throws(()=>p.nextEpoch({id:"r",from:1,to:2},"admin"));});
+const rows=[-.9,.55,.6,.65,1.9].map((value,i)=>({id:String(i),value,eligible:true,lower:.8,authority:1}));
+test("M5 full trim limits scalar result to honest range",()=>{const r=aggregateM5(rows,{badBound:2,k:2});assert.equal(r.available,true);assert.equal(r.value,.6);assert.equal(r.retained,1);});
+test("M5 refuses insufficient quorum and insufficient trim",()=>{assert.equal(aggregateM5(rows.slice(0,4),{badBound:2}).available,false);assert.equal(aggregateM5(rows,{badBound:2,k:1}).reason,"insufficient_trim");});
+test("M5 incomplete trim is explicitly experimental",()=>{assert.equal(aggregateM5(rows,{badBound:2,k:1,requireFullTrim:false}).fullTrim,false);});
+test("M5 excludes ineligible proposals and rejects duplicate IDs",()=>{const r=aggregateM5([...rows,{id:"x",value:NaN,eligible:false}],{badBound:1});assert.equal(r.eligible,5);assert.throws(()=>aggregateM5([...rows,rows[0]],{badBound:1}));});
