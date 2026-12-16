@@ -5,7 +5,8 @@ import {configT3,createDirectT3,stepDirectT3,summarizeDirectT3,robustReputationT
 import {qualificationConfig,createQualification,stepQualification} from "./qualification.js";
 import {sequentialConfig,createSequential,stepSequential} from "./sequential.js";
 import {contextConfigT3,createContextDetectorT3,stepContextDetectorT3,diagnoseContextT3,createContextEDetectorT3,stepContextEDetectorT3} from "./context.js";
-export const T3_POLICY_VERSION="t3-policy-0.10.0";
+import {boundedMeanT3,boundedMeanProfilesT3} from "./boundedMean.js";
+export const T3_POLICY_VERSION="t3-policy-0.11.0";
 export const T3_RESEARCH_ARMS=Object.freeze(["baseline","without_cusum","without_fast_history","without_certificate"]);
 const ok=(v,m)=>{if(!v)throw new RangeError(m)};
 const unit=x=>Number.isFinite(x)&&x>=0&&x<=1;
@@ -37,7 +38,11 @@ function makePolicy({agents,contexts,model={},policy={},verifyEvidence,verifyRec
   ok(!contextual||typeof verifyContext==="function","trusted context verifier required");
   const eprocess=policy.contextDetectorMethod==="eprocess";
   ok(policy.contextDetectorMethod===undefined||contextual&&["cusum","eprocess"].includes(policy.contextDetectorMethod),"invalid context detector method");
-  const dc=contextual?contextConfigT3(c,policy.contextProfiles):null;
+  const bounded=policy.contextStatistic==="boundedMean";
+  ok(policy.contextStatistic===undefined||contextual&&["median","boundedMean"].includes(policy.contextStatistic),"invalid context statistic");
+  const meanDesign=bounded?Object.freeze({groups:policy.contextExpectedGroups,badBound:p.badBound}):null;
+  if(bounded)ok(meanDesign.groups<=agents.length-1,"expected groups exceed observer identities");
+  const dc=contextual?contextConfigT3(c,bounded?boundedMeanProfilesT3(policy.contextProfiles,meanDesign):policy.contextProfiles):null;
   const targetBadBound=policy.contextTargetBadBound??p.badBound;
   ok(!contextual||nat(targetBadBound),"invalid target diagnostic bound");
   const A=[...agents],C=[...contexts],allowed=new Set(A),ctx=new Set(C);
@@ -135,8 +140,11 @@ function makePolicy({agents,contexts,model={},policy={},verifyEvidence,verifyRec
       // Detector statistic is one equally weighted group median per tick.
       const rawQ=quorum?median(targetGroups.get(sk)):null;
       const profile=dc?(verifiedProfiles.get(z)??null):null;
-      const q=dc&&profile===null?null:rawQ;
-      let detector=dc?(eprocess?stepContextEDetectorT3(old.detector,q,profile,dc):stepContextDetectorT3(old.detector,q,profile,dc)):stepDetectorT3(old.detector,q,c),status=old.status,count=old.recoveryCount,reason="insufficient_evidence";
+      const meanEvidence=bounded?boundedMeanT3(targetGroups.get(sk)??[],meanDesign):null;
+      // Detector and admission have different estimands. Never lower the absolute gate.
+      const q=dc&&(profile===null||bounded&&!meanEvidence.available)?null:rawQ;
+      const detectorQ=bounded?(profile!==null&&meanEvidence.available?meanEvidence.mean:null):q;
+      let detector=dc?(eprocess?stepContextEDetectorT3(old.detector,detectorQ,profile,dc):stepContextDetectorT3(old.detector,detectorQ,profile,dc)):stepDetectorT3(old.detector,q,c),status=old.status,count=old.recoveryCount,reason="insufficient_evidence";
       const sufficient=quorum&&fresh.filter(g=>g.mass>=p.minMass&&g.neff>=p.minEss).length>2*p.badBound;
       // Recompute strict quorum from qualified groups, not all available groups.
       const qualified=fresh.filter(g=>g.mass>=p.minMass&&g.neff>=p.minEss);
@@ -164,7 +172,7 @@ function makePolicy({agents,contexts,model={},policy={},verifyEvidence,verifyRec
       else if(good){status="ADMITTED";reason="strict_admission";}
       else {status="PROBATION";reason=quorum?"bounds_or_fast_gate":"no_quorum";}
       ns.set(sk,{status,detector,recoveryCount:count,qualification});
-      results.push({context:z,target,status,eligible:status==="ADMITTED",reason,...(dc?{rawQuality:rawQ,contextProfile:profile,contextVerified:profile!==null}:{}),groups:fresh.length,qualifiedGroups:qualified.length,
+      results.push({context:z,target,status,eligible:status==="ADMITTED",reason,...(dc?{rawQuality:rawQ,contextProfile:profile,contextVerified:profile!==null,detectorQuality:detectorQ,...(bounded?{meanEvidence}: {})}:{}),groups:fresh.length,qualifiedGroups:qualified.length,
         slowLower:strict.available?strict.lower:0,admissionLower,qualificationMode:sc?"sequential":qc?"scheduled":"legacy",qualificationEpisode:qualification?.episode??null,qualificationSuspended:qualification?.suspended??false,qualificationWaitingRestart:qualification?.waitingRestart??false,qualificationExhausted:qualification?.exhausted??false,qualificationCheckpoint:qualification?.checkpoint??false,fast,detector:{...detector,...(detector.logActive?{logActive:[...detector.logActive]}:{})},recoveryCount:count,
         score:currentScore,slowScore:rep.available?rep.mu:null,conditionalBounds:true,researchArm,authorizationGuarantee:researchArm==="baseline"?"conditional":"none"});
     }
