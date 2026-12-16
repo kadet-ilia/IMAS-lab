@@ -38,5 +38,5 @@ function makeController({n,horizon,badBound,groupBadBound=badBound,model={},poli
     previous=result.results;
     return {tick,admitted,scores,full,partial,post:previous.map(r=>({...r,detector:{...r.detector}})),rejected:result.rejected,...(result.contextDiagnostics?{contextDiagnostics:result.contextDiagnostics}: {})};
   }
-  return Object.freeze({advance,get tick(){return p.tick;},model:p.model,policy:p.policy,qualification:p.qualificationConfig,researchArm:p.researchArm});
+  return Object.freeze({advance,get tick(){return p.tick;},model:p.model,policy:p.policy,qualification:p.qualificationConfig,researchArm:p.researchArm,contextConfig:p.contextConfig??null});
 }
