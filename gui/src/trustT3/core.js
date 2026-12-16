@@ -1,7 +1,7 @@
 // T3.01 reference numerical kernel. No simulation truth labels or I/O.
 // Evidence authentication, grouping and conditional-mean assumptions belong
 // to the trusted caller. Confidence bounds are conditional, not certificates.
-export const T3_VERSION = "t3-reference-0.1.0";
+export const T3_VERSION = "t3-reference-0.1.1";
 export const T3_DEFAULTS = Object.freeze({
   lambdas: Object.freeze([0.8, 0.95, 0.99]), a0: 1, b0: 1, changeScale: 0.15,
   q0: 0.92, margin: 0.15, systemRisk: 0.05, horizon: 100,
@@ -27,9 +27,11 @@ export function configT3(raw={}) {
   return Object.freeze({...c,lambdas:Object.freeze([...c.lambdas])});
 }
 
+const configKey=c=>JSON.stringify(Object.keys(T3_DEFAULTS).map(k=>c[k]));
+
 export function createDirectT3(raw={}) {
   const c=configT3(raw);
-  return {tick:0,lastEvidence:null,channels:c.lambdas.map(lambda=>({lambda,p:0,f:0,m:0,v:0,ageMass:0,boundSq:0}))};
+  return {tick:0,lastEvidence:null,configKey:configKey(c),crossFastMid:0,channels:c.lambdas.map(lambda=>({lambda,p:0,f:0,m:0,v:0,ageMass:0,boundSq:0}))};
 }
 // At most one verified observation per ordered observer-target-context per tick.
 // Call with null for missing or unverified evidence. Caller must deduplicate
@@ -37,6 +39,7 @@ export function createDirectT3(raw={}) {
 export function stepDirectT3(state,evidence=null,raw={}) {
   const c=configT3(raw);
   assert(integer(state.tick)&&state.tick<c.horizon,"confidence horizon exhausted");
+  assert(state.configKey===configKey(c),"fixed-run configuration mismatch");
   assert(state.channels.length===3&&state.channels.every((s,k)=>s.lambda===c.lambdas[k]),"memory config mismatch");
   assert(evidence===null||(evidence.verified===true&&unit(evidence.q)&&unit(evidence.weight)&&evidence.weight>0),"invalid/unverified evidence");
   const w=evidence?.weight??0,q=evidence?.q??0;
@@ -45,7 +48,8 @@ export function stepDirectT3(state,evidence=null,raw={}) {
     return {lambda:l,p:l*s.p+w*q,f:l*s.f+w*(1-q),m:l*s.m+w,
       v:l*l*s.v+w*w,ageMass:l*(s.ageMass+s.m),boundSq:l*l*s.boundSq+1};
   });
-  return {tick:state.tick+1,lastEvidence:w>0?state.tick+1:state.lastEvidence,channels};
+  return {tick:state.tick+1,lastEvidence:w>0?state.tick+1:state.lastEvidence,
+    configKey:state.configKey,crossFastMid:c.lambdas[0]*c.lambdas[1]*state.crossFastMid+w*w,channels};
 }
 // Family-wise finite-horizon allocation. Reserve half for intervals, half for detectors.
 // Includes self-pairs conservatively, although callers should exclude self-recommendations.
@@ -56,6 +60,7 @@ export function intervalBudgetT3(raw={}) {
 export function summarizeDirectT3(state,raw={}) {
   const c=configT3(raw),delta=intervalBudgetT3(c);
   assert(state.tick<=c.horizon,"confidence horizon exhausted");
+  assert(state.configKey===configKey(c),"fixed-run configuration mismatch");
   assert(state.channels.length===3&&state.channels.every((s,k)=>s.lambda===c.lambdas[k]),"memory config mismatch");
   const channels=state.channels.map(s=>{
     const mu=(c.a0+s.p)/(c.a0+c.b0+s.p+s.f);
@@ -71,11 +76,16 @@ export function summarizeDirectT3(state,raw={}) {
   });
   const [fast,mid,slow]=channels;
   const eta=fast.empirical===null||slow.empirical===null?0:
-    clip((slow.empirical-fast.empirical)/c.changeScale);
+    clip(Math.max(0,slow.empirical-fast.empirical-1e-12)/c.changeScale);
   const mix=k=>(1-eta)*mid[k]+eta*fast[k];
-  // ESS is not additive across overlapping channels: conservative minimum.
+  // ESS of the mixed normalized empirical weights, including their overlap.
+  // This remains a descriptive concentration metric, not independent samples.
+  const mF=state.channels[0].m,mM=state.channels[1].m;
+  const sq=mF>0&&mM>0?
+    eta*eta*state.channels[0].v/(mF*mF)+(1-eta)**2*state.channels[1].v/(mM*mM)+
+    2*eta*(1-eta)*state.crossFastMid/(mF*mM):0;
   return {mu:mix("mu"),lower:mix("lower"),upper:mix("upper"),
-    neff:Math.min(mid.neff,fast.neff),mass:mix("mass"),
+    neff:sq>0?1/sq:0,mass:mix("mass"),
     age:state.lastEvidence===null?Infinity:state.tick-state.lastEvidence,
     eta,channels,conditionalBounds:true};
 }
@@ -124,17 +134,18 @@ export function detectorThresholdT3(raw={}) {
   const c=configT3(raw);
   return Math.log(2*c.agents*c.contexts*c.detectors*c.horizon/c.systemRisk)/(8*c.margin);
 }
-export function createDetectorT3(){return {tick:0,s:0,latched:false,observations:0};}
+export function createDetectorT3(raw={}){return {tick:0,s:0,latched:false,observations:0,configKey:configKey(configT3(raw))};}
 // q must be the verified, robust group statistic. Null does not imply failure.
 // The conditional-mean lower bound must hold on the actual observation process.
 // Latch remains until explicit, independently authorized recovery.
 export function stepDetectorT3(state,q,raw={}) {
   const c=configT3(raw);
   assert(integer(state.tick)&&state.tick<c.horizon&&finite(state.s)&&state.s>=0,"invalid detector state or exhausted horizon");
+  assert(state.configKey===configKey(c),"fixed-run configuration mismatch");
   assert(q===null||unit(q),"invalid detector quality");
   const s=q===null?state.s:Math.max(0,state.s+c.q0-c.margin-q);
   const threshold=detectorThresholdT3(c);
-  return {tick:state.tick+1,s,threshold,latched:state.latched||s>=threshold,
+  return {tick:state.tick+1,s,threshold,configKey:state.configKey,latched:state.latched||s>=threshold,
     observations:state.observations+(q===null?0:1)};
 }
 // This is an analytical bound, not a measured latency.
