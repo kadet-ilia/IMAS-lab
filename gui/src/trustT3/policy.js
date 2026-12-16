@@ -4,8 +4,8 @@
 import {configT3,createDirectT3,stepDirectT3,summarizeDirectT3,robustReputationT3,createDetectorT3,stepDetectorT3} from "./core.js";
 import {qualificationConfig,createQualification,stepQualification} from "./qualification.js";
 import {sequentialConfig,createSequential,stepSequential} from "./sequential.js";
-import {contextConfigT3,createContextDetectorT3,stepContextDetectorT3,diagnoseContextT3} from "./context.js";
-export const T3_POLICY_VERSION="t3-policy-0.9.0";
+import {contextConfigT3,createContextDetectorT3,stepContextDetectorT3,diagnoseContextT3,createContextEDetectorT3,stepContextEDetectorT3} from "./context.js";
+export const T3_POLICY_VERSION="t3-policy-0.10.0";
 export const T3_RESEARCH_ARMS=Object.freeze(["baseline","without_cusum","without_fast_history","without_certificate"]);
 const ok=(v,m)=>{if(!v)throw new RangeError(m)};
 const unit=x=>Number.isFinite(x)&&x>=0&&x<=1;
@@ -35,13 +35,15 @@ function makePolicy({agents,contexts,model={},policy={},verifyEvidence,verifyRec
   const contextual=policy.detectorMode==="contextual";
   ok(policy.detectorMode===undefined||["fixed","contextual"].includes(policy.detectorMode),"invalid detector mode");
   ok(!contextual||typeof verifyContext==="function","trusted context verifier required");
+  const eprocess=policy.contextDetectorMethod==="eprocess";
+  ok(policy.contextDetectorMethod===undefined||contextual&&["cusum","eprocess"].includes(policy.contextDetectorMethod),"invalid context detector method");
   const dc=contextual?contextConfigT3(c,policy.contextProfiles):null;
   const targetBadBound=policy.contextTargetBadBound??p.badBound;
   ok(!contextual||nat(targetBadBound),"invalid target diagnostic bound");
   const A=[...agents],C=[...contexts],allowed=new Set(A),ctx=new Set(C);
   let tick=0,tracks=new Map(),states=new Map(),seen=new Set(),bindings=new Map(),recoverySeen=new Set();
   for(const z of C)for(const target of A){
-    states.set(key(z,target),{status:"PROBATION",detector:dc?createContextDetectorT3(dc):createDetectorT3(c),recoveryCount:0,qualification:sc?createSequential(sc):qc?createQualification(qc):null});
+    states.set(key(z,target),{status:"PROBATION",detector:dc?(eprocess?createContextEDetectorT3(dc):createContextDetectorT3(dc)):createDetectorT3(c),recoveryCount:0,qualification:sc?createSequential(sc):qc?createQualification(qc):null});
     for(const observer of A)if(observer!==target)tracks.set(key(z,target,observer),createDirectT3(c));
   }
   let advancing=false;
@@ -134,7 +136,7 @@ function makePolicy({agents,contexts,model={},policy={},verifyEvidence,verifyRec
       const rawQ=quorum?median(targetGroups.get(sk)):null;
       const profile=dc?(verifiedProfiles.get(z)??null):null;
       const q=dc&&profile===null?null:rawQ;
-      let detector=dc?stepContextDetectorT3(old.detector,q,profile,dc):stepDetectorT3(old.detector,q,c),status=old.status,count=old.recoveryCount,reason="insufficient_evidence";
+      let detector=dc?(eprocess?stepContextEDetectorT3(old.detector,q,profile,dc):stepContextDetectorT3(old.detector,q,profile,dc)):stepDetectorT3(old.detector,q,c),status=old.status,count=old.recoveryCount,reason="insufficient_evidence";
       const sufficient=quorum&&fresh.filter(g=>g.mass>=p.minMass&&g.neff>=p.minEss).length>2*p.badBound;
       // Recompute strict quorum from qualified groups, not all available groups.
       const qualified=fresh.filter(g=>g.mass>=p.minMass&&g.neff>=p.minEss);
@@ -145,10 +147,10 @@ function makePolicy({agents,contexts,model={},policy={},verifyEvidence,verifyRec
       const admissionLower=(qc||sc)?qualification.lower:(strict.available?strict.lower:0);
       // Scheduled qualification is a separate estimand; legacy pair bounds remain diagnostics.
       const admissionEvidence=(qc||sc)?quorum&&qualification.certificate!==null&&qualification.suspended!==true:sufficient&&strict.available;
-      const fastOK=researchArm==="without_fast_history"||fast>=p.fastFloor;
+      const fastOK=researchArm==="without_fast_history"||(fast!==null&&fast>=p.fastFloor);
       const certified=researchArm==="without_certificate"?quorum:admissionEvidence;
-      const good=certified&&(researchArm==="without_certificate"||admissionLower>=p.admitLower)&&fastOK&&q>=p.fastFloor;
-      const retain=certified&&(researchArm==="without_certificate"||admissionLower>=p.retainLower)&&fastOK&&q>=p.fastFloor;
+      const good=certified&&(researchArm==="without_certificate"||admissionLower>=p.admitLower)&&fastOK&&q!==null&&q>=p.fastFloor;
+      const retain=certified&&(researchArm==="without_certificate"||admissionLower>=p.retainLower)&&fastOK&&q!==null&&q>=p.fastFloor;
       if(old.status==="QUARANTINED"){
         status="QUARANTINED";reason="latched";
         if(auth.has(sk)&&q!==null&&q>=p.fastFloor){status="RECOVERY";count=0;reason="authorized_recovery";}
