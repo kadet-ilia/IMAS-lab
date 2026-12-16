@@ -18,3 +18,6 @@ test("invalid configuration rejected",()=>{assert.throws(()=>make({policy:{retai
 
 test("immediate poor verified group statistic suspends admission",()=>{const p=make();let r;for(let i=1;i<=150;i++)r=target(p.advance(events(i)));assert.equal(r.eligible,true);r=target(p.advance(events(151,.1)));assert.equal(r.eligible,false);assert.equal(r.status,"PROBATION");});
 test("recovery authorization with ongoing poor evidence cannot release quarantine",()=>{const p=make();for(let i=1;i<=30;i++)p.advance(events(i,.1));const r=target(p.advance(events(31,.1),[{authorizationId:"r",tick:31,target:"a",context:"x",proof:"admin"}]));assert.equal(r.status,"QUARANTINED");});
+
+test("same-batch duplicate event IDs rejected independent of order",()=>{const e=events(1);e[1].eventId=e[0].eventId;const a=make().advance(e),b=make().advance([...e].reverse());assert.equal(a.rejected.replay,2);assert.equal(b.rejected.replay,2);assert.equal(target(a).groups,2);assert.equal(target(b).groups,2);});
+test("conflicting initial provenance bindings rejected",()=>{const p=make({verifyEvidence:(e,proof)=>({verified:true,group:proof})});const e=events(1);e.push({...e[0],target:"c",eventId:"conflict",proof:"other"});const r=p.advance(e);assert.equal(r.rejected.groupConflict,2);});
