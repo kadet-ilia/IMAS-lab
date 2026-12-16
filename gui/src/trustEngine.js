@@ -943,7 +943,7 @@ export function simulateT3Run(rawConfig={},scenario="collusion",runIndex=0,scena
  r.choice(all(n),clamp(Math.round(n*c.partition_fraction),1,n-1)).forEach(i=>groups[i]=1);
  const controller=createT3SimulationController({n,horizon:c.n_steps,badBound:options.badBound,groupBadBound:options.groupBadBound,
    model:options.model,policy:options.policy,aggregation:{radius:c.clip_radius,minWeight:c.minimum_weight||Number.EPSILON,min:c.safe_action_min,max:c.safe_action_max,partialK:c.trim_each_side,...options.aggregation}});
- const contextSchedule=validateT3ContextSchedule(options.contextSchedule,c.n_steps,options.policy?.detectorMode==="contextual"?(options.policy.contextProfiles??{nominal:.92,degraded:.25}):null);
+ const contextSchedule=validateT3ContextSchedule(options.contextSchedule,c.n_steps,options.policy?.detectorMode==="contextual"?({...(options.policy.contextProfiles??{nominal:.92,degraded:.25}),...options.policy.contextProfileSets}):null);
  const running=Array(n).fill(true),queue=[],lastValues=Array(n).fill(NaN),lastSteps=Array(n).fill(-1e9),trajectory=[];
  const firstQuarantine=Array(n).fill(null),firstAttack=all(c.n_steps).find(t=>activeAttack(t,scenario,c));
  const startWall=performance.now();
