@@ -13,6 +13,7 @@ import {auditFactorialDesign,estimateFactorialContrasts,FACTORIAL_AUDIT_VERSION}
 import {METRIC_PASSPORT_VERSION,passportForStudy,auditResultMetrics} from "./metricPassport.js";
 import {CONTROLLER,PAIR,AGGREGATOR_METRICS,CONTROLLER_METRICS,PAIR_METRICS,sensitivityRunDiagnostics,scopedSensitivityRows,sensitivityPointSummaries,sensitivityContrasts,sensitivityPassport} from "./e1SensitivityP0.js";
 import {P2_MODES,makeP2Plan,assembleP2} from "./e1SensitivityP2.js";
+import {createT3SimulationController,T3_INTEGRATION_VERSION} from "./trustT3/simulation.js";
 /**
  * IMAS_LaB_test — browser-only JavaScript port of experiment.py.
  *
@@ -925,4 +926,53 @@ export function runActionSync(payload,progress=()=>{}){
  const plan=makePlan(payload),done=[];
  for(const task of plan.tasks){done.push(runTask(plan,task));progress(done.length,plan.total);}
  return assembleResult(plan,done);
+}
+
+// Separate experimental entry point. The legacy E1 methods, schema, planner
+// and trust_model validation remain unchanged. No T3 fallback to T1.
+export function simulateT3Run(rawConfig={},scenario="collusion",runIndex=0,scenarioIndex=0,options={}){
+ const c=validateConfig({...rawConfig,trust_model:"T1",paired_exogenous_events:true});
+ if(c.n_sybil_agents!==0)throw Error("T3 integration: dynamic identity enrollment not implemented");
+ if(!Number.isSafeInteger(options.badBound)||options.badBound<0||options.badBound>=c.n_agents/2)throw Error("T3 integration: explicit proposal fault bound required");
+ const n=c.n_agents,r=createRng(c.seed,scenarioIndex,runIndex),bad=Array(n).fill(false),sybil=Array(n).fill(false);
+ r.choice(all(n),c.n_byzantine).forEach(i=>bad[i]=true);
+ const a=buildAdjacency(c,r,bad),groups=Array(n).fill(0);
+ r.choice(all(n),clamp(Math.round(n*c.partition_fraction),1,n-1)).forEach(i=>groups[i]=1);
+ const controller=createT3SimulationController({n,horizon:c.n_steps,badBound:options.badBound,groupBadBound:options.groupBadBound,
+   model:options.model,policy:options.policy,aggregation:{radius:c.clip_radius,minWeight:c.minimum_weight||Number.EPSILON,min:c.safe_action_min,max:c.safe_action_max,partialK:c.trim_each_side,...options.aggregation}});
+ const running=Array(n).fill(true),queue=[],lastValues=Array(n).fill(NaN),lastSteps=Array(n).fill(-1e9),trajectory=[];
+ const firstQuarantine=Array(n).fill(null),firstAttack=all(c.n_steps).find(t=>activeAttack(t,scenario,c));
+ const startWall=performance.now();
+ for(let t=0;t<c.n_steps;t++){
+   const partition=Boolean(c.network_enabled&&c.partition_enabled&&t+1>=c.partition_start_step&&t+1<=c.partition_end_step);
+   const {comps,labels}=components(a,running,groups,partition);
+   const proposed=samples(t,scenario,c,bad,sybil,exogenousEventRng(c.seed,runIndex,"proposal",t));
+   const tx=transport(t,proposed,running,comps,queue,lastValues,lastSteps,c,r,runIndex);
+   const evidence=observations(t,scenario,c,bad,running,labels,r,tx.budget,runIndex);
+   const step=controller.advance({values:tx.values,available:tx.available,evidence:evidence.matrix});
+   const m4=aggregateProposals(tx.values,step.scores,step.admitted,c).proposed_robust;
+   // Truth labels are used exclusively below for offline measurement.
+   for(let i=0;i<n;i++)if(step.post[i].status==="QUARANTINED"&&firstQuarantine[i]===null)firstQuarantine[i]=t+1;
+   trajectory.push({step:t+1,truth:c.desired_action,attack_active:Number(activeAttack(t,scenario,c)),
+     proposed_robust:m4,m5_full:step.full.value,m5_partial:step.partial.value,
+     m5_full_reason:step.full.reason??null,m5_partial_reason:step.partial.reason??null,
+     delivered_available_agents:tx.available.filter(Boolean).length,admitted:step.admitted.filter(Boolean).length,
+     honest_admitted:step.admitted.filter((v,i)=>v&&!bad[i]).length,byzantine_admitted:step.admitted.filter((v,i)=>v&&bad[i]).length,
+     honest_quarantined:step.post.filter((v,i)=>v.status==="QUARANTINED"&&!bad[i]).length,
+     byzantine_quarantined:step.post.filter((v,i)=>v.status==="QUARANTINED"&&bad[i]).length,
+     ...(options.detail?{post:step.post}:{} )});
+ }
+ const attackStep=firstAttack===undefined?null:firstAttack+1;
+ const detected=firstQuarantine.filter((v,i)=>bad[i]&&v!==null&&attackStep!==null&&v>=attackStep);
+ const rows=["proposed_robust","m5_full","m5_partial"].map(method=>{
+   const accepted=trajectory.filter(x=>good(x[method])),correct=accepted.filter(x=>Math.abs(x[method]-x.truth)<=c.correctness_tolerance),attack=trajectory.filter(x=>x.attack_active);
+   return {scenario,run:runIndex,method,trust_model:"T3",decision_coverage:accepted.length/c.n_steps,probability_correct:correct.length/c.n_steps,
+     accuracy_accepted:accepted.length?correct.length/accepted.length:null,rmse_to_truth:accepted.length?Math.sqrt(mean(accepted.map(x=>(x[method]-x.truth)**2))):null,
+     attack_coverage:attack.length?attack.filter(x=>good(x[method])).length/attack.length:null,
+     attack_correct:attack.length?attack.filter(x=>good(x[method])&&Math.abs(x[method]-x.truth)<=c.correctness_tolerance).length/attack.length:null,
+     detection_rate:attackStep!==null&&c.n_byzantine?detected.length/c.n_byzantine:null,mean_detection_delay_steps:detected.length?mean(detected.map(v=>v-attackStep)):null,
+     false_honest_count:firstQuarantine.filter((v,i)=>!bad[i]&&v!==null).length,premature_byzantine_isolations:firstQuarantine.filter((v,i)=>bad[i]&&v!==null&&(attackStep===null||v<attackStep)).length,
+     honest_admission_fraction:mean(trajectory.map(x=>x.honest_admitted/(n-c.n_byzantine))),simulation_wall_ms:performance.now()-startWall};
+ });
+ return {rows,trajectory,passport:{version:T3_INTEGRATION_VERSION,seed:c.seed,runIndex,scenario,decision_timing:"pre_evidence",quarantine_scope:"decision_only",evidence:"synthetic_scalar; one group per registered identity",rng:"keyed-exogenous-v1",faultBound:options.badBound,groupFaultBound:controller.policy.badBound,actualFaultCountOffline:c.n_byzantine,qualification:controller.qualification,model:controller.model,policy:controller.policy,statistical_claim:"conditional; not calibrated for synthetic adversarial process",legacySchema:false}};
 }
