@@ -49,6 +49,7 @@ import "./experimentChrome.css";
 import "./lab.css";
 import "./studies.css";
 import ResearchTopbar from "./ResearchTopbar.jsx";
+import {ButtonInk} from "./ButtonInk.jsx";
 
 const METHODS=TRUST_METHOD_LABELS;
 const SHORT_METHODS=TRUST_METHOD_SHORT_LABELS;
@@ -981,4 +982,4 @@ function App() {
 
 
 
-createRoot(document.getElementById("root")).render(<AIProvider><App /></AIProvider>);
+createRoot(document.getElementById("root")).render(<AIProvider><ButtonInk/><App /></AIProvider>);

@@ -1,0 +1,42 @@
+/* Interactive gradient pigment. The original button background is the bottom layer.
+   No pseudo-elements, overlays, geometry changes or pointer interception. */
+:root {
+  --imas-pigment-a:#4f8dff;
+  --imas-pigment-b:#7c6cff;
+  --imas-pigment-c:#2dd4bf;
+}
+:root[data-sketch="aurora"]{--imas-pigment-a:#34d399;--imas-pigment-b:#a78bfa;--imas-pigment-c:#f472b6}
+:root[data-sketch="neon"]{--imas-pigment-a:#22d3ee;--imas-pigment-b:#818cf8;--imas-pigment-c:#e879f9}
+:root[data-sketch="light"]{--imas-pigment-a:#2563eb;--imas-pigment-b:#7c3aed;--imas-pigment-c:#0d9488}
+:root[data-sketch="mono"]{--imas-pigment-a:#71695c;--imas-pigment-b:#948b7d;--imas-pigment-c:#b8ad99}
+/* D4 miniature colors do not inherit the currently active theme. */
+#imas-app .toolbar .sketch-dot {
+  --imas-pigment-a:var(--preview-accent);
+  --imas-pigment-b:var(--preview-secondary);
+  --imas-pigment-c:var(--preview-chart);
+  background-color:var(--preview-bg)!important;
+  color:var(--preview-accent)!important;
+}
+@media (prefers-reduced-motion:no-preference) {
+  :root [data-imas-ink-active]:not(:disabled):not([aria-disabled="true"]),
+  :root :is(#imas-app,#root) [data-imas-ink-active]:not(:disabled):not([aria-disabled="true"]) {
+    --imas-ink-a:color-mix(in srgb,var(--imas-pigment-a) calc(38% * var(--imas-ink-strength,0)),transparent);
+    --imas-ink-b:color-mix(in srgb,var(--imas-pigment-b) calc(28% * var(--imas-ink-strength,0)),transparent);
+    --imas-ink-c:color-mix(in srgb,var(--imas-pigment-c) calc(24% * var(--imas-ink-strength,0)),transparent);
+    background-image:
+      radial-gradient(ellipse at var(--imas-ink-x,50%) var(--imas-ink-y,50%),var(--imas-ink-a),transparent 74%),
+      radial-gradient(ellipse at var(--imas-ink-tail-x,50%) var(--imas-ink-tail-y,50%),var(--imas-ink-b),transparent 80%),
+      radial-gradient(ellipse at var(--imas-ink-eddy-x,50%) var(--imas-ink-eddy-y,50%),var(--imas-ink-c),transparent 76%),
+      conic-gradient(from var(--imas-ink-angle,110deg) at var(--imas-ink-x,50%) var(--imas-ink-y,50%),var(--imas-ink-b),transparent 32%,var(--imas-ink-c) 60%,transparent 84%,var(--imas-ink-b)),
+      var(--imas-ink-base-image,none)!important;
+    background-size:100% 100%,100% 100%,100% 100%,100% 100%,var(--imas-ink-base-size,auto)!important;
+    background-position:0 0,0 0,0 0,0 0,var(--imas-ink-base-position,0% 0%)!important;
+    background-repeat:no-repeat,no-repeat,no-repeat,no-repeat,var(--imas-ink-base-repeat,repeat)!important;
+  }
+  /* Lower pigment density on filled actions to retain foreground contrast. */
+  :root :is(#imas-app,#root) :is(.primary-small,.run-button,[aria-pressed="true"],[aria-selected="true"],.active):not(.sketch-dot)[data-imas-ink-active] {
+    --imas-ink-a:color-mix(in srgb,var(--imas-pigment-a) calc(22% * var(--imas-ink-strength,0)),transparent);
+    --imas-ink-b:color-mix(in srgb,var(--imas-pigment-b) calc(17% * var(--imas-ink-strength,0)),transparent);
+    --imas-ink-c:color-mix(in srgb,var(--imas-pigment-c) calc(14% * var(--imas-ink-strength,0)),transparent);
+  }
+}
