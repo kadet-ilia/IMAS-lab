@@ -3,7 +3,8 @@
 // This module is synchronous and in-memory; no persistence or cryptographic PKI included.
 import {configT3,createDirectT3,stepDirectT3,summarizeDirectT3,robustReputationT3,createDetectorT3,stepDetectorT3} from "./core.js";
 import {qualificationConfig,createQualification,stepQualification} from "./qualification.js";
-export const T3_POLICY_VERSION="t3-policy-0.3.0";
+import {sequentialConfig,createSequential,stepSequential} from "./sequential.js";
+export const T3_POLICY_VERSION="t3-policy-0.5.0";
 const ok=(v,m)=>{if(!v)throw new RangeError(m)};
 const unit=x=>Number.isFinite(x)&&x>=0&&x<=1;
 const nat=x=>Number.isSafeInteger(x)&&x>=0;
@@ -15,18 +16,19 @@ export function createT3Policy({agents,contexts,model={},policy={},verifyEvidenc
   ok(Array.isArray(contexts)&&contexts.length>0&&contexts.every(id)&&new Set(contexts).size===contexts.length,"invalid contexts");
   ok(typeof verifyEvidence==="function"&&typeof verifyRecovery==="function","trusted verifiers required");
   const full=configT3({...model,agents:agents.length,contexts:contexts.length,detectors:1});
-  const scheduled=policy.qualificationMode==="scheduled";
-  ok(policy.qualificationMode===undefined||["legacy","scheduled"].includes(policy.qualificationMode),"invalid qualification mode");
-  const c=configT3({...full,systemRisk:scheduled?full.systemRisk/2:full.systemRisk});
+  const scheduled=policy.qualificationMode==="scheduled",sequential=policy.qualificationMode==="sequential";
+  ok(policy.qualificationMode===undefined||["legacy","scheduled","sequential"].includes(policy.qualificationMode),"invalid qualification mode");
+  const c=configT3({...full,systemRisk:scheduled||sequential?full.systemRisk/2:full.systemRisk});
   const p=Object.freeze({admitLower:.6,retainLower:.5,minMass:20,minEss:30,fastFloor:.5,
     badBound:1,weightRatio:2,recoveryTicks:5,maxEventsPerTick:10000,...policy});
   ok([p.admitLower,p.retainLower,p.fastFloor].every(unit)&&p.retainLower<=p.admitLower,"invalid thresholds");
   ok([p.minMass,p.minEss].every(x=>Number.isFinite(x)&&x>0)&&[p.badBound,p.recoveryTicks,p.maxEventsPerTick].every(nat)&&p.recoveryTicks>0&&p.maxEventsPerTick>0&&Number.isFinite(p.weightRatio)&&p.weightRatio>=1,"invalid policy");
   const qc=scheduled?qualificationConfig({window:policy.qualificationWindow??40,stride:policy.qualificationStride??40,horizon:c.horizon,agents:c.agents,contexts:c.contexts,risk:full.systemRisk/2,maxDrift:c.maxDrift,fastFloor:p.fastFloor}):null;
+  const sc=sequential?sequentialConfig({horizon:c.horizon,agents:c.agents,contexts:c.contexts,risk:full.systemRisk/2,maxEpisodes:policy.qualificationEpisodes??2,minSamples:policy.qualificationMinSamples??5,maxDrift:c.maxDrift,fastFloor:p.fastFloor,admitLower:p.admitLower,retainLower:p.retainLower}):null;
   const A=[...agents],C=[...contexts],allowed=new Set(A),ctx=new Set(C);
   let tick=0,tracks=new Map(),states=new Map(),seen=new Set(),bindings=new Map(),recoverySeen=new Set();
   for(const z of C)for(const target of A){
-    states.set(key(z,target),{status:"PROBATION",detector:createDetectorT3(c),recoveryCount:0,qualification:qc?createQualification(qc):null});
+    states.set(key(z,target),{status:"PROBATION",detector:createDetectorT3(c),recoveryCount:0,qualification:sc?createSequential(sc):qc?createQualification(qc):null});
     for(const observer of A)if(observer!==target)tracks.set(key(z,target,observer),createDirectT3(c));
   }
   function advance(events=[],authorizations=[]){
@@ -98,10 +100,10 @@ export function createT3Policy({agents,contexts,model={},policy={},verifyEvidenc
       const strict=robustReputationT3(qualified,{badBound:p.badBound,weightRatio:p.weightRatio});
       const fast=quorum?median(fresh.map(g=>g.fast)):null;
       const currentScore=quorum?median(fresh.map(g=>g.current)):null;
-      const qualification=qc?stepQualification(old.qualification,q,qc):null;
-      const admissionLower=qc?qualification.lower:(strict.available?strict.lower:0);
+      const qualification=sc?stepSequential(old.qualification,q,sc):qc?stepQualification(old.qualification,q,qc):null;
+      const admissionLower=(qc||sc)?qualification.lower:(strict.available?strict.lower:0);
       // Scheduled qualification is a separate estimand; legacy pair bounds remain diagnostics.
-      const admissionEvidence=qc?quorum&&qualification.certificate!==null:sufficient&&strict.available;
+      const admissionEvidence=(qc||sc)?quorum&&qualification.certificate!==null:sufficient&&strict.available;
       const good=admissionEvidence&&admissionLower>=p.admitLower&&fast>=p.fastFloor&&q>=p.fastFloor;
       const retain=admissionEvidence&&admissionLower>=p.retainLower&&fast>=p.fastFloor&&q>=p.fastFloor;
       if(old.status==="QUARANTINED"){
@@ -118,12 +120,12 @@ export function createT3Policy({agents,contexts,model={},policy={},verifyEvidenc
       else {status="PROBATION";reason=quorum?"bounds_or_fast_gate":"no_quorum";}
       ns.set(sk,{status,detector,recoveryCount:count,qualification});
       results.push({context:z,target,status,eligible:status==="ADMITTED",reason,groups:fresh.length,qualifiedGroups:qualified.length,
-        slowLower:strict.available?strict.lower:0,admissionLower,qualificationMode:qc?"scheduled":"legacy",qualificationCheckpoint:qualification?.checkpoint??false,fast,detector:{...detector},recoveryCount:count,
+        slowLower:strict.available?strict.lower:0,admissionLower,qualificationMode:sc?"sequential":qc?"scheduled":"legacy",qualificationEpisode:qualification?.episode??null,qualificationExhausted:qualification?.exhausted??false,qualificationCheckpoint:qualification?.checkpoint??false,fast,detector:{...detector},recoveryCount:count,
         score:currentScore,slowScore:rep.available?rep.mu:null,conditionalBounds:true});
     }
     // Commit only after all verifier calls and calculations succeed.
     tracks=nt;states=ns;seen=localSeen;bindings=localBindings;recoverySeen=localRecovery;tick=next;
     return {tick,rejected,results};
   }
-  return Object.freeze({advance,get tick(){return tick;},model:c,policy:p,qualificationConfig:qc,totalRisk:full.systemRisk});
+  return Object.freeze({advance,get tick(){return tick;},model:c,policy:p,qualificationConfig:sc??qc,totalRisk:full.systemRisk});
 }
