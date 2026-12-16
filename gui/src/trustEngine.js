@@ -14,6 +14,7 @@ import {METRIC_PASSPORT_VERSION,passportForStudy,auditResultMetrics} from "./met
 import {CONTROLLER,PAIR,AGGREGATOR_METRICS,CONTROLLER_METRICS,PAIR_METRICS,sensitivityRunDiagnostics,scopedSensitivityRows,sensitivityPointSummaries,sensitivityContrasts,sensitivityPassport} from "./e1SensitivityP0.js";
 import {P2_MODES,makeP2Plan,assembleP2} from "./e1SensitivityP2.js";
 import {createT3SimulationController,T3_INTEGRATION_VERSION} from "./trustT3/simulation.js";
+import {validateT3ContextSchedule,t3ContextAt} from "./trustT3/contextSchedule.js";
 /**
  * IMAS_LaB_test — browser-only JavaScript port of experiment.py.
  *
@@ -940,6 +941,7 @@ export function simulateT3Run(rawConfig={},scenario="collusion",runIndex=0,scena
  r.choice(all(n),clamp(Math.round(n*c.partition_fraction),1,n-1)).forEach(i=>groups[i]=1);
  const controller=createT3SimulationController({n,horizon:c.n_steps,badBound:options.badBound,groupBadBound:options.groupBadBound,
    model:options.model,policy:options.policy,aggregation:{radius:c.clip_radius,minWeight:c.minimum_weight||Number.EPSILON,min:c.safe_action_min,max:c.safe_action_max,partialK:c.trim_each_side,...options.aggregation}});
+ const contextSchedule=validateT3ContextSchedule(options.contextSchedule,c.n_steps,options.policy?.detectorMode==="contextual"?(options.policy.contextProfiles??{nominal:.92,degraded:.25}):null);
  const running=Array(n).fill(true),queue=[],lastValues=Array(n).fill(NaN),lastSteps=Array(n).fill(-1e9),trajectory=[];
  const firstQuarantine=Array(n).fill(null),firstAttack=all(c.n_steps).find(t=>activeAttack(t,scenario,c));
  const startWall=performance.now();
@@ -948,8 +950,10 @@ export function simulateT3Run(rawConfig={},scenario="collusion",runIndex=0,scena
    const {comps,labels}=components(a,running,groups,partition);
    const proposed=samples(t,scenario,c,bad,sybil,exogenousEventRng(c.seed,runIndex,"proposal",t));
    const tx=transport(t,proposed,running,comps,queue,lastValues,lastSteps,c,r,runIndex);
-   const evidence=observations(t,scenario,c,bad,running,labels,r,tx.budget,runIndex);
-   const step=controller.advance({values:tx.values,available:tx.available,evidence:evidence.matrix});
+   const phase=t3ContextAt(contextSchedule,t+1);
+   const evidenceConfig=phase?{...c,honest_quality:phase.honestQuality,byzantine_quality:phase.byzantineQuality}:c;
+   const evidence=observations(t,scenario,evidenceConfig,bad,running,labels,r,tx.budget,runIndex);
+   const step=controller.advance({values:tx.values,available:tx.available,evidence:evidence.matrix,contextProfile:phase?.profile??null});
    const m4=aggregateProposals(tx.values,step.scores,step.admitted,c).proposed_robust;
    // Truth labels are used exclusively below for offline measurement.
    for(let i=0;i<n;i++)if(step.post[i].status==="QUARANTINED"&&firstQuarantine[i]===null)firstQuarantine[i]=t+1;
@@ -960,6 +964,7 @@ export function simulateT3Run(rawConfig={},scenario="collusion",runIndex=0,scena
      honest_admitted:step.admitted.filter((v,i)=>v&&!bad[i]).length,byzantine_admitted:step.admitted.filter((v,i)=>v&&bad[i]).length,
      honest_quarantined:step.post.filter((v,i)=>v.status==="QUARANTINED"&&!bad[i]).length,
      byzantine_quarantined:step.post.filter((v,i)=>v.status==="QUARANTINED"&&bad[i]).length,
+     ...(phase?{contextProfile:phase.profile,contextGeneratorQuality:phase.honestQuality,contextDiagnostics:step.contextDiagnostics??null}:{}),
      ...(options.detail?{post:step.post}:{} )});
  }
  const attackStep=firstAttack===undefined?null:firstAttack+1;
@@ -974,5 +979,5 @@ export function simulateT3Run(rawConfig={},scenario="collusion",runIndex=0,scena
      false_honest_count:firstQuarantine.filter((v,i)=>!bad[i]&&v!==null).length,premature_byzantine_isolations:firstQuarantine.filter((v,i)=>bad[i]&&v!==null&&(attackStep===null||v<attackStep)).length,
      honest_admission_fraction:mean(trajectory.map(x=>x.honest_admitted/(n-c.n_byzantine))),simulation_wall_ms:performance.now()-startWall};
  });
- return {rows,trajectory,passport:{version:T3_INTEGRATION_VERSION,seed:c.seed,runIndex,scenario,decision_timing:"pre_evidence",quarantine_scope:"decision_only",evidence:"synthetic_scalar; one group per registered identity",rng:"keyed-exogenous-v1",faultBound:options.badBound,groupFaultBound:controller.policy.badBound,actualFaultCountOffline:c.n_byzantine,qualification:controller.qualification,model:controller.model,policy:controller.policy,statistical_claim:"conditional; not calibrated for synthetic adversarial process",legacySchema:false}};
+ return {rows,trajectory,passport:{version:T3_INTEGRATION_VERSION,seed:c.seed,runIndex,scenario,decision_timing:"pre_evidence",quarantine_scope:"decision_only",evidence:"synthetic_scalar; one group per registered identity",rng:"keyed-exogenous-v1",faultBound:options.badBound,groupFaultBound:controller.policy.badBound,actualFaultCountOffline:c.n_byzantine,qualification:controller.qualification,model:controller.model,policy:controller.policy,statistical_claim:"conditional; not calibrated for synthetic adversarial process",legacySchema:false,...(contextSchedule?{contextSchedule,contextScope:"exogenous synthetic generator; profile conditional bound not established"}:{})}};
 }
