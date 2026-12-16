@@ -1,7 +1,7 @@
 // T3.01 reference numerical kernel. No simulation truth labels or I/O.
 // Evidence authentication, grouping and conditional-mean assumptions belong
 // to the trusted caller. Confidence bounds are conditional, not certificates.
-export const T3_VERSION = "t3-reference-0.1.1";
+export const T3_VERSION = "t3-reference-0.1.2";
 export const T3_DEFAULTS = Object.freeze({
   lambdas: Object.freeze([0.8, 0.95, 0.99]), a0: 1, b0: 1, changeScale: 0.15,
   q0: 0.92, margin: 0.15, systemRisk: 0.05, horizon: 100,
@@ -15,7 +15,10 @@ const integer = x => Number.isSafeInteger(x) && x >= 0;
 const clip = (x, lo=0, hi=1) => Math.min(hi, Math.max(lo, x));
 const sum = a => a.reduce((s,x)=>s+x,0);
 
+const validatedConfigs=new WeakSet();
+const configKeys=new WeakMap();
 export function configT3(raw={}) {
+  if(validatedConfigs.has(raw))return raw;
   const c={...T3_DEFAULTS,...raw};
   assert(Array.isArray(c.lambdas) && c.lambdas.length===3 &&
     c.lambdas.every(x=>positive(x)&&x<1) && c.lambdas[0]<c.lambdas[1] &&
@@ -24,10 +27,11 @@ export function configT3(raw={}) {
   assert(unit(c.q0)&&positive(c.margin)&&c.margin<c.q0,"invalid detector baseline");
   assert(positive(c.systemRisk)&&c.systemRisk<1&&unit(c.maxDrift),"invalid risk or drift");
   assert([c.horizon,c.agents,c.contexts,c.detectors].every(x=>integer(x)&&x>0),"invalid multiplicity");
-  return Object.freeze({...c,lambdas:Object.freeze([...c.lambdas])});
+  const frozen=Object.freeze({...c,lambdas:Object.freeze([...c.lambdas])});
+  validatedConfigs.add(frozen);return frozen;
 }
 
-const configKey=c=>JSON.stringify(Object.keys(T3_DEFAULTS).map(k=>c[k]));
+const configKey=c=>{let k=configKeys.get(c);if(k===undefined){k=JSON.stringify(Object.keys(T3_DEFAULTS).map(k=>c[k]));configKeys.set(c,k);}return k;};
 
 export function createDirectT3(raw={}) {
   const c=configT3(raw);
