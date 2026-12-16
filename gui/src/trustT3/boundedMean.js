@@ -9,10 +9,16 @@ export function boundedMeanT3(values,{groups,badBound}={}){
  const sum=values.reduce((a,b)=>a+b,0),h=groups-badBound;
  return {available:true,observed:groups,mean:sum/groups,lower:Math.max(0,(sum-badBound)/h),upper:Math.min(1,sum/h)};
 }
-export function boundedMeanProfilesT3(profiles,{groups,badBound}={}){
+export function boundedMeanProfilesT3(profiles,{groups,badBound}={},profileSets={}){
  boundedMeanT3([],{groups,badBound});
  ok(profiles&&Object.getPrototypeOf(profiles)===Object.prototype&&Object.keys(profiles).length>0&&Object.values(profiles).every(unit),"invalid honest group profile");
- return Object.freeze(Object.fromEntries(Object.entries(profiles).map(([k,b])=>[k,b*(groups-badBound)/groups])));
+ ok(profileSets&&Object.getPrototypeOf(profileSets)===Object.prototype,"invalid profile sets");
+ const entries=Object.entries(profiles);
+ for(const [name,members] of Object.entries(profileSets)){
+  ok(!Object.hasOwn(profiles,name)&&Array.isArray(members)&&members.length>0&&new Set(members).size===members.length&&members.every(x=>typeof x==="string"&&Object.hasOwn(profiles,x)),"invalid profile set");
+  entries.push([name,Math.min(...members.map(x=>profiles[x]))]);
+ }
+ return Object.freeze(Object.fromEntries(entries.map(([k,b])=>[k,b*(groups-badBound)/groups])));
 }
 // Synthetic clipped Bernoulli plus zero-mean noise with E|noise| <= sigma.
 // Not an empirical or field calibration.
