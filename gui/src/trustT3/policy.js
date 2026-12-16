@@ -4,14 +4,20 @@
 import {configT3,createDirectT3,stepDirectT3,summarizeDirectT3,robustReputationT3,createDetectorT3,stepDetectorT3} from "./core.js";
 import {qualificationConfig,createQualification,stepQualification} from "./qualification.js";
 import {sequentialConfig,createSequential,stepSequential} from "./sequential.js";
-export const T3_POLICY_VERSION="t3-policy-0.5.0";
+export const T3_POLICY_VERSION="t3-policy-0.6.0";
+export const T3_RESEARCH_ARMS=Object.freeze(["baseline","without_cusum","without_fast_history","without_certificate"]);
 const ok=(v,m)=>{if(!v)throw new RangeError(m)};
 const unit=x=>Number.isFinite(x)&&x>=0&&x<=1;
 const nat=x=>Number.isSafeInteger(x)&&x>=0;
 const id=x=>typeof x==="string"&&x.length>0&&x.length<=128;
 const key=(...x)=>JSON.stringify(x);
 const median=a=>{const s=[...a].sort((a,b)=>a-b);return (s[Math.floor((s.length-1)/2)]+s[Math.ceil((s.length-1)/2)])/2};
-export function createT3Policy({agents,contexts,model={},policy={},verifyEvidence,verifyRecovery}){
+export function createT3Policy(options){return makePolicy(options,"baseline");}
+// Deliberate counterfactuals for simulation only. Never use to authorize real decisions.
+export function createResearchT3Policy(options,arm){
+  ok(T3_RESEARCH_ARMS.includes(arm),"unknown research arm");return makePolicy(options,arm);
+}
+function makePolicy({agents,contexts,model={},policy={},verifyEvidence,verifyRecovery},researchArm){
   ok(Array.isArray(agents)&&agents.length>0&&agents.every(id)&&new Set(agents).size===agents.length,"invalid agents");
   ok(Array.isArray(contexts)&&contexts.length>0&&contexts.every(id)&&new Set(contexts).size===contexts.length,"invalid contexts");
   ok(typeof verifyEvidence==="function"&&typeof verifyRecovery==="function","trusted verifiers required");
@@ -104,8 +110,10 @@ export function createT3Policy({agents,contexts,model={},policy={},verifyEvidenc
       const admissionLower=(qc||sc)?qualification.lower:(strict.available?strict.lower:0);
       // Scheduled qualification is a separate estimand; legacy pair bounds remain diagnostics.
       const admissionEvidence=(qc||sc)?quorum&&qualification.certificate!==null:sufficient&&strict.available;
-      const good=admissionEvidence&&admissionLower>=p.admitLower&&fast>=p.fastFloor&&q>=p.fastFloor;
-      const retain=admissionEvidence&&admissionLower>=p.retainLower&&fast>=p.fastFloor&&q>=p.fastFloor;
+      const fastOK=researchArm==="without_fast_history"||fast>=p.fastFloor;
+      const certified=researchArm==="without_certificate"?quorum:admissionEvidence;
+      const good=certified&&(researchArm==="without_certificate"||admissionLower>=p.admitLower)&&fastOK&&q>=p.fastFloor;
+      const retain=certified&&(researchArm==="without_certificate"||admissionLower>=p.retainLower)&&fastOK&&q>=p.fastFloor;
       if(old.status==="QUARANTINED"){
         status="QUARANTINED";reason="latched";
         if(auth.has(sk)&&q!==null&&q>=p.fastFloor){status="RECOVERY";count=0;reason="authorized_recovery";}
@@ -114,18 +122,18 @@ export function createT3Policy({agents,contexts,model={},policy={},verifyEvidenc
         // No readmission in this horizon: independent new risk allocation required.
         count=good?count+1:0;status="RECOVERY";reason=count>=p.recoveryTicks?"new_epoch_required":"recovery_observation";
         if(q!==null&&q<p.fastFloor){status="QUARANTINED";count=0;reason="recovery_failed";}
-      }else if(detector.latched){status="QUARANTINED";reason="cusum";}
+      }else if(detector.latched&&researchArm!=="without_cusum"){status="QUARANTINED";reason="cusum";}
       else if(old.status==="ADMITTED"&&retain){status="ADMITTED";reason="retained";}
       else if(good){status="ADMITTED";reason="strict_admission";}
       else {status="PROBATION";reason=quorum?"bounds_or_fast_gate":"no_quorum";}
       ns.set(sk,{status,detector,recoveryCount:count,qualification});
       results.push({context:z,target,status,eligible:status==="ADMITTED",reason,groups:fresh.length,qualifiedGroups:qualified.length,
         slowLower:strict.available?strict.lower:0,admissionLower,qualificationMode:sc?"sequential":qc?"scheduled":"legacy",qualificationEpisode:qualification?.episode??null,qualificationExhausted:qualification?.exhausted??false,qualificationCheckpoint:qualification?.checkpoint??false,fast,detector:{...detector},recoveryCount:count,
-        score:currentScore,slowScore:rep.available?rep.mu:null,conditionalBounds:true});
+        score:currentScore,slowScore:rep.available?rep.mu:null,conditionalBounds:true,researchArm,authorizationGuarantee:researchArm==="baseline"?"conditional":"none"});
     }
     // Commit only after all verifier calls and calculations succeed.
     tracks=nt;states=ns;seen=localSeen;bindings=localBindings;recoverySeen=localRecovery;tick=next;
     return {tick,rejected,results};
   }
-  return Object.freeze({advance,get tick(){return tick;},model:c,policy:p,qualificationConfig:sc??qc,totalRisk:full.systemRisk});
+  return Object.freeze({advance,get tick(){return tick;},model:c,policy:p,qualificationConfig:sc??qc,totalRisk:full.systemRisk,researchArm});
 }
