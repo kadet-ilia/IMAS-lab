@@ -26,6 +26,6 @@ export function runContextEProcessStudy({runs=10000,seed=20261226}={}){
   }
   for(let j=0;j<2;j++){const a=stats[j];summary.push({scenario,method:j?"eprocess":"cusum",n:runs,alarmRate:a.alarm/runs,falseAlarmUpper95:attacked?null:eventRateUpper(a.alarm,runs),premature:attacked?a.pre/runs:null,detectionRate:attacked?a.detected/runs:null,by100:attacked?a.by100/runs:null,meanDelay:a.detected?a.delay/a.detected:null,late:attacked?a.late/runs:null,baselineViolationFraction:violations/(runs*160),observedFraction:observed/(runs*160)});}
  }
- return {seed,runs,profiles:means,horizon:160,summary,scope:"paired scalar synthetic stipulated conditional baseline; not calibration; optimistic/pessimistic stress violates the null"};
+ return {seed,runs,profiles:means,horizon:160,summary,scope:"paired scalar synthetic stipulated conditional baseline; not calibration; optimistic profile can violate the null; pessimistic profile is conservative"};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)console.log(JSON.stringify(runContextEProcessStudy({runs:Number(process.argv[2]??10000)}),null,2));
