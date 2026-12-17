@@ -153,6 +153,19 @@ for(const [id,tab] of definitions){
     for(const name of ["Deep Obsidian","Emerald CyberSec","Neon Grid","Porcelain","Mono Research"]){
       await page.getByRole("radio",{name,exact:true}).click();
       await page.waitForFunction(name=>document.querySelector('[role="radio"][aria-label="'+name+'"]')?.getAttribute("aria-checked")==="true",name);
+      // Theme morph intentionally interpolates surfaces for 450ms. Assert the settled colors, not the preceding animation frame.
+      await page.waitForFunction(()=>{
+        const root=getComputedStyle(document.documentElement),node=document.createElement("span");
+        const color=key=>{node.style.color=root.getPropertyValue(key).trim();return getComputedStyle(node).color;};
+        document.body.append(node);
+        try{
+          const surface=color("--bg-panel-solid"),bg=color("--bg-deep");
+          return [".topbar",".workspace > aside.sidebar",".workspace > main.content"].every((sel,i)=>{
+            const element=document.querySelector(sel);
+            return element&&getComputedStyle(element).backgroundColor===(i===2?bg:surface);
+          });
+        }finally{node.remove();}
+      },{},{timeout:4000});
       const result=await page.evaluate(()=>{
         const root=getComputedStyle(document.documentElement);
         const roles=[["--wb-accent","--accent"],["--wb-selection","--accent"],["--wb-bg","--bg-deep"],["--wb-surface","--bg-panel-solid"],["--wb-focus","--accent"]];
