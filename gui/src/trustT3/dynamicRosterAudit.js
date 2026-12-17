@@ -6,6 +6,16 @@ const nat=x=>Number.isSafeInteger(x)&&x>=0;
 const same=(a,b)=>Math.abs(a-b)<=1e-10;
 const mean=a=>a.reduce((s,x)=>s+x,0)/a.length;
 const arms=["global","global-third","fixed-hybrid","bank"];
+export function boundedMeanUpperT3(m,n,delta){
+ ok(unit(m)&&Number.isSafeInteger(n)&&n>0&&Number.isFinite(delta)&&delta>0&&delta<1,"invalid confidence input");
+ if(m===1)return 1;
+ if(m===0)return Math.min(1,-Math.expm1(Math.log(delta)/n)+2*Number.EPSILON);
+ const target=-Math.log(delta)/n;
+ const divergence=p=>m*Math.log(m/p)+(1-m)*(Math.log1p(-m)-Math.log1p(-p));
+ let lo=m,hi=1;
+ for(let i=0;i<60;i++){const mid=(lo+hi)/2;if(mid===lo||mid===hi)break;if(divergence(mid)>=target)hi=mid;else lo=mid;}
+ return Math.min(1,hi+2*Number.EPSILON);
+}
 export function auditDynamicRosterT3(raw,{beta=.1,alpha=.05,minCoverage=.2,maxWrong=.05,maxQuarantine=.05,maxMiss=.05}={}){
  const {seed,runs,n,losses,horizon,rows}=raw??{};
  ok(Number.isSafeInteger(seed)&&Number.isSafeInteger(runs)&&runs>0&&[21,50,100,160].includes(n)&&horizon===160&&Array.isArray(losses)&&losses.length>0&&new Set(losses).size===losses.length&&losses.every(x=>[0,.1,.2].includes(x)),"invalid design");
@@ -43,16 +53,17 @@ export function auditDynamicRosterT3(raw,{beta=.1,alpha=.05,minCoverage=.2,maxWr
  }
  // Family of 4 one-sided endpoints per cell; Bonferroni, arbitrary dependence between cells.
  const delta=alpha/(4*arms.length*losses.length),radius=Math.sqrt(Math.log(1/delta)/(2*runs));
- const upperBernoulli=a=>{const m=mean(a);return m===0?1-Math.pow(delta,1/runs):Math.min(1,m+radius);};
+ const upper=m=>boundedMeanUpperT3(m,runs,delta);
+ const zeroEventRuns=cap=>cap===0?null:cap===1?1:Math.ceil(Math.log(delta)/Math.log1p(-cap));
  const scenarios=losses.map(loss=>{
   const alternatives=arms.map(arm=>{const a=cells.get(JSON.stringify([loss,arm]));ok(a?.length===runs,"missing cell");
    const coverage=mean(a.map(x=>x.coverage)),wrong=mean(a.map(x=>x.wrong)),abstain=1-coverage;
-   const bounds={coverageLower:Math.max(0,coverage-radius),wrongUpper:Math.min(1,wrong+radius),quarantineUpper:upperBernoulli(a.map(x=>x.quarantine)),missUpper:upperBernoulli(a.map(x=>x.miss))};
+   const bounds={coverageLower:Math.max(0,1-upper(1-coverage)),wrongUpper:upper(wrong),quarantineUpper:upper(mean(a.map(x=>x.quarantine))),missUpper:upper(mean(a.map(x=>x.miss)))};
    const passes=bounds.coverageLower>=minCoverage&&bounds.wrongUpper<=maxWrong&&bounds.quarantineUpper<=maxQuarantine&&bounds.missUpper<=maxMiss;
    return {arm,coverage,wrong,abstain,loss:wrong+beta*abstain,bounds,statisticalGate:passes?"passes_declared_synthetic_bounds":"not_certified"};
   });
   const eligible=alternatives.filter(x=>x.statisticalGate==="passes_declared_synthetic_bounds").sort((a,b)=>a.loss-b.loss);
   return {loss,alternatives,selected:eligible[0]?.arm??null,selectionScope:"descriptive minimizer among simultaneous gates; not field acceptance"};
  });
- return {seed,runs,n,alpha,delta,radius,beta,requirements:{minCoverage,maxWrong,maxQuarantine,maxMiss},scenarios,operationalAuthorization:false,scope:"run-level synthetic bounds conditional on independent repetitions; no claim of actual infeasibility from a missing certificate"};
+ return {seed,runs,n,alpha,delta,hoeffdingRadius:radius,method:"one-sided Bernoulli-mgf KL inversion for bounded run scores",minimumZeroEventRuns:{wrong:zeroEventRuns(maxWrong),quarantine:zeroEventRuns(maxQuarantine),miss:zeroEventRuns(maxMiss)},beta,requirements:{minCoverage,maxWrong,maxQuarantine,maxMiss},scenarios,operationalAuthorization:false,scope:"run-level synthetic bounds conditional on independent repetitions; no claim of actual infeasibility from a missing certificate"};
 }
