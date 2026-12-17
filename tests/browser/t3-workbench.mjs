@@ -35,6 +35,20 @@ try{
  for await(const part of stream)parts.push(part);
  const result=JSON.parse(Buffer.concat(parts).toString("utf8"));
  assert.equal(result.trajectory.length,140);assert.equal(result.passport.contextDetector.statistic,"boundedMean");assert.equal(result.passport.contextSchedule[1].profile,"uncertain");assert.equal(result.assumptions.operationalAuthorization,false);assert.equal(result.rows.length,3);
+ // Second run exercises the new sparse path with actual E1 transport stress.
+ await panel.getByTestId("t3-contextStatistic").selectOption("sparseMean");
+ await panel.getByTestId("t3-restartGoodTicks").fill("3");
+ await panel.getByTestId("t3-messageLoss").fill("0.1");
+ await panel.getByTestId("t3-partitionStress").check();
+ await panel.getByRole("button",{name:"Запустить T3",exact:true}).click();
+ await outcome.first().waitFor({timeout:60000});
+ if(await panel.getByRole("alert").count())throw Error("T3_SPARSE_WORKER_FAILURE: "+await panel.getByRole("alert").innerText());
+ const nextDownload=page.waitForEvent("download");
+ await panel.getByRole("button",{name:"Экспорт JSON"}).click();
+ const nextStream=await (await nextDownload).createReadStream(),nextParts=[];
+ for await(const part of nextStream)nextParts.push(part);
+ const sparse=JSON.parse(Buffer.concat(nextParts).toString("utf8"));
+ assert.equal(sparse.trajectory.length,140);assert.equal(sparse.passport.contextDetector.statistic,"sparseMean");assert.ok(sparse.passport.contextDetector.missingness);assert.equal(sparse.parameters.messageLoss,.1);assert.equal(sparse.parameters.partitionStress,true);assert.equal(sparse.passport.qualification.restartGoodTicks,3);assert.equal(sparse.assumptions.operationalAuthorization,false);
  await page.getByRole("button",{name:"Динамика доверия и выявление нарушителей",exact:true}).click();
  await panel.waitFor({state:"detached"});assert.equal(await panel.count(),0);assert.deepEqual(errors,[]);
  console.log("T3_BROWSER_SMOKE_PASS");
