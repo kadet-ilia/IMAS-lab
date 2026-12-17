@@ -10,7 +10,7 @@ const id=x=>typeof x==="string"&&x.length>0&&x.length<=128;
 export function createResearchRosterBankT3({agents,rosters,model={},policy={},verifyEvidence,verifyContext}={}){
  ok(Array.isArray(agents)&&agents.length>=3&&Array.from(agents).every(id)&&new Set(agents).size===agents.length,"invalid agents");
  ok(Array.isArray(rosters)&&rosters.length>=1&&rosters.length<=8&&Array.from(rosters).every(r=>r&&id(r.id))&&new Set(rosters.map(r=>r.id)).size===rosters.length,"invalid roster library");
- ok(policy.qualificationMode==="sequential"&&policy.detectorMode==="contextual"&&policy.contextStatistic==="sparseMean"&&policy.contextObserverRoster===undefined,"bank requires sparse sequential context policy");
+ ok(policy.qualificationMode==="sequential"&&policy.detectorMode==="contextual"&&policy.contextStatistic==="sparseMean"&&policy.contextObserverRoster===undefined&&policy.contextAdaptiveRoster===undefined,"bank requires sparse sequential context policy");
  ok(typeof verifyEvidence==="function"&&typeof verifyContext==="function","trusted verifiers required");
  const a=Object.freeze([...agents]),f=policy.badBound;
  const total=configT3({...model,agents:a.length,contexts:1,detectors:1}),risk=total.systemRisk/rosters.length;
