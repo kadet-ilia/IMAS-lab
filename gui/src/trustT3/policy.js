@@ -9,6 +9,7 @@ import {boundedMeanT3,boundedMeanProfilesT3,diagnoseBoundedContextT3} from "./bo
 import {sparseMeanT3} from "./sparseMean.js";
 import {stepAvailabilityT3} from "./availability.js";
 import {localRosterT3} from "./localRoster.js";
+import {rollingConfigT3,createRollingT3,stepRollingT3} from "./rollingQualification.js";
 import {adaptiveRosterConfigT3,selectAdaptiveRosterT3,updateAdaptiveDeliveryT3,T3_ADAPTIVE_ROSTER_VERSION} from "./adaptiveRoster.js";
 export const T3_POLICY_VERSION="t3-policy-0.13.0";
 export const T3_RESEARCH_ARMS=Object.freeze(["baseline","without_cusum","without_fast_history","without_certificate"]);
@@ -35,6 +36,8 @@ function makePolicy({agents,contexts,model={},policy={},verifyEvidence,verifyRec
   ok(!adaptive||!local&&researchArm==="baseline"&&policy.contextStatistic==="sparseMean"&&policy.detectorMode==="contextual"&&sequential&&full.maxDrift===0,"adaptive roster requires sparse sequential context policy; running-mean scope only");
   const adaptiveDesign=adaptive?adaptiveRosterConfigT3(agents,policy.contextAdaptiveRoster,policy.badBound??1):null;
   ok(!adaptive||policy.contextExpectedGroups===adaptiveDesign.size,"adaptive roster size mismatch");
+  const variable=adaptive&&adaptiveDesign.sizes.length>1,rolling=policy.qualificationRollingWindow!==undefined;
+  ok(!rolling||adaptive,"rolling qualification is adaptive research only");
   ok(!local||policy.contextStatistic==="sparseMean"&&policy.detectorMode==="contextual"&&sequential,"local roster requires sparse sequential context policy");
   const roster=local?localRosterT3(agents,policy.contextObserverRoster,{groups:policy.contextExpectedGroups,badBound:policy.badBound??1}):null;
   const rosterSets=local?new Map(Object.entries(roster).map(([k,v])=>[k,new Set(v)])):null;
@@ -43,13 +46,14 @@ function makePolicy({agents,contexts,model={},policy={},verifyEvidence,verifyRec
   const p=Object.freeze({admitLower:.6,retainLower:.5,minMass:20,minEss:30,fastFloor:.5,
     badBound:1,weightRatio:2,recoveryTicks:5,maxEventsPerTick:10000,...policy,
     ...(local?{contextObserverRoster:roster}:{}),
-    ...(adaptive?{contextAdaptiveRoster:Object.freeze({size:adaptiveDesign.size,memory:adaptiveDesign.memory})}:{}),
+    ...(adaptive?{contextAdaptiveRoster:Object.freeze({size:adaptiveDesign.size,memory:adaptiveDesign.memory,...(variable?{sizes:adaptiveDesign.sizes}:{})})}:{}),
     ...(policy.contextProfiles&&Object.getPrototypeOf(policy.contextProfiles)===Object.prototype?{contextProfiles:Object.freeze({...policy.contextProfiles})}:{}),
     ...(policy.contextProfileSets&&Object.getPrototypeOf(policy.contextProfileSets)===Object.prototype?{contextProfileSets:Object.freeze(Object.fromEntries(Object.entries(policy.contextProfileSets).map(([k,v])=>[k,Array.isArray(v)?Object.freeze([...v]):v])))}:{})});
   ok([p.admitLower,p.retainLower,p.fastFloor].every(unit)&&p.retainLower<=p.admitLower,"invalid thresholds");
   ok([p.minMass,p.minEss].every(x=>Number.isFinite(x)&&x>0)&&[p.badBound,p.recoveryTicks,p.maxEventsPerTick].every(nat)&&p.recoveryTicks>0&&p.maxEventsPerTick>0&&Number.isFinite(p.weightRatio)&&p.weightRatio>=1,"invalid policy");
   const qc=scheduled?qualificationConfig({window:policy.qualificationWindow??40,stride:policy.qualificationStride??40,horizon:c.horizon,agents:c.agents,contexts:c.contexts,risk:full.systemRisk/2,maxDrift:c.maxDrift,fastFloor:p.fastFloor}):null;
   const sc=sequential?sequentialConfig({horizon:c.horizon,agents:c.agents,contexts:c.contexts,risk:full.systemRisk/2,maxEpisodes:policy.qualificationEpisodes??2,minSamples:policy.qualificationMinSamples??5,revocationPatience:policy.qualificationRevocationPatience??1,missingRevocationPatience:policy.qualificationMissingRevocationPatience??null,restartAfterGood:policy.qualificationRestartAfterGood??false,restartUnqualified:policy.qualificationRestartUnqualified??false,restartGoodTicks:policy.qualificationRestartGoodTicks??1,maxDrift:c.maxDrift,fastFloor:p.fastFloor,admitLower:p.admitLower,retainLower:p.retainLower}):null;
+  const rc=rolling?rollingConfigT3(sc,policy.qualificationRollingWindow):null;
   const contextual=policy.detectorMode==="contextual";
   ok(policy.detectorMode===undefined||["fixed","contextual"].includes(policy.detectorMode),"invalid detector mode");
   ok(!contextual||typeof verifyContext==="function","trusted context verifier required");
@@ -63,13 +67,18 @@ function makePolicy({agents,contexts,model={},policy={},verifyEvidence,verifyRec
   ok(policy.contextAvailabilityPatience===undefined||sparse&&nat(availabilityPatience)&&availabilityPatience>0,"invalid availability diagnostic patience");
   const meanDesign=bounded?Object.freeze({groups:policy.contextExpectedGroups,badBound:p.badBound}):null;
   if(bounded&&!local&&!adaptive)ok(meanDesign.groups===agents.length-1,"bounded mean requires complete distinct observer groups per target");
-  const dc=contextual?contextConfigT3(c,bounded?boundedMeanProfilesT3(policy.contextProfiles,meanDesign,policy.contextProfileSets):policy.contextProfiles):null;
+  const sourceProfiles=contextual?(bounded?boundedMeanProfilesT3(policy.contextProfiles,meanDesign,policy.contextProfileSets):policy.contextProfiles):null;
+  // Encode the predetermined size/profile product internally. The external
+  // verifier receives only the declared context label, never this mapping.
+  const profileKey=(m,z)=>JSON.stringify([m,z]);
+  const detectorProfiles=variable?Object.fromEntries(adaptiveDesign.sizes.flatMap(m=>Object.entries(boundedMeanProfilesT3(policy.contextProfiles,{groups:m,badBound:p.badBound},policy.contextProfileSets)).map(([z,b])=>[profileKey(m,z),b]))):sourceProfiles;
+  const dc=contextual?contextConfigT3(c,detectorProfiles):null;
   const targetBadBound=policy.contextTargetBadBound??p.badBound;
   ok(!contextual||nat(targetBadBound),"invalid target diagnostic bound");
   const A=[...agents],C=[...contexts],allowed=new Set(A),ctx=new Set(C);
   let tick=0,tracks=new Map(),states=new Map(),seen=new Set(),bindings=new Map(),recoverySeen=new Set();
   for(const z of C)for(const target of A){
-    states.set(key(z,target),{status:"PROBATION",detector:dc?(eprocess?createContextEDetectorT3(dc):createContextDetectorT3(dc)):createDetectorT3(c),recoveryCount:0,qualification:sc?createSequential(sc):qc?createQualification(qc):null});
+    states.set(key(z,target),{status:"PROBATION",detector:dc?(eprocess?createContextEDetectorT3(dc):createContextDetectorT3(dc)):createDetectorT3(c),recoveryCount:0,qualification:rc?createRollingT3(rc):sc?createSequential(sc):qc?createQualification(qc):null});
     for(const observer of observers(target))tracks.set(key(z,target,observer),createDirectT3(c));
   }
   let deliveryHistory=new Map(),previousRosters=new Map();
@@ -90,7 +99,7 @@ function makePolicy({agents,contexts,model={},policy={},verifyEvidence,verifyRec
     if(dc){
       for(const x of contextRecords)if(x&&ctx.has(x.context))contextCounts.set(x.context,(contextCounts.get(x.context)??0)+1);
       for(const x of contextRecords){
-        if(!x||!ctx.has(x.context)||contextCounts.get(x.context)!==1||x.tick!==next||typeof x.profile!=="string"||!Object.hasOwn(dc.profiles,x.profile))continue;
+        if(!x||!ctx.has(x.context)||contextCounts.get(x.context)!==1||x.tick!==next||typeof x.profile!=="string"||!Object.hasOwn(sourceProfiles,x.profile))continue;
         const canonical=Object.freeze({tick:next,context:x.context,profile:x.profile});
         if(verifyContext(canonical,x.proof)===true)verifiedProfiles.set(x.context,x.profile);
       }
@@ -169,21 +178,23 @@ function makePolicy({agents,contexts,model={},policy={},verifyEvidence,verifyRec
       // Detector statistic is one equally weighted group median per tick.
       const rawQ=quorum?median(targetGroups.get(sk)):null;
       const profile=dc?(verifiedProfiles.get(z)??null):null;
-      const meanEvidence=sparse?sparseMeanT3(distinctRoster?(targetGroups.get(sk)??[]):[],meanDesign):bounded?boundedMeanT3(targetGroups.get(sk)??[],meanDesign):null;
+      const selectedDesign=variable?{groups:selectedRosters.get(sk).length,badBound:p.badBound}:meanDesign;
+      const detectorProfile=variable&&profile!==null?profileKey(selectedDesign.groups,profile):profile;
+      const meanEvidence=sparse?sparseMeanT3(distinctRoster?(targetGroups.get(sk)??[]):[],selectedDesign):bounded?boundedMeanT3(targetGroups.get(sk)??[],selectedDesign):null;
       // Detector and admission have different estimands. Never lower the absolute gate.
       const q=sparse?(profile!==null&&distinctRoster&&quorum&&meanEvidence.quorum?meanEvidence.admissionLowerMedian:null):dc&&(profile===null||bounded&&!meanEvidence.available)?null:rawQ;
       // Under arbitrary value-dependent delivery, upper completion cannot
       // increase evidence of a downward change. Do not selectively skip
       // incomplete ticks; even an empty/colliding roster contributes one.
       const detectorQ=sparse?(profile===null?null:meanEvidence.detectorUpper):bounded?(profile!==null&&meanEvidence.available?meanEvidence.mean:null):q;
-      let detector=dc?(eprocess?stepContextEDetectorT3(old.detector,detectorQ,profile,dc):stepContextDetectorT3(old.detector,detectorQ,profile,dc)):stepDetectorT3(old.detector,q,c),status=old.status,count=old.recoveryCount,reason="insufficient_evidence";
+      let detector=dc?(eprocess?stepContextEDetectorT3(old.detector,detectorQ,detectorProfile,dc):stepContextDetectorT3(old.detector,detectorQ,detectorProfile,dc)):stepDetectorT3(old.detector,q,c),status=old.status,count=old.recoveryCount,reason="insufficient_evidence";
       const sufficient=quorum&&fresh.filter(g=>g.mass>=p.minMass&&g.neff>=p.minEss).length>2*p.badBound;
       // Recompute strict quorum from qualified groups, not all available groups.
       const qualified=fresh.filter(g=>g.mass>=p.minMass&&g.neff>=p.minEss);
       const strict=robustReputationT3(qualified,{badBound:p.badBound,weightRatio:p.weightRatio});
       const fast=quorum?median(fresh.map(g=>g.fast)):null;
       const currentScore=quorum?median(fresh.map(g=>g.current)):null;
-      const qualification=sc?stepSequential(old.qualification,q,sc):qc?stepQualification(old.qualification,q,qc):null;
+      const qualification=rc?stepRollingT3(old.qualification,q,rc):sc?stepSequential(old.qualification,q,sc):qc?stepQualification(old.qualification,q,qc):null;
       const admissionLower=(qc||sc)?qualification.lower:(strict.available?strict.lower:0);
       // Scheduled qualification is a separate estimand; legacy pair bounds remain diagnostics.
       const admissionEvidence=(qc||sc)?quorum&&qualification.certificate!==null&&qualification.suspended!==true:sufficient&&strict.available;
@@ -203,11 +214,11 @@ function makePolicy({agents,contexts,model={},policy={},verifyEvidence,verifyRec
       else if(old.status==="ADMITTED"&&retain){status="ADMITTED";reason="retained";}
       else if(good){status="ADMITTED";reason="strict_admission";}
       else {status="PROBATION";reason=quorum?"bounds_or_fast_gate":"no_quorum";}
-      const availability=sparse?stepAvailabilityT3(old.availability,{groups:meanDesign.groups,observed:fresh.length,badBound:p.badBound,contextVerified:profile!==null,distinctRoster,patience:availabilityPatience}):null;
+      const availability=sparse?stepAvailabilityT3(old.availability,{groups:selectedDesign.groups,observed:fresh.length,badBound:p.badBound,contextVerified:profile!==null,distinctRoster,patience:availabilityPatience}):null;
       ns.set(sk,{status,detector,recoveryCount:count,qualification,...(sparse?{availability}: {})});
       const selected=adaptive?selectedRosters.get(sk):null,priorRoster=adaptive?previousRosters.get(sk):null;
-      results.push({context:z,target,status,...(adaptive?{adaptiveRoster:{selected:[...selected],replacements:priorRoster?selected.filter(a=>!priorRoster.includes(a)).length:0,telemetryObserved:nextDelivery.get(sk)?.size??0,selectionTick:next-1,scope:"past verified delivery; selected-stream running mean"}}:{}),eligible:status==="ADMITTED",reason,...(dc?{rawQuality:rawQ,contextProfile:profile,contextVerified:profile!==null,detectorQuality:detectorQ,...(bounded?{meanEvidence}: {}),...(sparse?{admissionQuality:q,distinctRoster,availability,...(local?{rosterSize:meanDesign.groups}: {})}: {})}:{}),groups:fresh.length,qualifiedGroups:qualified.length,
-        slowLower:strict.available?strict.lower:0,admissionLower,qualificationMode:sc?"sequential":qc?"scheduled":"legacy",qualificationEpisode:qualification?.episode??null,qualificationSuspended:qualification?.suspended??false,qualificationWaitingRestart:qualification?.waitingRestart??false,qualificationExhausted:qualification?.exhausted??false,qualificationCheckpoint:qualification?.checkpoint??false,fast,detector:{...detector,...(detector.logActive?{logActive:[...detector.logActive]}:{})},recoveryCount:count,
+      results.push({context:z,target,status,...(adaptive?{adaptiveRoster:{selected:[...selected],size:selected.length,replacements:priorRoster?selected.filter(a=>!priorRoster.includes(a)).length:0,telemetryObserved:nextDelivery.get(sk)?.size??0,selectionTick:next-1,scope:"past verified delivery; selected-stream running mean"}}:{}),eligible:status==="ADMITTED",reason,...(dc?{rawQuality:rawQ,contextProfile:profile,contextVerified:profile!==null,detectorQuality:detectorQ,...(bounded?{meanEvidence}: {}),...(sparse?{admissionQuality:q,distinctRoster,availability,...(local?{rosterSize:meanDesign.groups}: {})}: {})}:{}),groups:fresh.length,qualifiedGroups:qualified.length,
+        slowLower:strict.available?strict.lower:0,admissionLower,qualificationMode:rc?"rolling":sc?"sequential":qc?"scheduled":"legacy",qualificationEpisode:qualification?.episode??null,qualificationSuspended:qualification?.suspended??false,qualificationWaitingRestart:qualification?.waitingRestart??false,qualificationExhausted:qualification?.exhausted??false,qualificationCheckpoint:qualification?.checkpoint??false,fast,detector:{...detector,...(detector.logActive?{logActive:[...detector.logActive]}:{})},recoveryCount:count,
         score:currentScore,slowScore:rep.available?rep.mu:null,conditionalBounds:true,researchArm,authorizationGuarantee:adaptive?"research_only":researchArm==="baseline"?"conditional":"none"});
     }
     // Commit only after all verifier calls and calculations succeed.
@@ -223,5 +234,5 @@ function makePolicy({agents,contexts,model={},policy={},verifyEvidence,verifyRec
     }
     return {tick,rejected,results};
   }
-  return Object.freeze({advance,get tick(){return tick;},model:c,policy:p,qualificationConfig:sc??qc,totalRisk:full.systemRisk,researchArm,...(adaptive?{adaptivePassport:Object.freeze({version:T3_ADAPTIVE_ROSTER_VERSION,totalRisk:full.systemRisk,groups:adaptiveDesign.size,badBound:p.badBound,memory:adaptiveDesign.memory,selection:"past authenticated unique delivery; fixed size; all peers telemetry",estimand:"running conditional mean of selected lower-completed median; not instantaneous or roster-specific",operationalAuthorization:false})}:{}),...(dc?{contextConfig:dc}: {})});
+  return Object.freeze({advance,get tick(){return tick;},model:c,policy:p,qualificationConfig:rc?Object.freeze({...rc.config,window:rc.window,mode:"rolling"}):sc??qc,totalRisk:full.systemRisk,researchArm,...(adaptive?{adaptivePassport:Object.freeze({version:variable||rolling?"t3-adaptive-roster-0.16.0":T3_ADAPTIVE_ROSTER_VERSION,totalRisk:full.systemRisk,groups:adaptiveDesign.size,...(variable?{sizes:adaptiveDesign.sizes}:{}),...(rolling?{qualificationWindow:rc.window}:{}),badBound:p.badBound,memory:adaptiveDesign.memory,selection:variable?"past authenticated unique delivery; variable size; all peers telemetry":"past authenticated unique delivery; fixed size; all peers telemetry",estimand:"running conditional mean of selected lower-completed median; not instantaneous or roster-specific",operationalAuthorization:false})}:{}),...(dc?{contextConfig:dc}: {})});
 }
