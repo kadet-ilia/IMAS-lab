@@ -45,7 +45,8 @@ export function createSequential(raw={}){
  const c=sequentialConfig(raw);
  return {tick:0,episode:1,n:0,sum:0,certificate:null,lower:0,badStreak:0,suspended:false,pendingRestart:false,exhausted:false,configKey:key(c)};
 }
-export function stepSequential(state,q,raw={}){
+export function stepSequential(state,q,raw={},restartGate=true){
+ ok(typeof restartGate==="boolean","invalid restart gate");
  const c=sequentialConfig(raw);
  ok(state.configKey===key(c)&&state.tick<c.horizon,"sequential configuration mismatch or horizon exhausted");
  ok(q===null||unit(q),"invalid group quality");
@@ -56,7 +57,7 @@ export function stepSequential(state,q,raw={}){
   else if(c.restartAfterGood){
    // A good observation only selects the next episode's start. It is not
    // counted: future increments begin at the next tick, preserving predictability.
-   const recoveryStreak=q===null||q<c.fastFloor?0:(state.recoveryStreak??0)+1;
+   const recoveryStreak=!restartGate||q===null||q<c.fastFloor?0:(state.recoveryStreak??0)+1;
    if(recoveryStreak<c.restartGoodTicks)return {...state,tick,certificate:null,lower:0,suspended:false,checkpoint:false,waitingRestart:true,...(c.restartGoodTicks>1?{recoveryStreak}: {})};
    return {tick,episode:episode+1,n:0,sum:0,certificate:null,lower:0,badStreak:0,suspended:false,pendingRestart:false,exhausted:false,checkpoint:false,waitingRestart:false,configKey:state.configKey};
   }
