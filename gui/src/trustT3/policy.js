@@ -38,6 +38,8 @@ function makePolicy({agents,contexts,model={},policy={},verifyEvidence,verifyRec
   ok(!adaptive||policy.contextExpectedGroups===adaptiveDesign.size,"adaptive roster size mismatch");
   const variable=adaptive&&adaptiveDesign.sizes.length>1,rolling=policy.qualificationRollingWindow!==undefined;
   ok(!rolling||adaptive,"rolling qualification is adaptive research only");
+  const guarded=policy.qualificationRestartDeliveryFloor!==undefined;
+  ok(!guarded||adaptive&&!rolling&&policy.qualificationRestartAfterGood===true&&unit(policy.qualificationRestartDeliveryFloor),"delivery guard requires adaptive deferred restart");
   ok(!local||policy.contextStatistic==="sparseMean"&&policy.detectorMode==="contextual"&&sequential,"local roster requires sparse sequential context policy");
   const roster=local?localRosterT3(agents,policy.contextObserverRoster,{groups:policy.contextExpectedGroups,badBound:policy.badBound??1}):null;
   const rosterSets=local?new Map(Object.entries(roster).map(([k,v])=>[k,new Set(v)])):null;
@@ -194,7 +196,9 @@ function makePolicy({agents,contexts,model={},policy={},verifyEvidence,verifyRec
       const strict=robustReputationT3(qualified,{badBound:p.badBound,weightRatio:p.weightRatio});
       const fast=quorum?median(fresh.map(g=>g.fast)):null;
       const currentScore=quorum?median(fresh.map(g=>g.current)):null;
-      const qualification=rc?stepRollingT3(old.qualification,q,rc):sc?stepSequential(old.qualification,q,sc):qc?stepQualification(old.qualification,q,qc):null;
+      const deliveryFraction=adaptive?(nextDelivery.get(sk)?.size??0)/(A.length-1):null;
+      const restartGate=!guarded||deliveryFraction>=p.qualificationRestartDeliveryFloor;
+      const qualification=rc?stepRollingT3(old.qualification,q,rc):sc?stepSequential(old.qualification,q,sc,restartGate):qc?stepQualification(old.qualification,q,qc):null;
       const admissionLower=(qc||sc)?qualification.lower:(strict.available?strict.lower:0);
       // Scheduled qualification is a separate estimand; legacy pair bounds remain diagnostics.
       const admissionEvidence=(qc||sc)?quorum&&qualification.certificate!==null&&qualification.suspended!==true:sufficient&&strict.available;
@@ -217,7 +221,7 @@ function makePolicy({agents,contexts,model={},policy={},verifyEvidence,verifyRec
       const availability=sparse?stepAvailabilityT3(old.availability,{groups:selectedDesign.groups,observed:fresh.length,badBound:p.badBound,contextVerified:profile!==null,distinctRoster,patience:availabilityPatience}):null;
       ns.set(sk,{status,detector,recoveryCount:count,qualification,...(sparse?{availability}: {})});
       const selected=adaptive?selectedRosters.get(sk):null,priorRoster=adaptive?previousRosters.get(sk):null;
-      results.push({context:z,target,status,...(adaptive?{adaptiveRoster:{selected:[...selected],size:selected.length,replacements:priorRoster?selected.filter(a=>!priorRoster.includes(a)).length:0,telemetryObserved:nextDelivery.get(sk)?.size??0,selectionTick:next-1,scope:"past verified delivery; selected-stream running mean"}}:{}),eligible:status==="ADMITTED",reason,...(dc?{rawQuality:rawQ,contextProfile:profile,contextVerified:profile!==null,detectorQuality:detectorQ,...(bounded?{meanEvidence}: {}),...(sparse?{admissionQuality:q,distinctRoster,availability,...(local?{rosterSize:meanDesign.groups}: {})}: {})}:{}),groups:fresh.length,qualifiedGroups:qualified.length,
+      results.push({context:z,target,status,...(adaptive?{adaptiveRoster:{selected:[...selected],size:selected.length,deliveryFraction,restartGate,replacements:priorRoster?selected.filter(a=>!priorRoster.includes(a)).length:0,telemetryObserved:nextDelivery.get(sk)?.size??0,selectionTick:next-1,scope:"past verified delivery; selected-stream running mean"}}:{}),eligible:status==="ADMITTED",reason,...(dc?{rawQuality:rawQ,contextProfile:profile,contextVerified:profile!==null,detectorQuality:detectorQ,...(bounded?{meanEvidence}: {}),...(sparse?{admissionQuality:q,distinctRoster,availability,...(local?{rosterSize:meanDesign.groups}: {})}: {})}:{}),groups:fresh.length,qualifiedGroups:qualified.length,
         slowLower:strict.available?strict.lower:0,admissionLower,qualificationMode:rc?"rolling":sc?"sequential":qc?"scheduled":"legacy",qualificationEpisode:qualification?.episode??null,qualificationSuspended:qualification?.suspended??false,qualificationWaitingRestart:qualification?.waitingRestart??false,qualificationExhausted:qualification?.exhausted??false,qualificationCheckpoint:qualification?.checkpoint??false,fast,detector:{...detector,...(detector.logActive?{logActive:[...detector.logActive]}:{})},recoveryCount:count,
         score:currentScore,slowScore:rep.available?rep.mu:null,conditionalBounds:true,researchArm,authorizationGuarantee:adaptive?"research_only":researchArm==="baseline"?"conditional":"none"});
     }
@@ -234,5 +238,5 @@ function makePolicy({agents,contexts,model={},policy={},verifyEvidence,verifyRec
     }
     return {tick,rejected,results};
   }
-  return Object.freeze({advance,get tick(){return tick;},model:c,policy:p,qualificationConfig:rc?Object.freeze({...rc.config,window:rc.window,mode:"rolling"}):sc??qc,totalRisk:full.systemRisk,researchArm,...(adaptive?{adaptivePassport:Object.freeze({version:variable||rolling?"t3-adaptive-roster-0.16.0":T3_ADAPTIVE_ROSTER_VERSION,totalRisk:full.systemRisk,groups:adaptiveDesign.size,...(variable?{sizes:adaptiveDesign.sizes}:{}),...(rolling?{qualificationWindow:rc.window}:{}),badBound:p.badBound,memory:adaptiveDesign.memory,selection:variable?"past authenticated unique delivery; variable size; all peers telemetry":"past authenticated unique delivery; fixed size; all peers telemetry",estimand:rolling?"fixed suffix running conditional mean of selected lower-completed median; not instantaneous or roster-specific":"running conditional mean of selected lower-completed median; not instantaneous or roster-specific",operationalAuthorization:false})}:{}),...(dc?{contextConfig:dc}: {})});
+  return Object.freeze({advance,get tick(){return tick;},model:c,policy:p,qualificationConfig:rc?Object.freeze({...rc.config,window:rc.window,mode:"rolling"}):sc??qc,totalRisk:full.systemRisk,researchArm,...(adaptive?{adaptivePassport:Object.freeze({version:variable||rolling||guarded?"t3-adaptive-roster-0.16.0":T3_ADAPTIVE_ROSTER_VERSION,totalRisk:full.systemRisk,groups:adaptiveDesign.size,...(variable?{sizes:adaptiveDesign.sizes}:{}),...(rolling?{qualificationWindow:rc.window}:{}),...(guarded?{restartDeliveryFloor:p.qualificationRestartDeliveryFloor,restartGoodTicks:sc.restartGoodTicks}:{}),badBound:p.badBound,memory:adaptiveDesign.memory,selection:variable?"past authenticated unique delivery; variable size; all peers telemetry":"past authenticated unique delivery; fixed size; all peers telemetry",estimand:rolling?"fixed suffix running conditional mean of selected lower-completed median; not instantaneous or roster-specific":"running conditional mean of selected lower-completed median; not instantaneous or roster-specific",operationalAuthorization:false})}:{}),...(dc?{contextConfig:dc}: {})});
 }
