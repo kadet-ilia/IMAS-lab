@@ -12,5 +12,5 @@ test("KL bounded-score upper endpoint and finite Bernoulli coverage",()=>{
 test("complete dynamic archive is audited and underpowered results are not certified",()=>{
  const a=runDynamicRosterStudy({runs:1,losses:[.1],seed:20270108}),r=auditDynamicRosterT3(a);
  assert.equal(r.scenarios[0].selected,null);assert.equal(r.operationalAuthorization,false);assert.equal(r.scenarios[0].alternatives.length,4);
- for(const change of [x=>x.rows.pop(),x=>x.rows[0]=x.rows[1],x=>x.rows[3].trace[0].admitted=1,x=>x.rows[3].passport.rosterBank.members[0].risk=.05,x=>x.rows[0].trace[40].regime=(x.rows[0].trace[40].regime+1)%3]){const b=JSON.parse(JSON.stringify(a));change(b);assert.throws(()=>auditDynamicRosterT3(b));}
+ for(const change of [x=>x.rows.pop(),x=>x.rows[0]=x.rows[1],x=>x.rows[3].trace[0].admitted=1,x=>x.rows[3].passport.rosterBank.members[0].risk=.05,x=>x.rows[0].trace[40].regime=(x.rows[0].trace[40].regime+1)%3,x=>x.rows[0].metrics.detection_rate=.5,x=>x.rows[0].metrics.false_honest_count=1]){const b=JSON.parse(JSON.stringify(a));change(b);assert.throws(()=>auditDynamicRosterT3(b));}
 });
