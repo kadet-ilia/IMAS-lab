@@ -6,7 +6,8 @@ import {qualificationConfig,createQualification,stepQualification} from "./quali
 import {sequentialConfig,createSequential,stepSequential} from "./sequential.js";
 import {contextConfigT3,createContextDetectorT3,stepContextDetectorT3,diagnoseContextT3,createContextEDetectorT3,stepContextEDetectorT3} from "./context.js";
 import {boundedMeanT3,boundedMeanProfilesT3,diagnoseBoundedContextT3} from "./boundedMean.js";
-export const T3_POLICY_VERSION="t3-policy-0.11.0";
+import {sparseMeanT3} from "./sparseMean.js";
+export const T3_POLICY_VERSION="t3-policy-0.12.0";
 export const T3_RESEARCH_ARMS=Object.freeze(["baseline","without_cusum","without_fast_history","without_certificate"]);
 const ok=(v,m)=>{if(!v)throw new RangeError(m)};
 const unit=x=>Number.isFinite(x)&&x>=0&&x<=1;
@@ -34,14 +35,15 @@ function makePolicy({agents,contexts,model={},policy={},verifyEvidence,verifyRec
   ok([p.admitLower,p.retainLower,p.fastFloor].every(unit)&&p.retainLower<=p.admitLower,"invalid thresholds");
   ok([p.minMass,p.minEss].every(x=>Number.isFinite(x)&&x>0)&&[p.badBound,p.recoveryTicks,p.maxEventsPerTick].every(nat)&&p.recoveryTicks>0&&p.maxEventsPerTick>0&&Number.isFinite(p.weightRatio)&&p.weightRatio>=1,"invalid policy");
   const qc=scheduled?qualificationConfig({window:policy.qualificationWindow??40,stride:policy.qualificationStride??40,horizon:c.horizon,agents:c.agents,contexts:c.contexts,risk:full.systemRisk/2,maxDrift:c.maxDrift,fastFloor:p.fastFloor}):null;
-  const sc=sequential?sequentialConfig({horizon:c.horizon,agents:c.agents,contexts:c.contexts,risk:full.systemRisk/2,maxEpisodes:policy.qualificationEpisodes??2,minSamples:policy.qualificationMinSamples??5,revocationPatience:policy.qualificationRevocationPatience??1,restartAfterGood:policy.qualificationRestartAfterGood??false,restartUnqualified:policy.qualificationRestartUnqualified??false,maxDrift:c.maxDrift,fastFloor:p.fastFloor,admitLower:p.admitLower,retainLower:p.retainLower}):null;
+  const sc=sequential?sequentialConfig({horizon:c.horizon,agents:c.agents,contexts:c.contexts,risk:full.systemRisk/2,maxEpisodes:policy.qualificationEpisodes??2,minSamples:policy.qualificationMinSamples??5,revocationPatience:policy.qualificationRevocationPatience??1,restartAfterGood:policy.qualificationRestartAfterGood??false,restartUnqualified:policy.qualificationRestartUnqualified??false,restartGoodTicks:policy.qualificationRestartGoodTicks??1,maxDrift:c.maxDrift,fastFloor:p.fastFloor,admitLower:p.admitLower,retainLower:p.retainLower}):null;
   const contextual=policy.detectorMode==="contextual";
   ok(policy.detectorMode===undefined||["fixed","contextual"].includes(policy.detectorMode),"invalid detector mode");
   ok(!contextual||typeof verifyContext==="function","trusted context verifier required");
   const eprocess=policy.contextDetectorMethod==="eprocess";
   ok(policy.contextDetectorMethod===undefined||contextual&&["cusum","eprocess"].includes(policy.contextDetectorMethod),"invalid context detector method");
-  const bounded=policy.contextStatistic==="boundedMean";
-  ok(policy.contextStatistic===undefined||contextual&&["median","boundedMean"].includes(policy.contextStatistic),"invalid context statistic");
+  const sparse=policy.contextStatistic==="sparseMean";
+  const bounded=policy.contextStatistic==="boundedMean"||sparse;
+  ok(policy.contextStatistic===undefined||contextual&&["median","boundedMean","sparseMean"].includes(policy.contextStatistic),"invalid context statistic");
   ok(policy.contextProfileSets===undefined||bounded,"profile sets require bounded mean");
   const meanDesign=bounded?Object.freeze({groups:policy.contextExpectedGroups,badBound:p.badBound}):null;
   if(bounded)ok(meanDesign.groups===agents.length-1,"bounded mean requires complete distinct observer groups per target");
@@ -121,6 +123,7 @@ function makePolicy({agents,contexts,model={},policy={},verifyEvidence,verifyRec
       targetGroups.get(sk).push(median(list.map(x=>x.q)));
       groupMasses.set(gk,list.reduce((s,x)=>s+x.weight,0));
     }
+    const distinctRoster=!sparse||new Set(localBindings.values()).size===localBindings.size;
     const nt=new Map(),ns=new Map(),results=[];
     for(const z of C)for(const target of A){
       const sk=key(z,target),old=states.get(sk),fresh=[],byGroup=new Map();
@@ -143,10 +146,13 @@ function makePolicy({agents,contexts,model={},policy={},verifyEvidence,verifyRec
       // Detector statistic is one equally weighted group median per tick.
       const rawQ=quorum?median(targetGroups.get(sk)):null;
       const profile=dc?(verifiedProfiles.get(z)??null):null;
-      const meanEvidence=bounded?boundedMeanT3(targetGroups.get(sk)??[],meanDesign):null;
+      const meanEvidence=sparse?sparseMeanT3(distinctRoster?(targetGroups.get(sk)??[]):[],meanDesign):bounded?boundedMeanT3(targetGroups.get(sk)??[],meanDesign):null;
       // Detector and admission have different estimands. Never lower the absolute gate.
-      const q=dc&&(profile===null||bounded&&!meanEvidence.available)?null:rawQ;
-      const detectorQ=bounded?(profile!==null&&meanEvidence.available?meanEvidence.mean:null):q;
+      const q=sparse?(profile!==null&&distinctRoster&&quorum&&meanEvidence.quorum?meanEvidence.admissionLowerMedian:null):dc&&(profile===null||bounded&&!meanEvidence.available)?null:rawQ;
+      // Under arbitrary value-dependent delivery, upper completion cannot
+      // increase evidence of a downward change. Do not selectively skip
+      // incomplete ticks; even an empty/colliding roster contributes one.
+      const detectorQ=sparse?(profile===null?null:meanEvidence.detectorUpper):bounded?(profile!==null&&meanEvidence.available?meanEvidence.mean:null):q;
       let detector=dc?(eprocess?stepContextEDetectorT3(old.detector,detectorQ,profile,dc):stepContextDetectorT3(old.detector,detectorQ,profile,dc)):stepDetectorT3(old.detector,q,c),status=old.status,count=old.recoveryCount,reason="insufficient_evidence";
       const sufficient=quorum&&fresh.filter(g=>g.mass>=p.minMass&&g.neff>=p.minEss).length>2*p.badBound;
       // Recompute strict quorum from qualified groups, not all available groups.
@@ -175,7 +181,7 @@ function makePolicy({agents,contexts,model={},policy={},verifyEvidence,verifyRec
       else if(good){status="ADMITTED";reason="strict_admission";}
       else {status="PROBATION";reason=quorum?"bounds_or_fast_gate":"no_quorum";}
       ns.set(sk,{status,detector,recoveryCount:count,qualification});
-      results.push({context:z,target,status,eligible:status==="ADMITTED",reason,...(dc?{rawQuality:rawQ,contextProfile:profile,contextVerified:profile!==null,detectorQuality:detectorQ,...(bounded?{meanEvidence}: {})}:{}),groups:fresh.length,qualifiedGroups:qualified.length,
+      results.push({context:z,target,status,eligible:status==="ADMITTED",reason,...(dc?{rawQuality:rawQ,contextProfile:profile,contextVerified:profile!==null,detectorQuality:detectorQ,...(bounded?{meanEvidence}: {}),...(sparse?{admissionQuality:q,distinctRoster}: {})}:{}),groups:fresh.length,qualifiedGroups:qualified.length,
         slowLower:strict.available?strict.lower:0,admissionLower,qualificationMode:sc?"sequential":qc?"scheduled":"legacy",qualificationEpisode:qualification?.episode??null,qualificationSuspended:qualification?.suspended??false,qualificationWaitingRestart:qualification?.waitingRestart??false,qualificationExhausted:qualification?.exhausted??false,qualificationCheckpoint:qualification?.checkpoint??false,fast,detector:{...detector,...(detector.logActive?{logActive:[...detector.logActive]}:{})},recoveryCount:count,
         score:currentScore,slowScore:rep.available?rep.mu:null,conditionalBounds:true,researchArm,authorizationGuarantee:researchArm==="baseline"?"conditional":"none"});
     }
