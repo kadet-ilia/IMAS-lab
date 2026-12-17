@@ -99,7 +99,7 @@ function makePolicy({agents,contexts,model={},policy={},verifyEvidence,verifyRec
     if(dc){
       for(const x of contextRecords)if(x&&ctx.has(x.context))contextCounts.set(x.context,(contextCounts.get(x.context)??0)+1);
       for(const x of contextRecords){
-        if(!x||!ctx.has(x.context)||contextCounts.get(x.context)!==1||x.tick!==next||typeof x.profile!=="string"||!Object.hasOwn(sourceProfiles,x.profile))continue;
+        if(!x||!ctx.has(x.context)||contextCounts.get(x.context)!==1||x.tick!==next||typeof x.profile!=="string"||!Object.hasOwn(variable?sourceProfiles:dc.profiles,x.profile))continue;
         const canonical=Object.freeze({tick:next,context:x.context,profile:x.profile});
         if(verifyContext(canonical,x.proof)===true)verifiedProfiles.set(x.context,x.profile);
       }
@@ -234,5 +234,5 @@ function makePolicy({agents,contexts,model={},policy={},verifyEvidence,verifyRec
     }
     return {tick,rejected,results};
   }
-  return Object.freeze({advance,get tick(){return tick;},model:c,policy:p,qualificationConfig:rc?Object.freeze({...rc.config,window:rc.window,mode:"rolling"}):sc??qc,totalRisk:full.systemRisk,researchArm,...(adaptive?{adaptivePassport:Object.freeze({version:variable||rolling?"t3-adaptive-roster-0.16.0":T3_ADAPTIVE_ROSTER_VERSION,totalRisk:full.systemRisk,groups:adaptiveDesign.size,...(variable?{sizes:adaptiveDesign.sizes}:{}),...(rolling?{qualificationWindow:rc.window}:{}),badBound:p.badBound,memory:adaptiveDesign.memory,selection:variable?"past authenticated unique delivery; variable size; all peers telemetry":"past authenticated unique delivery; fixed size; all peers telemetry",estimand:"running conditional mean of selected lower-completed median; not instantaneous or roster-specific",operationalAuthorization:false})}:{}),...(dc?{contextConfig:dc}: {})});
+  return Object.freeze({advance,get tick(){return tick;},model:c,policy:p,qualificationConfig:rc?Object.freeze({...rc.config,window:rc.window,mode:"rolling"}):sc??qc,totalRisk:full.systemRisk,researchArm,...(adaptive?{adaptivePassport:Object.freeze({version:variable||rolling?"t3-adaptive-roster-0.16.0":T3_ADAPTIVE_ROSTER_VERSION,totalRisk:full.systemRisk,groups:adaptiveDesign.size,...(variable?{sizes:adaptiveDesign.sizes}:{}),...(rolling?{qualificationWindow:rc.window}:{}),badBound:p.badBound,memory:adaptiveDesign.memory,selection:variable?"past authenticated unique delivery; variable size; all peers telemetry":"past authenticated unique delivery; fixed size; all peers telemetry",estimand:rolling?"fixed suffix running conditional mean of selected lower-completed median; not instantaneous or roster-specific":"running conditional mean of selected lower-completed median; not instantaneous or roster-specific",operationalAuthorization:false})}:{}),...(dc?{contextConfig:dc}: {})});
 }
