@@ -2,7 +2,7 @@
 // No claim of cryptographic verification or independent evidence components.
 import {createT3Policy,createResearchT3Policy} from "./policy.js";
 import {aggregateM5} from "./aggregation.js";
-export const T3_INTEGRATION_VERSION="t3-e1-0.12.0";
+export const T3_INTEGRATION_VERSION="t3-e1-0.13.0";
 const ok=(v,m)=>{if(!v)throw new RangeError(m)};
 const unit=x=>Number.isFinite(x)&&x>=0&&x<=1;
 export function createT3SimulationController(options){return makeController(options,null);}
