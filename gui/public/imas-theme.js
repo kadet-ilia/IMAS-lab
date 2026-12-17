@@ -50,7 +50,8 @@
     return target.href;
   }
   function catalogURL(mode) {
-    const target = new URL("/experiments.html", location.href);
+    const target = new URL("/intro.html", location.href);
+    target.searchParams.set("view","experiments");
     target.searchParams.set("theme",normalize(mode)||"emerald");
     return target.href;
   }

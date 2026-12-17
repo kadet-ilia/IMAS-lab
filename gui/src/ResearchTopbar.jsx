@@ -93,7 +93,7 @@ export default function ResearchTopbar({children,showCatalog=true}){
           <path d="M3 10.5 12 3l9 7.5M5 9.5V21h14V9.5M9 21v-7h6v7"/>
         </svg><span>Стартовая</span>
       </button>
-      {showCatalog&&<button type="button" className="topbar-home-button topbar-catalog-button" aria-label="К выбору эксперимента" title="Открыть каталог экспериментов"
+      {showCatalog&&<button type="button" className="topbar-home-button topbar-catalog-button" aria-label="Открыть каталог экспериментов" title="Вернуться к выбору эксперимента"
         onClick={()=>{
           const theme=globalThis.IMASTheme;
           location.assign(theme.catalogURL(document.documentElement.dataset.themeMode||theme.read()));

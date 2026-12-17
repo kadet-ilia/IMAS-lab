@@ -91,14 +91,19 @@ for(const id of ["neon","light","mono","obsidian","emerald"]){
 }
 await page.locator("#themeToggle").click();
 await page.waitForFunction(()=>document.documentElement.dataset.sketch==="neon");
+// The same DOM must survive the handoff; only a tile click may open a workspace.
+await page.evaluate(()=>window.__pickerDocumentSentinel="same-document");
 await page.locator("#entryBtn").click();
-await page.waitForURL(url=>url.pathname==="/experiments.html",{timeout:30000});
+const pickerURL=url=>url.pathname==="/intro.html"&&url.searchParams.get("view")==="experiments";
+await page.waitForURL(pickerURL,{timeout:30000});
+await page.locator("#handoff.catalog-ready").waitFor();
 await page.getByRole("heading",{name:"Выбор эксперимента",exact:true}).waitFor();
+if(await page.evaluate(()=>window.__pickerDocumentSentinel)!=="same-document")throw Error("The completed picker was replaced");
 if(await page.locator("html").getAttribute("data-sketch")!=="neon")throw Error("Theme was lost during landing handoff");
-if(await page.locator("#imas-experiment-select").count())throw Error("Workspace unexpectedly mounted in the catalog");
-const cards=page.locator(".catalog-card");
+if(await page.locator("#imas-experiment-select").count())throw Error("Workspace unexpectedly mounted in the picker");
+const cards=page.locator("#hoPreview .previewTile");
 if(await cards.count()!==6)throw Error("Expected six experiments");
-const article=page.locator("#article-panel");
+const article=page.locator("#hoArticle");
 const definitions=[
   ["E1","trace","Математическая модель интеллектуальной мультиагентной системы"],
   ["E2","study-uncertainty","Модель распределённой поддержки принятия решений"],
@@ -108,51 +113,64 @@ const definitions=[
   ["E6","study-misinformation","Метод оценки рисков нарушения процессов коллективного принятия решений"],
 ];
 for(const [id,,title] of definitions){
-  const card=cards.filter({has:page.locator(".catalog-id",{hasText:new RegExp("^"+id+"$")})});
+  const card=page.locator('#hoPreview .previewTile[data-experiment="'+id+'"]');
   await card.hover();
   await article.getByRole("heading",{name:new RegExp("^"+title)}).waitFor();
   const url=new URL(await card.locator("a").getAttribute("href"));
   if(url.pathname!=="/workspace.html"||url.searchParams.get("experiment")!==id||url.searchParams.get("theme")!=="neon")throw Error("Wrong experiment link "+id);
 }
-await page.getByRole("radio",{name:"Emerald CyberSec",exact:true}).click();
-await page.waitForFunction(()=>localStorage.getItem("imas.ui.theme")==="emerald");
-await page.waitForFunction(()=>new URL(document.querySelector(".catalog-card-link").href).searchParams.get("theme")==="emerald");
+await page.locator("#hoArticleClose").click();
+await article.waitFor({state:"hidden"});
+for(const id of ["light","mono","obsidian","emerald"]){
+  await page.locator("#hoTheme").click();
+  await page.waitForFunction(id=>document.documentElement.dataset.sketch===id&&localStorage.getItem("imas.ui.theme")===id,id);
+}
+await page.waitForFunction(()=>new URL(document.querySelector(".previewOpen").href).searchParams.get("theme")==="emerald");
+await cards.first().hover();
+await article.getByRole("heading",{name:/^Математическая модель/}).waitFor();
 for(const width of [1920,1280,800,390]){
   await page.setViewportSize({width,height:900});
   const geometry=await page.evaluate(()=>{
-    const grid=document.querySelector(".catalog-grid").getBoundingClientRect(),panel=document.querySelector("#article-panel").getBoundingClientRect();
-    const button=document.querySelector(".topbar-home-button").getBoundingClientRect(),title=document.querySelector(".stand-title").getBoundingClientRect();
+    const grid=document.querySelector("#hoPreview").getBoundingClientRect(),panel=document.querySelector("#hoArticle").getBoundingClientRect();
+    const cardRects=[...document.querySelectorAll(".previewTile")].map(x=>x.getBoundingClientRect());
     return {overflow:document.documentElement.scrollWidth>innerWidth+2,
       overlap:grid.left<panel.right-1&&grid.right>panel.left+1&&grid.top<panel.bottom-1&&grid.bottom>panel.top+1,
-      homeOverlap:button.left<title.right-1&&button.right>title.left+1&&button.top<title.bottom-1&&button.bottom>title.top+1,
-      homeVisible:button.width>0&&button.left>=0&&button.right<=innerWidth+1};
+      horizontalClip:grid.left<0||grid.right>innerWidth+1||panel.left<0||panel.right>innerWidth+1,
+      cardOverlap:cardRects.some((a,i)=>cardRects.slice(i+1).some(b=>a.left<b.right-1&&a.right>b.left+1&&a.top<b.bottom-1&&a.bottom>b.top+1))};
   });
-  if(geometry.overflow||geometry.overlap||geometry.homeOverlap||!geometry.homeVisible)throw Error("Catalog layout: "+width+" "+JSON.stringify(geometry));
+  if(geometry.overflow||geometry.overlap||geometry.horizontalClip||geometry.cardOverlap)throw Error("Picker layout: "+width+" "+JSON.stringify(geometry));
 }
-await cards.first().getByRole("button",{name:"О статье"}).click();
+await cards.first().getByRole("button",{name:"О статье E1",exact:true}).click();
 await article.getByRole("heading",{name:/^Математическая модель/}).waitFor();
 await page.setViewportSize({width:1280,height:720});
 for(const [id,tab] of definitions){
-  await page.locator('.catalog-card[data-experiment="'+id+'"] a').click();
+  await page.locator('#hoPreview .previewTile[data-experiment="'+id+'"] a').click();
   await page.waitForURL(url=>url.pathname==="/workspace.html"&&url.searchParams.get("experiment")===id,{timeout:30000});
   await page.waitForFunction(tab=>document.querySelector("#imas-experiment-select")?.value===tab,tab);
   if(await page.locator("html").getAttribute("data-sketch")!=="emerald")throw Error("Theme lost at "+id);
-  await page.getByRole("button",{name:"К выбору эксперимента",exact:true}).click();
-  await page.waitForURL(url=>url.pathname==="/experiments.html");
+  await page.locator(".topbar").getByRole("button",{name:"Открыть каталог экспериментов",exact:true}).click();
+  await page.waitForURL(pickerURL);
+  await page.locator("#handoff.catalog-ready").waitFor();
+  if(!await page.evaluate(()=>window.imasCatalogDirect))throw Error("Direct picker replayed the scene");
   await cards.first().waitFor();
 }
-await page.getByRole("button",{name:"На стартовую страницу",exact:true}).click();
-await page.waitForURL(url=>url.pathname==="/intro.html");
+await page.locator("#hoHome").click();
+await page.waitForURL(url=>url.pathname==="/intro.html"&&!url.searchParams.has("view"));
 await page.waitForFunction(()=>document.documentElement.dataset.sketch==="emerald");
 await page.locator("#entryBtn").click();
-await page.waitForURL(url=>url.pathname==="/experiments.html",{timeout:30000});
+await page.waitForURL(pickerURL,{timeout:30000});
 await cards.first().waitFor();
 if(await page.locator("html").getAttribute("data-sketch")!=="emerald")throw Error("Theme was lost during repeated entry");
+await page.reload({waitUntil:"domcontentloaded"});
+await page.locator("#handoff.catalog-ready").waitFor();
+await page.goto("http://127.0.0.1:4173/experiments.html",{waitUntil:"domcontentloaded"});
+await page.waitForURL(pickerURL);
+await page.locator("#handoff.catalog-ready").waitFor();
 await page.unroute(threeCDN);
 await page.evaluate(()=>{localStorage.clear();sessionStorage.clear();});
 await page.setViewportSize({width:1491,height:1023});
 await page.emulateMedia({reducedMotion:"no-preference"});
-console.log("IMAS_LANDING_ACCEPTANCE root, 5 themes, no-CDN handoff, 6 article cards and workspace routes, return, 4 layouts");
+console.log("IMAS_LANDING_ACCEPTANCE persistent handoff, 5 themes, no-CDN fallback, 6 article cards/routes, return, reload, compatibility alias, 4 layouts");
 await page.addInitScript(()=>sessionStorage.setItem("imas-e2-presentation-v1","detailed"));
 const errors = [];
 const warnings = [];

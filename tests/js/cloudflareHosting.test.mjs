@@ -24,14 +24,16 @@ test("Vite build contains the actual application and compiled client workers",()
  const output=resolve(gui,"dist");
  if(!existsSync(resolve(output,"index.html"))){
   assert.match(file("workspace.html"),/<div id="root"><\/div>/);
-  assert.match(file("experiments.html"),/<div id="root"><\/div>/);
+  assert.match(file("experiments.html"),/\/intro\.html/);
   assert.match(file("index.html"),/\/intro\.html/);
   return; // Build assets are checked on the post-build test invocation.
  }
  const html=file("dist/workspace.html");
  const catalog=file("dist/experiments.html");
- assert.match(catalog,/<div id="root"><\/div>/);
- assert.match(catalog,/assets\/.+\.js/);
+ assert.match(catalog,/\/intro\.html/);
+ assert.match(file("dist/intro.html"),/id="hoPreview"/);
+ assert.match(file("dist/experiment-picker.js"),/IMASPicker/);
+ assert.match(file("dist/experiment-picker-data.js"),/IMAS_EXPERIMENT_CATALOG/);
  assert.match(file("dist/index.html"),/\/intro\.html/);
  assert.match(file("dist/intro.html"),/id="entryBtn"/);
  assert.match(html,/<div id="root"><\/div>/);

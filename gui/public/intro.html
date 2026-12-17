@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <script src="/imas-theme.js"></script>
-<script>{const mode=IMASTheme.read();IMASTheme.apply(mode);IMASTheme.save(mode);}</script>
+<script>{const mode=IMASTheme.read();IMASTheme.apply(mode);IMASTheme.save(mode);window.imasCatalogDirect=new URLSearchParams(location.search).get("view")==="experiments";if(window.imasCatalogDirect)document.documentElement.dataset.catalogDirect="true";}</script>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
 </script>
@@ -309,6 +309,7 @@ body{font-family:'JetBrains Mono',ui-monospace,monospace;color:var(--ink);-webki
 </style>
 <link rel="stylesheet" href="/imas-palette.css">
 <link rel="stylesheet" href="/intro-theme.css">
+<link rel="stylesheet" href="/experiment-picker.css">
 <!-- Precision visual revision: original 05-04-05 entry and timing retained. -->
 </head>
 <body>
@@ -476,22 +477,28 @@ body{font-family:'JetBrains Mono',ui-monospace,monospace;color:var(--ink);-webki
     <header class="hoTop"><div class="hoBrand"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 5l12 4v9c0 8-6 13-12 15-6-2-12-7-12-15V9l12-4Z"/><path d="M14 20l4 4 8-8"/></svg><div><b>IMAS CyberSec</b><small>SoNS / WORKSPACE HANDOFF</small></div></div><span id="hoNumber">01 / 05</span></header>
     <div class="hoMain">
       <div id="hoPreview" inert>
-        <div class="previewHead"><div><div class="previewK">ИМАС-LAB / КАТАЛОГ ИССЛЕДОВАНИЙ</div><h2>Выбор эксперимента</h2></div><span class="previewTag">ПЕРЕХОД · ПРЕДПРОСМОТР</span></div>
+        <div class="previewHead"><div><div class="previewK">ИМАС-LAB / КАТАЛОГ ИССЛЕДОВАНИЙ</div><h2 id="hoPickerHeading" tabindex="-1">Выбор эксперимента</h2></div><span class="previewTag" id="hoPickerTag">ПЕРЕХОД · ПРЕДПРОСМОТР</span></div>
         <div class="previewGrid">
-          <div class="previewTile"><small>01 / TRUST</small><strong>Расчёт доверия</strong><span>Доверие и робастное агрегирование</span></div>
-          <div class="previewTile"><small>02 / DECISIONS</small><strong>Автоматические решения</strong><span>Неопределённость и зависимость</span></div>
-          <div class="previewTile"><small>03 / GRAPH</small><strong>Коллективное решение</strong><span>Графо-вероятностные сценарии угроз</span></div>
-          <div class="previewTile"><small>04 / PETRI</small><strong>Опасные состояния</strong><span>Формальная достижимость</span></div>
-          <div class="previewTile"><small>05 / CASCADE</small><strong>Каскадные последствия</strong><span>Распространение нарушений</span></div>
-          <div class="previewTile"><small>06 / INFORMATION</small><strong>Нарушение коллективного решения</strong><span>Недостоверная информация и риски</span></div>
-        </div><div class="previewFoot"><span id="hoNote">Подготовка каталога · выберите эксперимент после перехода</span><button id="handoffAgain" type="button" hidden>Выбрать другой эскиз</button></div>
+          <div class="previewTile" data-experiment="E1"><a class="previewOpen" href="/workspace.html?experiment=E1" aria-label="Открыть E1 — Расчёт доверия"><small>01 / TRUST</small><strong>Расчёт доверия</strong><span>Доверие и робастное агрегирование</span></a><button type="button" class="previewInfo" aria-controls="hoArticle" aria-expanded="false" aria-label="О статье E1">О статье <span aria-hidden="true">→</span></button></div>
+          <div class="previewTile" data-experiment="E2"><a class="previewOpen" href="/workspace.html?experiment=E2" aria-label="Открыть E2 — Автоматические решения"><small>02 / DECISIONS</small><strong>Автоматические решения</strong><span>Неопределённость и зависимость</span></a><button type="button" class="previewInfo" aria-controls="hoArticle" aria-expanded="false" aria-label="О статье E2">О статье <span aria-hidden="true">→</span></button></div>
+          <div class="previewTile" data-experiment="E3"><a class="previewOpen" href="/workspace.html?experiment=E3" aria-label="Открыть E3 — Коллективное решение"><small>03 / GRAPH</small><strong>Коллективное решение</strong><span>Графо-вероятностные сценарии угроз</span></a><button type="button" class="previewInfo" aria-controls="hoArticle" aria-expanded="false" aria-label="О статье E3">О статье <span aria-hidden="true">→</span></button></div>
+          <div class="previewTile" data-experiment="E4"><a class="previewOpen" href="/workspace.html?experiment=E4" aria-label="Открыть E4 — Опасные состояния"><small>04 / PETRI</small><strong>Опасные состояния</strong><span>Формальная достижимость</span></a><button type="button" class="previewInfo" aria-controls="hoArticle" aria-expanded="false" aria-label="О статье E4">О статье <span aria-hidden="true">→</span></button></div>
+          <div class="previewTile" data-experiment="E5"><a class="previewOpen" href="/workspace.html?experiment=E5" aria-label="Открыть E5 — Каскадные последствия"><small>05 / CASCADE</small><strong>Каскадные последствия</strong><span>Распространение нарушений</span></a><button type="button" class="previewInfo" aria-controls="hoArticle" aria-expanded="false" aria-label="О статье E5">О статье <span aria-hidden="true">→</span></button></div>
+          <div class="previewTile" data-experiment="E6"><a class="previewOpen" href="/workspace.html?experiment=E6" aria-label="Открыть E6 — Нарушение коллективного решения"><small>06 / INFORMATION</small><strong>Нарушение коллективного решения</strong><span>Недостоверная информация и риски</span></a><button type="button" class="previewInfo" aria-controls="hoArticle" aria-expanded="false" aria-label="О статье E6">О статье <span aria-hidden="true">→</span></button></div>
+        </div><div class="previewFoot"><span id="hoNote">Подготовка каталога · выберите эксперимент после перехода</span><div class="pickerActions"><button type="button" id="hoTheme" title="Следующая цветовая тема">Тема</button><a id="hoHome" href="/intro.html" aria-label="На стартовую страницу">← Стартовая</a></div><button id="handoffAgain" type="button" hidden>Выбрать другой эскиз</button></div>
       </div>
+      <aside id="hoArticle" hidden aria-label="Данные научной статьи">
+        <div class="paperHead"><span>НАУЧНОЕ ОСНОВАНИЕ</span><button type="button" id="hoArticleClose" aria-label="Закрыть сведения о статье">×</button></div>
+        <div id="hoPaperBody" aria-live="polite"></div>
+      </aside>
       <div id="hoStatus" role="status" aria-live="polite"><span id="hoPhase">ФАЗА 01 / 05</span><b id="hoTitle"></b><span id="hoDetail"></span><div id="hoSteps" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></div>
     </div>
     <footer class="hoBottom"><span id="hoCaption">СЦЕНАРНАЯ ВИЗУАЛИЗАЦИЯ</span><div id="hoProgress" aria-hidden="true"><i></i></div><span id="hoPct">0%</span></footer>
   </section>
 
 </main>
+<script src="/experiment-picker-data.js"></script>
+<script src="/experiment-picker.js"></script>
 <script>
 (() => {
   const theme=globalThis.IMASTheme, button=document.getElementById("themeToggle");
@@ -507,23 +514,25 @@ body{font-family:'JetBrains Mono',ui-monospace,monospace;color:var(--ink);-webki
     document.getElementById("themeIcon").setAttribute("d","M12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6 7 7m10 10 1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z");
     if(persist)theme.save(mode);
     window.dispatchEvent(new CustomEvent("imas:theme",{detail:id}));
+    window.IMASPicker.updateTheme(mode);
   }
   button.addEventListener("click",()=>{const id=theme.resolve(mode);mode=theme.ids[(theme.ids.indexOf(id)+1)%theme.ids.length];update(true);});
   media.addEventListener("change",()=>{if(mode==="system")update();});
   update();
   // The actual handoff uses the current theme, including when storage is disabled.
   window.imasCatalogURL=()=>theme.catalogURL(mode);
+  document.getElementById("hoTheme").addEventListener("click",()=>button.click());
   // Queue early clicks; bypass animation only if graphics cannot initialize.
   const enter=document.getElementById("entryBtn"),hint=document.getElementById("entryHint");
   let pending=false,unavailable=false;
   window.imasEntryReady=false;
-  const startupTimer=setTimeout(()=>window.imasGraphicsUnavailable(),12000);
+  const startupTimer=window.imasCatalogDirect?0:setTimeout(()=>window.imasGraphicsUnavailable(),12000);
   window.imasGraphicsUnavailable=()=>{
     if(window.imasEntryReady||unavailable)return;
     unavailable=true;
     clearTimeout(startupTimer);
     hint.textContent="ГРАФИКА НЕДОСТУПНА · ПРЯМОЙ ВХОД";
-    if(pending)location.assign(window.imasCatalogURL());
+    if(pending)window.IMASPicker.show({fallback:true});
   };
   window.imasGraphicsReady=()=>{
     clearTimeout(startupTimer);
@@ -538,17 +547,24 @@ body{font-family:'JetBrains Mono',ui-monospace,monospace;color:var(--ink);-webki
   enter.addEventListener("click",event=>{
     if(window.imasEntryReady)return;
     event.preventDefault();
-    if(unavailable)location.assign(window.imasCatalogURL());
+    if(unavailable)window.IMASPicker.show({fallback:true});
     else { pending=true; hint.textContent="ИНИЦИАЛИЗАЦИЯ · ПОДГОТОВКА ВХОДА"; }
   });
   // Returning with Back must allow a new entry rather than restoring departed UI.
   window.addEventListener("pageshow",event=>{if(event.persisted)location.reload();});
+  if(window.imasCatalogDirect)window.IMASPicker.show({direct:true});
 })();
 </script>
 <script type="module">
-import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+// Do not download Three.js when returning directly to the completed selection screen.
+if(!window.imasCatalogDirect){
+try {
+const [THREE,{RoomEnvironment},{mergeGeometries}]=await Promise.all([
+  import('three'),
+  import('three/addons/environments/RoomEnvironment.js'),
+  import('three/addons/utils/BufferGeometryUtils.js')
+]);
+if(!window.imasCatalogReady){
 
 const DUR = 25, ARMS = 8, N = 28, $ = id => document.getElementById(id);
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -1648,7 +1664,7 @@ function draw(t, wall) { apply(t, wall); renderScene(); updateHUD(t,wall); }
 
 /* ---------- entry transition ---------- */
 // Navigate only after the robot departure and the selected handoff animation.
-const MAIN_PAGE_URL = '/experiments.html';
+// The handoff overlay itself is the experiment selection screen.
 const ENTRY_ASSEMBLY = .85, ENTRY_IGNITION = 1.15, ENTRY_FINISH = 2.45;
 const entryBtn = $('entryBtn'), entryEnd = $('entryEnd'), entryReplay = $('entryReplay');
 const entryPage = document.querySelector('.page');
@@ -1857,10 +1873,9 @@ function finishEntry(){
   const run=entryRun;
   runHandoff(run.handoff,()=>{
     const detail={destination:window.imasCatalogURL(),style:run.style,effect:run.effect,flight:run.flight,handoff:run.handoff+1};
-    if(MAIN_PAGE_URL){setTxt($('hoNote'),'Открывается каталог экспериментов…');}
-    else{setTxt($('hoNote'),'Демонстрационный макет · адрес основной страницы не задан');$('handoffAgain').hidden=false;$('handoffAgain').focus({preventScroll:true});}
+    // No automatic navigation: retain the exact completed animation frame.
+    window.IMASPicker.show({handoff:run.handoff+1});
     window.dispatchEvent(new CustomEvent('imas:enter',{detail}));
-    if(MAIN_PAGE_URL)window.location.assign(detail.destination);
   });
 }
 entryBtn.addEventListener('click',startEntry);
@@ -1871,11 +1886,13 @@ entryReplay.addEventListener('click',()=>{
   entryDock.hidden=false;entryBtn.hidden=false;$('entryHint').hidden=false; $('entryFx').replaceChildren();
   playT=0;playing=true;lastSec=null;orbitX=orbitY=orbitXs=orbitYs=0;
   $('pi').setAttribute('d','M2 1h3v10H2zM7 1h3v10H7z');entryBtn.focus({preventScroll:true});
+  // Legacy replay is hidden in the completed picker. A new entry uses the start link.
+
 });
 
 const darkTheme=()=>document.documentElement.dataset.theme==='dark';
 function applyThemeLighting(){readScenePalette();const d=darkTheme(),ultra=active==='fhd';key.color.setHex(d?0xe7f7ff:0xfff3e7);key.intensity=d?2.45:3.05;fill.color.setHex(d?0x75b9cf:0xbdeee9);fill.intensity=d?.82:.58;rimLight.color.setHex(d?0x74ffe5:0xe4fffb);rimLight.intensity=d?2.65:2.0;warmEdge.color.setHex(d?0xff936a:0xffc7a6);warmEdge.intensity=d?.85:.42;bounce.color.setHex(d?0x9fcddd:0xe5f8ff);bounce.groundColor.setHex(d?0x172b32:0x557c70);bounce.intensity=(active==='eco'||active==='cpu')?.85:d?.42:.36;ringMat.color.setHex(d?0x548a90:0x97bcbb);dashMat.color.copy(ringMat.color);nodeM.color.setHex(d?0x65bcb9:0x97bcbb);lightStrip.emissiveIntensity=d?1.65:1.15;const signal=scenePalette['imas-signal'],neural=scenePalette['imas-neural'],rim=scenePalette['imas-rim'];if(signal){aqua.color.set(signal);aqua.emissive.set(signal);lightStrip.color.set(signal);lightStrip.emissive.set(signal);if(cheapMaterials.has(aqua))cheapMaterials.get(aqua).color.set(signal);if(cheapMaterials.has(lightStrip))cheapMaterials.get(lightStrip).color.set(signal);}if(neural){ringMat.color.set(neural);dashMat.color.copy(ringMat.color);nodeM.color.set(neural);}if(rim)rimLight.color.set(rim);if(renderer){renderer.toneMappingExposure=d?1.0:ultra?1.04:1.08;} }
-window.addEventListener('imas:theme',()=>{applyThemeLighting();lastHUD=-Infinity;});
+window.addEventListener('imas:theme',()=>{if(entryRun?.finished){readScenePalette();hoFrame(entryRun.handoff,1);return;}applyThemeLighting();lastHUD=-Infinity;});
 let last=performance.now(), lastRender=-Infinity, perfStart=last, frameCount=0, slowWindows=0, grace=last+2500;
 function setQuality(q){
   if(q!=='cpu'&&!initRenderer())q='cpu';active=q;
@@ -1896,6 +1913,7 @@ setQuality(active);
 addEventListener('resize',resizeBio);
 document.addEventListener('visibilitychange',()=>{last=performance.now();lastRender=-Infinity;perfStart=last;frameCount=0;grace=last+2500;});
 function loop(now){
+  if(entryRun?.finished||window.imasCatalogReady)return;
   requestAnimationFrame(loop);if(document.hidden){last=now;return;}
   const dt=Math.max(0,(now-last)/1000);last=now;
   if(!entryRun&&playing&&!scrub)playT=(playT+dt)%DUR;
@@ -1915,6 +1933,9 @@ function loop(now){
 document.fonts.ready.then(()=>{if(!entryRun&&lastSec)hud(playT);});
 requestAnimationFrame(loop);
 window.imasGraphicsReady();
+}
+} catch(error){console.warn("IMAS scene initialization:",error);window.imasGraphicsUnavailable();}
+}
 </script>
 <script>window.addEventListener('error',e=>{if(e.target?.tagName==='SCRIPT'&&e.target.type==='module'){document.getElementById('perfFPS').textContent='Ошибка Three.js';document.getElementById('perfFPS').title='Проверьте доступ к CDN Three.js';document.getElementById('entryHint').textContent='ГРАФИКА НЕДОСТУПНА · ПРЯМОЙ ВХОД';}},true);</script>
 </body>

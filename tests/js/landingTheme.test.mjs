@@ -44,9 +44,11 @@ test("theme persistence, consumed query, and safe same-origin handoff",()=>{
   const fallback=environment({blocked:true});
   assert.equal(fallback.api.save("mono"),false);assert.equal(fallback.c.location.searchParams.get("theme"),"mono");
 });
-test("the preserved scene contains a post-handoff navigation and explicit graphics fallback",()=>{
+test("the preserved scene activates its own picker without automatic navigation",()=>{
   assert.match(intro,/runHandoff\(run\.handoff,\(\)=>\{/);
-  assert.match(intro,/window\.location\.assign\(detail\.destination\)/);
+  assert.match(intro,/window\.IMASPicker\.show\(\{handoff:run\.handoff\+1\}\)/);
+  assert.doesNotMatch(intro,/window\.location\.assign\(detail\.destination\)/);
+  assert.match(intro,/window\.IMASPicker\.show\(\{fallback:true\}\)/);
   assert.match(intro,/window\.imasGraphicsReady\(\)/);
   assert.match(intro,/window\.imasGraphicsUnavailable/);
   assert.match(intro,/id="themeToggle"/);
@@ -87,11 +89,13 @@ test("catalog handoff is same-origin and contains no selected experiment",()=>{
   const {api,c}=environment({url:"https://test.invalid/intro.html?quality=cpu"});
   const catalog=new URL(api.catalogURL("neon"));
   assert.equal(catalog.origin,c.location.origin);
-  assert.equal(catalog.pathname,"/experiments.html");
+  assert.equal(catalog.pathname,"/intro.html");
+  assert.equal(catalog.searchParams.get("view"),"experiments");
   assert.equal(catalog.searchParams.get("theme"),"neon");
   assert.equal(catalog.searchParams.has("experiment"),false);
   assert.match(intro,/window\.imasCatalogURL=\(\)=>theme\.catalogURL\(mode\)/);
-  assert.match(intro,/const MAIN_PAGE_URL = '\/experiments\.html'/);
+  assert.match(intro,/if\(!window\.imasCatalogDirect\)/);
+  assert.match(intro,/window\.IMASPicker\.show\(\{direct:true\}\)/);
 });
 test("all six catalog entries resolve to the actual workspace tabs",()=>{
   const {api}=environment();
@@ -115,4 +119,24 @@ test("all six catalog entries resolve to the actual workspace tabs",()=>{
   assert.match(EXPERIMENT_CATALOG[0].article.source,/ИМАС_2_2026/);
   for(const query of ["","?experiment=E7","?experiment=study-petri","?experiment=E2&experiment=E3","?experiment=https://example.com"])assert.equal(experimentTabFromSearch(query),"trace");
   assert.equal(new URL(api.workspaceURL("light","https://example.com")).searchParams.has("experiment"),false);
+});
+
+test("public picker metadata exactly matches the scientific catalog",()=>{
+  const dataSource=readFileSync(new URL("../../gui/public/experiment-picker-data.js",import.meta.url),"utf8");
+  const ctx={};vm.runInNewContext(dataSource,ctx);
+  assert.deepEqual(JSON.parse(JSON.stringify(ctx.IMAS_EXPERIMENT_CATALOG)),JSON.parse(JSON.stringify(EXPERIMENT_CATALOG)));
+});
+test("the actual animation overlay has six navigable experiment tiles",()=>{
+  const matches=[...intro.matchAll(/class="previewTile" data-experiment="(E[1-6])"/g)];
+  assert.deepEqual(matches.map(x=>x[1]),EXPERIMENT_ROUTES.map(x=>x.id));
+  for(const item of EXPERIMENT_ROUTES){
+    assert.ok(intro.includes('href="/workspace.html?experiment='+item.id+'"'));
+    assert.ok(intro.includes('aria-label="О статье '+item.id+'"'));
+  }
+  assert.match(intro,/id="hoArticle" hidden/);
+  assert.match(intro,/id="hoPreview" inert/);
+  const controller=readFileSync(new URL("../../gui/public/experiment-picker.js",import.meta.url),"utf8");
+  assert.doesNotMatch(controller,/location\.(?:assign|replace)\(/);
+  assert.match(controller,/history\.replaceState/);
+  assert.match(controller,/preview\.inert=false/);
 });
