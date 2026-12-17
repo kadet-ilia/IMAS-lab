@@ -43,8 +43,14 @@
     }
     return saved;
   }
-  function workspaceURL(mode) {
+  function workspaceURL(mode,experiment) {
     const target = new URL("/workspace.html", location.href);
+    if(/^E[1-6]$/.test(experiment))target.searchParams.set("experiment",experiment);
+    target.searchParams.set("theme",normalize(mode)||"emerald");
+    return target.href;
+  }
+  function catalogURL(mode) {
+    const target = new URL("/experiments.html", location.href);
     target.searchParams.set("theme",normalize(mode)||"emerald");
     return target.href;
   }
@@ -53,5 +59,5 @@
     target.searchParams.set("theme",normalize(mode)||"emerald");
     return target.href;
   }
-  globalThis.IMASTheme = Object.freeze({ids,names,key,normalize,read,resolve,scheme,apply,save,workspaceURL,landingURL});
+  globalThis.IMASTheme = Object.freeze({ids,names,key,normalize,read,resolve,scheme,apply,save,workspaceURL,landingURL,catalogURL});
 })();

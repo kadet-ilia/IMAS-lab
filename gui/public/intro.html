@@ -476,15 +476,15 @@ body{font-family:'JetBrains Mono',ui-monospace,monospace;color:var(--ink);-webki
     <header class="hoTop"><div class="hoBrand"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 5l12 4v9c0 8-6 13-12 15-6-2-12-7-12-15V9l12-4Z"/><path d="M14 20l4 4 8-8"/></svg><div><b>IMAS CyberSec</b><small>SoNS / WORKSPACE HANDOFF</small></div></div><span id="hoNumber">01 / 05</span></header>
     <div class="hoMain">
       <div id="hoPreview" inert>
-        <div class="previewHead"><div><div class="previewK">ИМАС-LAB / РАБОЧИЙ КОНТУР</div><h2>Исследовательский стенд</h2></div><span class="previewTag">ПЕРЕХОД · ПРЕДПРОСМОТР</span></div>
+        <div class="previewHead"><div><div class="previewK">ИМАС-LAB / КАТАЛОГ ИССЛЕДОВАНИЙ</div><h2>Выбор эксперимента</h2></div><span class="previewTag">ПЕРЕХОД · ПРЕДПРОСМОТР</span></div>
         <div class="previewGrid">
-          <div class="previewTile"><small>01 / TRUST</small><strong>Расчёт доверия</strong><span>Оценки агентов и контур допуска</span></div>
-          <div class="previewTile"><small>02 / CONSENSUS</small><strong>Коллективные решения</strong><span>Согласование и робастная агрегация</span></div>
-          <div class="previewTile"><small>03 / SoNS</small><strong>Взаимодействие агентов</strong><span>Граф и реконфигурация связей</span></div>
-          <div class="previewTile"><small>04 / LEARNING</small><strong>Федеративное обучение</strong><span>Обновление интеллектуальных модулей</span></div>
-          <div class="previewTile"><small>05 / RESILIENCE</small><strong>Киберустойчивость</strong><span>Показатели функционирования ИТКС</span></div>
-          <div class="previewTile"><small>06 / EXPERIMENT</small><strong>Экспериментальная среда</strong><span>Сценарии и результаты исследований</span></div>
-        </div><div class="previewFoot"><span id="hoNote">Подготовка рабочего контура · данные появятся после перехода</span><button id="handoffAgain" type="button" hidden>Выбрать другой эскиз</button></div>
+          <div class="previewTile"><small>01 / TRUST</small><strong>Расчёт доверия</strong><span>Доверие и робастное агрегирование</span></div>
+          <div class="previewTile"><small>02 / DECISIONS</small><strong>Автоматические решения</strong><span>Неопределённость и зависимость</span></div>
+          <div class="previewTile"><small>03 / GRAPH</small><strong>Коллективное решение</strong><span>Графо-вероятностные сценарии угроз</span></div>
+          <div class="previewTile"><small>04 / PETRI</small><strong>Опасные состояния</strong><span>Формальная достижимость</span></div>
+          <div class="previewTile"><small>05 / CASCADE</small><strong>Каскадные последствия</strong><span>Распространение нарушений</span></div>
+          <div class="previewTile"><small>06 / INFORMATION</small><strong>Нарушение коллективного решения</strong><span>Недостоверная информация и риски</span></div>
+        </div><div class="previewFoot"><span id="hoNote">Подготовка каталога · выберите эксперимент после перехода</span><button id="handoffAgain" type="button" hidden>Выбрать другой эскиз</button></div>
       </div>
       <div id="hoStatus" role="status" aria-live="polite"><span id="hoPhase">ФАЗА 01 / 05</span><b id="hoTitle"></b><span id="hoDetail"></span><div id="hoSteps" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></div>
     </div>
@@ -512,7 +512,7 @@ body{font-family:'JetBrains Mono',ui-monospace,monospace;color:var(--ink);-webki
   media.addEventListener("change",()=>{if(mode==="system")update();});
   update();
   // The actual handoff uses the current theme, including when storage is disabled.
-  window.imasWorkspaceURL=()=>theme.workspaceURL(mode);
+  window.imasCatalogURL=()=>theme.catalogURL(mode);
   // Queue early clicks; bypass animation only if graphics cannot initialize.
   const enter=document.getElementById("entryBtn"),hint=document.getElementById("entryHint");
   let pending=false,unavailable=false;
@@ -523,7 +523,7 @@ body{font-family:'JetBrains Mono',ui-monospace,monospace;color:var(--ink);-webki
     unavailable=true;
     clearTimeout(startupTimer);
     hint.textContent="ГРАФИКА НЕДОСТУПНА · ПРЯМОЙ ВХОД";
-    if(pending)location.assign(window.imasWorkspaceURL());
+    if(pending)location.assign(window.imasCatalogURL());
   };
   window.imasGraphicsReady=()=>{
     clearTimeout(startupTimer);
@@ -538,7 +538,7 @@ body{font-family:'JetBrains Mono',ui-monospace,monospace;color:var(--ink);-webki
   enter.addEventListener("click",event=>{
     if(window.imasEntryReady)return;
     event.preventDefault();
-    if(unavailable)location.assign(window.imasWorkspaceURL());
+    if(unavailable)location.assign(window.imasCatalogURL());
     else { pending=true; hint.textContent="ИНИЦИАЛИЗАЦИЯ · ПОДГОТОВКА ВХОДА"; }
   });
   // Returning with Back must allow a new entry rather than restoring departed UI.
@@ -1648,7 +1648,7 @@ function draw(t, wall) { apply(t, wall); renderScene(); updateHUD(t,wall); }
 
 /* ---------- entry transition ---------- */
 // Navigate only after the robot departure and the selected handoff animation.
-const MAIN_PAGE_URL = '/workspace.html';
+const MAIN_PAGE_URL = '/experiments.html';
 const ENTRY_ASSEMBLY = .85, ENTRY_IGNITION = 1.15, ENTRY_FINISH = 2.45;
 const entryBtn = $('entryBtn'), entryEnd = $('entryEnd'), entryReplay = $('entryReplay');
 const entryPage = document.querySelector('.page');
@@ -1856,8 +1856,8 @@ function finishEntry(){
   entryPage.classList.add('departed');
   const run=entryRun;
   runHandoff(run.handoff,()=>{
-    const detail={destination:window.imasWorkspaceURL(),style:run.style,effect:run.effect,flight:run.flight,handoff:run.handoff+1};
-    if(MAIN_PAGE_URL){setTxt($('hoNote'),'Открывается основная страница…');}
+    const detail={destination:window.imasCatalogURL(),style:run.style,effect:run.effect,flight:run.flight,handoff:run.handoff+1};
+    if(MAIN_PAGE_URL){setTxt($('hoNote'),'Открывается каталог экспериментов…');}
     else{setTxt($('hoNote'),'Демонстрационный макет · адрес основной страницы не задан');$('handoffAgain').hidden=false;$('handoffAgain').focus({preventScroll:true});}
     window.dispatchEvent(new CustomEvent('imas:enter',{detail}));
     if(MAIN_PAGE_URL)window.location.assign(detail.destination);

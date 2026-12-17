@@ -73,7 +73,7 @@ function DotMatrix({still}){
   },[still]);
   return <canvas ref={ref} className="topbar-dot-matrix" aria-hidden="true"/>;
 }
-export default function ResearchTopbar({children}){
+export default function ResearchTopbar({children,showCatalog=true}){
   const [paused,setPaused]=useState(false),[reduced,setReduced]=useState(()=>window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   useEffect(()=>{const media=window.matchMedia("(prefers-reduced-motion: reduce)");const sync=()=>setReduced(media.matches);media.addEventListener("change",sync);sync();return ()=>media.removeEventListener("change",sync)},[]);
   const still=paused||reduced;
@@ -93,6 +93,15 @@ export default function ResearchTopbar({children}){
           <path d="M3 10.5 12 3l9 7.5M5 9.5V21h14V9.5M9 21v-7h6v7"/>
         </svg><span>Стартовая</span>
       </button>
+      {showCatalog&&<button type="button" className="topbar-home-button topbar-catalog-button" aria-label="К выбору эксперимента" title="Открыть каталог экспериментов"
+        onClick={()=>{
+          const theme=globalThis.IMASTheme;
+          location.assign(theme.catalogURL(document.documentElement.dataset.themeMode||theme.read()));
+        }}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+          <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>
+        </svg><span>Эксперименты</span>
+      </button>}
     </div>{children}
   </header>;
 }

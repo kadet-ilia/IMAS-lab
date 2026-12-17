@@ -36,7 +36,8 @@ export default defineConfig({
   build:{outDir:"dist",rollupOptions:{
     input:{
       index:fileURLToPath(new URL("./index.html",import.meta.url)),
-      workspace:fileURLToPath(new URL("./workspace.html",import.meta.url))
+      workspace:fileURLToPath(new URL("./workspace.html",import.meta.url)),
+      experiments:fileURLToPath(new URL("./experiments.html",import.meta.url))
     },
     output:{manualChunks:{charts:["recharts"]}}
   }},

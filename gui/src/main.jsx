@@ -49,6 +49,7 @@ import "./experimentChrome.css";
 import "./lab.css";
 import "./studies.css";
 import ResearchTopbar from "./ResearchTopbar.jsx";
+import { EXPERIMENT_ROUTES, experimentTabFromSearch } from "./experimentRoutes.js";
 import {ButtonInk} from "./ButtonInk.jsx";
 
 const METHODS=TRUST_METHOD_LABELS;
@@ -783,8 +784,9 @@ function App() {
   const onAutoStepsChange=(value)=>setConfig(current=>({...current,n_steps:value}));
   const [scenario, setScenario] = useState("collusion");
   const [attackLevel, setAttackLevel] = useState("high");
-  const [activeTab, setActiveTab] = useState("trace");
-  const lastExperimentRef=useRef("trace");
+  const [activeTab, setActiveTab] = useState(()=>experimentTabFromSearch(window.location.search));
+  const lastExperimentRef=useRef(activeTab);
+  const initialTraceRequested=useRef(false);
   const [trace, setTrace] = useState(null);
   const [monteCarlo, setMonteCarlo] = useState(null);
   const [campaign,setCampaign]=useState(null);
@@ -847,7 +849,13 @@ function App() {
     }catch(reason){setError(reason.message||String(reason));}
     finally{runningRef.current=false;setRunning(false);}
   };
-  useEffect(()=>{request("trace");},[]);
+  // The catalog selects the experiment before mount. Do not start E1 behind an E2–E6 page.
+  useEffect(()=>{
+    if(!initialTraceRequested.current&&!activeTab.startsWith("study-")&&activeTab!=="help2027"){
+      initialTraceRequested.current=true;
+      request("trace");
+    }
+  },[activeTab]);
   const stop=()=>stopBrowserExperiment();
 
   const reset = () => {
@@ -918,12 +926,7 @@ function App() {
 
   return <div id="imas-app" className="app-shell"><SkipToExperiment/><ResearchTopbar><label htmlFor="imas-experiment-select" className="lab-study">
 <select id="imas-experiment-select" aria-label="Выбор эксперимента" value={activeTab.startsWith("study-")?activeTab:"trace"} onChange={e=>setActiveTab(e.target.value)}>
-<option value="trace">Расчет доверия</option>
-<option value="study-uncertainty">Автоматические решения</option>
-<option value="study-probgraph">Коллективное решение</option>
-<option value="study-petri">Опасные состояния</option>
-<option value="study-cascade">Каскадные последствия</option>
-<option value="study-misinformation">Нарушение коллективного решения</option>
+{EXPERIMENT_ROUTES.map(item=><option key={item.id} value={item.tab}>{item.label}</option>)}
 </select></label><div className="top-meta"><strong role="status" aria-atomic="true" className={visibleRunning?"busy-text":"ready-text"}>{visibleRunning?"Выполняется":"Готов к запуску"}</strong><span className="meta-separator"/><span>Сид:</span><strong>{visibleSeed}</strong>{!isResearch&&(activeTab==="stability"?lyapunovRuntime?.cacheHit:lastRun?.cacheHit)?<span className="cache-badge">кэш</span>:null}</div><div className="toolbar">
 {activeTab!=="help2027"?<>
 <button onClick={isResearch?()=>researchActionsRef.current?.newSeed():newSeed} disabled={isResearch?(!researchReady||visibleRunning):running}><Icon name="seed"/>Новый сид</button>

@@ -2,6 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
+import {EXPERIMENT_ROUTES,experimentTabFromSearch} from "../../gui/src/experimentRoutes.js";
+import {EXPERIMENT_CATALOG} from "../../gui/src/experimentCatalog.js";
+import {STUDY_DEFS} from "../../gui/src/research2027.js";
 
 const code=readFileSync(new URL("../../gui/public/imas-theme.js",import.meta.url),"utf8");
 const intro=readFileSync(new URL("../../gui/public/intro.html",import.meta.url),"utf8");
@@ -78,4 +81,38 @@ test("root document routes explicitly before loading any workspace code",()=>{
     vm.runInNewContext(script,{URL,location:{href:origin+path,replace:value=>{target=value;}}});
     assert.equal(target,origin+expected,path);
   }
+});
+
+test("catalog handoff is same-origin and contains no selected experiment",()=>{
+  const {api,c}=environment({url:"https://test.invalid/intro.html?quality=cpu"});
+  const catalog=new URL(api.catalogURL("neon"));
+  assert.equal(catalog.origin,c.location.origin);
+  assert.equal(catalog.pathname,"/experiments.html");
+  assert.equal(catalog.searchParams.get("theme"),"neon");
+  assert.equal(catalog.searchParams.has("experiment"),false);
+  assert.match(intro,/window\.imasCatalogURL=\(\)=>theme\.catalogURL\(mode\)/);
+  assert.match(intro,/const MAIN_PAGE_URL = '\/experiments\.html'/);
+});
+test("all six catalog entries resolve to the actual workspace tabs",()=>{
+  const {api}=environment();
+  const expected=["trace","study-uncertainty","study-probgraph","study-petri","study-cascade","study-misinformation"];
+  assert.equal(EXPERIMENT_CATALOG.length,6);
+  assert.deepEqual(EXPERIMENT_ROUTES.map(x=>x.tab),expected);
+  for(const [i,item] of EXPERIMENT_CATALOG.entries()){
+    assert.equal(item.id,"E"+(i+1));
+    assert.equal(item.tab,expected[i]);
+    assert.ok(item.article.title.length>50);
+    assert.ok(item.article.authors);
+    assert.ok(item.article.source);
+    assert.ok(item.metrics.length>=3);
+    const target=new URL(api.workspaceURL("mono",item.id));
+    assert.equal(target.pathname,"/workspace.html");
+    assert.equal(target.searchParams.get("theme"),"mono");
+    assert.equal(experimentTabFromSearch(target.search),item.tab);
+    if(i>0)assert.equal(item.article.title,STUDY_DEFS.find(d=>"study-"+d.id===item.tab).title);
+  }
+  assert.equal(EXPERIMENT_CATALOG[0].article.authors,"Ушаков Илья Алексеевич");
+  assert.match(EXPERIMENT_CATALOG[0].article.source,/ИМАС_2_2026/);
+  for(const query of ["","?experiment=E7","?experiment=study-petri","?experiment=E2&experiment=E3","?experiment=https://example.com"])assert.equal(experimentTabFromSearch(query),"trace");
+  assert.equal(new URL(api.workspaceURL("light","https://example.com")).searchParams.has("experiment"),false);
 });

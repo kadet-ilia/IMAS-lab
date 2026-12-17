@@ -58,3 +58,6 @@
   #imas-app .topbar-home-button{width:36px;padding:7px}
   #imas-app .topbar-home-button span{display:none}
 }
+
+#imas-app .topbar-catalog-button{border-color:var(--stroke-strong)}
+@media(max-width:900px){#imas-app .topbar-catalog-button{width:36px;padding:7px}#imas-app .topbar-catalog-button span{display:none}}
