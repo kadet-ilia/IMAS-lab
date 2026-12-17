@@ -7,6 +7,7 @@ import {sequentialConfig,createSequential,stepSequential} from "./sequential.js"
 import {contextConfigT3,createContextDetectorT3,stepContextDetectorT3,diagnoseContextT3,createContextEDetectorT3,stepContextEDetectorT3} from "./context.js";
 import {boundedMeanT3,boundedMeanProfilesT3,diagnoseBoundedContextT3} from "./boundedMean.js";
 import {sparseMeanT3} from "./sparseMean.js";
+import {stepAvailabilityT3} from "./availability.js";
 export const T3_POLICY_VERSION="t3-policy-0.12.0";
 export const T3_RESEARCH_ARMS=Object.freeze(["baseline","without_cusum","without_fast_history","without_certificate"]);
 const ok=(v,m)=>{if(!v)throw new RangeError(m)};
@@ -45,6 +46,8 @@ function makePolicy({agents,contexts,model={},policy={},verifyEvidence,verifyRec
   const bounded=policy.contextStatistic==="boundedMean"||sparse;
   ok(policy.contextStatistic===undefined||contextual&&["median","boundedMean","sparseMean"].includes(policy.contextStatistic),"invalid context statistic");
   ok(policy.contextProfileSets===undefined||bounded,"profile sets require bounded mean");
+  const availabilityPatience=policy.contextAvailabilityPatience??3;
+  ok(policy.contextAvailabilityPatience===undefined||sparse&&nat(availabilityPatience)&&availabilityPatience>0,"invalid availability diagnostic patience");
   const meanDesign=bounded?Object.freeze({groups:policy.contextExpectedGroups,badBound:p.badBound}):null;
   if(bounded)ok(meanDesign.groups===agents.length-1,"bounded mean requires complete distinct observer groups per target");
   const dc=contextual?contextConfigT3(c,bounded?boundedMeanProfilesT3(policy.contextProfiles,meanDesign,policy.contextProfileSets):policy.contextProfiles):null;
@@ -180,8 +183,9 @@ function makePolicy({agents,contexts,model={},policy={},verifyEvidence,verifyRec
       else if(old.status==="ADMITTED"&&retain){status="ADMITTED";reason="retained";}
       else if(good){status="ADMITTED";reason="strict_admission";}
       else {status="PROBATION";reason=quorum?"bounds_or_fast_gate":"no_quorum";}
-      ns.set(sk,{status,detector,recoveryCount:count,qualification});
-      results.push({context:z,target,status,eligible:status==="ADMITTED",reason,...(dc?{rawQuality:rawQ,contextProfile:profile,contextVerified:profile!==null,detectorQuality:detectorQ,...(bounded?{meanEvidence}: {}),...(sparse?{admissionQuality:q,distinctRoster}: {})}:{}),groups:fresh.length,qualifiedGroups:qualified.length,
+      const availability=sparse?stepAvailabilityT3(old.availability,{groups:meanDesign.groups,observed:fresh.length,badBound:p.badBound,contextVerified:profile!==null,distinctRoster,patience:availabilityPatience}):null;
+      ns.set(sk,{status,detector,recoveryCount:count,qualification,...(sparse?{availability}: {})});
+      results.push({context:z,target,status,eligible:status==="ADMITTED",reason,...(dc?{rawQuality:rawQ,contextProfile:profile,contextVerified:profile!==null,detectorQuality:detectorQ,...(bounded?{meanEvidence}: {}),...(sparse?{admissionQuality:q,distinctRoster,availability}: {})}:{}),groups:fresh.length,qualifiedGroups:qualified.length,
         slowLower:strict.available?strict.lower:0,admissionLower,qualificationMode:sc?"sequential":qc?"scheduled":"legacy",qualificationEpisode:qualification?.episode??null,qualificationSuspended:qualification?.suspended??false,qualificationWaitingRestart:qualification?.waitingRestart??false,qualificationExhausted:qualification?.exhausted??false,qualificationCheckpoint:qualification?.checkpoint??false,fast,detector:{...detector,...(detector.logActive?{logActive:[...detector.logActive]}:{})},recoveryCount:count,
         score:currentScore,slowScore:rep.available?rep.mu:null,conditionalBounds:true,researchArm,authorizationGuarantee:researchArm==="baseline"?"conditional":"none"});
     }
