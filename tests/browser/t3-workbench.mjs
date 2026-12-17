@@ -40,6 +40,9 @@ try{
  await panel.getByTestId("t3-restartGoodTicks").fill("3");
  await panel.getByTestId("t3-messageLoss").fill("0.1");
  await panel.getByTestId("t3-partitionStress").check();
+ await panel.getByTestId("t3-rosterMode").selectOption("hybrid");
+ await panel.getByTestId("t3-rosterSize").fill("4");
+ await panel.getByTestId("t3-missingPatience").fill("6");
  await panel.getByRole("button",{name:"Запустить T3",exact:true}).click();
  await outcome.first().waitFor({timeout:60000});
  if(await panel.getByRole("alert").count())throw Error("T3_SPARSE_WORKER_FAILURE: "+await panel.getByRole("alert").innerText());
@@ -48,7 +51,7 @@ try{
  const nextStream=await (await nextDownload).createReadStream(),nextParts=[];
  for await(const part of nextStream)nextParts.push(part);
  const sparse=JSON.parse(Buffer.concat(nextParts).toString("utf8"));
- assert.equal(sparse.trajectory.length,140);assert.equal(sparse.passport.contextDetector.statistic,"sparseMean");assert.ok(sparse.passport.contextDetector.missingness);assert.equal(sparse.parameters.messageLoss,.1);assert.equal(sparse.parameters.partitionStress,true);assert.equal(sparse.passport.qualification.restartGoodTicks,3);assert.equal(sparse.assumptions.operationalAuthorization,false);
+ assert.equal(sparse.trajectory.length,140);assert.equal(sparse.passport.contextDetector.statistic,"sparseMean");assert.ok(sparse.passport.contextDetector.missingness);assert.equal(sparse.parameters.messageLoss,.1);assert.equal(sparse.parameters.partitionStress,true);assert.equal(sparse.passport.localRoster.mode,"hybrid");assert.equal(sparse.passport.localRoster.size,4);assert.equal(sparse.passport.qualification.missingRevocationPatience,6);assert.ok(sparse.trajectory.every(x=>x.availability));assert.equal(sparse.passport.qualification.restartGoodTicks,3);assert.equal(sparse.assumptions.operationalAuthorization,false);
  await page.getByRole("button",{name:"Динамика доверия и выявление нарушителей",exact:true}).click();
  await panel.waitFor({state:"detached"});assert.equal(await panel.count(),0);assert.deepEqual(errors,[]);
  console.log("T3_BROWSER_SMOKE_PASS");
