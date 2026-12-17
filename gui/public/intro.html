@@ -1648,7 +1648,7 @@ function draw(t, wall) { apply(t, wall); renderScene(); updateHUD(t,wall); }
 
 /* ---------- entry transition ---------- */
 // Navigate only after the robot departure and the selected handoff animation.
-const MAIN_PAGE_URL = '/?workspace=1';
+const MAIN_PAGE_URL = '/workspace.html';
 const ENTRY_ASSEMBLY = .85, ENTRY_IGNITION = 1.15, ENTRY_FINISH = 2.45;
 const entryBtn = $('entryBtn'), entryEnd = $('entryEnd'), entryReplay = $('entryReplay');
 const entryPage = document.querySelector('.page');

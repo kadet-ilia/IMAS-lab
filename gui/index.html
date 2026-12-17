@@ -1,21 +1,26 @@
 <!doctype html>
 <html lang="ru">
-  <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/imas.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#090d1a" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;650&family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
-    <script src="/imas-theme.js"></script>
-    <script>{const mode=IMASTheme.read();IMASTheme.apply(mode);IMASTheme.save(mode);}</script>
-    <link rel="stylesheet" href="/imas-palette.css" />
-    <style>html{background:var(--bg-deep,#f1fbfa)}</style>
-    <title>Экспериментально-исследовательский стенд интеллектуальной мультиагентной системы поддержки принятия решений по обеспечению кибербезопасности</title>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/entry.js"></script>
-  </body>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#f1fbfa" />
+  <title>IMAS Lab — стартовая страница</title>
+  <style>body{margin:0;padding:2rem;background:#f1fbfa;color:#0e3a3d;font:16px/1.6 system-ui,sans-serif}a{color:#08776c}</style>
+  <script>
+    // The root never imports the research application. Only an explicit legacy
+    // workspace=1 request opens it; all normal visits open the SoNS landing.
+    (() => {
+      const current = new URL(location.href);
+      const destination = new URL(current.searchParams.get("workspace") === "1" ? "/workspace.html" : "/intro.html", current);
+      destination.search = current.search;
+      destination.searchParams.delete("workspace");
+      destination.hash = current.hash;
+      location.replace(destination.href);
+    })();
+  </script>
+</head>
+<body>
+  <p>IMAS Lab · <a href="/intro.html">Открыть стартовую страницу</a></p>
+  <noscript>Для воспроизведения анимации и работы со стендом необходим JavaScript.</noscript>
+</body>
 </html>

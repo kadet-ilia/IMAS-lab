@@ -73,32 +73,53 @@ const launchEnv = usingSystemBrowser
     };
 
 const browser = await playwright.launch({ executablePath, args: launchArgs, headless: true, env: launchEnv });
-// Landing/workbench integration: five shared palettes and a safe path with no CDN.
-const launchContext = await browser.newContext({viewport:{width:1280,height:720},reducedMotion:"reduce"});
-try {
-  await launchContext.route("https://cdn.jsdelivr.net/**",route=>route.abort());
-  const landing=await launchContext.newPage();
-  await landing.goto("http://127.0.0.1:4173/",{waitUntil:"domcontentloaded"});
-  await landing.waitForURL("**/intro.html");
-  await landing.waitForFunction(()=>document.documentElement.dataset.sketch==="emerald");
-  for(const id of ["neon","light","mono","obsidian","emerald"]){
-    await landing.locator("#themeToggle").click();
-    await landing.waitForFunction(id=>document.documentElement.dataset.sketch===id&&localStorage.getItem("imas.ui.theme")===id,id);
-  }
-  await landing.locator("#themeToggle").click();
-  await landing.waitForFunction(()=>document.documentElement.dataset.sketch==="neon");
-  await landing.locator("#entryBtn").click();
-  await landing.waitForURL(url=>url.searchParams.get("workspace")==="1",{timeout:30000});
-  await landing.locator(".topbar").waitFor({timeout:30000});
-  if(await landing.locator("html").getAttribute("data-sketch")!=="neon")throw Error("Theme was lost during landing handoff");
-  await landing.getByRole("radio",{name:"Emerald CyberSec",exact:true}).click();
-  await landing.waitForFunction(()=>localStorage.getItem("imas.ui.theme")==="emerald");
-  await landing.goBack({waitUntil:"domcontentloaded"});
-  await landing.waitForURL("**/intro.html");
-  await landing.waitForFunction(()=>document.documentElement.dataset.sketch==="emerald");
-} finally { await launchContext.close(); }
-const context = await browser.newContext({ viewport: { width: 1491, height: 1023 }, deviceScaleFactor: 1 });
+// Use a single live browser context: closing the first context can terminate
+// the bundled single-process Chromium before the rest of the smoke tests.
+const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1, reducedMotion:"reduce" });
 const page = await context.newPage();
+const threeCDN="https://cdn.jsdelivr.net/**";
+await page.route(threeCDN,route=>route.abort());
+// Root route, shared themes, fallback when Three.js is unavailable, and return.
+await page.goto("http://127.0.0.1:4173/",{waitUntil:"domcontentloaded"});
+await page.waitForURL(url=>url.pathname==="/intro.html");
+await page.locator("#entryBtn").waitFor();
+await page.waitForFunction(()=>document.documentElement.dataset.sketch==="emerald");
+if(await page.locator("#imas-app").count())throw Error("Workspace mounted on the landing");
+for(const id of ["neon","light","mono","obsidian","emerald"]){
+  await page.locator("#themeToggle").click();
+  await page.waitForFunction(id=>document.documentElement.dataset.sketch===id&&localStorage.getItem("imas.ui.theme")===id,id);
+}
+await page.locator("#themeToggle").click();
+await page.waitForFunction(()=>document.documentElement.dataset.sketch==="neon");
+await page.locator("#entryBtn").click();
+await page.waitForURL(url=>url.pathname==="/workspace.html",{timeout:30000});
+await page.locator(".topbar").waitFor({timeout:30000});
+if(await page.locator("html").getAttribute("data-sketch")!=="neon")throw Error("Theme was lost during landing handoff");
+await page.getByRole("radio",{name:"Emerald CyberSec",exact:true}).click();
+await page.waitForFunction(()=>localStorage.getItem("imas.ui.theme")==="emerald");
+const home=page.locator(".topbar").getByRole("button",{name:"На стартовую страницу",exact:true});
+await home.waitFor();
+for(const width of [1920,1280,800,390]){
+  await page.setViewportSize({width,height:900});
+  const geometry=await home.evaluate(button=>{
+    const a=button.getBoundingClientRect(),b=document.querySelector(".stand-title").getBoundingClientRect();
+    return {visible:a.width>0&&a.height>0,inside:a.left>=0&&a.right<=innerWidth+1,overlap:a.left<b.right-1&&a.right>b.left+1&&a.top<b.bottom-1&&a.bottom>b.top+1};
+  });
+  if(!geometry.visible||!geometry.inside||geometry.overlap)throw Error("Home button layout: "+width+" "+JSON.stringify(geometry));
+}
+await page.setViewportSize({width:1280,height:720});
+await home.click();
+await page.waitForURL(url=>url.pathname==="/intro.html");
+await page.waitForFunction(()=>document.documentElement.dataset.sketch==="emerald");
+await page.locator("#entryBtn").click();
+await page.waitForURL(url=>url.pathname==="/workspace.html",{timeout:30000});
+await page.locator(".topbar").waitFor({timeout:30000});
+if(await page.locator("html").getAttribute("data-sketch")!=="emerald")throw Error("Theme was lost during repeated entry");
+await page.unroute(threeCDN);
+await page.evaluate(()=>{localStorage.clear();sessionStorage.clear();});
+await page.setViewportSize({width:1491,height:1023});
+await page.emulateMedia({reducedMotion:"no-preference"});
+console.log("IMAS_LANDING_ACCEPTANCE root, 5 themes, no-CDN handoff, home, repeated entry, 4 layouts");
 await page.addInitScript(()=>sessionStorage.setItem("imas-e2-presentation-v1","detailed"));
 const errors = [];
 const warnings = [];
@@ -111,6 +132,7 @@ page.on("console", (message) => {
 page.on("pageerror", (error) => errors.push(error.message));
 
 await page.goto("http://127.0.0.1:4173/?workspace=1", { waitUntil: "domcontentloaded", timeout: 30000 });
+await page.waitForURL(url=>url.pathname==="/workspace.html");
 try {
   await page.getByText("Динамика решений и оценок").waitFor({ timeout: 30000 });
 } catch (error) {

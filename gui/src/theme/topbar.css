@@ -43,3 +43,18 @@
 @media(max-width:1119px){#imas-app .topbar .toolbar{flex:1 1 100%;justify-content:flex-start}#imas-app .topbar .top-meta{margin-left:auto}}
 @media(max-width:600px){#imas-app .topbar{padding:8px;gap:6px}#imas-app .topbar .brand{gap:7px}#imas-app .topbar .brand-orbit{flex-basis:42px;width:42px;height:42px}#imas-app .topbar .brand h1.stand-title{font-size:13px;letter-spacing:-.035em}#imas-app .topbar .stand-word{white-space:normal;overflow-wrap:anywhere}#imas-app .topbar .lab-study{flex:1 1 145px}}
 @media(prefers-reduced-motion:reduce){#imas-app .topbar :is(.brand-packet,.brand-agent-halo),#imas-app .topbar::after{animation:none}#imas-app .topbar .stand-letter{opacity:1!important}#imas-app .toolbar .sketch-dot{transition:none}}
+
+/* Home is in the brand row, not the densely populated experiment toolbar. */
+#imas-app .topbar-home-button{
+  flex:0 0 auto;min-width:36px;min-height:36px;display:inline-flex;align-items:center;
+  justify-content:center;gap:7px;padding:7px 11px;border:1px solid var(--stroke-strong);
+  border-radius:8px;background:var(--bg-panel-solid);color:var(--ink);
+  font:650 12px/1.2 var(--font-sans);white-space:nowrap;cursor:pointer;
+}
+#imas-app .topbar-home-button svg{width:18px;height:18px;flex:none}
+#imas-app .topbar-home-button:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+#imas-app .topbar-home-button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+@media(max-width:600px){
+  #imas-app .topbar-home-button{width:36px;padding:7px}
+  #imas-app .topbar-home-button span{display:none}
+}

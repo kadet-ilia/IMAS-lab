@@ -44,10 +44,14 @@
     return saved;
   }
   function workspaceURL(mode) {
-    const target = new URL("/", location.href);
-    target.searchParams.set("workspace","1");
+    const target = new URL("/workspace.html", location.href);
     target.searchParams.set("theme",normalize(mode)||"emerald");
     return target.href;
   }
-  globalThis.IMASTheme = Object.freeze({ids,names,key,normalize,read,resolve,scheme,apply,save,workspaceURL});
+  function landingURL(mode) {
+    const target = new URL("/intro.html", location.href);
+    target.searchParams.set("theme",normalize(mode)||"emerald");
+    return target.href;
+  }
+  globalThis.IMASTheme = Object.freeze({ids,names,key,normalize,read,resolve,scheme,apply,save,workspaceURL,landingURL});
 })();

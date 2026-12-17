@@ -83,6 +83,16 @@ export default function ResearchTopbar({children}){
       <button type="button" className="topbar-motion-toggle" aria-pressed={still} disabled={reduced} aria-label="Отключить анимацию верхней панели" title={reduced?"Анимация отключена системной настройкой":paused?"Возобновить анимацию":"Приостановить анимацию"} onClick={()=>setPaused(v=>!v)}>
         <svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{still?<path d="M7 4l9 6-9 6z"/>:<path d="M7 4v12M13 4v12"/>}</svg>
       </button>
+      <button type="button" className="topbar-home-button" aria-label="На стартовую страницу" title="Вернуться на стартовую страницу IMAS CyberSec"
+        onClick={()=>{
+          const theme=globalThis.IMASTheme;
+          const mode=document.documentElement.dataset.themeMode || theme.read();
+          location.assign(theme.landingURL(mode));
+        }}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+          <path d="M3 10.5 12 3l9 7.5M5 9.5V21h14V9.5M9 21v-7h6v7"/>
+        </svg><span>Стартовая</span>
+      </button>
     </div>{children}
   </header>;
 }

@@ -20,15 +20,23 @@ if (!listening) {
 } else {
   process.exitCode = 2;
   try {
-    const [index, response, status] = await Promise.all([
+    const [index, workspace, response, workResponse, introResponse, status] = await Promise.all([
       readFile(new URL("../index.html", import.meta.url), "utf8"),
+      readFile(new URL("../workspace.html", import.meta.url), "utf8"),
       fetch(`http://${host}:${port}/`, {redirect: "error", signal: AbortSignal.timeout(2000)}),
+      fetch(`http://${host}:${port}/workspace.html`, {redirect: "error", signal: AbortSignal.timeout(2000)}),
+      fetch(`http://${host}:${port}/intro.html`, {redirect: "error", signal: AbortSignal.timeout(2000)}),
       fetch(`http://${host}:${port}/api/ai/local/status`, {redirect: "error", signal: AbortSignal.timeout(2000)}),
     ]);
     const title = index.match(/<title>[^<]+<\/title>/)?.[0];
-    if (response.ok && response.headers.get("content-type")?.includes("text/html") && title) {
-      const html = await response.text();
-      if (html.includes(title) && html.includes('src="/@vite/client"') && /src="\/src\/main\.jsx(?:\?[^"]*)?"/.test(html) &&
+    const workTitle = workspace.match(/<title>[^<]+<\/title>/)?.[0];
+    const isHtml = r => r.ok && r.headers.get("content-type")?.includes("text/html");
+    if (isHtml(response) && isHtml(workResponse) && isHtml(introResponse) && title && workTitle) {
+      const [html, workHtml, introHtml] = await Promise.all([response.text(),workResponse.text(),introResponse.text()]);
+      if (html.includes(title) && html.includes('"/intro.html"') && html.includes('"/workspace.html"') &&
+          !/src="\/src\/(?:main\.jsx|entry\.js)(?:\?[^"]*)?"/.test(html) &&
+          workHtml.includes(workTitle) && workHtml.includes('src="/@vite/client"') &&
+          /src="\/src\/entry\.js(?:\?[^"]*)?"/.test(workHtml) && introHtml.includes('id="entryBtn"') &&
           status.ok && status.headers.get("content-type")?.includes("application/json") &&
           typeof (await status.json()).trustedLocalSession === "boolean") {
         process.exitCode = 0;

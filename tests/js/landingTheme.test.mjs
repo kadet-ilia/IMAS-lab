@@ -35,8 +35,8 @@ test("theme persistence, consumed query, and safe same-origin handoff",()=>{
   assert.equal(c.location.searchParams.has("theme"),false);assert.equal(c.location.searchParams.get("quality"),"cpu");
   assert.equal(storage.get(api.key),"neon");
   const target=new URL(api.workspaceURL("neon"));
-  assert.equal(target.origin,c.location.origin);assert.equal(target.pathname,"/");
-  assert.equal(target.searchParams.get("workspace"),"1");assert.equal(target.searchParams.get("theme"),"neon");
+  assert.equal(target.origin,c.location.origin);assert.equal(target.pathname,"/workspace.html");
+  assert.equal(target.searchParams.has("workspace"),false);assert.equal(target.searchParams.get("theme"),"neon");
   assert.equal(environment({url:target.href}).api.read(),"neon");
   const fallback=environment({blocked:true});
   assert.equal(fallback.api.save("mono"),false);assert.equal(fallback.c.location.searchParams.get("theme"),"mono");
@@ -47,4 +47,35 @@ test("the preserved scene contains a post-handoff navigation and explicit graphi
   assert.match(intro,/window\.imasGraphicsReady\(\)/);
   assert.match(intro,/window\.imasGraphicsUnavailable/);
   assert.match(intro,/id="themeToggle"/);
+});
+
+test("home destination preserves the active theme without a workspace flag",()=>{
+  const {api,c}=environment({url:"https://test.invalid/workspace.html?workspace=1&theme=mono"});
+  const target=new URL(api.landingURL("mono"));
+  assert.equal(target.origin,c.location.origin);
+  assert.equal(target.pathname,"/intro.html");
+  assert.equal(target.searchParams.get("theme"),"mono");
+  assert.equal(target.searchParams.has("workspace"),false);
+  assert.equal(environment({url:target.href}).api.read(),"mono");
+});
+test("root document routes explicitly before loading any workspace code",()=>{
+  const root=readFileSync(new URL("../../gui/index.html",import.meta.url),"utf8");
+  const work=readFileSync(new URL("../../gui/workspace.html",import.meta.url),"utf8");
+  const script=root.match(/<script>([\s\S]*?)<\/script>/)?.[1];
+  assert.ok(script);
+  assert.doesNotMatch(root,/src="\/src\/(?:entry\.js|main\.jsx)"/);
+  assert.match(work,/src="\/src\/entry\.js"/);
+  for(const [path,expected] of [
+    ["/","/intro.html"],
+    ["/index.html","/intro.html"],
+    ["/?theme=mono","/intro.html?theme=mono"],
+    ["/?workspace=0&theme=neon","/intro.html?theme=neon"],
+    ["/?workspace=1","/workspace.html"],
+    ["/?workspace=1&theme=mono#test","/workspace.html?theme=mono#test"],
+  ]){
+    const origin="https://test.invalid";
+    let target;
+    vm.runInNewContext(script,{URL,location:{href:origin+path,replace:value=>{target=value;}}});
+    assert.equal(target,origin+expected,path);
+  }
 });
