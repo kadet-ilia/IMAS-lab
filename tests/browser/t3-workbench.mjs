@@ -52,6 +52,14 @@ try{
  for await(const part of nextStream)nextParts.push(part);
  const sparse=JSON.parse(Buffer.concat(nextParts).toString("utf8"));
  assert.equal(sparse.trajectory.length,140);assert.equal(sparse.passport.contextDetector.statistic,"sparseMean");assert.ok(sparse.passport.contextDetector.missingness);assert.equal(sparse.parameters.messageLoss,.1);assert.equal(sparse.parameters.partitionStress,true);assert.equal(sparse.passport.localRoster.mode,"hybrid");assert.equal(sparse.passport.localRoster.size,4);assert.equal(sparse.passport.qualification.missingRevocationPatience,6);assert.ok(sparse.trajectory.every(x=>x.availability));assert.equal(sparse.passport.qualification.restartGoodTicks,3);assert.equal(sparse.assumptions.operationalAuthorization,false);
+ await panel.getByTestId("t3-dynamicTopology").check();
+ await panel.getByTestId("t3-rosterMode").selectOption("bank");
+ await panel.getByRole("button",{name:"Запустить T3",exact:true}).click();
+ await outcome.first().waitFor({timeout:60000});
+ if(await panel.getByRole("alert").count())throw Error("T3_BANK_WORKER_FAILURE: "+await panel.getByRole("alert").innerText());
+ const bankDownload=page.waitForEvent("download");await panel.getByRole("button",{name:"Экспорт JSON"}).click();const bankParts=[];
+ for await(const part of await (await bankDownload).createReadStream())bankParts.push(part);
+ const bank=JSON.parse(Buffer.concat(bankParts).toString("utf8"));assert.equal(bank.passport.rosterBank.members.length,3);assert.equal(bank.passport.rosterBank.operationalAuthorization,false);assert.ok(bank.trajectory.every(x=>x.rosterBank));assert.equal(bank.parameters.dynamicTopology,true);
  await page.getByRole("button",{name:"Динамика доверия и выявление нарушителей",exact:true}).click();
  await panel.waitFor({state:"detached"});assert.equal(await panel.count(),0);assert.deepEqual(errors,[]);
  console.log("T3_BROWSER_SMOKE_PASS");
