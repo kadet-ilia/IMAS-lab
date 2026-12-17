@@ -48,6 +48,7 @@ import {ExperimentLayout,ExperimentPanel as Panel,ExperimentKpi as Kpi,Experimen
 import "./experimentChrome.css";
 import "./lab.css";
 import "./studies.css";
+import "./theme/unifiedChrome.css";
 import ResearchTopbar from "./ResearchTopbar.jsx";
 import { EXPERIMENT_ROUTES, experimentTabFromSearch } from "./experimentRoutes.js";
 import {ButtonInk} from "./ButtonInk.jsx";

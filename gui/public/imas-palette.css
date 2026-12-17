@@ -199,3 +199,36 @@
   --imas-signal:#71695c; --imas-neural:#4d7c6f; --imas-rim:#d1c4aa;
   --imas-brand:#4b463c; --imas-brand-ink:#ffffff; --imas-trans-center:#484238; --imas-trans-mid:#24211c; --imas-trans-edge:#100f0c;
 }
+
+/* Canonical role aliases. A theme id selects a palette; the dark/light
+   attribute is a rendering hint, never a competing color palette. */
+:root {
+  --wb-bg:var(--bg-deep);
+  --wb-surface:var(--bg-panel-solid);
+  --wb-elevated:var(--bg-elevated);
+  --wb-border:var(--stroke-strong);
+  --wb-control:var(--ink-muted);
+  --wb-text:var(--ink);
+  --wb-secondary:var(--ink-soft);
+  --wb-accent:var(--accent);
+  --wb-selection:var(--accent);
+  --wb-focus:var(--accent);
+  --wb-success:var(--success);
+  --wb-warning:var(--amber);
+  --wb-critical:var(--coral);
+  --wb-on-accent:#ffffff;
+  --wb-plot-grid:var(--stroke-strong);
+  --wb-plot-label:var(--ink-soft);
+  --wb-ambient:color-mix(in srgb,var(--accent) 12%,transparent);
+  --wb-ambient-secondary:color-mix(in srgb,var(--accent) 7%,transparent);
+  --wb-stage-grid:color-mix(in srgb,var(--imas-signal) 8%,transparent);
+  --wb-transition-ink:#eaf0fb;
+  --wb-transition-muted:#b7c3da;
+}
+:root[data-sketch="obsidian"] {--wb-on-accent:#08152b;--wb-transition-ink:#eaf0fb;--wb-transition-muted:#b7c3da}
+:root[data-sketch="neon"] {--wb-on-accent:#07111b;--wb-transition-ink:#f2ecff;--wb-transition-muted:#c9bfe8}
+:root[data-sketch="emerald"] {--wb-transition-ink:#e8fff9;--wb-transition-muted:#b4d8d2}
+:root[data-sketch="light"] {--wb-transition-ink:#eff5ff;--wb-transition-muted:#bfcee5}
+:root[data-sketch="mono"] {--wb-transition-ink:#fffaf0;--wb-transition-muted:#e0d5bf}
+/* Legacy aliases are declared on the same root as the canonical palette. */
+:root {--navy:var(--ink);--blue:var(--accent);--border:var(--stroke-strong);--soft-border:var(--stroke);--muted:var(--ink-muted);--surface:var(--bg-panel-solid);--text:var(--ink);--yellow:var(--amber)}

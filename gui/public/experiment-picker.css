@@ -2,7 +2,7 @@
 #handoff .pickerActions,#handoff .previewInfo{display:none}
 #handoff .previewOpen{display:block;color:inherit;text-decoration:none}
 #handoff .previewOpen:focus-visible,#handoff .previewInfo:focus-visible,#handoff .pickerActions :is(a,button):focus-visible,#hoArticleClose:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-#handoff.catalog-ready{background:linear-gradient(90deg,rgba(115,188,181,.055) 1px,transparent 1px),linear-gradient(rgba(115,188,181,.055) 1px,transparent 1px),radial-gradient(ellipse at 50% 40%,var(--imas-trans-center),var(--imas-trans-mid) 55%,var(--imas-trans-edge));background-size:50px 50px,50px 50px,100% 100%}
+#handoff.catalog-ready{background:linear-gradient(90deg,var(--wb-stage-grid) 1px,transparent 1px),linear-gradient(var(--wb-stage-grid) 1px,transparent 1px),radial-gradient(ellipse at 50% 40%,var(--imas-trans-center),var(--imas-trans-mid) 55%,var(--imas-trans-edge));background-size:50px 50px,50px 50px,100% 100%}
 /* Apply the final desktop geometry throughout the reveal, not just at 100%. */
 @media(min-width:1201px){
  #handoff .hoMain{grid-template-columns:minmax(0,1fr) minmax(0,min(960px,calc(100% - 2 * clamp(245px,18vw,330px) - 24px))) minmax(0,1fr);align-items:center;gap:12px}
@@ -22,11 +22,11 @@
 #hoArticle .paperHead{display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid var(--stroke);padding-bottom:8px;margin-bottom:12px;color:var(--accent);font:600 10px/1.3 'JetBrains Mono',monospace;letter-spacing:.06em}
 #hoArticleClose{display:grid;place-items:center;min-width:26px;min-height:26px;border:1px solid var(--stroke);border-radius:4px;color:var(--ink);background:var(--bg-input);font:500 19px/1 Inter,sans-serif;cursor:pointer}
 #hoPaperBody h3{margin:8px 0 12px;font:650 clamp(14px,1.15vw,20px)/1.35 Inter,sans-serif;overflow-wrap:anywhere}
-#hoPaperBody .paperRef,#hoPaperBody dt{color:var(--accent);font:600 10px/1.4 'JetBrains Mono',monospace}
+#hoPaperBody dt{color:var(--accent);font:600 10px/1.4 'JetBrains Mono',monospace}
 #hoPaperBody dt{margin-top:9px}#hoPaperBody dd{margin:3px 0;color:var(--ink-soft);overflow-wrap:anywhere}
-#hoPaperBody .paperSource{border-top:1px solid var(--stroke);margin-top:12px;padding-top:9px;font-size:10px;color:var(--ink-muted);overflow-wrap:anywhere}
-#hoPaperBody .paperMetrics{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
-#hoPaperBody .paperMetrics span{padding:3px 5px;background:var(--bg-input);border:1px solid var(--stroke);border-radius:3px;font-size:10px;color:var(--ink-soft)}
+
+
+
 #handoff.catalog-ready #hoProgress i{width:100%}
 :root[data-catalog-direct] .page>:not(#handoff){display:none!important}
 

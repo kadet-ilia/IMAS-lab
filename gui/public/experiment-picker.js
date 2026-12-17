@@ -22,15 +22,13 @@
     if(selected!==id||panel.hidden){
       selected=id;
       const a=record.article, fragment=document.createDocumentFragment();
-      fragment.append(element("div",record.id+" / "+a.origin,"paperRef"),element("h3",a.title));
+      fragment.append(element("h3",a.title));
       const dl=element("dl");
       const add=(key,value)=>{if(value)dl.append(element("dt",key),element("dd",value));};
-      add("Авторство",a.authors);add("Организация",a.institution);add("Связь с экспериментом",record.scope);add("Методический аппарат",record.method);
-      dl.append(element("dt","Оцениваемые показатели"));
-      const metrics=element("dd",undefined,"paperMetrics");
-      for(const metric of record.metrics)metrics.append(element("span",metric));
-      dl.append(metrics);fragment.append(dl);
-      fragment.append(element("div","Источник: "+a.source+". "+a.status,"paperSource"));
+      add("Авторство",a.authors);add("Организация",a.institution);
+      add("Цель исследования",record.objective);add("Методический аппарат",record.method);
+      add("Реквизиты публикации",a.publication);
+      fragment.append(dl);
       body.replaceChildren(fragment);
     }
     panel.hidden=false;

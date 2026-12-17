@@ -140,3 +140,17 @@ test("the actual animation overlay has six navigable experiment tiles",()=>{
   assert.match(controller,/history\.replaceState/);
   assert.match(controller,/preview\.inert=false/);
 });
+
+test("article picker presents objective and publication details, not deprecated sections",()=>{
+ const controller=readFileSync(new URL("../../gui/public/experiment-picker.js",import.meta.url),"utf8");
+ for(const name of ["paperRef","paperSource","Связь с экспериментом","Оцениваемые показатели"])assert.ok(!controller.includes(name),name);
+ for(const name of ["Цель исследования","Реквизиты публикации"])assert.ok(controller.includes(name),name);
+ for(const item of EXPERIMENT_CATALOG){assert.ok(item.objective);assert.ok(item.article.publication);}
+});
+test("workbench color roles have one owner and cannot revert to generic dark teal",()=>{
+ const files=["../../gui/src/workbench.css","../../gui/src/lab.css"];
+ for(const path of files)assert.doesNotMatch(readFileSync(new URL(path,import.meta.url),"utf8"),/--wb-(?:accent|selection|bg|surface|focus)\s*:/);
+ assert.match(palette,/--wb-accent:var\(--accent\)/);
+ assert.match(palette,/--wb-selection:var\(--accent\)/);
+ assert.match(palette,/--wb-bg:var\(--bg-deep\)/);
+});

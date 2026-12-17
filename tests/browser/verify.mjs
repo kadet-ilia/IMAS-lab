@@ -116,6 +116,8 @@ for(const [id,,title] of definitions){
   const card=page.locator('#hoPreview .previewTile[data-experiment="'+id+'"]');
   await card.hover();
   await article.getByRole("heading",{name:new RegExp("^"+title)}).waitFor();
+  for(const field of ["Цель исследования","Реквизиты публикации"])await article.getByText(field,{exact:true}).waitFor();
+  for(const field of ["Связь с экспериментом","Оцениваемые показатели"])if(await article.getByText(field,{exact:true}).count())throw Error("Deprecated article field "+field);
   const url=new URL(await card.locator("a").getAttribute("href"));
   if(url.pathname!=="/workspace.html"||url.searchParams.get("experiment")!==id||url.searchParams.get("theme")!=="neon")throw Error("Wrong experiment link "+id);
 }
@@ -147,6 +149,27 @@ for(const [id,tab] of definitions){
   await page.locator('#hoPreview .previewTile[data-experiment="'+id+'"] a').click();
   await page.waitForURL(url=>url.pathname==="/workspace.html"&&url.searchParams.get("experiment")===id,{timeout:30000});
   await page.waitForFunction(tab=>document.querySelector("#imas-experiment-select")?.value===tab,tab);
+  if(id==="E1"){
+    for(const name of ["Deep Obsidian","Emerald CyberSec","Neon Grid","Porcelain","Mono Research"]){
+      await page.getByRole("radio",{name,exact:true}).click();
+      await page.waitForFunction(name=>document.querySelector('[role="radio"][aria-label="'+name+'"]')?.getAttribute("aria-checked")==="true",name);
+      const result=await page.evaluate(()=>{
+        const root=getComputedStyle(document.documentElement);
+        const roles=[["--wb-accent","--accent"],["--wb-selection","--accent"],["--wb-bg","--bg-deep"],["--wb-surface","--bg-panel-solid"],["--wb-focus","--accent"]];
+        const mismatched=roles.filter(([a,b])=>root.getPropertyValue(a).trim()!==root.getPropertyValue(b).trim());
+        const normalize=value=>{const el=document.createElement("span");el.style.color=value;document.body.append(el);const color=getComputedStyle(el).color;el.remove();return color;};
+        const expected=normalize(root.getPropertyValue("--bg-panel-solid").trim());
+        const surfaces=[".topbar",".workspace > aside.sidebar",".workspace > main.content"].map(selector=>{
+          const el=document.querySelector(selector);
+          return [selector,el?getComputedStyle(el).backgroundColor:null,selector.endsWith("main.content")?normalize(root.getPropertyValue("--bg-deep").trim()):expected];
+        });
+        return {mismatched,surfaces};
+      });
+      if(result.mismatched.length||result.surfaces.some(([,actual,expected])=>actual!==expected))throw Error("Theme chrome mismatch "+name+" "+JSON.stringify(result));
+    }
+    await page.getByRole("radio",{name:"Emerald CyberSec",exact:true}).click();
+    await page.waitForFunction(()=>document.documentElement.dataset.sketch==="emerald");
+  }
   if(await page.locator("html").getAttribute("data-sketch")!=="emerald")throw Error("Theme lost at "+id);
   await page.locator(".topbar").getByRole("button",{name:"Открыть каталог экспериментов",exact:true}).click();
   await page.waitForURL(pickerURL);

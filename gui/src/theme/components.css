@@ -22,8 +22,8 @@ body {
   pointer-events: none;
   background:
     radial-gradient(38% 30% at 18% 12%, var(--accent-soft) 0%, transparent 70%),
-    radial-gradient(30% 26% at 85% 8%, var(--violet-soft) 0%, transparent 70%),
-    radial-gradient(40% 34% at 60% 95%, var(--teal-soft) 0%, transparent 72%);
+    radial-gradient(30% 26% at 85% 8%, var(--wb-ambient-secondary) 0%, transparent 70%),
+    radial-gradient(40% 34% at 60% 95%, var(--wb-ambient) 0%, transparent 72%);
   filter: blur(4px);
   animation: aurora-drift var(--dur-ambient) var(--ease-in-out-soft) infinite alternate;
 }

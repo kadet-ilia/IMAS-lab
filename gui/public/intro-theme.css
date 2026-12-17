@@ -35,3 +35,17 @@
 :root[data-sketch] #hoPreview .previewTag{color:var(--ink-soft);background:var(--bg-input);border-color:var(--stroke)}
 :root[data-sketch] #themeToggle{min-width:0;white-space:nowrap;max-width:100%;overflow:hidden}
 :root[data-sketch] #themeText{overflow:hidden;text-overflow:ellipsis}
+
+/* The handoff background is intentionally dark in each existing theme; its
+   grid, header, progress and labels use that theme rather than fixed jade. */
+:root[data-sketch] #handoff {color:var(--wb-transition-ink)}
+:root[data-sketch] #handoff :is(.hoTop,.hoBottom) {border-color:color-mix(in srgb,var(--imas-signal) 28%,transparent);color:var(--wb-transition-muted)}
+:root[data-sketch] #handoff .hoBrand svg {color:var(--imas-brand)}
+:root[data-sketch] #handoff :is(.hoBrand small,#hoStatus) {color:var(--wb-transition-muted)}
+:root[data-sketch] #handoff :is(#hoNumber,#hoPhase) {color:var(--imas-rim)}
+:root[data-sketch] #handoff :is(#hoStatus b,#hoPct) {color:var(--wb-transition-ink)}
+:root[data-sketch] #hoProgress {background:color-mix(in srgb,var(--imas-signal) 22%,transparent)}
+:root[data-sketch] #hoProgress i {background:linear-gradient(90deg,var(--imas-signal),var(--imas-rim));box-shadow:0 0 12px var(--imas-signal)}
+:root[data-sketch] #hoSteps i {background:color-mix(in srgb,var(--imas-signal) 25%,transparent)}
+:root[data-sketch] #hoSteps i.done {background:var(--imas-signal)}
+:root[data-sketch] #hoSteps i.current {background:var(--imas-rim)}

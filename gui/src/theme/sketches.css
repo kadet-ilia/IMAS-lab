@@ -21,7 +21,7 @@
 }
 @keyframes grid-scroll { to { background-position: 0 44px, 44px 0; } }
 [data-sketch="neon"] .run-button:not(:disabled) {
-  box-shadow: var(--shadow-md), 0 0 34px rgba(34, 211, 238, .35) !important;
+  box-shadow: var(--shadow-md), 0 0 34px var(--accent-glow) !important;
 }
 [data-sketch="neon"] .topbar::after { opacity: .95; height: 2px; filter: drop-shadow(0 0 6px var(--accent)); }
 
