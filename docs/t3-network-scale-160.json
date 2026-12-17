@@ -1,0 +1,58 @@
+{
+  "seed": 20270105,
+  "runs": 1,
+  "horizon": 100,
+  "losses": [
+    0.1
+  ],
+  "summary": [
+    {
+      "n": 160,
+      "arm": "hybrid65",
+      "f": 32,
+      "rosterSize": 104,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 0,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.31,
+        "probability_correct": 0.31,
+        "accuracy_accepted": 1,
+        "rmse_to_truth": 0.02232117507388015,
+        "attack_coverage": 0.08,
+        "attack_correct": 0.08,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 33.09375,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.4196875,
+        "simulation_wall_ms": 52036
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.425,
+          "correct": 0.425,
+          "meanAdmitted": 61.675
+        },
+        {
+          "from": 41,
+          "to": 70,
+          "coverage": 0.36666666666666664,
+          "correct": 0.36666666666666664,
+          "meanAdmitted": 58.2
+        },
+        {
+          "from": 71,
+          "to": 100,
+          "coverage": 0.1,
+          "correct": 0.1,
+          "meanAdmitted": 58.666666666666664
+        }
+      ]
+    }
+  ],
+  "scope": "actual E1 scalar path in adapted V8, one realization; not benchmark or statistical confirmation"
+}
