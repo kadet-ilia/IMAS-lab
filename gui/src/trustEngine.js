@@ -981,7 +981,7 @@ export function simulateT3Run(rawConfig={},scenario="collusion",runIndex=0,scena
    const evidenceConfig=phase?{...c,honest_quality:phase.honestQuality,byzantine_quality:phase.byzantineQuality}:c;
    const evidence=observations(t,scenario,evidenceConfig,bad,running,labels,r,tx.budget,runIndex);
    // Extra evidence-only stress, same keyed draws across arms; proposals unchanged.
-   const stressRng=stress?exogenousEventRng(c.seed,runIndex,"t3-evidence-stress",t):null,sharedOutage=stress?stressRng.random()<stress.sharedLoss:false;
+   const stressRng=stress?createRng(c.seed,runIndex,6606,t):null,sharedOutage=stress?stressRng.random()<stress.sharedLoss:false;
    if(stress){for(let j=0;j<n;j++){const drop=stressRng.random()<stress.observerLoss&&j%2===0;if(sharedOutage||drop)evidence.matrix[j].fill(NaN);}}
    const step=controller.advance({values:tx.values,available:tx.available,evidence:evidence.matrix,contextProfile:phase?.profile??null});
    const m4=aggregateProposals(tx.values,step.scores,step.admitted,c).proposed_robust;
