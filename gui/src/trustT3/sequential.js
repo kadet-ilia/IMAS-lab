@@ -1,7 +1,7 @@
 // Time-uniform lower bound on the running average of conditional means
 // of bounded group observations. No independence across identities required.
 // Finite risk spending across data-dependent restart episodes.
-export const T3_SEQUENTIAL_VERSION="t3-sequential-0.12.0";
+export const T3_SEQUENTIAL_VERSION="t3-sequential-0.13.0";
 const ok=(x,m)=>{if(!x)throw new RangeError(m)};
 const pos=x=>Number.isSafeInteger(x)&&x>0;
 const unit=x=>Number.isFinite(x)&&x>=0&&x<=1;
@@ -9,9 +9,10 @@ const validatedConfigs=new WeakSet();
 const configKeys=new WeakMap();
 export function sequentialConfig(raw={}){
  if(validatedConfigs.has(raw))return raw;
- const c={horizon:100,agents:21,contexts:1,risk:.025,maxEpisodes:2,minSamples:5,revocationPatience:1,restartAfterGood:false,restartUnqualified:false,restartGoodTicks:1,
+ const c={horizon:100,agents:21,contexts:1,risk:.025,maxEpisodes:2,minSamples:5,revocationPatience:1,missingRevocationPatience:null,restartAfterGood:false,restartUnqualified:false,restartGoodTicks:1,
   lambdas:[.25,.5,1,1.5,2,3,4],maxDrift:0,fastFloor:.5,admitLower:.6,retainLower:.5,...raw};
  ok([c.horizon,c.agents,c.contexts,c.maxEpisodes,c.minSamples,c.revocationPatience,c.restartGoodTicks].every(pos)&&c.minSamples<=c.horizon&&c.maxEpisodes<=c.horizon&&c.revocationPatience<=c.horizon&&c.restartGoodTicks<=c.horizon,"invalid sequential horizon or episodes");
+ ok(c.missingRevocationPatience===null||pos(c.missingRevocationPatience)&&c.missingRevocationPatience>=c.revocationPatience&&c.missingRevocationPatience<=c.horizon,"invalid missing revocation patience");
  ok(typeof c.restartAfterGood==="boolean"&&typeof c.restartUnqualified==="boolean"&&(!c.restartUnqualified||c.restartAfterGood),"invalid restart mode");
  ok(c.risk>0&&c.risk<1&&[c.maxDrift,c.fastFloor,c.admitLower,c.retainLower].every(unit)&&c.retainLower<=c.admitLower,"invalid sequential policy");
  ok(Array.isArray(c.lambdas)&&c.lambdas.length>0&&c.lambdas.length<=64&&c.lambdas.every(x=>Number.isFinite(x)&&x>0&&x<=20)&&new Set(c.lambdas).size===c.lambdas.length,"invalid mixture");
@@ -20,7 +21,7 @@ export function sequentialConfig(raw={}){
  const frozen=Object.freeze({...c,lambdas:Object.freeze([...c.lambdas]),delta});
  validatedConfigs.add(frozen);return frozen;
 }
-const key=c=>{let k=configKeys.get(c);if(k===undefined){k=JSON.stringify([c.horizon,c.agents,c.contexts,c.risk,c.maxEpisodes,c.minSamples,c.revocationPatience,c.restartAfterGood,c.restartUnqualified,c.restartGoodTicks,c.lambdas,c.maxDrift,c.fastFloor,c.admitLower,c.retainLower]);configKeys.set(c,k);}return k;};
+const key=c=>{let k=configKeys.get(c);if(k===undefined){k=JSON.stringify([c.horizon,c.agents,c.contexts,c.risk,c.maxEpisodes,c.minSamples,c.revocationPatience,c.missingRevocationPatience,c.restartAfterGood,c.restartUnqualified,c.restartGoodTicks,c.lambdas,c.maxDrift,c.fastFloor,c.admitLower,c.retainLower]);configKeys.set(c,k);}return k;};
 // Jensen lower bound on the log mixture of exponential supermartingales.
 // For each lambda: log M >= lambda*S - n*log(1+p*(exp(lambda)-1)),
 // when p is the running mean of predictable conditional means.
@@ -68,8 +69,9 @@ export function stepSequential(state,q,raw={}){
  const gate=q!==null&&q>=c.fastFloor;
  const prior=certificate!==null;
  badStreak=gate?0:badStreak+1;
+ const patience=q===null?(c.missingRevocationPatience??c.revocationPatience):c.revocationPatience;
  let suspended=false;
- if((prior&&(lower<c.retainLower||badStreak>=c.revocationPatience))||(!prior&&c.restartUnqualified&&n>=c.minSamples&&badStreak>=c.revocationPatience&&episode<c.maxEpisodes)){
+ if((prior&&(lower<c.retainLower||badStreak>=patience))||(!prior&&c.restartUnqualified&&n>=c.minSamples&&badStreak>=patience&&episode<c.maxEpisodes)){
   certificate=null;pendingRestart=true;
  }else if(prior&&!gate){
   // Do not authorize on a failed current gate. The running-average certificate
