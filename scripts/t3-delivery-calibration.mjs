@@ -21,4 +21,4 @@ export function runDeliveryCalibrationStudy({runs=1000,seed=20270112,trainingUni
  }
  return {seed,runs,trainingUnits,validationUnits:trainingUnits,horizon,start,calibrationRisk:.005,detectorRisk:.005,summary,scope:"synthetic calibration and validation draws independent of test RNG; transfer violation intentionally invalid; no field calibration"};
 }
-if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)console.log(JSON.stringify(runDeliveryCalibrationStudy({runs:Number(process.argv[2]??1000),trainingUnits:Number(process.argv[3]??1000)}),null,2));
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)console.log(JSON.stringify(runDeliveryCalibrationStudy({runs:Number(process.argv[2]??1000),trainingUnits:Number(process.argv[3]??1000),seed:Number(process.argv[4]??20270112)}),null,2));
