@@ -14,7 +14,7 @@ function makeController({n,horizon,badBound,groupBadBound=badBound,model={},poli
   ok(Number.isSafeInteger(badBound)&&badBound>=0&&badBound<n/2&&Number.isSafeInteger(groupBadBound)&&groupBadBound>=0,"explicit design fault bounds required");
   const agents=Array.from({length:n},(_,i)=>"a"+i);
   const make=arm===null?createT3Policy:options=>createResearchT3Policy(options,arm);
-  ok(rosterBank===null||arm===null,"bank and ablation cannot be combined");
+  ok(rosterBank===null||arm===null&&policy.contextAdaptiveRoster===undefined,"bank and ablation cannot be combined");
   const options={agents,contexts:["decision"],model:{...model,horizon},
     policy:{qualificationMode:"scheduled",...policy,badBound:groupBadBound,contextTargetBadBound:policy.contextTargetBadBound??badBound,maxEventsPerTick:n*(n-1)},
     verifyEvidence:e=>({verified:true,group:e.observer}),verifyRecovery:()=>false,
@@ -41,5 +41,5 @@ function makeController({n,horizon,badBound,groupBadBound=badBound,model={},poli
     previous=result.results;
     return {tick,admitted,scores,full,partial,post:previous.map(r=>({...r,detector:{...r.detector}})),rejected:result.rejected,...(result.contextDiagnostics?{contextDiagnostics:result.contextDiagnostics}: {}),...(result.bankDiagnostics?{bankDiagnostics:result.bankDiagnostics}: {})};
   }
-  return Object.freeze({advance,get tick(){return p.tick;},model:p.model,policy:p.policy,qualification:p.qualificationConfig??p.qualification,researchArm:p.researchArm,contextConfig:p.contextConfig??null,bankPassport:p.passport??null});
+  return Object.freeze({advance,get tick(){return p.tick;},model:p.model,policy:p.policy,qualification:p.qualificationConfig??p.qualification,researchArm:p.researchArm,contextConfig:p.contextConfig??null,bankPassport:p.passport??null,adaptivePassport:p.adaptivePassport??null});
 }
