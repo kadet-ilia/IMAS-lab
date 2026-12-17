@@ -154,3 +154,33 @@ test("workbench color roles have one owner and cannot revert to generic dark tea
  assert.match(palette,/--wb-selection:var\(--accent\)/);
  assert.match(palette,/--wb-bg:var\(--bg-deep\)/);
 });
+
+test("five carousel layouts produce finite, bounded cyclic positions",()=>{
+ const src=readFileSync(new URL("../../gui/public/experiment-carousel.js",import.meta.url),"utf8");
+ const ctx={};vm.runInNewContext(src,ctx);const api=ctx.IMASCarousel;
+ assert.deepEqual(Array.from(api.variants),["rail","orbital","coverflow","drum","helix"]);
+ for(const kind of api.variants){
+  assert.ok(intro.includes('value="'+kind+'"'));
+  for(const [w,h] of [[320,180],[500,280],[800,480],[1280,650]])for(let p=-6;p<6;p+=.25)for(let i=0;i<6;i++)for(const tilt of [0,.5,1]){
+    const g=api.geometry(kind,i,p,w,h,tilt),repeat=api.geometry(kind,i,p+6,w,h,tilt);
+    assert.ok(Object.values(g).every(Number.isFinite));
+    assert.ok(g.k>0&&g.opacity>=0&&g.opacity<=1&&g.x>=0&&g.x<=w&&g.y>=0&&g.y<=h);
+    for(const key of ["x","y","k","rot","roll","opacity"])assert.ok(Math.abs(g[key]-repeat[key])<1e-8,kind+" "+key);
+  }
+  const front=api.geometry(kind,0,0,800,480,0);
+  assert.equal(front.k,1);
+ }
+ assert.equal(api.nearest(-1),5);
+ assert.equal(api.nearest(6),0);
+ assert.equal(api.delta(0,5),1);
+});
+test("carousel controls and neural field are present without replacing the handoff document",()=>{
+ const src=readFileSync(new URL("../../gui/public/experiment-picker.js",import.meta.url),"utf8");
+ assert.match(intro,/id="pickerVariant"/);
+ assert.match(intro,/id="pickerNeurons"/);
+ assert.match(intro,/id="pickerOpenExperiment"/);
+ assert.match(src,/field\.start\(\)/);
+ assert.match(src,/imas\.ui\.carousel/);
+ assert.match(src,/pointerenter/);
+ assert.doesNotMatch(src,/panel\.hidden=true/);
+});

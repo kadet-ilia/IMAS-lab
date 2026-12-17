@@ -112,41 +112,71 @@ const definitions=[
   ["E5","study-cascade","Метод оценки рисков нарушения функционирования"],
   ["E6","study-misinformation","Метод оценки рисков нарушения процессов коллективного принятия решений"],
 ];
+const variants=["rail","orbital","coverflow","drum","helix"];
+const picker=page.locator("#pickerVariant");
+const selectExperiment=async id=>{
+  await page.getByRole("button",{name:"Выбрать "+id,exact:true}).click();
+  await page.waitForFunction(id=>window.IMASPicker.stats().front===Number(id.slice(1))-1&&window.IMASPicker.stats().selected===id&&window.IMASPicker.stats().settled,id);
+};
+for(const variant of variants){
+  await picker.selectOption(variant);
+  await page.waitForFunction(v=>window.IMASPicker.stats().variant===v&&document.querySelector("#pickerScene").dataset.variant===v,variant);
+  await selectExperiment("E6");
+  await article.getByRole("heading",{name:/^Метод оценки рисков нарушения процессов коллективного принятия решений/}).waitFor();
+  await selectExperiment("E1");
+  await page.locator("#pickerTilt").click();
+  if(await page.locator("#pickerTilt").getAttribute("aria-pressed")!=="true")throw Error("Tilt control "+variant);
+  await page.locator("#pickerTilt").click();
+}
+await picker.selectOption("rail");
 for(const [id,,title] of definitions){
-  const card=page.locator('#hoPreview .previewTile[data-experiment="'+id+'"]');
-  await card.hover();
+  await selectExperiment(id);
   await article.getByRole("heading",{name:new RegExp("^"+title)}).waitFor();
   for(const field of ["Цель исследования","Реквизиты публикации"])await article.getByText(field,{exact:true}).waitFor();
   for(const field of ["Связь с экспериментом","Оцениваемые показатели"])if(await article.getByText(field,{exact:true}).count())throw Error("Deprecated article field "+field);
-  const url=new URL(await card.locator("a").getAttribute("href"));
+  const url=new URL(await page.locator("#pickerOpenExperiment").getAttribute("href"));
   if(url.pathname!=="/workspace.html"||url.searchParams.get("experiment")!==id||url.searchParams.get("theme")!=="neon")throw Error("Wrong experiment link "+id);
 }
-await page.locator("#hoArticleClose").click();
-await article.waitFor({state:"hidden"});
+await selectExperiment("E1");
+// A side card hover changes the permanent passport without navigating.
+await page.locator('.previewTile[data-experiment="E2"]').dispatchEvent("pointerenter",{pointerType:"mouse"});
+await article.getByRole("heading",{name:/^Модель распределённой поддержки принятия решений/}).waitFor();
+await selectExperiment("E1");
 for(const id of ["light","mono","obsidian","emerald"]){
   await page.locator("#hoTheme").click();
   await page.waitForFunction(id=>document.documentElement.dataset.sketch===id&&localStorage.getItem("imas.ui.theme")===id,id);
 }
-await page.waitForFunction(()=>new URL(document.querySelector(".previewOpen").href).searchParams.get("theme")==="emerald");
-await cards.first().hover();
-await article.getByRole("heading",{name:/^Математическая модель/}).waitFor();
+await page.waitForFunction(()=>new URL(document.querySelector("#pickerOpenExperiment").href).searchParams.get("theme")==="emerald");
+await page.emulateMedia({reducedMotion:"no-preference"});
+const before=await page.evaluate(()=>window.IMASPicker.stats().field.frames);
+await page.mouse.move(70,160);
+await page.waitForFunction(before=>{const f=window.IMASPicker.stats().field;return f.frames>before+2&&f.nodes>=30&&f.edges>0&&f.peak>0;},before);
+await page.emulateMedia({reducedMotion:"reduce"});
 for(const width of [1920,1280,800,390]){
   await page.setViewportSize({width,height:900});
-  const geometry=await page.evaluate(()=>{
-    const grid=document.querySelector("#hoPreview").getBoundingClientRect(),panel=document.querySelector("#hoArticle").getBoundingClientRect();
-    const cardRects=[...document.querySelectorAll(".previewTile")].map(x=>x.getBoundingClientRect());
-    return {overflow:document.documentElement.scrollWidth>innerWidth+2,
-      overlap:grid.left<panel.right-1&&grid.right>panel.left+1&&grid.top<panel.bottom-1&&grid.bottom>panel.top+1,
-      horizontalClip:grid.left<0||grid.right>innerWidth+1||panel.left<0||panel.right>innerWidth+1,
-      cardOverlap:cardRects.some((a,i)=>cardRects.slice(i+1).some(b=>a.left<b.right-1&&a.right>b.left+1&&a.top<b.bottom-1&&a.bottom>b.top+1))};
-  });
-  if(geometry.overflow||geometry.overlap||geometry.horizontalClip||geometry.cardOverlap)throw Error("Picker layout: "+width+" "+JSON.stringify(geometry));
+  for(const variant of variants){
+    await picker.selectOption(variant);
+    await selectExperiment("E6");
+    await page.waitForFunction(v=>{const s=document.querySelector("#pickerScene");return s.dataset.renderedVariant===v&&s.dataset.renderedSize===s.clientWidth+"x"+s.clientHeight;},variant);
+    const geometry=await page.evaluate(()=>{
+      const grid=document.querySelector("#hoPreview").getBoundingClientRect(),panel=document.querySelector("#hoArticle").getBoundingClientRect();
+      const stage=document.querySelector("#pickerScene").getBoundingClientRect(),card=document.querySelector(".previewTile.pickerFront").getBoundingClientRect();
+      return {overflow:document.documentElement.scrollWidth>innerWidth+2,
+        overlap:grid.left<panel.right-1&&grid.right>panel.left+1&&grid.top<panel.bottom-1&&grid.bottom>panel.top+1,
+        horizontalClip:grid.left<0||grid.right>innerWidth+1||panel.left<0||panel.right>innerWidth+1,
+        cardClip:card.left<stage.left-4||card.right>stage.right+4||card.top<stage.top-4||card.bottom>stage.bottom+4};
+    });
+    if(geometry.overflow||geometry.overlap||geometry.horizontalClip||geometry.cardClip)throw Error("Carousel layout: "+variant+" "+width+" "+JSON.stringify(geometry));
+  }
 }
-await cards.first().getByRole("button",{name:"О статье E1",exact:true}).click();
-await article.getByRole("heading",{name:/^Математическая модель/}).waitFor();
 await page.setViewportSize({width:1280,height:720});
+await picker.selectOption("helix");
+await page.reload({waitUntil:"domcontentloaded"});
+await page.locator("#handoff.carousel-ready").waitFor();
+if(await picker.inputValue()!=="helix")throw Error("Carousel preference lost on reload");
 for(const [id,tab] of definitions){
-  await page.locator('#hoPreview .previewTile[data-experiment="'+id+'"] a').click();
+  await selectExperiment(id);
+  await page.locator("#pickerOpenExperiment").click();
   await page.waitForURL(url=>url.pathname==="/workspace.html"&&url.searchParams.get("experiment")===id,{timeout:30000});
   await page.waitForFunction(tab=>document.querySelector("#imas-experiment-select")?.value===tab,tab);
   if(id==="E1"){
@@ -206,7 +236,7 @@ await page.unroute(threeCDN);
 await page.evaluate(()=>{localStorage.clear();sessionStorage.clear();});
 await page.setViewportSize({width:1491,height:1023});
 await page.emulateMedia({reducedMotion:"no-preference"});
-console.log("IMAS_LANDING_ACCEPTANCE persistent handoff, 5 themes, no-CDN fallback, 6 article cards/routes, return, reload, compatibility alias, 4 layouts");
+console.log("IMAS_LANDING_ACCEPTANCE persistent handoff, 5 carousel layouts, neural field, 5 themes, 6 article routes, return and reload");
 await page.addInitScript(()=>sessionStorage.setItem("imas-e2-presentation-v1","detailed"));
 const errors = [];
 const warnings = [];

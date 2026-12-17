@@ -33,6 +33,7 @@ test("Vite build contains the actual application and compiled client workers",()
  assert.match(catalog,/\/intro\.html/);
  assert.match(file("dist/intro.html"),/id="hoPreview"/);
  assert.match(file("dist/experiment-picker.js"),/IMASPicker/);
+ assert.match(file("dist/experiment-carousel.js"),/IMASCarousel/);
  assert.match(file("dist/experiment-picker-data.js"),/IMAS_EXPERIMENT_CATALOG/);
  assert.match(file("dist/index.html"),/\/intro\.html/);
  assert.match(file("dist/intro.html"),/id="entryBtn"/);
