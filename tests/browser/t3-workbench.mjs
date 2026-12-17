@@ -14,16 +14,21 @@ try{
  await page.getByRole("button",{name:"T3 — исследование",exact:true}).click();
  await page.getByRole("heading",{name:"Модель доверия T3"}).waitFor();
  const panel=page.locator(".t3-workbench");
- await panel.getByLabel("Число агентов",{exact:true}).fill("7");
- await panel.getByLabel("Число нарушителей в генераторе",{exact:true}).fill("1");
- await panel.getByLabel("Проектная верхняя граница нарушителей",{exact:true}).fill("1");
- await panel.getByLabel("Детектор",{exact:true}).selectOption("eprocess");
- await panel.getByLabel("Статистика детектора",{exact:true}).selectOption("boundedMean");
- await panel.getByLabel("Общая деградация качества на тактах 41–100").check();
- await panel.getByLabel("Повторная квалификация после ранней деградации").check();
- await panel.getByLabel("Заранее объявленная неопределённость контекста",{exact:false}).check();
+ await panel.getByTestId("t3-detector").waitFor({timeout:10000}).catch(()=>{throw Error("T3_UI_CONTRACT_MISSING: rebuild gui and restart preview from current revision");});
+ assert.equal(await panel.getByTestId("t3-detector").getAttribute("aria-label"),"Детектор");
+ assert.equal(await panel.getByTestId("t3-contextStatistic").getAttribute("aria-label"),"Статистика детектора");
+ await panel.getByTestId("t3-n").fill("7");
+ await panel.getByTestId("t3-actualFaults").fill("1");
+ await panel.getByTestId("t3-badBound").fill("1");
+ await panel.getByTestId("t3-detector").selectOption("eprocess");
+ await panel.getByTestId("t3-contextStatistic").selectOption("boundedMean");
+ await panel.getByTestId("t3-contextStress").check();
+ await panel.getByTestId("t3-restartUnqualified").check();
+ await panel.getByTestId("t3-contextUncertain").check();
  await panel.getByRole("button",{name:"Запустить T3",exact:true}).click();
- await panel.getByRole("heading",{name:"Показатели полного горизонта"}).waitFor({timeout:60000});
+ const outcome=panel.getByRole("heading",{name:"Показатели полного горизонта"}).or(panel.getByRole("alert"));
+ await outcome.first().waitFor({timeout:60000});
+ if(await panel.getByRole("alert").count())throw Error("T3_WORKER_FAILURE: "+await panel.getByRole("alert").innerText());
  const downloadPromise=page.waitForEvent("download");
  await panel.getByRole("button",{name:"Экспорт JSON"}).click();
  const download=await downloadPromise,stream=await download.createReadStream(),parts=[];
@@ -31,6 +36,6 @@ try{
  const result=JSON.parse(Buffer.concat(parts).toString("utf8"));
  assert.equal(result.trajectory.length,140);assert.equal(result.passport.contextDetector.statistic,"boundedMean");assert.equal(result.passport.contextSchedule[1].profile,"uncertain");assert.equal(result.assumptions.operationalAuthorization,false);assert.equal(result.rows.length,3);
  await page.getByRole("button",{name:"Динамика доверия и выявление нарушителей",exact:true}).click();
- assert.equal(await panel.count(),0);assert.deepEqual(errors,[]);
+ await panel.waitFor({state:"detached"});assert.equal(await panel.count(),0);assert.deepEqual(errors,[]);
  console.log("T3_BROWSER_SMOKE_PASS");
 }finally{await browser.close();}
