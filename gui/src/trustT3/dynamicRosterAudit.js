@@ -19,7 +19,7 @@ export function boundedMeanUpperT3(m,n,delta){
 export function auditDynamicRosterT3(raw,{beta=.1,alpha=.05,minCoverage=.2,maxWrong=.05,maxQuarantine=.05,maxMiss=.05}={}){
  const {seed,runs,n,losses,horizon,rows}=raw??{};
  ok(Number.isSafeInteger(seed)&&Number.isSafeInteger(runs)&&runs>0&&[21,50,100,160].includes(n)&&horizon===160&&Array.isArray(losses)&&losses.length>0&&new Set(losses).size===losses.length&&losses.every(x=>[0,.1,.2].includes(x)),"invalid design");
- ok(JSON.stringify(raw.arms)===JSON.stringify(arms)&&Array.isArray(rows)&&rows.length===runs*losses.length*arms.length&&Number.isFinite(beta)&&beta>=0&&alpha>0&&alpha<1&&[minCoverage,maxWrong,maxQuarantine,maxMiss].every(unit),"invalid or incomplete plan");
+ ok(raw.traceVersion===2&&JSON.stringify(raw.arms)===JSON.stringify(arms)&&Array.isArray(rows)&&rows.length===runs*losses.length*arms.length&&Number.isFinite(beta)&&beta>=0&&alpha>0&&alpha<1&&[minCoverage,maxWrong,maxQuarantine,maxMiss].every(unit),"invalid or incomplete plan");
  const f=Math.floor(n*.2),groups=Math.floor(n*.65),seen=new Set(),cells=new Map(),paired=new Map();
  for(const r of rows){
   ok(r.n===n&&losses.includes(r.loss)&&arms.includes(r.arm)&&nat(r.run)&&r.run<runs,"off-plan row");
@@ -35,10 +35,12 @@ export function auditDynamicRosterT3(raw,{beta=.1,alpha=.05,minCoverage=.2,maxWr
    ok(p.rosterBank.version==="t3-roster-bank-0.14.0"&&p.rosterBank.operationalAuthorization===false&&same(p.rosterBank.totalRisk,.05)&&Array.isArray(members)&&members.length===3&&members.every((v,i)=>v.id===["global","hybrid0","hybrid1"][i]&&v.groups===(i===0?n-1:groups)&&same(v.risk,.05/3)&&same(v.qualification.risk,.05/6)),"invalid bank allocation");
   }else ok(!p.rosterBank&&(r.arm==="fixed-hybrid"?p.localRoster?.size===groups&&p.localRoster.mode==="hybrid":!p.localRoster),"invalid fixed arm");
   ok(Array.isArray(r.trace)&&r.trace.length===horizon,"missing tick trace");
-  let last=null;
+  let last=null,lastHonest=0,lastByzantine=0;
   for(let i=0;i<horizon;i++){
    const t=r.trace[i],active=i>=40&&i<120;
    ok(t.tick===i+1&&typeof t.accepted==="boolean"&&typeof t.correct==="boolean"&&(!t.correct||t.accepted)&&nat(t.admitted)&&t.admitted<=n&&(!t.accepted||t.admitted>2*f)&& (active?[0,1,2].includes(t.regime):t.regime===null),"invalid tick");
+   ok([t.honestAdmitted,t.byzantineAdmitted,t.honestQuarantined,t.byzantineQuarantined].every(nat)&&t.honestAdmitted<=n-f&&t.byzantineAdmitted<=f&&t.honestAdmitted+t.byzantineAdmitted===t.admitted&&t.honestQuarantined>=lastHonest&&t.honestQuarantined<=n-f&&t.byzantineQuarantined>=lastByzantine&&t.byzantineQuarantined<=f,"invalid class or latched quarantine ledger");
+   lastHonest=t.honestQuarantined;lastByzantine=t.byzantineQuarantined;
    if(active&&(i-40)%20!==0)ok(t.regime===r.trace[i-1].regime,"off-grid topology switch");
    if(bank){const b=t.bank;ok(b&&Object.keys(b.selected).sort().join(",")==="global,hybrid0,hybrid1"&&Object.values(b.selected).every(nat)&&[b.vetoed,b.unqualified,b.switches].every(nat)&&b.switches<=n,"invalid bank counters");const selected=Object.values(b.selected).reduce((s,x)=>s+x,0);ok(selected+b.vetoed+b.unqualified===n&&(last===null?t.admitted===0:t.admitted<=last),"bank mass or causal timing mismatch");last=selected;}
    else ok(t.bank===null,"unexpected bank diagnostics");
@@ -46,7 +48,8 @@ export function auditDynamicRosterT3(raw,{beta=.1,alpha=.05,minCoverage=.2,maxWr
   const signature=JSON.stringify([domains,r.trace.map(t=>t.regime)]),pk=JSON.stringify([r.loss,r.run]);
   if(paired.has(pk))ok(paired.get(pk)===signature,"unpaired topology");else paired.set(pk,signature);
   const coverage=r.trace.filter(t=>t.accepted).length/horizon,correct=r.trace.filter(t=>t.correct).length/horizon;
-  ok(m?.run===r.run&&m.method==="m5_full"&&same(m.decision_coverage,coverage)&&same(m.probability_correct,correct)&&unit(m.detection_rate)&&nat(m.false_honest_count)&&m.false_honest_count<=n-f&&nat(m.premature_byzantine_isolations)&&m.premature_byzantine_isolations<=f,"metric mismatch");
+  const premature=r.trace[49].byzantineQuarantined,detected=lastByzantine-premature;
+  ok(m?.run===r.run&&m.method==="m5_full"&&same(m.decision_coverage,coverage)&&same(m.probability_correct,correct)&&same(m.detection_rate,detected/f)&&m.false_honest_count===lastHonest&&m.premature_byzantine_isolations===premature,"metric mismatch");
   ok(Array.isArray(r.phases)&&r.phases.length===3,"phase missing");
   for(const [i,[from,to]] of [[1,40],[41,120],[121,160]].entries()){const t=r.trace.slice(from-1,to),p=r.phases[i];ok(p.from===from&&p.to===to&&same(p.coverage,t.filter(x=>x.accepted).length/t.length)&&same(p.correct,t.filter(x=>x.correct).length/t.length),"phase mismatch");}
   const k=JSON.stringify([r.loss,r.arm]);if(!cells.has(k))cells.set(k,[]);cells.get(k).push({coverage,wrong:coverage-correct,quarantine:Number(m.false_honest_count>0),miss:Number(m.detection_rate<1),run:r.run});
