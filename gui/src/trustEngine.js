@@ -943,7 +943,9 @@ export function simulateT3Run(rawConfig={},scenario="collusion",runIndex=0,scena
  const a=buildAdjacency(c,r,bad),groups=Array(n).fill(0);
  r.choice(all(n),clamp(Math.round(n*c.partition_fraction),1,n-1)).forEach(i=>groups[i]=1);
  const localSize=options.localRosterSize,localMode=options.localRosterMode??"local",bankSize=options.rosterBankSize;
- const dynamic=options.dynamicTopology??false;
+ const dynamic=options.dynamicTopology??false,freshTopology=options.freshTopology??false;
+ if(typeof freshTopology!=="boolean"||freshTopology&&!dynamic)throw Error("fresh topology requires dynamic mode");
+ if(options.policy?.contextAdaptiveRoster!==undefined&&(localSize!==undefined||bankSize!==undefined))throw Error("adaptive roster is a separate research arm");
  if(typeof dynamic!=="boolean"||dynamic&&(!c.network_enabled||!c.partition_enabled))throw Error("dynamic topology requires network partition");
  if(bankSize!==undefined&&(!dynamic||localSize!==undefined||options.policy?.contextStatistic!=="sparseMean"||options.policy?.contextObserverRoster!==undefined))throw Error("bank requires dynamic topology and sparse mode");
  const agents=all(n).map(i=>"a"+i),alternate=Array(n).fill(0),novel=Array(n).fill(0);
@@ -954,7 +956,7 @@ export function simulateT3Run(rawConfig={},scenario="collusion",runIndex=0,scena
  }
  const topologyRng=dynamic?createRng(c.seed,runIndex,7903):null;
  const bank=bankSize===undefined?null:[{id:"global",groups:n-1,roster:Object.fromEntries(agents.map(a=>[a,agents.filter(b=>b!==a)]))},...([groups,alternate].map((d,i)=>({id:"hybrid"+i,groups:bankSize,roster:plannedRosterT3(agents,d,bankSize,options.groupBadBound??options.badBound,"hybrid")})))];
- let regime=0;
+ let regime=0,freshDomains=null;const topologyHistory=[];
  if(options.localRosterMode!==undefined&&localSize===undefined)throw Error("roster mode requires roster size");
  if(localSize!==undefined&&(!c.network_enabled||!c.partition_enabled||options.policy?.contextStatistic!=="sparseMean"||options.policy?.contextObserverRoster!==undefined))throw Error("planned local roster requires declared partition and sparse mode");
  const effectivePolicy=localSize===undefined?options.policy:{...options.policy,contextExpectedGroups:localSize,contextObserverRoster:plannedRosterT3(all(n).map(i=>"a"+i),groups,localSize,options.groupBadBound??options.badBound,localMode)};
@@ -966,8 +968,11 @@ export function simulateT3Run(rawConfig={},scenario="collusion",runIndex=0,scena
  const startWall=performance.now();
  for(let t=0;t<c.n_steps;t++){
    const partition=Boolean(c.network_enabled&&c.partition_enabled&&t+1>=c.partition_start_step&&t+1<=c.partition_end_step);
-   if(dynamic&&partition&&(t+1-c.partition_start_step)%20===0)regime=topologyRng.integer(0,2);
-   const {comps,labels}=components(a,running,dynamic&&partition?[groups,alternate,novel][regime]:groups,partition);
+   if(dynamic&&partition&&(t+1-c.partition_start_step)%20===0){
+     if(freshTopology){freshDomains=Array(n).fill(0);topologyRng.choice(all(n),groups.filter(Boolean).length).forEach(i=>freshDomains[i]=1);regime=topologyHistory.length;topologyHistory.push({tick:t+1,domains:[...freshDomains]});}
+     else regime=topologyRng.integer(0,2);
+   }
+   const {comps,labels}=components(a,running,dynamic&&partition?(freshTopology?freshDomains:[groups,alternate,novel][regime]):groups,partition);
    const proposed=samples(t,scenario,c,bad,sybil,exogenousEventRng(c.seed,runIndex,"proposal",t));
    const tx=transport(t,proposed,running,comps,queue,lastValues,lastSteps,c,r,runIndex);
    const phase=t3ContextAt(contextSchedule,t+1);
@@ -984,7 +989,7 @@ export function simulateT3Run(rawConfig={},scenario="collusion",runIndex=0,scena
      honest_admitted:step.admitted.filter((v,i)=>v&&!bad[i]).length,byzantine_admitted:step.admitted.filter((v,i)=>v&&bad[i]).length,
      honest_quarantined:step.post.filter((v,i)=>v.status==="QUARANTINED"&&!bad[i]).length,
      byzantine_quarantined:step.post.filter((v,i)=>v.status==="QUARANTINED"&&bad[i]).length,
-     ...(dynamic?{topologyRegime:partition?regime:null}:{}),...(step.bankDiagnostics?{rosterBank:step.bankDiagnostics}:{}),
+     ...(dynamic?{topologyRegime:partition?regime:null}:{}),...(controller.adaptivePassport?{adaptiveRoster:{replacements:step.post.reduce((s,x)=>s+x.adaptiveRoster.replacements,0),selected:step.post.map(x=>x.adaptiveRoster.selected),telemetryObserved:step.post.reduce((s,x)=>s+x.adaptiveRoster.telemetryObserved,0),selectedObserved:step.post.reduce((s,x)=>s+x.groups,0)}}:{}),...(step.bankDiagnostics?{rosterBank:step.bankDiagnostics}:{}),
      ...(step.post[0]?.availability?{availability:{meanDelivery:mean(step.post.map(x=>x.availability.deliveryFraction)),noQuorum:step.post.filter(x=>!x.availability.quorum).length,persistentQuorumLoss:step.post.filter(x=>x.availability.persistentQuorumLoss).length,noContext:step.post.filter(x=>!x.availability.contextVerified).length}}:{}),
      ...(phase?{contextProfile:phase.profile,contextGeneratorQuality:phase.honestQuality,contextDiagnostics:step.contextDiagnostics??null}:{}),
      ...(options.detail?{post:step.post}:{} )});
@@ -1001,5 +1006,5 @@ export function simulateT3Run(rawConfig={},scenario="collusion",runIndex=0,scena
      false_honest_count:firstQuarantine.filter((v,i)=>!bad[i]&&v!==null).length,premature_byzantine_isolations:firstQuarantine.filter((v,i)=>bad[i]&&v!==null&&(attackStep===null||v<attackStep)).length,
      honest_admission_fraction:mean(trajectory.map(x=>x.honest_admitted/(n-c.n_byzantine))),simulation_wall_ms:performance.now()-startWall};
  });
- return {rows,trajectory,passport:{version:bank?"t3-e1-bank-0.14.0":T3_INTEGRATION_VERSION,seed:c.seed,runIndex,scenario,decision_timing:"pre_evidence",quarantine_scope:"decision_only",evidence:"synthetic_scalar; one group per registered identity",rng:"keyed-exogenous-v1",faultBound:options.badBound,groupFaultBound:controller.policy.badBound,actualFaultCountOffline:c.n_byzantine,qualification:controller.qualification,model:controller.model,policy:controller.policy,statistical_claim:"conditional; not calibrated for synthetic adversarial process",legacySchema:false,...(dynamic?{dynamicTopology:{version:"switching-domains-v1",block:20,scope:"three balanced synthetic partitions; timing not supplied to policy; third distinct partition not used to construct bank",domains:[groups,alternate,novel]}}:{}),...(bank?{rosterBank:controller.bankPassport}:{}),...(localSize!==undefined?{localRoster:{size:localSize,mode:localMode,scope:"synthetic predeclared partition domains; fixed throughout run; no fault labels used for selection",domains:[...groups]}}:{}),...(controller.contextConfig?{contextDetector:{statistic:controller.policy.contextStatistic??"median",profiles:controller.contextConfig.profiles,expectedGroups:controller.policy.contextExpectedGroups??null,...(controller.policy.contextStatistic==="sparseMean"?{missingness:"upper completion for detection, lower median for admission; fixed distinct roster and conditional null required"}:{})}}:{}),...(contextSchedule?{contextSchedule,contextScope:"exogenous synthetic generator; profile conditional bound not established"}:{})}};
+ return {rows,trajectory,passport:{version:controller.adaptivePassport?"t3-e1-adaptive-0.15.0":bank?"t3-e1-bank-0.14.0":T3_INTEGRATION_VERSION,seed:c.seed,runIndex,scenario,decision_timing:"pre_evidence",quarantine_scope:"decision_only",evidence:"synthetic_scalar; one group per registered identity",rng:"keyed-exogenous-v1",faultBound:options.badBound,groupFaultBound:controller.policy.badBound,actualFaultCountOffline:c.n_byzantine,qualification:controller.qualification,model:controller.model,policy:controller.policy,statistical_claim:"conditional; not calibrated for synthetic adversarial process",legacySchema:false,...(dynamic?{dynamicTopology:{version:"switching-domains-v1",block:20,scope:"three balanced synthetic partitions; timing not supplied to policy; third distinct partition not used to construct bank",domains:[groups,alternate,novel]}}:{}),...(bank?{rosterBank:controller.bankPassport}:{}),...(controller.adaptivePassport?{adaptiveRoster:controller.adaptivePassport}:{}),...(freshTopology?{freshTopology:{scope:"new random balanced partition each block; no current partition given to selector",history:topologyHistory}}:{}),...(localSize!==undefined?{localRoster:{size:localSize,mode:localMode,scope:"synthetic predeclared partition domains; fixed throughout run; no fault labels used for selection",domains:[...groups]}}:{}),...(controller.contextConfig?{contextDetector:{statistic:controller.policy.contextStatistic??"median",profiles:controller.contextConfig.profiles,expectedGroups:controller.policy.contextExpectedGroups??null,...(controller.policy.contextStatistic==="sparseMean"?{missingness:"upper completion for detection, lower median for admission; fixed distinct roster and conditional null required"}:{})}}:{}),...(contextSchedule?{contextSchedule,contextScope:"exogenous synthetic generator; profile conditional bound not established"}:{})}};
 }
