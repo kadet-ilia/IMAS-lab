@@ -60,6 +60,16 @@ try{
  const bankDownload=page.waitForEvent("download");await panel.getByRole("button",{name:"Экспорт JSON"}).click();const bankParts=[];
  for await(const part of await (await bankDownload).createReadStream())bankParts.push(part);
  const bank=JSON.parse(Buffer.concat(bankParts).toString("utf8"));assert.equal(bank.passport.rosterBank.members.length,3);assert.equal(bank.passport.rosterBank.operationalAuthorization,false);assert.ok(bank.trajectory.every(x=>x.rosterBank));assert.equal(bank.parameters.dynamicTopology,true);
+ await panel.getByTestId("t3-rosterMode").selectOption("adaptive");
+ await panel.getByTestId("t3-freshTopology").check();
+ await panel.getByTestId("t3-adaptiveMemory").fill("0.8");
+ await panel.getByRole("button",{name:"Запустить T3",exact:true}).click();
+ await outcome.first().waitFor({timeout:60000});
+ if(await panel.getByRole("alert").count())throw Error("T3_ADAPTIVE_WORKER_FAILURE: "+await panel.getByRole("alert").innerText());
+ const adaptiveDownload=page.waitForEvent("download");await panel.getByRole("button",{name:"Экспорт JSON"}).click();const adaptiveParts=[];
+ for await(const part of await (await adaptiveDownload).createReadStream())adaptiveParts.push(part);
+ const adaptive=JSON.parse(Buffer.concat(adaptiveParts).toString("utf8"));
+ assert.equal(adaptive.version,"t3-workbench-0.15.0");assert.equal(adaptive.passport.adaptiveRoster.totalRisk,.05);assert.equal(adaptive.passport.adaptiveRoster.groups,4);assert.equal(adaptive.passport.adaptiveRoster.operationalAuthorization,false);assert.equal(adaptive.parameters.adaptiveMemory,.8);assert.equal(adaptive.passport.freshTopology.history.length,3);assert.ok(adaptive.trajectory.every(x=>x.adaptiveRoster.selectedObserved<=x.adaptiveRoster.telemetryObserved));
  await page.getByRole("button",{name:"Динамика доверия и выявление нарушителей",exact:true}).click();
  await panel.waitFor({state:"detached"});assert.equal(await panel.count(),0);assert.deepEqual(errors,[]);
  console.log("T3_BROWSER_SMOKE_PASS");
