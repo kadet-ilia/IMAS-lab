@@ -14,4 +14,4 @@ export function runDynamicRosterStudy({runs=30,seed=20270106,losses=[0,.1,.2],n=
  }
  return {seed,runs,n,losses,horizon,arms,rows,scope:"paired dynamic partitions from three domains; third domain not included in bank library; same total risk except global-third diagnostic; no operational authorization"};
 }
-if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)console.log(JSON.stringify(runDynamicRosterStudy({runs:Number(process.argv[2]??30),n:Number(process.argv[3]??21)}),null,2));
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)console.log(JSON.stringify(runDynamicRosterStudy({runs:Number(process.argv[2]??30),n:Number(process.argv[3]??21),seed:Number(process.argv[4]??20270106)}),null,2));
