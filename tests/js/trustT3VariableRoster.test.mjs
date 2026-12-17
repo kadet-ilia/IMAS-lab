@@ -36,3 +36,18 @@ test("variable policy denies unknown context and never releases quarantine by ro
  for(let t=42;t<=90;t++)r=step(p,t,frame(t,()=>true,(a,b)=>b==="a0"?0:1));
  assert.equal(r.results[0].status,"QUARANTINED");r=step(p,91);assert.equal(r.results[0].status,"QUARANTINED");
 });
+
+test("recovery waits for sustained all-peer delivery and excludes trigger tick",()=>{
+ const p=createT3Policy({...c,policy:{...c.policy,qualificationRollingWindow:undefined,qualificationRevocationPatience:3,qualificationRestartAfterGood:true,qualificationRestartUnqualified:true,qualificationRestartGoodTicks:3,qualificationRestartDeliveryFloor:.7}});
+ let r;
+ for(let t=1;t<=25;t++)r=step(p,t);
+ for(let t=26;t<=30;t++)r=step(p,t,[]);
+ assert.equal(r.results[0].qualificationWaitingRestart,true);
+ for(let t=31;t<=50;t++)r=step(p,t,frame(t,(a,b)=>b!=="a0"||["a1","a2","a3"].includes(a)));
+ assert.equal(r.results[0].adaptiveRoster.restartGate,false);assert.equal(r.results[0].qualificationEpisode,1);assert.equal(r.results[0].eligible,false);
+ for(let t=51;t<=53;t++)r=step(p,t);
+ assert.equal(r.results[0].qualificationEpisode,2);assert.equal(r.results[0].admissionLower,0);assert.equal(r.results[0].eligible,false);
+ assert.equal(p.qualificationConfig.maxEpisodes,2);assert.equal(p.totalRisk,.05);
+ for(let t=54;t<=85;t++)r=step(p,t);
+ assert.equal(r.results[0].eligible,true);
+});
