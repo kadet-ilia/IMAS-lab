@@ -1,0 +1,37 @@
+/* Map the shared workspace colors onto the preserved CyberSec layout. */
+:root[data-sketch] {
+  --bg:var(--bg-deep); --bg2:var(--bg-void); --mid:var(--ink-soft); --faint:var(--ink-muted);
+  --line:var(--stroke); --aqua:var(--imas-signal); --card:var(--bg-panel);
+  --surface:var(--bg-panel-solid); --panel-edge:var(--stroke-strong);
+  --panel-hi:var(--bg-panel); --panel-lo:var(--bg-elevated); --panel-flat:var(--bg-panel-solid);
+  --stage-center:var(--imas-stage-center); --stage-mid:var(--imas-stage-mid); --stage-edge:var(--imas-stage-edge);
+  --grid:var(--grid-line); --control:var(--bg-input); --tagbg:var(--bg-panel-solid); --overlay:var(--bg-panel-solid);
+  --bio-live:var(--imas-neural); --bio-root:var(--amber); --bio-iso:var(--coral);
+}
+:root[data-sketch="emerald"] { --bio-live:#0f9d8a; --bio-root:#ac7720; --bio-iso:#c94831; }
+:root[data-sketch] .topHUD .logo {
+  background:linear-gradient(145deg,color-mix(in srgb,var(--imas-brand) 82%,white),var(--imas-brand));
+  color:var(--imas-brand-ink);
+}
+:root[data-sketch] .logo svg{stroke:currentColor}
+:root[data-sketch] #entryBtn[data-style="tech"] {
+  --surface:linear-gradient(112deg,transparent 70%,#0002 70%),linear-gradient(175deg,color-mix(in srgb,var(--imas-brand) 64%,white),var(--imas-brand) 32%,color-mix(in srgb,var(--imas-brand) 78%,black));
+  border-color:var(--imas-brand);color:var(--imas-brand-ink);
+}
+:root[data-sketch] #play,:root[data-sketch] .btns button.on {
+  background:var(--imas-brand);color:var(--imas-brand-ink);box-shadow:none;
+}
+:root[data-sketch] #play svg {fill:var(--imas-brand-ink)}
+:root[data-sketch] .btns button {color:var(--ink)}
+:root[data-sketch] .btns button.on {color:var(--imas-brand-ink)}
+:root[data-sketch] .ctag {background:var(--teal);color:white}
+:root[data-sketch] .ctag.hot {background:var(--coral);color:white}
+:root[data-sketch] .ctag.idle {background:var(--line);color:var(--mid)}
+:root[data-sketch] .page:is([data-quality="cpu"],[data-quality="eco"]) :is(.card,.logcard) {background:var(--panel-flat)}
+:root[data-sketch] #hoPreview{background:var(--bg-panel-solid);color:var(--ink);border-color:var(--stroke-strong)}
+:root[data-sketch] #hoPreview .previewTile{background:var(--bg-elevated);border-color:var(--stroke-strong)}
+:root[data-sketch] #hoPreview :is(.previewTile small,.previewK){color:var(--accent)}
+:root[data-sketch] #hoPreview :is(.previewTile span,.previewFoot){color:var(--ink-soft)}
+:root[data-sketch] #hoPreview .previewTag{color:var(--ink-soft);background:var(--bg-input);border-color:var(--stroke)}
+:root[data-sketch] #themeToggle{min-width:0;white-space:nowrap;max-width:100%;overflow:hidden}
+:root[data-sketch] #themeText{overflow:hidden;text-overflow:ellipsis}

@@ -104,7 +104,7 @@ async function checkView(name,exportName="Скачать JSON"){
  return {area:name,collapsed:count,recordsPreserved:true};
 }
 try{
- await page.goto("http://127.0.0.1:4173",{waitUntil:"domcontentloaded"});
+ await page.goto("http://127.0.0.1:4173/?workspace=1",{waitUntil:"domcontentloaded"});
  await select("Выбор эксперимента","study-uncertainty");
  const evidence=[];
  await route("A1.1");await select("Режим исследования","custom");await number("R — число калибровок",2);await number("M — наблюдений на условный закон",500);await start();

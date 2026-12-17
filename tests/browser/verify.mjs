@@ -73,6 +73,30 @@ const launchEnv = usingSystemBrowser
     };
 
 const browser = await playwright.launch({ executablePath, args: launchArgs, headless: true, env: launchEnv });
+// Landing/workbench integration: five shared palettes and a safe path with no CDN.
+const launchContext = await browser.newContext({viewport:{width:1280,height:720},reducedMotion:"reduce"});
+try {
+  await launchContext.route("https://cdn.jsdelivr.net/**",route=>route.abort());
+  const landing=await launchContext.newPage();
+  await landing.goto("http://127.0.0.1:4173/",{waitUntil:"domcontentloaded"});
+  await landing.waitForURL("**/intro.html");
+  await landing.waitForFunction(()=>document.documentElement.dataset.sketch==="emerald");
+  for(const id of ["neon","light","mono","obsidian","emerald"]){
+    await landing.locator("#themeToggle").click();
+    await landing.waitForFunction(id=>document.documentElement.dataset.sketch===id&&localStorage.getItem("imas.ui.theme")===id,id);
+  }
+  await landing.locator("#themeToggle").click();
+  await landing.waitForFunction(()=>document.documentElement.dataset.sketch==="neon");
+  await landing.locator("#entryBtn").click();
+  await landing.waitForURL(url=>url.searchParams.get("workspace")==="1",{timeout:30000});
+  await landing.locator(".topbar").waitFor({timeout:30000});
+  if(await landing.locator("html").getAttribute("data-sketch")!=="neon")throw Error("Theme was lost during landing handoff");
+  await landing.getByRole("radio",{name:"Emerald CyberSec",exact:true}).click();
+  await landing.waitForFunction(()=>localStorage.getItem("imas.ui.theme")==="emerald");
+  await landing.goBack({waitUntil:"domcontentloaded"});
+  await landing.waitForURL("**/intro.html");
+  await landing.waitForFunction(()=>document.documentElement.dataset.sketch==="emerald");
+} finally { await launchContext.close(); }
 const context = await browser.newContext({ viewport: { width: 1491, height: 1023 }, deviceScaleFactor: 1 });
 const page = await context.newPage();
 await page.addInitScript(()=>sessionStorage.setItem("imas-e2-presentation-v1","detailed"));
@@ -86,7 +110,7 @@ page.on("console", (message) => {
 });
 page.on("pageerror", (error) => errors.push(error.message));
 
-await page.goto("http://127.0.0.1:4173", { waitUntil: "domcontentloaded", timeout: 30000 });
+await page.goto("http://127.0.0.1:4173/?workspace=1", { waitUntil: "domcontentloaded", timeout: 30000 });
 try {
   await page.getByText("Динамика решений и оценок").waitFor({ timeout: 30000 });
 } catch (error) {
@@ -196,7 +220,7 @@ for (const colorScheme of ["dark","light"]) {
   await page.emulateMedia({colorScheme});
   await page.waitForFunction(mode=>document.documentElement.dataset.theme===mode,colorScheme);
 }
-for(const [label,s,t] of [["Deep Obsidian","obsidian","dark"],["Aurora Glass","aurora","dark"],["Neon Grid","neon","dark"],["Mono Research","mono","light"],["Porcelain","light","light"]]){
+for(const [label,s,t] of [["Deep Obsidian","obsidian","dark"],["Emerald CyberSec","emerald","light"],["Neon Grid","neon","dark"],["Mono Research","mono","light"],["Porcelain","light","light"]]){
   const button=redesignPicker.getByRole("radio",{name:label,exact:true});
   await button.click();
   await page.waitForFunction(([s,t])=>document.documentElement.dataset.sketch===s&&document.documentElement.dataset.theme===t&&localStorage.getItem("imas.ui.theme")===s,[s,t]);
@@ -2068,7 +2092,7 @@ if(!lockedInFirstTab)throw Error("UP-35: real Chromium Web Locks API unavailable
 // Web Locks are shared within the same browser storage partition.
 const secondTab=await context.newPage();
 try{
- await secondTab.goto("http://127.0.0.1:4173",{waitUntil:"domcontentloaded",timeout:30000});
+ await secondTab.goto("http://127.0.0.1:4173/?workspace=1",{waitUntil:"domcontentloaded",timeout:30000});
  await secondTab.getByRole("button",{name:"Запустить эксперимент",exact:true}).click();
  await secondTab.locator(".error-banner").filter({hasText:"Другое вычисление или очистка данных выполняется в другой вкладке."}).waitFor({timeout:15000});
  report.crossTabExclusiveLock=true;

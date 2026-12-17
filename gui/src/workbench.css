@@ -536,3 +536,21 @@
 @media (max-width: 1119px) {
   .app-shell .workspace :is(input[type="range"], summary) { min-height: 24px; }
 }
+
+/* Shared theme chrome, not the scientific series/export color definitions. */
+:root[data-sketch] {
+  --wb-bg: var(--bg-deep);
+  --wb-surface: var(--bg-panel-solid);
+  --wb-elevated: var(--bg-elevated);
+  --wb-border: var(--stroke-strong);
+  --wb-control: var(--ink-muted);
+  --wb-text: var(--ink);
+  --wb-secondary: var(--ink-soft);
+  --wb-accent: var(--accent);
+  --wb-selection: var(--violet);
+  --wb-success: var(--success);
+  --wb-warning: var(--amber);
+  --wb-critical: var(--coral);
+  --wb-focus: var(--accent);
+  --wb-on-accent: var(--imas-brand-ink);
+}

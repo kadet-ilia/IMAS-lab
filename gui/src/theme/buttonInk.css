@@ -5,7 +5,7 @@
   --imas-pigment-b:#7c6cff;
   --imas-pigment-c:#2dd4bf;
 }
-:root[data-sketch="aurora"]{--imas-pigment-a:#34d399;--imas-pigment-b:#a78bfa;--imas-pigment-c:#f472b6}
+:root[data-sketch="emerald"]{--imas-pigment-a:#08776c;--imas-pigment-b:#0f9d8a;--imas-pigment-c:#46c9bf}
 :root[data-sketch="neon"]{--imas-pigment-a:#22d3ee;--imas-pigment-b:#818cf8;--imas-pigment-c:#e879f9}
 :root[data-sketch="light"]{--imas-pigment-a:#2563eb;--imas-pigment-b:#7c3aed;--imas-pigment-c:#0d9488}
 :root[data-sketch="mono"]{--imas-pigment-a:#71695c;--imas-pigment-b:#948b7d;--imas-pigment-c:#b8ad99}

@@ -80,7 +80,7 @@ const button=name=>page.locator("main.content").getByRole("button",{name,exact:t
 const status=text=>page.getByRole("status").filter({hasText:text}).waitFor({timeout:60000});
 const download=async name=>{const [file]=await Promise.all([page.waitForEvent("download"),button(name).click()]);return JSON.parse(fs.readFileSync(await file.path(),"utf8"));};
 try{
- await page.goto("http://127.0.0.1:4173",{waitUntil:"domcontentloaded"});
+ await page.goto("http://127.0.0.1:4173/?workspace=1",{waitUntil:"domcontentloaded"});
  await page.getByRole("combobox",{name:"Выбор эксперимента"}).selectOption("study-uncertainty");
 
  await assertNoE2Services(page);

@@ -38,7 +38,7 @@ try{
  browser=await playwright.launch({executablePath,args:system?["--no-sandbox","--disable-dev-shm-usage"]:chromiumPackage.args.filter(arg=>!["--disable-web-security","--allow-running-insecure-content"].includes(arg)),headless:true,env:system?process.env:{...process.env,FONTCONFIG_PATH:join(runtime,"fonts"),LD_LIBRARY_PATH:[join(runtime,"lib"),process.env.LD_LIBRARY_PATH].filter(Boolean).join(":")}});
  const context=await browser.newContext({viewport:{width:1491,height:1023},acceptDownloads:true,colorScheme:"light"}),page=await context.newPage(),errors=[],requests=[];
  page.on("pageerror",e=>errors.push(e.message));page.on("request",r=>{if(new URL(r.url()).pathname.startsWith("/api/"))requests.push(r.url());});
- await page.goto("http://127.0.0.1:"+server.address().port,{waitUntil:"domcontentloaded"});
+ await page.goto("http://127.0.0.1:"+server.address().port+"/?workspace=1",{waitUntil:"domcontentloaded"});
  await page.getByTestId("ai-analysis-panel").waitFor();
  assert.equal(requests.length,0,"AI requests must be explicitly initiated");
  const panel=page.getByTestId("ai-analysis-panel");
@@ -184,7 +184,7 @@ try{
  const published=await context.newPage(),publishedApi=[];
  published.on("request",request=>{if(new URL(request.url()).pathname.startsWith("/api/"))publishedApi.push(request.url());});
  // A secure-context hostname exercises the published UI without the 127.0.0.1 operator API.
- await published.goto("http://localhost:"+server.address().port,{waitUntil:"domcontentloaded"});
+ await published.goto("http://localhost:"+server.address().port+"/?workspace=1",{waitUntil:"domcontentloaded"});
  const publishedPanel=published.getByTestId("ai-analysis-panel");
  await publishedPanel.getByRole("button",{name:"Открыть AI-анализ"}).click();
  await publishedPanel.getByText("Доступен текущий результат поддерживаемого режима.",{exact:true}).waitFor({timeout:60000});

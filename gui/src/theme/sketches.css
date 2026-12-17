@@ -3,19 +3,11 @@
    Эскизы (data-sketch) переопределяют акцентные токены поверх базовой схемы.
    ============================================================================ */
 
-/* №2 Aurora Glass — мятно-фиолетовый акцент, усиленное стекло */
-[data-sketch="aurora"] {
-  --bg-panel: rgba(18, 28, 52, 0.38);
-  --topbar-h: 72px;
-}
-[data-sketch="aurora"] .topbar,
-[data-sketch="aurora"] .sidebar { backdrop-filter: blur(26px) saturate(1.6); }
-[data-sketch="aurora"] .app-shell::before {
-  background:
-    radial-gradient(42% 34% at 20% 10%, rgba(52, 211, 153, .18) 0%, transparent 70%),
-    radial-gradient(36% 30% at 82% 14%, rgba(192, 132, 252, .16) 0%, transparent 70%),
-    radial-gradient(46% 38% at 55% 96%, rgba(34, 211, 238, .14) 0%, transparent 72%);
-  animation-duration: 14s;
+/* №2 Emerald CyberSec — shared aquamarine and emerald palette. */
+[data-sketch="emerald"] .app-shell::before {
+  background: radial-gradient(42% 34% at 20% 10%,rgba(15,157,138,.12),transparent 70%),
+              radial-gradient(36% 30% at 82% 14%,rgba(70,201,191,.13),transparent 70%),
+              radial-gradient(46% 38% at 55% 96%,rgba(8,119,108,.10),transparent 72%);
 }
 
 /* №3 Neon Grid — холодный неон, видимая сетка, glow на hover */

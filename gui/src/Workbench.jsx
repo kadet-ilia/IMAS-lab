@@ -4,27 +4,16 @@ import "./theme/tokens.css";
 import "./theme/components.css";
 import "./theme/sketches.css";
 
-const preferenceKey = "imas.ui.theme";
-/* Design System 2026: пять эскизов-тем, переключаются мгновенно. */
-export const THEME_SKETCHES = ["obsidian", "aurora", "neon", "light", "mono"];
+const theme = globalThis.IMASTheme;
+export const THEME_SKETCHES = theme.ids;
 
-function isSketch(v) { return THEME_SKETCHES.includes(v); }
-
-function initialTheme() {
-  try {
-    const saved = localStorage.getItem(preferenceKey);
-    if (isSketch(saved)) return saved;
-    if (saved === "dark") return "obsidian";
-    if (saved === "light") return "light";
-  } catch { /* Storage may be unavailable in private contexts. */ }
-  return "system";
-}
+function initialTheme() { return theme.read(); }
 
 export function ThemeToggle() {
   const [mode, setMode] = useState(initialTheme);
   const [media] = useState(() => window.matchMedia("(prefers-color-scheme: dark)"));
   const [systemDark, setSystemDark] = useState(media.matches);
-  const sketch = mode === "system" ? (systemDark ? "obsidian" : "light") : mode;
+  const sketch = theme.resolve(mode, systemDark);
   useLayoutEffect(() => {
     const sync = () => setSystemDark(media.matches);
     media.addEventListener("change", sync);
@@ -36,22 +25,19 @@ export function ThemeToggle() {
     document.documentElement.classList.add("theme-morph");
     /* Совместимость: легаси-CSS адресует [data-theme="dark"|"light"] — для них
        всегда остаётся производная схема; сам эскиз пишется в data-sketch. */
-    const derived = (sketch === "light" || sketch === "mono") ? "light" : "dark";
-    document.documentElement.dataset.theme = derived;
-    document.documentElement.dataset.themeMode = mode;
-    document.documentElement.dataset.sketch = sketch;
+    theme.apply(mode, systemDark);
     const t = setTimeout(() => document.documentElement.classList.remove("theme-morph"), 620);
     return () => clearTimeout(t);
-  }, [sketch, mode]);
+  }, [sketch, mode, systemDark]);
 
   function choose(next) {
     setMode(next);
-    try { localStorage.setItem(preferenceKey, next); } catch { /* Session only. */ }
+    theme.save(next);
   }
 
   const SKETCH_META = {
     obsidian: { label: "Deep Obsidian", hint: "Эскиз №1 · тёмное стекло, аврора-фон", swatch: "linear-gradient(120deg,#4f8dff,#7c6cff,#2dd4bf)" },
-    aurora:   { label: "Aurora Glass",  hint: "Эскиз №2 · светящиеся градиенты, glassmorphism", swatch: "linear-gradient(120deg,#34d399,#22d3ee,#a78bfa,#f472b6)" },
+    emerald:  { label: theme.names.emerald, hint: "Эскиз №2 · аквамарин, изумруд, IMAS CyberSec", swatch: "linear-gradient(120deg,#08776c,#0f9d8a,#46c9bf)" },
     neon:     { label: "Neon Grid",     hint: "Эскиз №3 · киберпанк, неоновая сетка", swatch: "linear-gradient(120deg,#22d3ee,#818cf8,#e879f9)" },
     light:    { label: "Porcelain",     hint: "Эскиз №4 · светлый минимализм", swatch: "linear-gradient(120deg,#2563eb,#7c3aed,#0d9488)" },
     mono:     { label: "Mono Research", hint: "Эскиз №5 · печатный монохром", swatch: "linear-gradient(120deg,#17150f,#857e70)" },
@@ -59,7 +45,7 @@ export function ThemeToggle() {
 
   const PREVIEW={
     obsidian:["#0f1526","#4f8dff","#7c6cff","#2dd4bf","#19243c","#405578"],
-    aurora:["#101a30","#5eead4","#a78bfa","#f472b6","#1d2948","#536b89"],
+    emerald:["#f1fbfa","#08776c","#0f9d8a","#46c9bf","#e2f1ee","#a6cbc5"],
     neon:["#0b0b18","#22d3ee","#818cf8","#e879f9","#20203a","#6655a2"],
     light:["#ffffff","#2563eb","#7c3aed","#0d9488","#eef2fa","#a5b4ce"],
     mono:["#faf9f5","#17150f","#4b463c","#8b8170","#e9e5db","#a49b88"],
@@ -94,10 +80,10 @@ export function ThemeToggle() {
     <button type="button" className="theme-auto" aria-pressed={mode==="system"} aria-label="Автоматическая тема" title="Использовать системную цветовую схему" onClick={()=>choose("system")}>Авто</button>
     <button type="button" className="icon-button" aria-label="Быстрое переключение тема/свет"
       title="Переключить светлое/тёмное восприятие"
-      onClick={() => choose(sketch === "light" || sketch === "mono" ? "obsidian" : "light")}>
+      onClick={() => choose(theme.scheme(sketch) === "light" ? "obsidian" : "light")}>
       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
         strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-        {sketch === "light" || sketch === "mono"
+        {theme.scheme(sketch) === "light"
           ? <><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></>
           : <path d="M21 13a9 9 0 1 1-10-10 7.5 7.5 0 0 0 10 10Z"/>}
       </svg>

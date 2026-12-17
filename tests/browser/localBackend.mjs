@@ -81,7 +81,7 @@ const dir=fs.mkdtempSync(path.join(os.tmpdir(),"e2-local-browser-")),page=await 
 const errors=[];page.on("pageerror",e=>errors.push(e.message));
 const button=name=>page.getByRole("button",{name,exact:true});
 try{
- await page.goto("http://127.0.0.1:4173",{waitUntil:"domcontentloaded"});
+ await page.goto("http://127.0.0.1:4173/?workspace=1",{waitUntil:"domcontentloaded"});
  await page.getByRole("combobox",{name:"Выбор эксперимента"}).selectOption("study-uncertainty");
  await assertNoE2Services(page);
  const config={config:historicalBatchConfig({batchN:104,reps:1})};

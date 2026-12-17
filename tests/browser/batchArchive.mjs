@@ -88,7 +88,7 @@ const clear=async()=>{
 };
 const run=async()=>{await page.locator(".topbar").getByRole("button",{name:"Запустить",exact:true}).click();await status("Экспериментальная серия завершена");};
 try{
- await page.goto("http://127.0.0.1:4173",{waitUntil:"domcontentloaded"});
+ await page.goto("http://127.0.0.1:4173/?workspace=1",{waitUntil:"domcontentloaded"});
  await page.getByRole("combobox",{name:"Выбор эксперимента"}).selectOption("study-uncertainty");
  await assertNoE2Services(page);
  await seedHistoricalBatch(page,{batchN:4,reps:2});

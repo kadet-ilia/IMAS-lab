@@ -88,7 +88,7 @@ const presets={
  "A6.1":["Вид исследования СМО","stationary"],"A6.2":["Вид исследования СМО","closed"],"A6.3":["Вид исследования СМО","heterogeneous"],"A6.4":["Вид исследования СМО","joint"]
 };
 try{
- await page.goto("http://127.0.0.1:4173",{waitUntil:"domcontentloaded"});
+ await page.goto("http://127.0.0.1:4173/?workspace=1",{waitUntil:"domcontentloaded"});
  await combo("Выбор эксперимента").selectOption("study-uncertainty");
  await group.locator('[data-e2-area="A1"]').waitFor();
  assert.equal(await group.getByRole("button").count(),6);

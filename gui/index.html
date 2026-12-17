@@ -8,11 +8,14 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;650&family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
-    <style>html:not([data-sketch]){background:#090d1a}</style>
+    <script src="/imas-theme.js"></script>
+    <script>{const mode=IMASTheme.read();IMASTheme.apply(mode);IMASTheme.save(mode);}</script>
+    <link rel="stylesheet" href="/imas-palette.css" />
+    <style>html{background:var(--bg-deep,#f1fbfa)}</style>
     <title>Экспериментально-исследовательский стенд интеллектуальной мультиагентной системы поддержки принятия решений по обеспечению кибербезопасности</title>
   </head>
   <body>
     <div id="root"></div>
-    <script type="module" src="/src/main.jsx"></script>
+    <script type="module" src="/src/entry.js"></script>
   </body>
 </html>
