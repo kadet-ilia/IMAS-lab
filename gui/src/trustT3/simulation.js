@@ -1,6 +1,7 @@
 // Simulation adapter: consumes delivered scalar observations, not truth labels.
 // No claim of cryptographic verification or independent evidence components.
 import {createT3Policy,createResearchT3Policy} from "./policy.js";
+import {createResearchRosterBankT3} from "./rosterBank.js";
 import {aggregateM5} from "./aggregation.js";
 export const T3_INTEGRATION_VERSION="t3-e1-0.13.0";
 const ok=(v,m)=>{if(!v)throw new RangeError(m)};
@@ -8,15 +9,17 @@ const unit=x=>Number.isFinite(x)&&x>=0&&x<=1;
 export function createT3SimulationController(options){return makeController(options,null);}
 // Research-only variants intentionally disable individual protections.
 export function createT3ResearchController(options,arm){ok(typeof arm==="string","explicit research arm required");return makeController(options,arm);}
-function makeController({n,horizon,badBound,groupBadBound=badBound,model={},policy={},aggregation={}},arm){
+function makeController({n,horizon,badBound,groupBadBound=badBound,model={},policy={},aggregation={},rosterBank=null},arm){
   ok(Number.isSafeInteger(n)&&n>=3&&n<=160&&Number.isSafeInteger(horizon)&&horizon>0,"invalid simulation size");
   ok(Number.isSafeInteger(badBound)&&badBound>=0&&badBound<n/2&&Number.isSafeInteger(groupBadBound)&&groupBadBound>=0,"explicit design fault bounds required");
   const agents=Array.from({length:n},(_,i)=>"a"+i);
   const make=arm===null?createT3Policy:options=>createResearchT3Policy(options,arm);
-  const p=make({agents,contexts:["decision"],model:{...model,horizon},
+  ok(rosterBank===null||arm===null,"bank and ablation cannot be combined");
+  const options={agents,contexts:["decision"],model:{...model,horizon},
     policy:{qualificationMode:"scheduled",...policy,badBound:groupBadBound,contextTargetBadBound:policy.contextTargetBadBound??badBound,maxEventsPerTick:n*(n-1)},
     verifyEvidence:e=>({verified:true,group:e.observer}),verifyRecovery:()=>false,
-    verifyContext:(e,proof)=>proof==="synthetic-pre-observation-context"});
+    verifyContext:(e,proof)=>proof==="synthetic-pre-observation-context"};
+  const p=rosterBank===null?make(options):createResearchRosterBankT3({...options,rosters:rosterBank});
   let previous=agents.map(target=>({target,status:"PROBATION",eligible:false,score:null,admissionLower:0}));
   function advance({values,available,evidence,contextProfile=null}){
     ok(p.tick<horizon,"horizon exhausted");
@@ -36,7 +39,7 @@ function makeController({n,horizon,badBound,groupBadBound=badBound,model={},poli
     }
     const result=p.advance(events,[],contextProfile===null?[]:[{tick,context:"decision",profile:contextProfile,proof:"synthetic-pre-observation-context"}]);
     previous=result.results;
-    return {tick,admitted,scores,full,partial,post:previous.map(r=>({...r,detector:{...r.detector}})),rejected:result.rejected,...(result.contextDiagnostics?{contextDiagnostics:result.contextDiagnostics}: {})};
+    return {tick,admitted,scores,full,partial,post:previous.map(r=>({...r,detector:{...r.detector}})),rejected:result.rejected,...(result.contextDiagnostics?{contextDiagnostics:result.contextDiagnostics}: {}),...(result.bankDiagnostics?{bankDiagnostics:result.bankDiagnostics}: {})};
   }
-  return Object.freeze({advance,get tick(){return p.tick;},model:p.model,policy:p.policy,qualification:p.qualificationConfig,researchArm:p.researchArm,contextConfig:p.contextConfig??null});
+  return Object.freeze({advance,get tick(){return p.tick;},model:p.model,policy:p.policy,qualification:p.qualificationConfig??p.qualification,researchArm:p.researchArm,contextConfig:p.contextConfig??null,bankPassport:p.passport??null});
 }
