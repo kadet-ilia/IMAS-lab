@@ -59,7 +59,7 @@ Unmodelled transfer shift .35: calibrated 90.3% alarms under operational benign 
 docs/t3-delivery-calibration-1000.json.
 
 ## Verification
-21 test functions (4 new adaptive, 14 existing policy, 3 local roster) passed in adapted strict V8; 3 new calibration test functions passed; E1 integration invariants checked across 45 pilot records and 24 recovery records; workbench adaptive positive/negative and legacy hybrid/bank smoke passed. Added 9 native test functions (4 adaptive, 1 E1, 3 calibration, 1 workbench), expected specialized 198 if base unchanged. Direct git clone attempted; DNS unavailable. V8 loader executes actual relevant module code with import adaptation, not full Node ESM regression. No browser build/runtime performed here. Actual branch changes committed; not operational approval. No claims of global scientific novelty. Need full independent replication, full native tests and browser acceptance, variable size/target-specific baseline proof, qualified recovery beyond simple patience and episode sweeps, scalability and optimization.
+21 test functions (4 new adaptive, 14 existing policy, 3 local roster) passed in adapted strict V8; 3 new calibration test functions passed; E1 integration invariants checked across 45 pilot records and 24 recovery records; workbench adaptive positive/negative and legacy hybrid/bank smoke passed. Added 9 native test functions (4 adaptive, 1 E1, 3 calibration, 1 workbench), expected specialized 198 if base unchanged. Direct git clone attempted; DNS unavailable. V8 loader executes actual relevant module code with import adaptation, not full Node ESM regression. Adaptive browser smoke was added; no browser build/runtime performed here. Actual branch changes committed; not operational approval. No claims of global scientific novelty. Need full independent replication, full native tests and browser acceptance, variable size/target-specific baseline proof, qualified recovery beyond simple patience and episode sweeps, scalability and optimization.
 
 ## Native commands (PowerShell)
 git checkout IMAS_Lab_T3
@@ -72,7 +72,6 @@ npm --prefix gui run preview
 # second shell with configured browser
 node tests/browser/t3-workbench.mjs 2>&1 | Tee-Object t3-browser-v015.log
 node scripts/t3-adaptive-roster.mjs 30 21 20270114 | Out-File -Encoding utf8 t3-adaptive-roster-30.json
-node scripts/t3-adaptive-recovery.mjs 30 | Out-File -Encoding utf8 t3-adaptive-recovery-30.json
-node scripts/t3-delivery-calibration.mjs 1000 1000 | Out-File -Encoding utf8 t3-delivery-calibration-1000.json
-# last two defaults share pilot seed; larger recovery run extends pilot, not independent confirmation.
-# calibration is reproducibility replay, not an independent campaign.
+node scripts/t3-adaptive-recovery.mjs 30 20270115 | Out-File -Encoding utf8 t3-adaptive-recovery-30.json
+node scripts/t3-delivery-calibration.mjs 1000 1000 20270116 | Out-File -Encoding utf8 t3-delivery-calibration-1000.json
+# fresh explicit seeds for all three screening campaigns; not a powered acceptance study.
