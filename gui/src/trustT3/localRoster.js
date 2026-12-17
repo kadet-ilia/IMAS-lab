@@ -13,8 +13,9 @@ export function localRosterT3(agents,raw,{groups,badBound}={}){
  return Object.freeze(Object.fromEntries(entries));
 }
 // Synthetic planned domains only; no fault labels, quality or current delivery.
-export function plannedRosterT3(agents,domains,groups,badBound){
+export function plannedRosterT3(agents,domains,groups,badBound,mode="local"){
+ ok(["local","hybrid"].includes(mode),"invalid planned roster mode");
  ok(Array.isArray(agents)&&Array.isArray(domains)&&domains.length===agents.length&&Array.from(domains).every(x=>typeof x==="string"||Number.isSafeInteger(x)),"invalid planned domains");
- const raw=Object.fromEntries(agents.map((a,i)=>[a,agents.filter((b,j)=>i!==j&&domains[i]===domains[j]).slice(0,groups)]));
+ const raw=Object.fromEntries(agents.map((a,i)=>{const near=agents.filter((b,j)=>i!==j&&domains[i]===domains[j]),far=agents.filter((b,j)=>domains[i]!==domains[j]);return [a,(mode==="hybrid"?[...near,...far]:near).slice(0,groups)];}));
  return localRosterT3(agents,raw,{groups,badBound});
 }
