@@ -92,12 +92,20 @@ for(const id of ["neon","light","mono","obsidian","emerald"]){
 await page.locator("#themeToggle").click();
 await page.waitForFunction(()=>document.documentElement.dataset.sketch==="neon");
 // The same DOM must survive the handoff; only a tile click may open a workspace.
-await page.evaluate(()=>window.__pickerDocumentSentinel="same-document");
+if(await page.locator("#handoffVariant").count())throw Error("Obsolete transition selector on the landing");
+await page.evaluate(()=>{
+  window.__pickerDocumentSentinel="same-document";
+  window.__previewSeen=false;
+  const catalog=document.querySelector("#handoff");
+  new MutationObserver(()=>{if(!catalog.hidden&&!catalog.classList.contains("carousel-ready"))window.__previewSeen=true;}).observe(catalog,{attributes:true});
+});
 await page.locator("#entryBtn").click();
 const pickerURL=url=>url.pathname==="/intro.html"&&url.searchParams.get("view")==="experiments";
 await page.waitForURL(pickerURL,{timeout:30000});
 await page.locator("#handoff.catalog-ready").waitFor();
 await page.getByRole("heading",{name:"Выбор эксперимента",exact:true}).waitFor();
+if(await page.evaluate(()=>window.__previewSeen))throw Error("Intermediate preview appeared before the interactive carousel");
+if(await page.locator("#handoffCanvas,#hoProgress,#hoStatus").count())throw Error("Obsolete handoff elements remain");
 if(await page.evaluate(()=>window.__pickerDocumentSentinel)!=="same-document")throw Error("The completed picker was replaced");
 if(await page.locator("html").getAttribute("data-sketch")!=="neon")throw Error("Theme was lost during landing handoff");
 if(await page.locator("#imas-experiment-select").count())throw Error("Workspace unexpectedly mounted in the picker");
@@ -113,13 +121,13 @@ const definitions=[
   ["E6","study-misinformation","Метод оценки рисков нарушения процессов коллективного принятия решений"],
 ];
 const variants=["rail","orbital","coverflow","drum","helix"];
-const picker=page.locator("#pickerVariant");
+const carouselPicker=page.locator("#pickerVariant");
 const selectExperiment=async id=>{
   await page.getByRole("button",{name:"Выбрать "+id,exact:true}).click();
   await page.waitForFunction(id=>window.IMASPicker.stats().front===Number(id.slice(1))-1&&window.IMASPicker.stats().selected===id&&window.IMASPicker.stats().settled,id);
 };
 for(const variant of variants){
-  await picker.selectOption(variant);
+  await carouselPicker.selectOption(variant);
   await page.waitForFunction(v=>window.IMASPicker.stats().variant===v&&document.querySelector("#pickerScene").dataset.variant===v,variant);
   await selectExperiment("E6");
   await article.getByRole("heading",{name:/^Метод оценки рисков нарушения процессов коллективного принятия решений/}).waitFor();
@@ -128,7 +136,7 @@ for(const variant of variants){
   if(await page.locator("#pickerTilt").getAttribute("aria-pressed")!=="true")throw Error("Tilt control "+variant);
   await page.locator("#pickerTilt").click();
 }
-await picker.selectOption("rail");
+await carouselPicker.selectOption("rail");
 for(const [id,,title] of definitions){
   await selectExperiment(id);
   await article.getByRole("heading",{name:new RegExp("^"+title)}).waitFor();
@@ -155,7 +163,7 @@ await page.emulateMedia({reducedMotion:"reduce"});
 for(const width of [1920,1280,800,390]){
   await page.setViewportSize({width,height:900});
   for(const variant of variants){
-    await picker.selectOption(variant);
+    await carouselPicker.selectOption(variant);
     await selectExperiment("E6");
     await page.waitForFunction(v=>{const s=document.querySelector("#pickerScene");return s.dataset.renderedVariant===v&&s.dataset.renderedSize===s.clientWidth+"x"+s.clientHeight;},variant);
     const geometry=await page.evaluate(()=>{
@@ -170,10 +178,10 @@ for(const width of [1920,1280,800,390]){
   }
 }
 await page.setViewportSize({width:1280,height:720});
-await picker.selectOption("helix");
+await carouselPicker.selectOption("helix");
 await page.reload({waitUntil:"domcontentloaded"});
 await page.locator("#handoff.carousel-ready").waitFor();
-if(await picker.inputValue()!=="helix")throw Error("Carousel preference lost on reload");
+if(await carouselPicker.inputValue()!=="helix")throw Error("Carousel preference lost on reload");
 for(const [id,tab] of definitions){
   await selectExperiment(id);
   await page.locator("#pickerOpenExperiment").click();
@@ -236,7 +244,7 @@ await page.unroute(threeCDN);
 await page.evaluate(()=>{localStorage.clear();sessionStorage.clear();});
 await page.setViewportSize({width:1491,height:1023});
 await page.emulateMedia({reducedMotion:"no-preference"});
-console.log("IMAS_LANDING_ACCEPTANCE persistent handoff, 5 carousel layouts, neural field, 5 themes, 6 article routes, return and reload");
+console.log("IMAS_LANDING_ACCEPTANCE direct catalog, 5 carousel layouts, neural field, 5 themes, 6 article routes, return and reload");
 await page.addInitScript(()=>sessionStorage.setItem("imas-e2-presentation-v1","detailed"));
 const errors = [];
 const warnings = [];

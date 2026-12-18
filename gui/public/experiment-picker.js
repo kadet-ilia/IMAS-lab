@@ -1,4 +1,4 @@
-/* Actual interactive picker, activated only after the handoff animation. */
+/* Interactive picker shown directly after the launch or via the catalog URL. */
 (() => {
   const $=id=>document.getElementById(id);
   const ho=$("handoff"),preview=$("hoPreview"),panel=$("hoArticle"),body=$("hoPaperBody"),scene=$("pickerScene"),rail=$("pickerRail");
@@ -123,7 +123,7 @@
   ho.addEventListener("keydown",e=>{if(!window.imasCatalogReady||e.target.matches("select,input,textarea"))return;if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();step(e.key==="ArrowLeft"?-1:1);}else if(e.key==="ArrowUp"||e.key==="ArrowDown"){if(scene.contains(e.target)){e.preventDefault();toggleTilt();}}});
   new ResizeObserver(wake).observe(scene);
   reduced.addEventListener("change",wake);
-  function show({handoff,direct=false,fallback=false}={}){
+  function show(){
     if(window.imasCatalogReady)return;
     window.imasCatalogReady=true;
     document.documentElement.dataset.catalogDirect="true";
@@ -131,10 +131,8 @@
     preview.inert=false;preview.style.pointerEvents="auto";preview.style.opacity="1";preview.style.transform="none";
     ho.querySelector(".pickerTopControls").hidden=false;ho.querySelector(".pickerNav").hidden=false;
     scene.tabIndex=0;
-    $("hoStatus").setAttribute("aria-hidden","true");$("hoPickerTag").textContent="E1–E6 · ВЫБОР";
+    $("hoPickerTag").textContent="E1–E6 · ВЫБОР";
     $("hoNote").textContent="Колесо / перетаскивание · щелчок по центральной карточке — вход";
-    $("hoProgress").firstElementChild.style.width="100%";$("hoPct").textContent="100%";
-    $("hoCaption").textContent="SoNS / КАТАЛОГ ИССЛЕДОВАНИЙ";
     const url=new URL(location.href);url.searchParams.set("view","experiments");
     try{history.replaceState(history.state,"",url);}catch{}
     document.title="IMAS CyberSec — Выбор эксперимента";

@@ -44,9 +44,9 @@ test("theme persistence, consumed query, and safe same-origin handoff",()=>{
   const fallback=environment({blocked:true});
   assert.equal(fallback.api.save("mono"),false);assert.equal(fallback.c.location.searchParams.get("theme"),"mono");
 });
-test("the preserved scene activates its own picker without automatic navigation",()=>{
-  assert.match(intro,/runHandoff\(run\.handoff,\(\)=>\{/);
-  assert.match(intro,/window\.IMASPicker\.show\(\{handoff:run\.handoff\+1\}\)/);
+test("the launch directly activates the picker without an intermediate preview",()=>{
+  assert.match(intro,/function finishEntry\(\)\{[\s\S]*?window\.IMASPicker\.show\(\{\}\);/);
+  assert.doesNotMatch(intro,/runHandoff|handoffVariant|handoffCanvas|ПЕРЕХОД · ПРЕДПРОСМОТР/);
   assert.doesNotMatch(intro,/window\.location\.assign\(detail\.destination\)/);
   assert.match(intro,/window\.IMASPicker\.show\(\{fallback:true\}\)/);
   assert.match(intro,/window\.imasGraphicsReady\(\)/);
