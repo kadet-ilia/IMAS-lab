@@ -1,0 +1,234 @@
+/* IMAS Lab / CyberSec: shared visual palette. Scientific plot series retain their own semantics. */
+:root, :root[data-sketch="obsidian"] {
+  /* =============== ТЕМА ПО УМОЛЧАНИЮ: DEEP OBSIDIAN (dark) ============== */
+  color-scheme: dark;
+
+  --bg-void: #05070e;
+  --bg-deep: #090d1a;
+  --bg-panel: rgba(15, 21, 38, 0.72);
+  --bg-panel-solid: #0f1526;
+  --bg-elevated: rgba(24, 32, 56, 0.85);
+  --bg-input: rgba(8, 12, 24, 0.6);
+
+  --stroke: rgba(120, 150, 220, 0.14);
+  --stroke-strong: rgba(140, 170, 240, 0.28);
+  --stroke-focus: rgba(96, 165, 250, 0.55);
+
+  --ink: #eaf0fb;
+  --ink-soft: #b7c3da;
+  --ink-muted: #7684a0;
+  --ink-faint: #4a566e;
+
+  --accent: #4f8dff;
+  --accent-soft: rgba(79, 141, 255, 0.16);
+  --accent-glow: rgba(79, 141, 255, 0.45);
+  --teal: #2dd4bf;
+  --teal-soft: rgba(45, 212, 191, 0.14);
+  --violet: #a78bfa;
+  --violet-soft: rgba(167, 139, 250, 0.14);
+  --amber: #fbbf24;
+  --coral: #fb7185;
+  --success: #34d399;
+
+  --grad-brand: linear-gradient(120deg, #4f8dff 0%, #7c6cff 45%, #2dd4bf 100%);
+  --grad-hot: linear-gradient(120deg, #fb7185, #fbbf24);
+  --grad-sheen: linear-gradient(105deg, transparent 40%, rgba(255,255,255,0.09) 48%, rgba(255,255,255,0.14) 52%, transparent 60%);
+
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 10px 30px -8px rgba(0, 0, 0, 0.55);
+  --shadow-lg: 0 24px 60px -12px rgba(0, 0, 0, 0.65);
+  --shadow-glow: 0 0 24px var(--accent-glow);
+
+  --grid-line: rgba(110, 140, 200, 0.06);
+  --noise-opacity: 0.05;
+}
+
+/* ======================= LIGHT — «PORCELAIN» ============================= */
+:root[data-sketch="light"], [data-theme="light"]:not([data-sketch]) {
+  color-scheme: light;
+  --bg-void: #eef1f8;
+  --bg-deep: #f6f8fd;
+  --bg-panel: rgba(255, 255, 255, 0.82);
+  --bg-panel-solid: #ffffff;
+  --bg-elevated: rgba(255, 255, 255, 0.95);
+  --bg-input: rgba(238, 243, 251, 0.9);
+
+  --stroke: rgba(30, 60, 120, 0.12);
+  --stroke-strong: rgba(30, 60, 120, 0.24);
+  --stroke-focus: rgba(37, 99, 235, 0.5);
+
+  --ink: #101a2e;
+  --ink-soft: #3c4a63;
+  --ink-muted: #64748b;
+  --ink-faint: #9aa8bd;
+
+  --accent: #2563eb;
+  --accent-soft: rgba(37, 99, 235, 0.1);
+  --accent-glow: rgba(37, 99, 235, 0.3);
+  --teal: #0d9488;
+  --violet: #7c3aed;
+  --amber: #d97706;
+  --coral: #e11d48;
+  --success: #059669;
+
+  --grad-brand: linear-gradient(120deg, #2563eb, #7c3aed 50%, #0d9488);
+  --shadow-sm: 0 1px 4px rgba(20, 40, 90, 0.08);
+  --shadow-md: 0 12px 28px -10px rgba(20, 40, 90, 0.18);
+  --shadow-lg: 0 28px 60px -18px rgba(20, 40, 90, 0.25);
+  --grid-line: rgba(40, 80, 160, 0.05);
+  --noise-opacity: 0.03;
+}
+
+/* ======================= EMERALD CYBERSEC ================================ */
+:root[data-sketch="emerald"] {
+  color-scheme: light;
+  --bg-void: #e3f4f3;
+  --bg-deep: #f1fbfa;
+  --bg-panel: rgba(255,255,255,.82);
+  --bg-panel-solid: #f9fdfb;
+  --bg-elevated: #e2f1ee;
+  --bg-input: #f4faf9;
+  --stroke: #d3e8e7;
+  --stroke-strong: #a6cbc5;
+  --stroke-focus: #08776c;
+  --ink: #0e3a3d;
+  --ink-soft: #315b59;
+  --ink-muted: #537678;
+  --ink-faint: #7d9d9a;
+  --accent: #08776c;
+  --accent-soft: rgba(15,157,138,.12);
+  --accent-glow: rgba(15,157,138,.30);
+  --teal: #0f9d8a;
+  --teal-soft: rgba(15,157,138,.14);
+  --violet: #367e78;
+  --violet-soft: rgba(54,126,120,.12);
+  --amber: #99620f;
+  --coral: #c94831;
+  --success: #08776c;
+  --grad-brand: linear-gradient(120deg,#08776c,#0f9d8a 55%,#46c9bf);
+  --grad-hot: linear-gradient(120deg,#c94831,#d97706);
+  --shadow-sm: 0 1px 5px rgba(20,62,56,.10);
+  --shadow-md: 0 12px 28px -10px rgba(20,62,56,.18);
+  --shadow-lg: 0 28px 60px -18px rgba(20,62,56,.24);
+  --grid-line: rgba(71,122,117,.09);
+  --noise-opacity: .03;
+}
+
+/* ======================= NEON GRID ======================================= */
+:root[data-sketch="neon"] {
+  color-scheme: dark;
+  --bg-void: #030308;
+  --bg-deep: #07070f;
+  --bg-panel: rgba(12, 12, 26, 0.8);
+  --bg-panel-solid: #0b0b18;
+  --bg-elevated: rgba(20, 18, 40, 0.85);
+
+  --ink: #f2ecff;
+  --ink-soft: #c9bfe8;
+  --ink-muted: #8d82ad;
+
+  --accent: #22d3ee;
+  --accent-soft: rgba(34, 211, 238, 0.12);
+  --accent-glow: rgba(34, 211, 238, 0.55);
+  --violet: #e879f9;
+  --teal: #22d3ee;
+  --coral: #fb3b84;
+  --amber: #facc15;
+
+  --grad-brand: linear-gradient(120deg, #22d3ee, #818cf8 50%, #e879f9);
+  --stroke: rgba(160, 120, 255, 0.22);
+  --stroke-strong: rgba(200, 140, 255, 0.4);
+  --grid-line: rgba(140, 90, 255, 0.1);
+}
+
+/* ======================= MONO RESEARCH =================================== */
+:root[data-sketch="mono"] {
+  color-scheme: light;
+  --bg-void: #f4f2ed;
+  --bg-deep: #faf9f5;
+  --bg-panel: rgba(255, 255, 255, 0.9);
+  --bg-panel-solid: #ffffff;
+  --bg-elevated: #ffffff;
+  --bg-input: #f7f5f0;
+
+  --ink: #17150f;
+  --ink-soft: #4b463c;
+  --ink-muted: #857e70;
+  --ink-faint: #b3ac9d;
+
+  --accent: #17150f;
+  --accent-soft: rgba(23, 21, 15, 0.07);
+  --accent-glow: rgba(23, 21, 15, 0.2);
+  --teal: #4d7c6f;
+  --violet: #6b5b95;
+  --coral: #c0533f;
+  --amber: #a87b2d;
+  --success: #4d7c6f;
+
+  --grad-brand: linear-gradient(120deg, #17150f, #4b463c);
+  --stroke: rgba(23, 21, 15, 0.14);
+  --stroke-strong: rgba(23, 21, 15, 0.3);
+  --grid-line: rgba(23, 21, 15, 0.05);
+  --shadow-glow: none;
+}
+
+
+/* Additional shared stage and illustration colors (six-digit hex for Canvas). */
+:root, :root[data-sketch="obsidian"] {
+  --imas-stage-center:#253c65; --imas-stage-mid:#111b34; --imas-stage-edge:#05070e;
+  --imas-signal:#4f8dff; --imas-neural:#2dd4bf; --imas-rim:#82b5ff;
+  --imas-brand:#4f8dff; --imas-brand-ink:#08152b; --imas-trans-center:#253c65; --imas-trans-mid:#10192f; --imas-trans-edge:#05070e;
+}
+:root[data-sketch="emerald"] {
+  --imas-stage-center:#fcfffe; --imas-stage-mid:#e5f3f0; --imas-stage-edge:#b8d5d0;
+  --imas-signal:#46c9bf; --imas-neural:#0f9d8a; --imas-rim:#74ffe5;
+  --imas-brand:#ed4a2d; --imas-brand-ink:#ffffff; --imas-trans-center:#1b4348; --imas-trans-mid:#0c272e; --imas-trans-edge:#040c12;
+}
+:root[data-sketch="neon"] {
+  --imas-stage-center:#30204e; --imas-stage-mid:#110e26; --imas-stage-edge:#030308;
+  --imas-signal:#22d3ee; --imas-neural:#e879f9; --imas-rim:#c084fc;
+  --imas-brand:#22d3ee; --imas-brand-ink:#07111b; --imas-trans-center:#30204e; --imas-trans-mid:#110e26; --imas-trans-edge:#030308;
+}
+:root[data-sketch="light"] {
+  --imas-stage-center:#ffffff; --imas-stage-mid:#eaf0fb; --imas-stage-edge:#c2d0e8;
+  --imas-signal:#2563eb; --imas-neural:#0d9488; --imas-rim:#8db6ff;
+  --imas-brand:#2563eb; --imas-brand-ink:#ffffff; --imas-trans-center:#293b65; --imas-trans-mid:#13213c; --imas-trans-edge:#080e1d;
+}
+:root[data-sketch="mono"] {
+  --imas-stage-center:#ffffff; --imas-stage-mid:#f1eee5; --imas-stage-edge:#c6bfb0;
+  --imas-signal:#71695c; --imas-neural:#4d7c6f; --imas-rim:#d1c4aa;
+  --imas-brand:#4b463c; --imas-brand-ink:#ffffff; --imas-trans-center:#484238; --imas-trans-mid:#24211c; --imas-trans-edge:#100f0c;
+}
+
+/* Canonical role aliases. A theme id selects a palette; the dark/light
+   attribute is a rendering hint, never a competing color palette. */
+:root {
+  --wb-bg:var(--bg-deep);
+  --wb-surface:var(--bg-panel-solid);
+  --wb-elevated:var(--bg-elevated);
+  --wb-border:var(--stroke-strong);
+  --wb-control:var(--ink-muted);
+  --wb-text:var(--ink);
+  --wb-secondary:var(--ink-soft);
+  --wb-accent:var(--accent);
+  --wb-selection:var(--accent);
+  --wb-focus:var(--accent);
+  --wb-success:var(--success);
+  --wb-warning:var(--amber);
+  --wb-critical:var(--coral);
+  --wb-on-accent:#ffffff;
+  --wb-plot-grid:var(--stroke-strong);
+  --wb-plot-label:var(--ink-soft);
+  --wb-ambient:color-mix(in srgb,var(--accent) 12%,transparent);
+  --wb-ambient-secondary:color-mix(in srgb,var(--accent) 7%,transparent);
+  --wb-stage-grid:color-mix(in srgb,var(--imas-signal) 8%,transparent);
+  --wb-transition-ink:#eaf0fb;
+  --wb-transition-muted:#b7c3da;
+}
+:root[data-sketch="obsidian"] {--wb-on-accent:#08152b;--wb-transition-ink:#eaf0fb;--wb-transition-muted:#b7c3da}
+:root[data-sketch="neon"] {--wb-on-accent:#07111b;--wb-transition-ink:#f2ecff;--wb-transition-muted:#c9bfe8}
+:root[data-sketch="emerald"] {--wb-transition-ink:#e8fff9;--wb-transition-muted:#b4d8d2}
+:root[data-sketch="light"] {--wb-transition-ink:#eff5ff;--wb-transition-muted:#bfcee5}
+:root[data-sketch="mono"] {--wb-transition-ink:#fffaf0;--wb-transition-muted:#e0d5bf}
+/* Legacy aliases are declared on the same root as the canonical palette. */
+:root {--navy:var(--ink);--blue:var(--accent);--border:var(--stroke-strong);--soft-border:var(--stroke);--muted:var(--ink-muted);--surface:var(--bg-panel-solid);--text:var(--ink);--yellow:var(--amber)}

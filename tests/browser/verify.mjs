@@ -73,8 +73,178 @@ const launchEnv = usingSystemBrowser
     };
 
 const browser = await playwright.launch({ executablePath, args: launchArgs, headless: true, env: launchEnv });
-const context = await browser.newContext({ viewport: { width: 1491, height: 1023 }, deviceScaleFactor: 1 });
+// Use a single live browser context: closing the first context can terminate
+// the bundled single-process Chromium before the rest of the smoke tests.
+const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1, reducedMotion:"reduce" });
 const page = await context.newPage();
+const threeCDN="https://cdn.jsdelivr.net/**";
+await page.route(threeCDN,route=>route.abort());
+// Root route, shared themes, fallback when Three.js is unavailable, and return.
+await page.goto("http://127.0.0.1:4173/",{waitUntil:"domcontentloaded"});
+await page.waitForURL(url=>url.pathname==="/intro.html");
+await page.locator("#entryBtn").waitFor();
+await page.waitForFunction(()=>document.documentElement.dataset.sketch==="emerald");
+if(await page.locator("#imas-app").count())throw Error("Workspace mounted on the landing");
+for(const id of ["neon","light","mono","obsidian","emerald"]){
+  await page.locator("#themeToggle").click();
+  await page.waitForFunction(id=>document.documentElement.dataset.sketch===id&&localStorage.getItem("imas.ui.theme")===id,id);
+}
+await page.locator("#themeToggle").click();
+await page.waitForFunction(()=>document.documentElement.dataset.sketch==="neon");
+// The same DOM must survive the handoff; only a tile click may open a workspace.
+if(await page.locator("#handoffVariant").count())throw Error("Obsolete transition selector on the landing");
+await page.evaluate(()=>{
+  window.__pickerDocumentSentinel="same-document";
+  window.__previewSeen=false;
+  const catalog=document.querySelector("#handoff");
+  new MutationObserver(()=>{if(!catalog.hidden&&!catalog.classList.contains("carousel-ready"))window.__previewSeen=true;}).observe(catalog,{attributes:true});
+});
+await page.locator("#entryBtn").click();
+const pickerURL=url=>url.pathname==="/intro.html"&&url.searchParams.get("view")==="experiments";
+await page.waitForURL(pickerURL,{timeout:30000});
+await page.locator("#handoff.catalog-ready").waitFor();
+await page.getByRole("heading",{name:"Выбор эксперимента",exact:true}).waitFor();
+if(await page.evaluate(()=>window.__previewSeen))throw Error("Intermediate preview appeared before the interactive carousel");
+if(await page.locator("#handoffCanvas,#hoProgress,#hoStatus").count())throw Error("Obsolete handoff elements remain");
+if(await page.evaluate(()=>window.__pickerDocumentSentinel)!=="same-document")throw Error("The completed picker was replaced");
+if(await page.locator("html").getAttribute("data-sketch")!=="neon")throw Error("Theme was lost during landing handoff");
+if(await page.locator("#imas-experiment-select").count())throw Error("Workspace unexpectedly mounted in the picker");
+const cards=page.locator("#hoPreview .previewTile");
+if(await cards.count()!==6)throw Error("Expected six experiments");
+const article=page.locator("#hoArticle");
+const definitions=[
+  ["E1","trace","Математическая модель интеллектуальной мультиагентной системы"],
+  ["E2","study-uncertainty","Модель распределённой поддержки принятия решений"],
+  ["E3","study-probgraph","Графо-вероятностное моделирование"],
+  ["E4","study-petri","Формальное моделирование"],
+  ["E5","study-cascade","Метод оценки рисков нарушения функционирования"],
+  ["E6","study-misinformation","Метод оценки рисков нарушения процессов коллективного принятия решений"],
+];
+const variants=["rail","orbital","coverflow","drum","helix"];
+const carouselPicker=page.locator("#pickerVariant");
+const selectExperiment=async id=>{
+  await page.getByRole("button",{name:"Выбрать "+id,exact:true}).click();
+  await page.waitForFunction(id=>window.IMASPicker.stats().front===Number(id.slice(1))-1&&window.IMASPicker.stats().selected===id&&window.IMASPicker.stats().settled,id);
+};
+for(const variant of variants){
+  await carouselPicker.selectOption(variant);
+  await page.waitForFunction(v=>window.IMASPicker.stats().variant===v&&document.querySelector("#pickerScene").dataset.variant===v,variant);
+  await selectExperiment("E6");
+  await article.getByRole("heading",{name:/^Метод оценки рисков нарушения процессов коллективного принятия решений/}).waitFor();
+  await selectExperiment("E1");
+  await page.locator("#pickerTilt").click();
+  if(await page.locator("#pickerTilt").getAttribute("aria-pressed")!=="true")throw Error("Tilt control "+variant);
+  await page.locator("#pickerTilt").click();
+}
+await carouselPicker.selectOption("rail");
+for(const [id,,title] of definitions){
+  await selectExperiment(id);
+  await article.getByRole("heading",{name:new RegExp("^"+title)}).waitFor();
+  for(const field of ["Цель исследования","Реквизиты публикации"])await article.getByText(field,{exact:true}).waitFor();
+  for(const field of ["Связь с экспериментом","Оцениваемые показатели"])if(await article.getByText(field,{exact:true}).count())throw Error("Deprecated article field "+field);
+  const url=new URL(await page.locator("#pickerOpenExperiment").getAttribute("href"));
+  if(url.pathname!=="/workspace.html"||url.searchParams.get("experiment")!==id||url.searchParams.get("theme")!=="neon")throw Error("Wrong experiment link "+id);
+}
+await selectExperiment("E1");
+// A side card hover changes the permanent passport without navigating.
+await page.locator('.previewTile[data-experiment="E2"]').dispatchEvent("pointerenter",{pointerType:"mouse"});
+await article.getByRole("heading",{name:/^Модель распределённой поддержки принятия решений/}).waitFor();
+await selectExperiment("E1");
+for(const id of ["light","mono","obsidian","emerald"]){
+  await page.locator("#hoTheme").click();
+  await page.waitForFunction(id=>document.documentElement.dataset.sketch===id&&localStorage.getItem("imas.ui.theme")===id,id);
+}
+await page.waitForFunction(()=>new URL(document.querySelector("#pickerOpenExperiment").href).searchParams.get("theme")==="emerald");
+await page.emulateMedia({reducedMotion:"no-preference"});
+const before=await page.evaluate(()=>window.IMASPicker.stats().field.frames);
+await page.mouse.move(70,160);
+await page.waitForFunction(before=>{const f=window.IMASPicker.stats().field;return f.frames>before+2&&f.nodes>=30&&f.edges>0&&f.peak>0;},before);
+await page.emulateMedia({reducedMotion:"reduce"});
+for(const width of [1920,1280,800,390]){
+  await page.setViewportSize({width,height:900});
+  for(const variant of variants){
+    await carouselPicker.selectOption(variant);
+    await selectExperiment("E6");
+    await page.waitForFunction(v=>{const s=document.querySelector("#pickerScene");return s.dataset.renderedVariant===v&&s.dataset.renderedSize===s.clientWidth+"x"+s.clientHeight;},variant);
+    const geometry=await page.evaluate(()=>{
+      const grid=document.querySelector("#hoPreview").getBoundingClientRect(),panel=document.querySelector("#hoArticle").getBoundingClientRect();
+      const stage=document.querySelector("#pickerScene").getBoundingClientRect(),card=document.querySelector(".previewTile.pickerFront").getBoundingClientRect();
+      return {overflow:document.documentElement.scrollWidth>innerWidth+2,
+        overlap:grid.left<panel.right-1&&grid.right>panel.left+1&&grid.top<panel.bottom-1&&grid.bottom>panel.top+1,
+        horizontalClip:grid.left<0||grid.right>innerWidth+1||panel.left<0||panel.right>innerWidth+1,
+        cardClip:card.left<stage.left-4||card.right>stage.right+4||card.top<stage.top-4||card.bottom>stage.bottom+4};
+    });
+    if(geometry.overflow||geometry.overlap||geometry.horizontalClip||geometry.cardClip)throw Error("Carousel layout: "+variant+" "+width+" "+JSON.stringify(geometry));
+  }
+}
+await page.setViewportSize({width:1280,height:720});
+await carouselPicker.selectOption("helix");
+await page.reload({waitUntil:"domcontentloaded"});
+await page.locator("#handoff.carousel-ready").waitFor();
+if(await carouselPicker.inputValue()!=="helix")throw Error("Carousel preference lost on reload");
+for(const [id,tab] of definitions){
+  await selectExperiment(id);
+  await page.locator("#pickerOpenExperiment").click();
+  await page.waitForURL(url=>url.pathname==="/workspace.html"&&url.searchParams.get("experiment")===id,{timeout:30000});
+  await page.waitForFunction(tab=>document.querySelector("#imas-experiment-select")?.value===tab,tab);
+  if(id==="E1"){
+    for(const name of ["Deep Obsidian","Emerald CyberSec","Neon Grid","Porcelain","Mono Research"]){
+      await page.getByRole("radio",{name,exact:true}).click();
+      await page.waitForFunction(name=>document.querySelector('[role="radio"][aria-label="'+name+'"]')?.getAttribute("aria-checked")==="true",name);
+      // Theme morph intentionally interpolates surfaces for 450ms. Assert the settled colors, not the preceding animation frame.
+      await page.waitForFunction(()=>{
+        const root=getComputedStyle(document.documentElement),node=document.createElement("span");
+        const color=key=>{node.style.color=root.getPropertyValue(key).trim();return getComputedStyle(node).color;};
+        document.body.append(node);
+        try{
+          const surface=color("--bg-panel-solid"),bg=color("--bg-deep");
+          return [".topbar",".workspace > aside.sidebar",".workspace > main.content"].every((sel,i)=>{
+            const element=document.querySelector(sel);
+            return element&&getComputedStyle(element).backgroundColor===(i===2?bg:surface);
+          });
+        }finally{node.remove();}
+      },{},{timeout:4000});
+      const result=await page.evaluate(()=>{
+        const root=getComputedStyle(document.documentElement);
+        const roles=[["--wb-accent","--accent"],["--wb-selection","--accent"],["--wb-bg","--bg-deep"],["--wb-surface","--bg-panel-solid"],["--wb-focus","--accent"]];
+        const mismatched=roles.filter(([a,b])=>root.getPropertyValue(a).trim()!==root.getPropertyValue(b).trim());
+        const normalize=value=>{const el=document.createElement("span");el.style.color=value;document.body.append(el);const color=getComputedStyle(el).color;el.remove();return color;};
+        const expected=normalize(root.getPropertyValue("--bg-panel-solid").trim());
+        const surfaces=[".topbar",".workspace > aside.sidebar",".workspace > main.content"].map(selector=>{
+          const el=document.querySelector(selector);
+          return [selector,el?getComputedStyle(el).backgroundColor:null,selector.endsWith("main.content")?normalize(root.getPropertyValue("--bg-deep").trim()):expected];
+        });
+        return {mismatched,surfaces};
+      });
+      if(result.mismatched.length||result.surfaces.some(([,actual,expected])=>actual!==expected))throw Error("Theme chrome mismatch "+name+" "+JSON.stringify(result));
+    }
+    await page.getByRole("radio",{name:"Emerald CyberSec",exact:true}).click();
+    await page.waitForFunction(()=>document.documentElement.dataset.sketch==="emerald");
+  }
+  if(await page.locator("html").getAttribute("data-sketch")!=="emerald")throw Error("Theme lost at "+id);
+  await page.locator(".topbar").getByRole("button",{name:"Открыть каталог экспериментов",exact:true}).click();
+  await page.waitForURL(pickerURL);
+  await page.locator("#handoff.catalog-ready").waitFor();
+  if(!await page.evaluate(()=>window.imasCatalogDirect))throw Error("Direct picker replayed the scene");
+  await cards.first().waitFor();
+}
+await page.locator("#hoHome").click();
+await page.waitForURL(url=>url.pathname==="/intro.html"&&!url.searchParams.has("view"));
+await page.waitForFunction(()=>document.documentElement.dataset.sketch==="emerald");
+await page.locator("#entryBtn").click();
+await page.waitForURL(pickerURL,{timeout:30000});
+await cards.first().waitFor();
+if(await page.locator("html").getAttribute("data-sketch")!=="emerald")throw Error("Theme was lost during repeated entry");
+await page.reload({waitUntil:"domcontentloaded"});
+await page.locator("#handoff.catalog-ready").waitFor();
+await page.goto("http://127.0.0.1:4173/experiments.html",{waitUntil:"domcontentloaded"});
+await page.waitForURL(pickerURL);
+await page.locator("#handoff.catalog-ready").waitFor();
+await page.unroute(threeCDN);
+await page.evaluate(()=>{localStorage.clear();sessionStorage.clear();});
+await page.setViewportSize({width:1491,height:1023});
+await page.emulateMedia({reducedMotion:"no-preference"});
+console.log("IMAS_LANDING_ACCEPTANCE direct catalog, 5 carousel layouts, neural field, 5 themes, 6 article routes, return and reload");
 await page.addInitScript(()=>sessionStorage.setItem("imas-e2-presentation-v1","detailed"));
 const errors = [];
 const warnings = [];
@@ -86,7 +256,8 @@ page.on("console", (message) => {
 });
 page.on("pageerror", (error) => errors.push(error.message));
 
-await page.goto("http://127.0.0.1:4173", { waitUntil: "domcontentloaded", timeout: 30000 });
+await page.goto("http://127.0.0.1:4173/?workspace=1", { waitUntil: "domcontentloaded", timeout: 30000 });
+await page.waitForURL(url=>url.pathname==="/workspace.html");
 try {
   await page.getByText("Динамика решений и оценок").waitFor({ timeout: 30000 });
 } catch (error) {
@@ -101,7 +272,7 @@ try {
   throw error;
 }
 
-const standardHeading = "Лабораторно-исследовательский стенд интеллектуальной мультиагентной системы поддержки принятия решений по обеспечению кибербезопасности";
+const standardHeading = "Экспериментально-исследовательский стенд интеллектуальной мультиагентной системы поддержки принятия решений по обеспечению кибербезопасности";
 async function assertStandardWorkspace(section) {
   const workspace = page.locator(".workspace");
   const structure = await workspace.evaluate(el => ({
@@ -134,7 +305,7 @@ const titleGeometry=await page.locator(".topbar").evaluate(el=>{
  const select=document.getElementById("imas-experiment-select");
  return {
   text:brand.innerText.replace(/\s+/g," ").trim(),left:a.left,right:a.right,top:a.top,bottom:a.bottom,
-  toolbarLeft:b.left,barLeft:bar.left,barRight:bar.right,barTop:bar.top,barBottom:bar.bottom,
+  toolbarLeft:b.left,toolbarTop:b.top,toolbarRight:b.right,toolbarBottom:b.bottom,barLeft:bar.left,barRight:bar.right,barTop:bar.top,barBottom:bar.bottom,
   scrollWidth:brand.scrollWidth,clientWidth:brand.clientWidth,scrollHeight:brand.scrollHeight,clientHeight:brand.clientHeight,
   font:getComputedStyle(brand).fontSize,
   selectFont:getComputedStyle(select).fontSize,
@@ -142,24 +313,109 @@ const titleGeometry=await page.locator(".topbar").evaluate(el=>{
   optionFont:getComputedStyle(select.options[0]).fontSize
  };
 });
-if(titleGeometry.text!=="IMAS-Lab"||
- titleGeometry.right>titleGeometry.toolbarLeft+2||
+if(titleGeometry.text!==standardHeading||
+ (titleGeometry.right>titleGeometry.toolbarLeft+2 && titleGeometry.left<titleGeometry.toolbarRight-2 &&
+  titleGeometry.bottom>titleGeometry.toolbarTop+2 && titleGeometry.top<titleGeometry.toolbarBottom-2)||
  titleGeometry.top<titleGeometry.barTop-2||titleGeometry.bottom>titleGeometry.barBottom+2||
  titleGeometry.scrollWidth>titleGeometry.clientWidth+2||
  titleGeometry.scrollHeight>titleGeometry.clientHeight+2||
  !await page.locator(".topbar #imas-experiment-select").isVisible()){
- throw Error("Compact IMAS-Lab header or study picker is clipped: "+JSON.stringify(titleGeometry));
+ throw Error("Unified IMAS-Lab header or study picker is clipped: "+JSON.stringify(titleGeometry));
 }
-const themeMode=page.getByRole("combobox",{name:"Оформление",exact:true});
-await themeMode.selectOption("system");
+// A4/B2/C1/D4 browser regression checks.
+await page.emulateMedia({reducedMotion:"no-preference"});
+const redesignHeader=page.locator(".topbar");
+await redesignHeader.getByRole("heading",{name:standardHeading,level:1,exact:true}).waitFor();
+if(await redesignHeader.locator(".brand-core .brand-agent").count()!==6 || await redesignHeader.locator(".brand-core .brand-packet").count()!==9)throw Error("A4 graph incomplete");
+await page.waitForFunction(()=>document.querySelector(".stand-letter")?.getAnimations().length>0);
+const samples=await redesignHeader.locator(".stand-letter").evaluateAll(letters=>{
+ const anim=letters.flatMap(letter=>letter.getAnimations());
+ for(const a of anim){a.pause();a.currentTime=100;}
+ const first=letters.filter(x=>Number(getComputedStyle(x).opacity)>.9).length;
+ for(const a of anim)a.currentTime=6000;
+ const full=letters.filter(x=>Number(getComputedStyle(x).opacity)>.9).length;
+ for(const a of anim)a.currentTime=13900;
+ const blank=letters.filter(x=>Number(getComputedStyle(x).opacity)>.05).length;
+ for(const a of anim){a.currentTime=0;a.play();}
+ return {first,full,blank,total:letters.length};
+});
+if(samples.first>=samples.total||samples.full!==samples.total||samples.blank!==0)throw Error("B2 phases incorrect: "+JSON.stringify(samples));
+const dotMatrix=redesignHeader.locator(".topbar-dot-matrix");
+await page.waitForFunction(()=>document.querySelector(".topbar-dot-matrix")?.width>300);
+await redesignHeader.evaluate(node=>node.dispatchEvent(new PointerEvent("pointerleave")));
+await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+const baselineDots=await dotMatrix.evaluate(node=>node.toDataURL());
+await dotMatrix.evaluate(node=>{const r=node.getBoundingClientRect();node.parentElement.dispatchEvent(new PointerEvent("pointermove",{pointerType:"mouse",clientX:r.left+r.width*.5,clientY:r.top+r.height*.5}));});
+await page.waitForFunction(before=>document.querySelector(".topbar-dot-matrix").toDataURL()!==before,baselineDots);
+await redesignHeader.evaluate(node=>node.dispatchEvent(new PointerEvent("pointerleave")));
+await page.waitForFunction(before=>document.querySelector(".topbar-dot-matrix").toDataURL()===before,baselineDots);
+const pauseMotion=redesignHeader.getByRole("button",{name:"Отключить анимацию верхней панели"});
+await pauseMotion.click();
+await page.waitForFunction(()=>document.querySelector(".topbar")?.dataset.motion==="still"&&[...document.querySelectorAll(".stand-letter")].every(el=>Number(getComputedStyle(el).opacity)===1));
+await pauseMotion.click();
+await page.emulateMedia({reducedMotion:"reduce"});
+await page.waitForFunction(()=>document.querySelector(".topbar")?.dataset.motion==="still");
+if(!await pauseMotion.isDisabled())throw Error("Reduced motion must take precedence");
+// Restore the original browser motion policy; freeze only the header for later screenshots.
+await page.emulateMedia({reducedMotion:"no-preference"});
+await page.waitForFunction(()=>document.querySelector(".topbar")?.dataset.motion==="animated");
+await pauseMotion.click();
+const redesignPicker=redesignHeader.getByRole("radiogroup",{name:"Эскиз оформления"});
+if(await redesignPicker.getByRole("radio").count()!==5 || await redesignPicker.locator(".sketch-preview-chart").count()!==5)throw Error("D4 miniatures missing");
+await redesignHeader.getByRole("button",{name:"Автоматическая тема"}).click();
 for (const colorScheme of ["dark","light"]) {
   await page.emulateMedia({colorScheme});
   await page.waitForFunction(mode=>document.documentElement.dataset.theme===mode,colorScheme);
 }
-await themeMode.selectOption("dark");
+for(const [label,s,t] of [["Deep Obsidian","obsidian","dark"],["Emerald CyberSec","emerald","light"],["Neon Grid","neon","dark"],["Mono Research","mono","light"],["Porcelain","light","light"]]){
+  const button=redesignPicker.getByRole("radio",{name:label,exact:true});
+  await button.click();
+  await page.waitForFunction(([s,t])=>document.documentElement.dataset.sketch===s&&document.documentElement.dataset.theme===t&&localStorage.getItem("imas.ui.theme")===s,[s,t]);
+  if(await button.getAttribute("aria-checked")!=="true")throw Error("Invalid theme selection: "+label);
+}
+await redesignPicker.getByRole("radio",{name:"Porcelain",exact:true}).press("ArrowRight");
+await page.waitForFunction(()=>document.documentElement.dataset.sketch==="mono");
+await redesignPicker.getByRole("radio",{name:"Deep Obsidian",exact:true}).click();
 await page.emulateMedia({colorScheme:"light"});
-if(await page.locator("html").getAttribute("data-theme")!=="dark") throw Error("Explicit theme overridden");
-await themeMode.selectOption("light");
+if(await page.locator("html").getAttribute("data-theme")!=="dark")throw Error("Explicit theme overridden");
+await redesignPicker.getByRole("radio",{name:"Porcelain",exact:true}).click();
+// Global ink: live gradient movement on actual toolbar and dynamically mounted controls.
+const inkButton=redesignHeader.getByRole("button",{name:"Новый сид",exact:true});
+await inkButton.scrollIntoViewIfNeeded();
+const inkRect=await inkButton.boundingBox();
+if(!inkRect||inkRect.width<10)throw Error("Ink test button is not visible");
+await page.mouse.move(inkRect.x+inkRect.width*.2,inkRect.y+inkRect.height*.35);
+await page.waitForFunction(()=>document.querySelector('[data-imas-ink-active]')?.style.getPropertyValue("--imas-ink-strength")>.8);
+const inkFirst=await inkButton.evaluate(el=>({image:getComputedStyle(el).backgroundImage,x:parseFloat(el.style.getPropertyValue("--imas-ink-x")),angle:el.style.getPropertyValue("--imas-ink-angle")}));
+await page.mouse.move(inkRect.x+inkRect.width*.8,inkRect.y+inkRect.height*.65,{steps:6});
+await page.waitForFunction(first=>{const el=document.querySelector('[data-imas-ink-active]');return el&&parseFloat(el.style.getPropertyValue("--imas-ink-x"))>first+30},inkFirst.x);
+const inkSecond=await inkButton.evaluate(el=>({image:getComputedStyle(el).backgroundImage,angle:el.style.getPropertyValue("--imas-ink-angle")}));
+if(!inkFirst.image.includes("radial-gradient")||!inkSecond.image.includes("conic-gradient")||inkFirst.image===inkSecond.image||inkFirst.angle===inkSecond.angle)throw Error("Ink gradient does not follow cursor");
+await page.mouse.move(0,Math.min(inkRect.y+inkRect.height+80,900));
+await page.waitForFunction(()=>!document.querySelector('[data-imas-ink-active]'));
+await page.evaluate(()=>{
+ const host=document.createElement("div");host.id="ink-test-fixture";
+ host.innerHTML='<button type="button" id="ink-dynamic">Ink test</button><button type="button" disabled id="ink-disabled">Disabled</button>';
+ document.body.append(host);
+ const b=host.querySelector("#ink-dynamic");
+ b.style.backgroundImage="linear-gradient(90deg,red,blue)";
+ b.addEventListener("click",()=>b.dataset.clicked="yes");
+});
+const dynamicInk=page.locator("#ink-dynamic");
+const dispatchInk=(locator)=>locator.evaluate(el=>{const r=el.getBoundingClientRect();el.dispatchEvent(new PointerEvent("pointermove",{bubbles:true,pointerType:"mouse",clientX:r.left+r.width/2,clientY:r.top+r.height/2}));});
+await dispatchInk(dynamicInk);
+await page.waitForFunction(()=>document.querySelector("#ink-dynamic").hasAttribute("data-imas-ink-active"));
+if(!await dynamicInk.evaluate(el=>getComputedStyle(el).backgroundImage.includes("linear-gradient")))throw Error("Ink replaced existing gradient");
+await dynamicInk.evaluate(el=>el.click());
+if(await dynamicInk.getAttribute("data-clicked")!=="yes")throw Error("Ink intercepted button activation");
+await page.emulateMedia({reducedMotion:"reduce"});
+await page.waitForFunction(()=>!document.querySelector('[data-imas-ink-active]'));
+await dispatchInk(dynamicInk);
+if(await dynamicInk.getAttribute("data-imas-ink-active")!==null)throw Error("Ink ignores reduced motion");
+await page.emulateMedia({reducedMotion:"no-preference"});
+await dispatchInk(page.locator("#ink-disabled"));
+if(await page.locator("#ink-disabled").getAttribute("data-imas-ink-active")!==null)throw Error("Disabled button animated");
+await page.evaluate(()=>document.querySelector("#ink-test-fixture")?.remove());
 const trustSummary=page.locator(".trust-summary-table tbody tr");
 if((await trustSummary.count())!==4)throw Error("One-run results must contain four shared trust methods");
 const trustNames=await trustSummary.locator("td:first-child").allTextContents();
@@ -1693,7 +1949,7 @@ await page.locator(".topbar").getByRole("button",{name:"Запустить",exac
 await page.locator(".progress-strip").getByText("Результат восстановлен из IndexedDB",{exact:false}).waitFor({timeout:30000});
 report.researchCacheAfterNavigation=true;
 await page.reload({waitUntil:"domcontentloaded"});
-await page.getByRole("heading",{name:"IMAS-Lab",level:1,exact:true}).waitFor();
+await page.getByRole("heading",{name:standardHeading,level:1,exact:true}).waitFor();
 await page.getByRole("combobox",{name:"Выбор эксперимента"}).selectOption("study-uncertainty");
 await page.getByRole("combobox",{name:"Режим исследования"}).selectOption("custom");
 await page.getByRole("spinbutton",{name:"R — число калибровок"}).fill("2");
@@ -1820,7 +2076,7 @@ if(!report.ablationCacheHit)throw Error("UP-35: repeated ablation was not cached
 // Reload discards the JS in-memory Map. A cache hit after reconstructing the
 // identical configuration confirms that the result survived in IndexedDB.
 await page.reload({waitUntil:"domcontentloaded"});
-await page.getByRole("heading",{name:"IMAS-Lab",level:1,exact:true}).waitFor();
+await page.getByRole("heading",{name:standardHeading,level:1,exact:true}).waitFor();
 await page.locator("aside.sidebar summary").filter({hasText:"Дополнительно"}).click();
 await field("Усечение с каждой стороны",2);
 await field("f — число византийских агентов",2);
@@ -1983,7 +2239,7 @@ if(!lockedInFirstTab)throw Error("UP-35: real Chromium Web Locks API unavailable
 // Web Locks are shared within the same browser storage partition.
 const secondTab=await context.newPage();
 try{
- await secondTab.goto("http://127.0.0.1:4173",{waitUntil:"domcontentloaded",timeout:30000});
+ await secondTab.goto("http://127.0.0.1:4173/?workspace=1",{waitUntil:"domcontentloaded",timeout:30000});
  await secondTab.getByRole("button",{name:"Запустить эксперимент",exact:true}).click();
  await secondTab.locator(".error-banner").filter({hasText:"Другое вычисление или очистка данных выполняется в другой вкладке."}).waitFor({timeout:15000});
  report.crossTabExclusiveLock=true;
@@ -2072,7 +2328,7 @@ await browser.close();
 
 const controlsPresent = Object.values(report.requiredControls).every((count) => count > 0);
 if (
-  report.title !== "Лабораторно-исследовательский стенд интеллектуальной мультиагентной системы поддержки принятия решений по обеспечению кибербезопасности" ||
+  report.title !== "Экспериментально-исследовательский стенд интеллектуальной мультиагентной системы поддержки принятия решений по обеспечению кибербезопасности" ||
   report.bodyLength < 2000 ||
   report.helpSections < 18 ||
   !controlsPresent ||

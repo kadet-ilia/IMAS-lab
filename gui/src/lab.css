@@ -1,26 +1,5 @@
 /* IMAS-Lab desktop and responsive workbench */
-:root {
-  --wb-bg:#f0f4fa;
-  --wb-border:#d7e1ed;
-  --wb-accent:#155bcb;
-  --wb-selection:#006e69;
-  --wb-radius:8px;
-  --wb-font:"Segoe UI", Arial, sans-serif;
-}
-:root[data-theme="dark"] {
-  --wb-bg:#0b1119;
-  --wb-surface:#111c28;
-  --wb-elevated:#192b39;
-  --wb-border:#293d50;
-  --wb-control:#50677b;
-  --wb-text:#edf6ff;
-  --wb-secondary:#a6bbce;
-  --wb-accent:#43ead0;
-  --wb-selection:#43ead0;
-  --wb-focus:#69e8da;
-  --wb-on-accent:#09201f;
-  --wb-critical:#ff856a;
-}
+:root {--wb-radius:8px;--wb-font:"Segoe UI",Arial,sans-serif;}
 #imas-app {
   --experiment-gap:10px;
   --experiment-gutter:18px;

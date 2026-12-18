@@ -102,7 +102,7 @@ async function runRoute(r){
  const view=page.locator(".e2-result-layout");
  let exportName="Скачать JSON";
  try{
-  await page.goto("http://127.0.0.1:4173",{waitUntil:"domcontentloaded"});
+  await page.goto("http://127.0.0.1:4173/?workspace=1",{waitUntil:"domcontentloaded"});
   await select("Выбор эксперимента","study-uncertainty");
   await selectE2Route(page,r.id,{detailed:false});
   assert.equal(await page.locator("[data-e2-active]").getAttribute("data-e2-runner"),r.runner);

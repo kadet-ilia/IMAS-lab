@@ -1,14 +1,26 @@
 <!doctype html>
 <html lang="ru">
-  <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/imas.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#ffffff" />
-    <title>Лабораторно-исследовательский стенд интеллектуальной мультиагентной системы поддержки принятия решений по обеспечению кибербезопасности</title>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.jsx"></script>
-  </body>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#f1fbfa" />
+  <title>IMAS Lab — стартовая страница</title>
+  <style>body{margin:0;padding:2rem;background:#f1fbfa;color:#0e3a3d;font:16px/1.6 system-ui,sans-serif}a{color:#08776c}</style>
+  <script>
+    // The root never imports the research application. Only an explicit legacy
+    // workspace=1 request opens it; all normal visits open the SoNS landing.
+    (() => {
+      const current = new URL(location.href);
+      const destination = new URL(current.searchParams.get("workspace") === "1" ? "/workspace.html" : "/intro.html", current);
+      destination.search = current.search;
+      destination.searchParams.delete("workspace");
+      destination.hash = current.hash;
+      location.replace(destination.href);
+    })();
+  </script>
+</head>
+<body>
+  <p>IMAS Lab · <a href="/intro.html">Открыть стартовую страницу</a></p>
+  <noscript>Для воспроизведения анимации и работы со стендом необходим JavaScript.</noscript>
+</body>
 </html>

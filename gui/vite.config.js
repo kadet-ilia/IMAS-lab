@@ -1,5 +1,6 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import {fileURLToPath} from "node:url";
 import {isAiPath} from "../ai-gateway/core/http.mjs";
 
 function localAiGateway(){
@@ -32,6 +33,13 @@ function localAiGateway(){
 export default defineConfig({
   plugins:[react(),localAiGateway()],
   base:"/",
-  build:{outDir:"dist",rollupOptions:{output:{manualChunks:{charts:["recharts"]}}}},
+  build:{outDir:"dist",rollupOptions:{
+    input:{
+      index:fileURLToPath(new URL("./index.html",import.meta.url)),
+      workspace:fileURLToPath(new URL("./workspace.html",import.meta.url)),
+      experiments:fileURLToPath(new URL("./experiments.html",import.meta.url))
+    },
+    output:{manualChunks:{charts:["recharts"]}}
+  }},
   server:{host:"127.0.0.1",port:5173,fs:{deny:[".env",".env.*","*.{crt,pem}","**/.git/**","**/ai-secrets.local*","**/*.sqlite*","**/results/**"]}}
 });

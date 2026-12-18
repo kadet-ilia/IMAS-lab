@@ -1,21 +1,19 @@
 import React, { useLayoutEffect, useState } from "react";
 import "./workbench.css";
+import "./theme/tokens.css";
+import "./theme/components.css";
+import "./theme/sketches.css";
 
-const preferenceKey = "imas.ui.theme";
+const theme = globalThis.IMASTheme;
+export const THEME_SKETCHES = theme.ids;
 
-function initialTheme() {
-  try {
-    const saved = localStorage.getItem(preferenceKey);
-    if (saved === "dark" || saved === "light") return saved;
-  } catch { /* Storage may be unavailable in private contexts. */ }
-  return "system";
-}
+function initialTheme() { return theme.read(); }
 
 export function ThemeToggle() {
   const [mode, setMode] = useState(initialTheme);
   const [media] = useState(() => window.matchMedia("(prefers-color-scheme: dark)"));
   const [systemDark, setSystemDark] = useState(media.matches);
-  const dark = mode === "system" ? systemDark : mode === "dark";
+  const sketch = theme.resolve(mode, systemDark);
   useLayoutEffect(() => {
     const sync = () => setSystemDark(media.matches);
     media.addEventListener("change", sync);
@@ -23,29 +21,73 @@ export function ThemeToggle() {
     return () => media.removeEventListener("change", sync);
   }, [media]);
   useLayoutEffect(() => {
-    document.documentElement.dataset.theme = dark ? "dark" : "light";
-  }, [dark]);
+    /* Кроссфейд между эскизами: кратко глушим переходы, чтобы смена была мягкой. */
+    document.documentElement.classList.add("theme-morph");
+    /* Совместимость: легаси-CSS адресует [data-theme="dark"|"light"] — для них
+       всегда остаётся производная схема; сам эскиз пишется в data-sketch. */
+    theme.apply(mode, systemDark);
+    const t = setTimeout(() => document.documentElement.classList.remove("theme-morph"), 620);
+    return () => clearTimeout(t);
+  }, [sketch, mode, systemDark]);
 
   function choose(next) {
     setMode(next);
-    try { localStorage.setItem(preferenceKey, next); } catch { /* Session only. */ }
+    theme.save(next);
   }
 
+  const SKETCH_META = {
+    obsidian: { label: "Deep Obsidian", hint: "Эскиз №1 · тёмное стекло, аврора-фон", swatch: "linear-gradient(120deg,#4f8dff,#7c6cff,#2dd4bf)" },
+    emerald:  { label: theme.names.emerald, hint: "Эскиз №2 · аквамарин, изумруд, IMAS CyberSec", swatch: "linear-gradient(120deg,#08776c,#0f9d8a,#46c9bf)" },
+    neon:     { label: "Neon Grid",     hint: "Эскиз №3 · киберпанк, неоновая сетка", swatch: "linear-gradient(120deg,#22d3ee,#818cf8,#e879f9)" },
+    light:    { label: "Porcelain",     hint: "Эскиз №4 · светлый минимализм", swatch: "linear-gradient(120deg,#2563eb,#7c3aed,#0d9488)" },
+    mono:     { label: "Mono Research", hint: "Эскиз №5 · печатный монохром", swatch: "linear-gradient(120deg,#17150f,#857e70)" },
+  };
+
+  const PREVIEW={
+    obsidian:["#0f1526","#4f8dff","#7c6cff","#2dd4bf","#19243c","#405578"],
+    emerald:["#f1fbfa","#08776c","#0f9d8a","#46c9bf","#e2f1ee","#a6cbc5"],
+    neon:["#0b0b18","#22d3ee","#818cf8","#e879f9","#20203a","#6655a2"],
+    light:["#ffffff","#2563eb","#7c3aed","#0d9488","#eef2fa","#a5b4ce"],
+    mono:["#faf9f5","#17150f","#4b463c","#8b8170","#e9e5db","#a49b88"],
+  };
   return <div className="theme-switch">
-    <button type="button" className="icon-button" aria-label="Тёмная тема"
-      aria-pressed={dark} title={dark ? "Включить светлую тему" : "Включить тёмную тему"}
-      onClick={() => choose(dark ? "light" : "dark")}>
+    <div className="sketch-picker" role="radiogroup" aria-label="Эскиз оформления">
+      {THEME_SKETCHES.map(id => (
+        <button key={id} type="button" role="radio" aria-checked={sketch === id} tabIndex={sketch === id ? 0 : -1}
+          className={"sketch-dot" + (sketch === id ? " active" : "")}
+          style={{"--preview-bg":PREVIEW[id][0],"--preview-accent":PREVIEW[id][1],"--preview-secondary":PREVIEW[id][2],"--preview-chart":PREVIEW[id][3],"--preview-panel":PREVIEW[id][4],"--preview-border":PREVIEW[id][5]}}
+          aria-label={SKETCH_META[id].label}
+          title={SKETCH_META[id].label + " — " + SKETCH_META[id].hint}
+          onClick={() => choose(id)}
+          onKeyDown={event=>{
+            const step=event.key==="ArrowRight"||event.key==="ArrowDown"?1:event.key==="ArrowLeft"||event.key==="ArrowUp"?-1:0;
+            if(!step)return;
+            event.preventDefault();
+            const next=(THEME_SKETCHES.indexOf(id)+step+THEME_SKETCHES.length)%THEME_SKETCHES.length;
+            choose(THEME_SKETCHES[next]);
+            event.currentTarget.parentElement?.querySelectorAll('[role="radio"]')[next]?.focus();
+          }}>
+          <svg viewBox="0 0 28 28" aria-hidden="true" focusable="false">
+            <rect className="sketch-preview-top" x="1" y="2" width="26" height="5" rx="1.1"/>
+            <rect className="sketch-preview-rail" x="1" y="9" width="5.5" height="17" rx="1"/>
+            <rect className="sketch-preview-panel" x="9" y="9" width="18" height="17" rx="1"/>
+            <path className="sketch-preview-chart" d="M11 22l4-5 4 2 5-7"/>
+            {sketch===id?<circle className="sketch-preview-selected" cx="24" cy="4.5" r="2.3"/>:null}
+          </svg>
+        </button>
+      ))}
+    </div>
+    <button type="button" className="theme-auto" aria-pressed={mode==="system"} aria-label="Автоматическая тема" title="Использовать системную цветовую схему" onClick={()=>choose("system")}>Авто</button>
+    <button type="button" className="icon-button" aria-label="Быстрое переключение тема/свет"
+      title="Переключить светлое/тёмное восприятие"
+      onClick={() => choose(theme.scheme(sketch) === "light" ? "obsidian" : "light")}>
       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
         strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-        {dark ? <><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></>
+        {theme.scheme(sketch) === "light"
+          ? <><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></>
           : <path d="M21 13a9 9 0 1 1-10-10 7.5 7.5 0 0 0 10 10Z"/>}
       </svg>
     </button>
-    <select aria-label="Оформление" value={mode} onChange={event => choose(event.target.value)}>
-      <option value="system">Системное</option>
-      <option value="light">Светлое</option>
-      <option value="dark">Тёмное</option>
-    </select>
   </div>;
 }
 

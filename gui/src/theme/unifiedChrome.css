@@ -1,0 +1,43 @@
+/* Cross-theme chrome, loaded last. Scientific series, heatmaps and
+   state-specific marks are intentionally not overridden by this layer. */
+#imas-app {color:var(--wb-text);background:var(--wb-bg)}
+#imas-app :is(.topbar,.sidebar,.statusbar,.r27-experiment-navigation,.imas-experiment-heading) {
+ background:var(--wb-surface)!important;color:var(--wb-text);border-color:var(--wb-border)!important;
+}
+#imas-app .workspace > .content {background:var(--wb-bg);color:var(--wb-text)}
+#imas-app :is(.panel,.kpi,.r27-settings,.r27-results,.r27-help-content,.r27-summary-panel,.r27-mc-planner,.r27-replay-compact,.r27-replay-notes,.r27-playback-grid,.r27-playback-figure,.r27-playback-controls,.r27-empty,.r27-doc-simple,.r27-theory-full,.r27-manual-chapter,.r27-help-tree,.help-article,.e2-view-toolbar,.e2-disclosure,.e2-disclosure-trigger,.e2-comparison-explanation,.e2-evidence,.r27-petri-report,.e2-json-preview,.tab-action,.figure-export-menu,.panel-export-menu,.trust-summary-table,.r27-chart,.r27-table-scroll,.e1mc-workspace .panel,.e1s-inputs,.lyapunov-inputs,.lyapunov-phase) {
+ background-color:var(--wb-surface);border-color:var(--wb-border);color:var(--wb-text);
+}
+#imas-app :is(.panel-header,.panel-body,.sidebar-section,.r27-heading,.r27-field,.r27-theory-short,.r27-meta span,.r27-formula,.formula,.process-strip span,.stat-badge,.progress-track,.e1-state-axis,.e1-state-agents,.e1-state-corner,.r27-playback-event,.r27-net,.e1mc-svg,.e1s-svg) {
+ border-color:var(--wb-border);color:var(--wb-text);
+}
+#imas-app :is(.r27-meta span,.r27-formula,.formula,.process-strip span,.stat-badge,.progress-track,.e1-state-axis,.e1-state-agents,.e1-state-corner,.r27-playback-event,.r27-net) {background-color:var(--wb-elevated)}
+#imas-app :is(.panel-header,.panel-body,.r27-heading,.r27-settings,.r27-results,.r27-help-content,.r27-manual-chapter,.r27-theory-short,.r27-theory-full,.help-article,.r27-mc-planner,.r27-playback-aside,.tab-action,.sidebar) :is(h1,h2,h3,h4,dt,summary,strong) {color:var(--wb-text)}
+#imas-app :is(.panel-header,.r27-heading,.r27-results,.r27-help-content,.r27-manual-chapter,.r27-theory-short,.r27-theory-full,.help-article,.r27-mc-planner,.r27-playback-aside,.tab-action) :is(p,li,dd,small,label) {color:var(--wb-secondary)}
+#imas-app :is(.r27-kicker,.r27-study-purpose,.r27-field>small,.r27-note,.r27-note p,.r27-caption,.kpi-note,.kpi-label,.field-label,.r27-field span,.r27-field span small,.r27-meta span,.r27-help-count,.chart-tools label,.trust-zoom-hint,.top-meta,.statusbar) {color:var(--wb-secondary)}
+#imas-app :is(.r27-kicker,.sidebar h3,.trust-zoom-title,.r27-study-title,.r27-manual-return,.help-article a,.r27-help-tree a) {color:var(--wb-accent)}
+#imas-app :is(input:not([type=checkbox],[type=radio],[type=range],[type=color]),textarea,select) {background:var(--bg-input)!important;color:var(--wb-text)!important;border-color:var(--wb-border)!important;accent-color:var(--wb-accent)}
+#imas-app :is(input[type=checkbox],input[type=radio],input[type=range]) {accent-color:var(--wb-accent)}
+#imas-app :is(input,textarea)::placeholder {color:var(--wb-secondary)}
+#imas-app :is(.r27-buttons,.r27-result-tools,.r27-help-nav,.r27-mc-plan-buttons,.e2-view-switch,.e2-figure-nav,.r27-playback-controls,.e1mc-controls,.e1s-inputs,.lyapunov-inputs) button:not(:disabled),#imas-app :is(.r27-manual-return,.r27-settings-reset,.r27-export-control,.inline-action,.secondary-button,.e2-panel-toggle,.trust-zoom-reset,.panel-export-trigger,.figure-export-picker-trigger) {
+ background:var(--wb-surface);border-color:var(--wb-border);color:var(--wb-text);
+}
+#imas-app :is(.r27-buttons,.r27-result-tools,.r27-help-nav,.r27-mc-plan-buttons,.e2-view-switch,.e2-figure-nav,.r27-playback-controls,.e1mc-controls,.e1s-inputs,.lyapunov-inputs) button:hover:not(:disabled),#imas-app :is(.r27-manual-return,.r27-settings-reset,.r27-export-control,.inline-action,.secondary-button,.e2-panel-toggle,.trust-zoom-reset,.panel-export-trigger):hover {background:var(--accent-soft);color:var(--wb-accent);border-color:var(--wb-accent)}
+#imas-app :is(.r27-primary,.r27-play-main,.r27-help-nav button.active,.e2-view-switch button[aria-pressed=true],.r27-buttons button.active,.primary-small,.run-button):not(:disabled) {
+ background:var(--wb-accent)!important;color:var(--wb-on-accent)!important;border-color:var(--wb-accent)!important;
+}
+#imas-app :is(.r27-mode-tabs button.active,.tabs button.active,.r27-help-current,.e1-state-agent-selected,.decision-row[aria-pressed=true]) {background:var(--accent-soft);color:var(--wb-accent);border-color:var(--wb-accent)}
+#imas-app :is(.r27-table,.trust-summary-table,.help-table,.e2-result-layout table,.table-wrap table) {color:var(--wb-text);border-color:var(--wb-border)}
+#imas-app :is(.r27-table,.trust-summary-table,.help-table,.e2-result-layout table,.table-wrap table) th {background:var(--wb-elevated);color:var(--wb-text);border-color:var(--wb-border)}
+#imas-app :is(.r27-table,.trust-summary-table,.help-table,.e2-result-layout table,.table-wrap table) td {border-color:var(--wb-border)}
+#imas-app :is(.r27-table,.trust-summary-table,.help-table,.e2-result-layout table,.table-wrap table) tr:nth-child(even) {background-color:var(--wb-elevated)}
+#imas-app .progress-track i {background:var(--wb-accent)}
+#imas-app .progress-strip.done .progress-track i {background:var(--wb-success)}
+#imas-app .recharts-cartesian-grid line {stroke:var(--wb-plot-grid)}
+#imas-app :is(.recharts-cartesian-axis-tick-value,.recharts-label) {fill:var(--wb-plot-label)}
+#imas-app .recharts-legend-item-text {color:var(--wb-text)!important}
+#imas-app .recharts-default-tooltip {background-color:var(--wb-elevated)!important;border-color:var(--wb-border)!important;color:var(--wb-text)!important}
+#imas-app .recharts-tooltip-label {color:var(--wb-text)!important}
+#imas-app .e1mc-svg > rect:first-of-type:is([fill="#fff"],[fill="#ffffff"]) {fill:var(--wb-surface)}
+#imas-app :is(.e1mc-svg,.e1s-svg,.e2a-chart) text:not([fill="#fff"],[fill="#ffffff"]) {fill:var(--wb-plot-label)}
+#imas-app .topbar .theme-switch button[aria-checked=true] {outline-color:var(--wb-accent)}

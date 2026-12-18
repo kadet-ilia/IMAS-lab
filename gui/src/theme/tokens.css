@@ -1,0 +1,77 @@
+/* ============================================================================
+   IMAS LAB — Design System 2026 · Foundation Tokens
+   Единая система токенов для всех тем (obsidian / light / aurora / neon / mono).
+   Переключается атрибутом [data-theme] на <html>.
+   ============================================================================ */
+
+:root {
+  /* --- Типографика ------------------------------------------------------- */
+  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-display: "Space Grotesk", "Inter", "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", ui-monospace, monospace;
+
+  --text-2xs: 10px;
+  --text-xs: 11.5px;
+  --text-sm: 13px;
+  --text-md: 15px;
+  --text-lg: 18px;
+  --text-xl: 24px;
+  --text-2xl: 32px;
+  --text-hero: clamp(34px, 4.2vw, 56px);
+
+  --tracking-tight: -0.025em;
+  --tracking-wide: 0.08em;
+
+  /* --- Геометрия --------------------------------------------------------- */
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+  --radius-xl: 32px;
+  --radius-pill: 999px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+
+  --rail-w: 288px;
+  --topbar-h: 68px;
+  --statusbar-h: 34px;
+
+  /* --- Движение ---------------------------------------------------------- */
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out-soft: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  --dur-fast: 140ms;
+  --dur-base: 240ms;
+  --dur-slow: 420ms;
+  --dur-reveal: 720ms;
+  --dur-ambient: 18s;
+
+  /* --- Слои -------------------------------------------------------------- */
+  --z-canvas: 0;
+  --z-content: 10;
+  --z-rail: 40;
+  --z-topbar: 50;
+  --z-overlay: 80;
+  --z-toast: 90;
+
+}
+
+/* Shared theme colors are loaded by /imas-palette.css in both HTML entry points. */
+
+/* Respect reduced motion globally */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -48,6 +48,10 @@ import {ExperimentLayout,ExperimentPanel as Panel,ExperimentKpi as Kpi,Experimen
 import "./experimentChrome.css";
 import "./lab.css";
 import "./studies.css";
+import "./theme/unifiedChrome.css";
+import ResearchTopbar from "./ResearchTopbar.jsx";
+import { EXPERIMENT_ROUTES, experimentTabFromSearch } from "./experimentRoutes.js";
+import {ButtonInk} from "./ButtonInk.jsx";
 
 const METHODS=TRUST_METHOD_LABELS;
 const SHORT_METHODS=TRUST_METHOD_SHORT_LABELS;
@@ -781,8 +785,9 @@ function App() {
   const onAutoStepsChange=(value)=>setConfig(current=>({...current,n_steps:value}));
   const [scenario, setScenario] = useState("collusion");
   const [attackLevel, setAttackLevel] = useState("high");
-  const [activeTab, setActiveTab] = useState("trace");
-  const lastExperimentRef=useRef("trace");
+  const [activeTab, setActiveTab] = useState(()=>experimentTabFromSearch(window.location.search));
+  const lastExperimentRef=useRef(activeTab);
+  const initialTraceRequested=useRef(false);
   const [trace, setTrace] = useState(null);
   const [monteCarlo, setMonteCarlo] = useState(null);
   const [campaign,setCampaign]=useState(null);
@@ -845,7 +850,13 @@ function App() {
     }catch(reason){setError(reason.message||String(reason));}
     finally{runningRef.current=false;setRunning(false);}
   };
-  useEffect(()=>{request("trace");},[]);
+  // The catalog selects the experiment before mount. Do not start E1 behind an E2–E6 page.
+  useEffect(()=>{
+    if(!initialTraceRequested.current&&!activeTab.startsWith("study-")&&activeTab!=="help2027"){
+      initialTraceRequested.current=true;
+      request("trace");
+    }
+  },[activeTab]);
   const stop=()=>stopBrowserExperiment();
 
   const reset = () => {
@@ -914,17 +925,9 @@ function App() {
 </nav>
   );
 
-  return <div id="imas-app" className="app-shell"><SkipToExperiment/><header className="topbar"><div className="brand"><h1 title={document.title}>
-  <svg width="32" height="32" viewBox="0 0 36 36" aria-hidden="true" fill="var(--wb-accent)">
-    <path d="M1 10L18 1 35 10 18 19ZM1 15L18 24 35 15V20L18 29 1 20ZM1 24L18 33 35 24V27L18 36 1 27Z"/>
-  </svg>IMAS-Lab</h1></div><label htmlFor="imas-experiment-select" className="lab-study">
+  return <div id="imas-app" className="app-shell"><SkipToExperiment/><ResearchTopbar><label htmlFor="imas-experiment-select" className="lab-study">
 <select id="imas-experiment-select" aria-label="Выбор эксперимента" value={activeTab.startsWith("study-")?activeTab:"trace"} onChange={e=>setActiveTab(e.target.value)}>
-<option value="trace">Расчет доверия</option>
-<option value="study-uncertainty">Автоматические решения</option>
-<option value="study-probgraph">Коллективное решение</option>
-<option value="study-petri">Опасные состояния</option>
-<option value="study-cascade">Каскадные последствия</option>
-<option value="study-misinformation">Нарушение коллективного решения</option>
+{EXPERIMENT_ROUTES.map(item=><option key={item.id} value={item.tab}>{item.label}</option>)}
 </select></label><div className="top-meta"><strong role="status" aria-atomic="true" className={visibleRunning?"busy-text":"ready-text"}>{visibleRunning?"Выполняется":"Готов к запуску"}</strong><span className="meta-separator"/><span>Сид:</span><strong>{visibleSeed}</strong>{!isResearch&&(activeTab==="stability"?lyapunovRuntime?.cacheHit:lastRun?.cacheHit)?<span className="cache-badge">кэш</span>:null}</div><div className="toolbar">
 {activeTab!=="help2027"?<>
 <button onClick={isResearch?()=>researchActionsRef.current?.newSeed():newSeed} disabled={isResearch?(!researchReady||visibleRunning):running}><Icon name="seed"/>Новый сид</button>
@@ -938,7 +941,7 @@ function App() {
 <FigureExportPicker activeTab={activeTab}/>
 <ThemeToggle/>
 <button className="icon-button" title="Полноэкранный режим" onClick={toggleFullscreen}><Icon name="fullscreen"/></button>
-</div></header>
+</div></ResearchTopbar>
     <div className={"workspace"+(activeTab==="help2027"?" research-2027-workspace":"")}>
       {isResearch
         ? <ResearchStudy key={activeTab} studyId={activeTab.slice(6)} navigation={experimentNavigation} ref={researchActionsRef} onRuntimeChange={setResearchRuntime} onExportSvg={exportVisibleCharts}/>
@@ -983,4 +986,4 @@ function App() {
 
 
 
-createRoot(document.getElementById("root")).render(<AIProvider><App /></AIProvider>);
+createRoot(document.getElementById("root")).render(<AIProvider><ButtonInk/><App /></AIProvider>);

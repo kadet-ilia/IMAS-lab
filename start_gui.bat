@@ -19,6 +19,11 @@ echo [IMAS_Lab] Local JS dependencies verified.
 if /i "%~1"=="--check" exit /b 0
 
 node scripts/check-dev-server.mjs 5173
+if errorlevel 2 (
+ echo [ERROR] Port 5173 is occupied by a different or outdated stand.
+ echo [ERROR] Stop the old Vite or Node server in its terminal, then launch this branch again.
+ exit /b 2
+)
 if not errorlevel 1 (
  echo [IMAS_Lab] The stand and AI Gateway are already available at http://127.0.0.1:5173
  start "" "http://127.0.0.1:5173"
@@ -26,7 +31,7 @@ if not errorlevel 1 (
 )
 
 echo [IMAS_Lab] Starting the local stand and AI Gateway. Open the Local URL shown below.
-call npm start -- --open
+call npm start -- --open / --strictPort
 exit /b %errorlevel%
 
 :check_dependencies
