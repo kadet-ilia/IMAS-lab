@@ -30,7 +30,7 @@ try{
  await panel.getByTestId("t3-n").fill("7");
  await profile.selectOption("T1");
  assert.equal(await profile.inputValue(),"T1");
- await page.getByRole("button",{name:"T3 — исследование",exact:true}).click();
+ await page.getByRole("button",{name:"Механизм доверия",exact:true}).click();
  assert.equal(await profile.inputValue(),"T3");
  assert.equal(await panel.getByTestId("t3-n").inputValue(),"7");
  await panel.getByTestId("t3-detector").waitFor({timeout:10000}).catch(()=>{throw Error("T3_UI_CONTRACT_MISSING: rebuild gui and restart preview from current revision");});
@@ -110,6 +110,35 @@ try{
  const adaptive=JSON.parse(Buffer.concat(adaptiveParts).toString("utf8"));
  assert.equal(adaptive.version,"t3-workbench-0.15.0");assert.equal(adaptive.passport.adaptiveRoster.totalRisk,.05);assert.equal(adaptive.passport.adaptiveRoster.groups,4);assert.equal(adaptive.passport.adaptiveRoster.operationalAuthorization,false);assert.equal(adaptive.parameters.adaptiveMemory,.8);assert.equal(adaptive.passport.freshTopology.history.length,3);assert.ok(adaptive.trajectory.every(x=>x.adaptiveRoster.selectedObserved<=x.adaptiveRoster.telemetryObserved));
  await page.getByRole("button",{name:"Динамика доверия и выявление нарушителей",exact:true}).click();
- await panel.getByTestId("t3-n").waitFor({state:"detached"});assert.equal(await profile.inputValue(),"T1");await profile.selectOption("T3");await outcome.first().waitFor();await profile.selectOption("T2");assert.equal(await profile.inputValue(),"T2");assert.deepEqual(errors,[]);
+ assert.equal(await profile.inputValue(),"T3");
+ await outcome.first().waitFor();
+ await page.getByRole("button",{name:"Сбросить",exact:true}).click();
+ await panel.getByTestId("t3-n").fill("7");
+ await panel.getByTestId("t3-actualFaults").fill("1");
+ await panel.getByTestId("t3-badBound").fill("1");
+ for(const tab of ["Монте-Карло","Чувствительность","Устойчивость и точность"]){
+  await page.getByRole("button",{name:tab,exact:true}).click();
+  assert.equal(await profile.inputValue(),"T3");
+  await panel.getByLabel("Число прогонов",{exact:true}).fill("2");
+  await page.getByRole("button",{name:"Запустить",exact:true}).click();
+  await panel.getByRole("button",{name:"Экспорт JSON"}).waitFor({timeout:60000});
+  assert.ok(await panel.locator("main table tbody tr").count()>0);
+ }
+ await page.getByRole("button",{name:"Данные",exact:true}).click();
+ assert.equal(await panel.locator(".data-row").count(),3);
+ await page.getByRole("button",{name:"Механизм доверия",exact:true}).click();
+ const saved=panel.locator("summary").filter({hasText:"Результаты статьи"});
+ await saved.click();
+ await panel.getByRole("heading",{name:"Три утверждения статьи"}).waitFor();
+ await saved.click();
+ await panel.getByLabel("Протокол исследования").selectOption("paper");
+ await panel.getByLabel("Серия статьи").selectOption("main");
+ await page.getByRole("button",{name:"Запустить",exact:true}).click();
+ await panel.getByRole("heading",{name:"Три утверждения статьи"}).waitFor({timeout:60000});
+ await profile.selectOption("T2");assert.equal(await profile.inputValue(),"T2");
+ await page.getByRole("button",{name:"Монте-Карло",exact:true}).click();
+ await profile.selectOption("T3");
+ await panel.getByRole("button",{name:"Экспорт JSON"}).waitFor();
+ assert.deepEqual(errors,[]);
  console.log("T3_BROWSER_SMOKE_PASS");
 }finally{await browser.close();}

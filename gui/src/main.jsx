@@ -315,7 +315,7 @@ function StateHeatmap({ states, agents, steps }) {
 }
 
 function TrustProfile({value,onChange}) {
-  return <SelectField label="Профиль доверия E1" value={value} onChange={onChange}><option value="T1">T1 — Beta + EigenTrust</option><option value="T2">T2 — рекуррентное и интегральное доверие</option><option value="T3">T3 — исследование</option></SelectField>;
+  return <SelectField label="Профиль доверия E1" value={value} onChange={onChange}><option value="T1">T1 — Beta + EigenTrust</option><option value="T2">T2 — рекуррентное и интегральное доверие</option><option value="T3">T3 — статистический допуск</option></SelectField>;
 }
 
 function Sidebar({ profileSelector, config, setConfig, scenario, setScenario, attackLevel, setAttackLevel, onRun, running,onManualStepsChange }) {
@@ -791,13 +791,15 @@ function App() {
   const [scenario, setScenario] = useState("collusion");
   const [attackLevel, setAttackLevel] = useState("high");
   const [activeTab, setActiveTab] = useState(()=>experimentTabFromSearch(window.location.search));
-  const isT3=activeTab==="t3";
-  const t3=useT3Workbench(isT3);
+  const [t3Selected,setT3Selected]=useState(false);
+  const isT3=t3Selected && !activeTab.startsWith("study-") && activeTab!=="help2027";
+  const t3=useT3Workbench(isT3,activeTab);
   const profileSelector=<TrustProfile value={isT3?"T3":config.trust_model} onChange={model=>{
     // T3 runs in its own worker. Only T1/T2 belong to the baseline engine.
-    if(model==="T3"){setActiveTab("t3");return;}
+    setT3Selected(model==="T3");
+    if(model==="T3")return;
     setConfig(current=>({...current,trust_model:model}));
-    if(isT3)setActiveTab("trace");
+    if(activeTab==="t3")setActiveTab("trace");
   }}/>;
   const lastExperimentRef=useRef(activeTab);
   const initialTraceRequested=useRef(false);
@@ -921,15 +923,15 @@ function App() {
   const isResearch=activeTab.startsWith("study-");
   const researchReady=isResearch&&researchRuntime?.studyId===activeTab.slice(6);
   const visibleRunning=isT3?t3.running:isResearch?(researchReady&&Boolean(researchRuntime.running)):activeTab==="stability"?Boolean(lyapunovRuntime?.running):running;
-  const visibleSeed=isT3?t3.p.seed:isResearch?(researchReady?researchRuntime.seed:"—"):config.seed;
+  const visibleSeed=isT3?t3.seed:isResearch?(researchReady?researchRuntime.seed:"—"):config.seed;
   const lastTimestamp=isResearch?(researchReady&&researchRuntime.lastCompletedAt?new Date(researchRuntime.lastCompletedAt).toLocaleString("ru-RU"):"—"):(activeTab==="stability"?(lyapunovRuntime?.hasResult?"Результат расчёта":"—"):(lastRun?.at ? lastRun.at.toLocaleString("ru-RU") : "—"));
   const experimentNavigation = (
 <nav className={"r27-experiment-navigation"+(activeTab==="help2027"?" r27-help-navigation":"")} aria-label="Выбор эксперимента">
 
 <div className="r27-mode-tabs" role="group" aria-label="Режим эксперимента">
  {["trace","mc","sensitivity","stability","data","t3"].includes(activeTab)
-   ? [["trace","Динамика доверия и выявление нарушителей"],["mc","Монте-Карло"],["sensitivity","Чувствительность"],["stability","Устойчивость и точность"],["data","Данные"],["t3","T3 — исследование"]].map(([id,name])=>
-      <ModeButton key={id} active={activeTab===id} onClick={()=>setActiveTab(id)}>{name}</ModeButton>)
+   ? [["trace","Динамика доверия и выявление нарушителей"],["mc","Монте-Карло"],["sensitivity","Чувствительность"],["stability","Устойчивость и точность"],["data","Данные"],["t3","Механизм доверия"]].map(([id,name])=>
+      <ModeButton key={id} active={activeTab===id} onClick={()=>{if(id==="t3")setT3Selected(true);setActiveTab(id);}}>{name}</ModeButton>)
    : <span className="r27-mode-placeholder">Основной режим</span>}
 </div>
 
@@ -943,7 +945,7 @@ function App() {
 {EXPERIMENT_ROUTES.map(item=><option key={item.id} value={item.tab}>{item.label}</option>)}
 </select></label><div className="top-meta"><strong role="status" aria-atomic="true" className={visibleRunning?"busy-text":"ready-text"}>{visibleRunning?"Выполняется":"Готов к запуску"}</strong><span className="meta-separator"/><span>Сид:</span><strong>{visibleSeed}</strong>{!isResearch&&!isT3&&(activeTab==="stability"?lyapunovRuntime?.cacheHit:lastRun?.cacheHit)?<span className="cache-badge">кэш</span>:null}</div><div className="toolbar">
 {activeTab!=="help2027"?<>
-<button onClick={isT3?t3.newSeed:isResearch?()=>researchActionsRef.current?.newSeed():newSeed} disabled={isT3?t3.running:isResearch?(!researchReady||visibleRunning):running}><Icon name="seed"/>Новый сид</button>
+<button onClick={isT3?t3.newSeed:isResearch?()=>researchActionsRef.current?.newSeed():newSeed} disabled={isT3?(t3.running||activeTab==="data"||t3.fixed&&t3.design.protocol==="paper"):isResearch?(!researchReady||visibleRunning):running}><Icon name="seed"/>Новый сид</button>
 <button className="primary-small" onClick={isT3?t3.start:isResearch?()=>researchActionsRef.current?.start():runForTab} disabled={isResearch?(!researchReady||visibleRunning):(visibleRunning||activeTab==="data")}><Icon name="play"/>Запустить</button>
 <button className="stop-run" title="Остановить" aria-label="Остановить" onClick={isT3?t3.stop:isResearch?()=>researchActionsRef.current?.stop():activeTab==="stability"?()=>lyapunovActionsRef.current?.stop():stop} disabled={isResearch?(!researchReady||!visibleRunning):!visibleRunning}><Icon name="stop"/>Остановить</button>
 <button onClick={isT3?t3.reset:isResearch?()=>researchActionsRef.current?.reset():reset} disabled={isResearch?(!researchReady||visibleRunning):visibleRunning}><Icon name="reset"/>Сбросить</button>
@@ -988,7 +990,7 @@ function App() {
     </div>
     <footer className="statusbar">
       {isT3?<>
-        <span>Шаги: {t3.result?.trajectory.length??"—"} / {t3.p.horizon}</span>
+        <span>{t3.footer}</span>
         <span>Время: {t3.elapsed==null?"—":formatSeconds(t3.elapsed/1000)}</span>
         <span>{t3.status}</span><span>Сид: {visibleSeed}</span>
         <span className="status-log">T3 · Синтетические данные · Требуется независимая валидация</span>

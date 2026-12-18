@@ -1,2 +1,11 @@
-import {runT3Workbench} from "./workbench.js";
-self.onmessage=({data})=>{try{self.postMessage({ok:true,result:runT3Workbench(data)});}catch(e){self.postMessage({ok:false,error:String(e?.message??e)});}};
+import { runExperiment } from "./experiments.js";
+self.onmessage = ({ data }) => {
+  try {
+    const result = runExperiment(data, (completed, total) =>
+      self.postMessage({ progress: { completed, total, percent: (100 * completed) / total } }),
+    );
+    self.postMessage({ ok: true, result });
+  } catch (e) {
+    self.postMessage({ ok: false, error: String(e?.message ?? e) });
+  }
+};

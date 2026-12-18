@@ -997,7 +997,7 @@ export function simulateT3Run(rawConfig={},scenario="collusion",runIndex=0,scena
      ...(stress?{evidenceStress:{sharedOutage}}:{}),...(dynamic?{topologyRegime:partition?regime:null}:{}),...(controller.adaptivePassport?{adaptiveRoster:{replacements:step.post.reduce((s,x)=>s+x.adaptiveRoster.replacements,0),selected:step.post.map(x=>x.adaptiveRoster.selected),sizeMean:step.post.reduce((s,x)=>s+x.adaptiveRoster.size,0)/n,telemetryObserved:step.post.reduce((s,x)=>s+x.adaptiveRoster.telemetryObserved,0),selectedObserved:step.post.reduce((s,x)=>s+x.groups,0),waitingRestart:step.post.filter(x=>x.qualificationWaitingRestart).length,exhausted:step.post.filter(x=>x.qualificationExhausted).length,suspended:step.post.filter(x=>x.qualificationSuspended).length,episode2Plus:step.post.filter(x=>x.qualificationEpisode>=2).length}}:{}),...(step.bankDiagnostics?{rosterBank:step.bankDiagnostics}:{}),
      ...(step.post[0]?.availability?{availability:{meanDelivery:mean(step.post.map(x=>x.availability.deliveryFraction)),noQuorum:step.post.filter(x=>!x.availability.quorum).length,persistentQuorumLoss:step.post.filter(x=>x.availability.persistentQuorumLoss).length,noContext:step.post.filter(x=>!x.availability.contextVerified).length}}:{}),
      ...(phase?{contextProfile:phase.profile,contextGeneratorQuality:phase.honestQuality,contextDiagnostics:step.contextDiagnostics??null}:{}),
-     ...(options.detail?{post:step.post}:{} )});
+     ...(options.detail||options.detailTick===t+1?{post:step.post}:{} )});
  }
  const attackStep=firstAttack===undefined?null:firstAttack+1;
  const detected=firstQuarantine.filter((v,i)=>bad[i]&&v!==null&&attackStep!==null&&v>=attackStep);
