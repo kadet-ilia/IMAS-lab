@@ -1,69 +1,708 @@
-import React,{useEffect,useRef,useState} from "react";
-import {T3_WORKBENCH_DEFAULTS} from "./trustT3/workbench.js";
-import {ResponsiveContainer,LineChart,Line,XAxis,YAxis,CartesianGrid,Tooltip,Legend} from "recharts";
-import "./trustT3Workbench.css";
-const pct=x=>Number.isFinite(x)?(100*x).toFixed(2)+" %":"—";
-const num=x=>Number.isFinite(x)?x.toFixed(5):"—";
-export default function TrustT3Workbench({navigation}){
- const [p,setP]=useState({...T3_WORKBENCH_DEFAULTS}),[result,setResult]=useState(null),[running,setRunning]=useState(false),[error,setError]=useState("");
- const ref=useRef(null);
- useEffect(()=>()=>{ref.current?.terminate();ref.current=null;},[]);
- const stop=()=>{ref.current?.terminate();ref.current=null;setRunning(false);};
- const change=(key,value)=>{setP(x=>({...x,[key]:value}));setResult(null);setError("");};
- const start=()=>{
-  if(ref.current)return;
-  setResult(null);setError("");setRunning(true);
-  try{
-   const w=new Worker(new URL("./trustT3/workbench.worker.js",import.meta.url),{type:"module"});ref.current=w;
-   const finish=()=>{w.terminate();if(ref.current===w){ref.current=null;setRunning(false);}};
-   w.onmessage=({data})=>{if(ref.current!==w)return;if(data?.ok===true)setResult(data.result);else setError(data?.error??"Ошибка вычислительного потока");finish();};
-   w.onerror=()=>{if(ref.current!==w)return;setError("Ошибка запуска вычислительного потока T3");finish();};
-   w.postMessage(p);
-  }catch(e){stop();setError(String(e?.message??e));}
- };
- const exportJSON=()=>{if(!result)return;const url=URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:"application/json"})),a=document.createElement("a");a.href=url;a.download="imas-t3-experiment.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
- const fields=[["n","Число агентов",3,160],["actualFaults","Число нарушителей в генераторе",0,159],["badBound","Проектная верхняя граница нарушителей",0,79],["horizon","Горизонт, такты",100,300],["seed","Начальное значение генератора",0,2147483647]];
- return <main className="content t3-workbench">{navigation}
- <div className="t3-body">
- <h1>Модель доверия T3</h1><p>Экспериментальная последовательная квалификация и робастное коллективное решение. Отдельный расчёт: результаты T1 и T2, их кэш и научные паспорта не изменяются.</p>
- <div className="t3-notice">Синтетическое моделирование. Контекстные границы не прошли эксплуатационную калибровку. Эксперимент не является разрешением на автоматическое принятие решений.</div>
- <section><h2>Параметры моделирования</h2><div className="t3-fields">{fields.map(([key,label,min,max])=><label key={key}>{label}<input data-testid={`t3-${key}`} aria-label={label} type="number" min={min} max={max} step="1" value={p[key]} disabled={running} onChange={e=>change(key,e.target.value===""?"":Number(e.target.value))}/></label>)}
- <label>Сценарий<select data-testid="t3-scenario" aria-label="Сценарий" value={p.scenario} disabled={running} onChange={e=>change("scenario",e.target.value)}><option value="collusion">Сговор</option><option value="dynamic">Динамический</option><option value="on_off">Периодическое воздействие</option><option value="static_bias">Постоянное смещение</option><option value="subtle_bias">Малое смещение</option></select></label>
- </div></section>
- <section><h2>Обнаружение и наблюдатели</h2><div className="t3-fields">
- <label>Детектор<select data-testid="t3-detector" aria-label="Детектор" value={p.detector} disabled={running} onChange={e=>change("detector",e.target.value)}><option value="fixed">Фиксированный CUSUM</option><option value="cusum">Контекстный CUSUM (исследование)</option><option value="eprocess">Контекстный e-процесс (исследование)</option></select></label>
- <label>Статистика детектора<select data-testid="t3-contextStatistic" aria-label="Статистика детектора" value={p.contextStatistic} disabled={running} onChange={e=>change("contextStatistic",e.target.value)}><option value="median">Групповая медиана</option><option value="boundedMean">Средняя с учётом границы нарушителей</option><option value="sparseMean">Средняя с консервативной обработкой пропусков</option></select></label>
- <label>Состав наблюдателей<select data-testid="t3-rosterMode" aria-label="Состав наблюдателей" value={p.rosterMode} disabled={running} onChange={e=>change("rosterMode",e.target.value)}><option value="global">Глобальный</option><option value="local">Локальный фиксированный</option><option value="hybrid">Гибридный фиксированный</option><option value="bank">Банк фиксированных составов (T3.14)</option><option value="adaptive">Единый адаптивный состав (T3.15)</option><option value="variable">Переменная размерность (T3.16, исследование)</option></select></label>
- <label>Размер состава (0 — автоматически)<input data-testid="t3-rosterSize" type="number" min="0" max={p.n-1} step="1" value={p.rosterSize} disabled={running||p.rosterMode==="global"||p.rosterMode==="variable"} onChange={e=>change("rosterSize",Number(e.target.value))}/></label>
- <label>Память доставки адаптивного состава (0–0,99)<input data-testid="t3-adaptiveMemory" type="number" min="0" max=".99" step=".05" value={p.adaptiveMemory} disabled={running||!["adaptive","variable"].includes(p.rosterMode)} onChange={e=>change("adaptiveMemory",Number(e.target.value))}/></label>
- <label>Квалификация переменного состава<select data-testid="t3-variableWindow" value={p.variableWindow} disabled={running||p.rosterMode!=="variable"} onChange={e=>change("variableWindow",Number(e.target.value))}><option value={0}>Отложенная повторная квалификация</option><option value={24}>Скользящее окно 24 такта</option><option value={32}>Скользящее окно 32 такта</option><option value={40}>Скользящее окно 40 тактов</option></select></label>
- </div></section>
- <section><h2>Доставка и восстановление</h2><div className="t3-fields">
- <label>Порог восстановления общей доставки<input data-testid="t3-restartDeliveryFloor" type="number" min="0" max="1" step=".05" value={p.restartDeliveryFloor} disabled={running||p.rosterMode!=="variable"||p.variableWindow!==0} onChange={e=>change("restartDeliveryFloor",Number(e.target.value))}/></label>
- <label className="t3-check"><input data-testid="t3-advisory" type="checkbox" checked={p.advisory} disabled={running} onChange={e=>change("advisory",e.target.checked)}/>Деградированная рекомендация оператору (без автоматического допуска)</label>
- <label>Ожидание отсутствующих свидетельств<input data-testid="t3-missingPatience" type="number" min="3" max={p.horizon} step="1" value={p.missingPatience} disabled={running} onChange={e=>change("missingPatience",Number(e.target.value))}/></label>
- <label>Подтверждения восстановления<input data-testid="t3-restartGoodTicks" type="number" min="1" max={p.horizon} step="1" value={p.restartGoodTicks} disabled={running} onChange={e=>change("restartGoodTicks",Number(e.target.value))}/></label>
- <label>Вероятность потери сообщения (0–1)<input data-testid="t3-messageLoss" type="number" min="0" max="1" step=".01" value={p.messageLoss} disabled={running} onChange={e=>change("messageLoss",Number(e.target.value))}/></label>
- </div></section>
- <section><h2>Сетевые и контекстные воздействия</h2><div className="t3-fields">
- <label className="t3-check"><input data-testid="t3-partitionStress" type="checkbox" checked={p.partitionStress} disabled={running} onChange={e=>change("partitionStress",e.target.checked)}/>Фрагментация сети на тактах 41–100</label>
- <label className="t3-check"><input data-testid="t3-dynamicTopology" type="checkbox" checked={p.dynamicTopology} disabled={running} onChange={e=>change("dynamicTopology",e.target.checked)}/>Случайная смена доменов фрагментации каждые 20 тактов</label>
- <label className="t3-check"><input data-testid="t3-freshTopology" type="checkbox" checked={p.freshTopology} disabled={running||!p.dynamicTopology} onChange={e=>change("freshTopology",e.target.checked)}/>Новая случайная фрагментация вместо конечного набора доменов</label>
- <label className="t3-check"><input data-testid="t3-restartUnqualified" type="checkbox" checked={p.restartUnqualified} disabled={running} onChange={e=>change("restartUnqualified",e.target.checked)}/>Повторная квалификация после ранней деградации</label>
- <label className="t3-check"><input data-testid="t3-contextUncertain" type="checkbox" checked={p.contextUncertain} disabled={running} onChange={e=>change("contextUncertain",e.target.checked)}/>Заранее объявленная неопределённость контекста (номинальный или деградированный)</label>
- <label className="t3-check"><input data-testid="t3-contextStress" type="checkbox" checked={p.contextStress} disabled={running} onChange={e=>change("contextStress",e.target.checked)}/>Общая деградация качества на тактах 41–100</label></div></section>
- {p.rosterMode==="variable"?<div className="t3-notice">Выбор размера и состава до текущего наблюдения. Граница нарушителей неизменна. Скользящая квалификация расходует общий риск по всем возможным концам окон; отложенный режим ждёт восстановления общей доставки. Ни один вариант не разрешает эксплуатационное автоматическое решение.</div>:p.rosterMode==="adaptive"?<div className="t3-notice">Состав фиксирован по размеру, но меняется по истории проверенной доставки, без использования текущих свидетельств. Один статистический процесс на агента; граница нарушителей не уменьшается. Накопленная оценка относится к выбранному потоку, а не к мгновенному доверию.</div>:p.rosterMode!=="global"?<div className="t3-notice">Состав задаётся до начала моделирования по объявленным доменам связи. Глобальная граница нарушителей не уменьшается. Фиксированный состав не адаптируется к непредсказуемой смене топологии. Для банка доступен выбор только среди заранее заданных составов.</div>:null}
- {p.contextStatistic==="sparseMean"?<div className="t3-notice">При неполной связи верхнее дополнение используется только в детекторе, нижняя медиана — только для допуска. Требуются различные зарегистрированные группы, фиксированный размер состава и обоснованный контекст.</div>:null}
- {p.contextStatistic==="boundedMean"?<div className="t3-notice">Средняя требует полный фиксированный состав различных групп наблюдателей, контекстный детектор и обоснованную нижнюю границу. Пропуски не дают права на допуск.</div>:null}
- {p.actualFaults>p.badBound?<div className="t3-notice">Проектная граница ниже фактического числа нарушителей: стресс-режим, гарантия полного усечения не применяется.</div>:null}
- <div className="t3-actions r27-buttons"><button type="button" className="primary-small" disabled={running} onClick={start}>Запустить T3</button><button type="button" disabled={!running} onClick={stop}>Остановить T3</button><button type="button" disabled={!result||running} onClick={exportJSON}>Экспорт JSON</button><span role="status">{running?"Выполняется":error?"Ошибка расчёта":result?"Расчёт завершён":"Готов к запуску"}</span></div>
- {error?<div role="alert" className="t3-notice t3-error">{error}</div>:null}
- {result?<><h2>Показатели полного горизонта</h2><div className="t3-table"><table className="r27-table"><thead><tr><th>Метод</th><th>Доступность</th><th>Правильные решения</th><th>RMSE (принятые)</th><th>Обнаружение</th><th>Ложный карантин</th></tr></thead><tbody>{result.rows.map(r=><tr key={r.method}><th>{({proposed_robust:"M4",m5_full:"M5, полное усечение",m5_partial:"M5, частичное усечение"})[r.method]}</th><td>{pct(r.decision_coverage)}</td><td>{pct(r.probability_correct)}</td><td>{num(r.rmse_to_truth)}</td><td>{pct(r.detection_rate)}</td><td>{r.false_honest_count}</td></tr>)}</tbody></table></div>
- <p>M5 с частичным усечением — исследовательский контроль, не обладает гарантией полного усечения. Пропущенные решения не заменяются нулём.</p><h2>Траектория коллективного решения</h2><div className="t3-chart"><ResponsiveContainer width="100%" height="100%"><LineChart data={result.trajectory}><CartesianGrid strokeDasharray="3 3"/><XAxis dataKey="step"/><YAxis domain={["auto","auto"]}/><Tooltip/><Legend/><Line type="linear" dataKey="truth" name="Эталон" stroke="var(--wb-secondary)" strokeDasharray="6 3" dot={false} isAnimationActive={false}/><Line type="linear" dataKey="m5_full" name="M5, полное усечение" stroke="var(--wb-accent)" dot={false} connectNulls={false} isAnimationActive={false}/><Line type="linear" dataKey="proposed_robust" name="M4" stroke="var(--wb-warning)" strokeDasharray="3 3" dot={false} connectNulls={false} isAnimationActive={false}/></LineChart></ResponsiveContainer></div>
- <h2>Состояние допуска агентов</h2><div className="t3-chart"><ResponsiveContainer width="100%" height="100%"><LineChart data={result.trajectory}><CartesianGrid strokeDasharray="3 3"/><XAxis dataKey="step"/><YAxis allowDecimals={false}/><Tooltip/><Legend/><Line dataKey="honest_admitted" name="Штатные, допущены" stroke="var(--wb-accent)" dot={false} isAnimationActive={false}/><Line dataKey="byzantine_admitted" name="Нарушители, допущены" stroke="var(--wb-warning)" strokeDasharray="3 3" dot={false} isAnimationActive={false}/><Line dataKey="honest_quarantined" name="Штатные, карантин" stroke="var(--wb-secondary)" strokeDasharray="6 3" dot={false} isAnimationActive={false}/><Line dataKey="byzantine_quarantined" name="Нарушители, карантин" stroke="var(--wb-critical)" strokeDasharray="9 3 2 3" dot={false} isAnimationActive={false}/></LineChart></ResponsiveContainer></div>
- {result.trajectory.some(x=>x.availability)?<><h2>Диагностика доступности свидетельств</h2><p>Потеря кворума или контекста не является доказательством компрометации.</p><div className="t3-chart"><ResponsiveContainer width="100%" height="100%"><LineChart data={result.trajectory}><CartesianGrid strokeDasharray="3 3"/><XAxis dataKey="step"/><YAxis allowDecimals={false}/><Tooltip/><Legend/><Line dataKey="availability.noQuorum" name="Нет кворума" stroke="var(--wb-warning)" strokeDasharray="3 3" dot={false} isAnimationActive={false}/><Line dataKey="availability.persistentQuorumLoss" name="Устойчивая потеря кворума" stroke="var(--wb-critical)" strokeDasharray="9 3 2 3" dot={false} isAnimationActive={false}/><Line dataKey="availability.noContext" name="Нет контекста" stroke="var(--wb-secondary)" strokeDasharray="6 3" dot={false} isAnimationActive={false}/></LineChart></ResponsiveContainer></div></>:null}
- {result.passport.rosterBank?<><h2>Выбор контура наблюдения (состояние после такта)</h2><p>Банк использует раздельную квалификацию; общий риск {pct(result.passport.rosterBank.totalRisk)} распределён между {result.passport.rosterBank.members.length} контурами. Карантин любого контура блокирует допуск. Выбор действует со следующего такта.</p><div className="t3-chart"><ResponsiveContainer width="100%" height="100%"><LineChart data={result.trajectory}><CartesianGrid strokeDasharray="3 3"/><XAxis dataKey="step"/><YAxis allowDecimals={false}/><Tooltip/><Legend/>{result.passport.rosterBank.members.map((m,i)=><Line key={m.id} dataKey={`rosterBank.selected.${m.id}`} name={m.id} strokeDasharray={[undefined,"3 3","6 3"][i%3]} stroke={["var(--wb-accent)","var(--wb-warning)","var(--wb-success)"][i%3]} dot={false} isAnimationActive={false}/>)}<Line dataKey="rosterBank.vetoed" name="Запрет всех контуров" stroke="var(--wb-critical)" strokeDasharray="9 3 2 3" dot={false} isAnimationActive={false}/></LineChart></ResponsiveContainer></div></>:null}
- {result.passport.adaptiveRoster?<><h2>Адаптация состава наблюдателей</h2><p>Общий бюджет {pct(result.passport.adaptiveRoster.totalRisk)}; {result.passport.adaptiveRoster.sizes?`допустимые размеры: ${result.passport.adaptiveRoster.sizes.join(", ")}`:`размер состава ${result.passport.adaptiveRoster.groups}`}; выбор по телеметрии предыдущих тактов. Число замен суммируется по всем агентам.</p><div className="t3-chart"><ResponsiveContainer width="100%" height="100%"><LineChart data={result.trajectory}><CartesianGrid strokeDasharray="3 3"/><XAxis dataKey="step"/><YAxis allowDecimals={false}/><Tooltip/><Legend/><Line dataKey="adaptiveRoster.replacements" name="Замены наблюдателей" stroke="var(--wb-warning)" strokeDasharray="3 3" dot={false} isAnimationActive={false}/><Line dataKey="adaptiveRoster.selectedObserved" name="Получено в выбранных составах" stroke="var(--wb-accent)" dot={false} isAnimationActive={false}/><Line dataKey="adaptiveRoster.telemetryObserved" name="Все проверенные доставки" stroke="var(--wb-secondary)" strokeDasharray="6 3" dot={false} isAnimationActive={false}/></LineChart></ResponsiveContainer></div></>:null}
- {result.advisorySummary?<><h2>Деградированный режим поддержки оператора</h2><p>Предложено рекомендаций: {result.advisorySummary.offered}; совпали с модельным эталоном: {result.advisorySummary.correctOffline}; недоступны: {result.advisorySummary.unavailable}. Эти значения не входят в доступность квалифицированных решений. Требуется независимая проверка оператором.</p><div className="t3-chart"><ResponsiveContainer width="100%" height="100%"><LineChart data={result.trajectory}><CartesianGrid strokeDasharray="3 3"/><XAxis dataKey="step"/><YAxis domain={["auto","auto"]}/><Tooltip/><Legend/><Line dataKey="advisory.value" name="Рекомендация" stroke="var(--wb-secondary)" strokeDasharray="6 3" dot={false} connectNulls={false} isAnimationActive={false}/><Line dataKey="m5_full" name="Квалифицированное решение" stroke="var(--wb-accent)" dot={false} connectNulls={false} isAnimationActive={false}/></LineChart></ResponsiveContainer></div></>:null}
- <details><summary>Паспорт эксперимента</summary><pre>{JSON.stringify(result.passport,null,2)}</pre></details></>:null}</div></main>;
+import React, { useEffect, useRef, useState } from "react";
+import { T3_WORKBENCH_DEFAULTS } from "./trustT3/workbench.js";
+import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from "recharts";
+import {
+  ExperimentLayout,
+  ExperimentProgress,
+  ExperimentPanel as Panel,
+  ExperimentKpi as Kpi,
+} from "./ExperimentLayout.jsx";
+import { MotionProvider } from "./E1Motion.jsx";
+const pct = (x) => (Number.isFinite(x) ? (100 * x).toFixed(2) + " %" : "—");
+const num = (x) => (Number.isFinite(x) ? x.toFixed(5) : "—");
+export function useT3Workbench(active) {
+  const [elapsed, setElapsed] = useState(null),
+    [interrupted, setInterrupted] = useState(false);
+  const [p, setP] = useState({ ...T3_WORKBENCH_DEFAULTS }),
+    [result, setResult] = useState(null),
+    [running, setRunning] = useState(false),
+    [error, setError] = useState("");
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!active && ref.current) stop();
+  }, [active]);
+  useEffect(
+    () => () => {
+      ref.current?.terminate();
+      ref.current = null;
+    },
+    [],
+  );
+  const stop = () => {
+    ref.current?.terminate();
+    ref.current = null;
+    setRunning(false);
+    setInterrupted(true);
+  };
+  const clear = () => {
+    setResult(null);
+    setError("");
+    setInterrupted(false);
+    setElapsed(null);
+  };
+  const change = (key, value) => {
+    setP((x) => ({ ...x, [key]: value }));
+    clear();
+  };
+  const reset = () => {
+    setP(T3_WORKBENCH_DEFAULTS);
+    clear();
+  };
+  const newSeed = () => change("seed", Math.floor(Math.random() * 2147483648));
+  const start = () => {
+    if (ref.current) return;
+    clear();
+    setRunning(true);
+    const started = performance.now();
+    try {
+      const w = new Worker(new URL("./trustT3/workbench.worker.js", import.meta.url), { type: "module" });
+      ref.current = w;
+      const finish = () => {
+        w.terminate();
+        if (ref.current === w) {
+          ref.current = null;
+          setRunning(false);
+          setElapsed(performance.now() - started);
+        }
+      };
+      w.onmessage = ({ data }) => {
+        if (ref.current !== w) return;
+        if (data?.ok === true) setResult(data.result);
+        else setError(data?.error ?? "Ошибка вычислительного потока");
+        finish();
+      };
+      w.onerror = () => {
+        if (ref.current !== w) return;
+        setError("Ошибка запуска вычислительного потока T3");
+        finish();
+      };
+      w.postMessage(p);
+    } catch (e) {
+      stop();
+      setError(String(e?.message ?? e));
+    }
+  };
+  const status = running
+    ? "Выполняется"
+    : error
+      ? "Ошибка расчёта"
+      : result
+        ? "Расчёт завершён"
+        : interrupted
+          ? "Расчёт прерван"
+          : "Готов к запуску";
+  return { p, result, error, running, interrupted, status, elapsed, change, start, stop, reset, newSeed };
+}
+
+function T3Sidebar({ model, profileSelector, playIcon }) {
+  const { p, change, start, running } = model;
+  const fields = [
+    ["n", "Число агентов", 3, 160],
+    ["actualFaults", "Число нарушителей в генераторе", 0, Math.floor((p.n - 1) / 2)],
+    ["badBound", "Проектная верхняя граница нарушителей", 0, Math.floor((p.n - 1) / 2)],
+    ["horizon", "Горизонт, такты", 100, 300],
+    ["seed", "Начальное значение генератора", 0, 2147483647],
+  ];
+
+  return (
+    <aside className="sidebar r27-unified-settings">
+      <div className="sidebar-scroll">
+        <h2>Параметры</h2>
+        <h3>Параметры доверия</h3>
+        {profileSelector}
+        <div className="sidebar-section">
+          <h3>Параметры моделирования</h3>
+          {fields.map(([key, label, min, max]) => (
+            <label className="field" key={key}>
+              <span className="field-label">
+                <span className="field-term">{label}</span>
+              </span>
+              <input
+                data-testid={`t3-${key}`}
+                aria-label={label}
+                type="number"
+                min={min}
+                max={max}
+                step="1"
+                value={p[key]}
+                disabled={running}
+                onChange={(e) => change(key, e.target.value === "" ? "" : Number(e.target.value))}
+              />
+            </label>
+          ))}
+          <label className="field">
+            <span className="field-label">
+              <span className="field-term">Сценарий</span>
+            </span>
+            <select
+              data-testid="t3-scenario"
+              aria-label="Сценарий"
+              value={p.scenario}
+              disabled={running}
+              onChange={(e) => change("scenario", e.target.value)}
+            >
+              <option value="collusion">Сговор</option>
+              <option value="dynamic">Динамический</option>
+              <option value="on_off">Периодическое воздействие</option>
+              <option value="static_bias">Постоянное смещение</option>
+              <option value="subtle_bias">Малое смещение</option>
+            </select>
+          </label>
+        </div>
+        <div className="sidebar-section">
+          <h3>Обнаружение и наблюдатели</h3>
+          <label className="field">
+            <span className="field-label">
+              <span className="field-term">Детектор</span>
+            </span>
+            <select
+              data-testid="t3-detector"
+              aria-label="Детектор"
+              value={p.detector}
+              disabled={running}
+              onChange={(e) => change("detector", e.target.value)}
+            >
+              <option value="fixed">Фиксированный CUSUM</option>
+              <option value="cusum">Контекстный CUSUM (исследование)</option>
+              <option value="eprocess">Контекстный e-процесс (исследование)</option>
+            </select>
+          </label>
+          <label className="field">
+            <span className="field-label">
+              <span className="field-term">Статистика детектора</span>
+            </span>
+            <select
+              data-testid="t3-contextStatistic"
+              aria-label="Статистика детектора"
+              value={p.contextStatistic}
+              disabled={running}
+              onChange={(e) => change("contextStatistic", e.target.value)}
+            >
+              <option value="median">Групповая медиана</option>
+              <option value="boundedMean">Средняя с учётом границы нарушителей</option>
+              <option value="sparseMean">Средняя с консервативной обработкой пропусков</option>
+            </select>
+          </label>
+          <label className="field">
+            <span className="field-label">
+              <span className="field-term">Состав наблюдателей</span>
+            </span>
+            <select
+              data-testid="t3-rosterMode"
+              aria-label="Состав наблюдателей"
+              value={p.rosterMode}
+              disabled={running}
+              onChange={(e) => change("rosterMode", e.target.value)}
+            >
+              <option value="global">Глобальный</option>
+              <option value="local">Локальный фиксированный</option>
+              <option value="hybrid">Гибридный фиксированный</option>
+              <option value="bank">Банк фиксированных составов (T3.14)</option>
+              <option value="adaptive">Единый адаптивный состав (T3.15)</option>
+              <option value="variable">Переменная размерность (T3.16, исследование)</option>
+            </select>
+          </label>
+          <label className="field">
+            <span className="field-label">
+              <span className="field-term">Размер состава (0 — автоматически)</span>
+            </span>
+            <input
+              data-testid="t3-rosterSize"
+              type="number"
+              min="0"
+              max={p.n - 1}
+              step="1"
+              value={p.rosterSize}
+              disabled={running || p.rosterMode === "global" || p.rosterMode === "variable"}
+              onChange={(e) => change("rosterSize", Number(e.target.value))}
+            />
+          </label>
+          <label className="field">
+            <span className="field-label">
+              <span className="field-term">Память доставки адаптивного состава (0–0,99)</span>
+            </span>
+            <input
+              data-testid="t3-adaptiveMemory"
+              type="number"
+              min="0"
+              max=".99"
+              step=".05"
+              value={p.adaptiveMemory}
+              disabled={running || !["adaptive", "variable"].includes(p.rosterMode)}
+              onChange={(e) => change("adaptiveMemory", Number(e.target.value))}
+            />
+          </label>
+          <label className="field">
+            <span className="field-label">
+              <span className="field-term">Квалификация переменного состава</span>
+            </span>
+            <select
+              data-testid="t3-variableWindow"
+              value={p.variableWindow}
+              disabled={running || p.rosterMode !== "variable"}
+              onChange={(e) => change("variableWindow", Number(e.target.value))}
+            >
+              <option value={0}>Отложенная повторная квалификация</option>
+              <option value={24}>Скользящее окно 24 такта</option>
+              <option value={32}>Скользящее окно 32 такта</option>
+              <option value={40}>Скользящее окно 40 тактов</option>
+            </select>
+          </label>
+        </div>
+        <div className="sidebar-section">
+          <h3>Доставка и восстановление</h3>
+          <label className="field">
+            <span className="field-label">
+              <span className="field-term">Порог восстановления общей доставки</span>
+            </span>
+            <input
+              data-testid="t3-restartDeliveryFloor"
+              type="number"
+              min="0"
+              max="1"
+              step=".05"
+              value={p.restartDeliveryFloor}
+              disabled={running || p.rosterMode !== "variable" || p.variableWindow !== 0}
+              onChange={(e) => change("restartDeliveryFloor", Number(e.target.value))}
+            />
+          </label>
+          <label className="bool-field">
+            <input
+              data-testid="t3-advisory"
+              type="checkbox"
+              checked={p.advisory}
+              disabled={running}
+              onChange={(e) => change("advisory", e.target.checked)}
+            />
+            <span className="bool-label">
+              <span className="field-term">
+                Деградированная рекомендация оператору (без автоматического допуска)
+              </span>
+            </span>
+          </label>
+          <label className="field">
+            <span className="field-label">
+              <span className="field-term">Ожидание отсутствующих свидетельств</span>
+            </span>
+            <input
+              data-testid="t3-missingPatience"
+              type="number"
+              min="3"
+              max={p.horizon}
+              step="1"
+              value={p.missingPatience}
+              disabled={running}
+              onChange={(e) => change("missingPatience", Number(e.target.value))}
+            />
+          </label>
+          <label className="field">
+            <span className="field-label">
+              <span className="field-term">Подтверждения восстановления</span>
+            </span>
+            <input
+              data-testid="t3-restartGoodTicks"
+              type="number"
+              min="1"
+              max={p.horizon}
+              step="1"
+              value={p.restartGoodTicks}
+              disabled={running}
+              onChange={(e) => change("restartGoodTicks", Number(e.target.value))}
+            />
+          </label>
+          <label className="field">
+            <span className="field-label">
+              <span className="field-term">Вероятность потери сообщения (0–1)</span>
+            </span>
+            <input
+              data-testid="t3-messageLoss"
+              type="number"
+              min="0"
+              max="1"
+              step=".01"
+              value={p.messageLoss}
+              disabled={running}
+              onChange={(e) => change("messageLoss", Number(e.target.value))}
+            />
+          </label>
+        </div>
+        <div className="sidebar-section">
+          <h3>Сетевые и контекстные воздействия</h3>
+          <label className="bool-field">
+            <input
+              data-testid="t3-partitionStress"
+              type="checkbox"
+              checked={p.partitionStress}
+              disabled={running}
+              onChange={(e) => change("partitionStress", e.target.checked)}
+            />
+            <span className="bool-label">
+              <span className="field-term">Фрагментация сети на тактах 41–100</span>
+            </span>
+          </label>
+          <label className="bool-field">
+            <input
+              data-testid="t3-dynamicTopology"
+              type="checkbox"
+              checked={p.dynamicTopology}
+              disabled={running}
+              onChange={(e) => change("dynamicTopology", e.target.checked)}
+            />
+            <span className="bool-label">
+              <span className="field-term">Случайная смена доменов фрагментации каждые 20 тактов</span>
+            </span>
+          </label>
+          <label className="bool-field">
+            <input
+              data-testid="t3-freshTopology"
+              type="checkbox"
+              checked={p.freshTopology}
+              disabled={running || !p.dynamicTopology}
+              onChange={(e) => change("freshTopology", e.target.checked)}
+            />
+            <span className="bool-label">
+              <span className="field-term">Новая случайная фрагментация вместо конечного набора доменов</span>
+            </span>
+          </label>
+          <label className="bool-field">
+            <input
+              data-testid="t3-restartUnqualified"
+              type="checkbox"
+              checked={p.restartUnqualified}
+              disabled={running}
+              onChange={(e) => change("restartUnqualified", e.target.checked)}
+            />
+            <span className="bool-label">
+              <span className="field-term">Повторная квалификация после ранней деградации</span>
+            </span>
+          </label>
+          <label className="bool-field">
+            <input
+              data-testid="t3-contextUncertain"
+              type="checkbox"
+              checked={p.contextUncertain}
+              disabled={running}
+              onChange={(e) => change("contextUncertain", e.target.checked)}
+            />
+            <span className="bool-label">
+              <span className="field-term">
+                Заранее объявленная неопределённость контекста (номинальный или деградированный)
+              </span>
+            </span>
+          </label>
+          <label className="bool-field">
+            <input
+              data-testid="t3-contextStress"
+              type="checkbox"
+              checked={p.contextStress}
+              disabled={running}
+              onChange={(e) => change("contextStress", e.target.checked)}
+            />
+            <span className="bool-label">
+              <span className="field-term">Общая деградация качества на тактах 41–100</span>
+            </span>
+          </label>
+        </div>
+      </div>
+      <button className="run-button" onClick={start} disabled={running}>
+        {playIcon}
+        {running ? "Выполняется…" : "Запустить эксперимент"}
+      </button>
+    </aside>
+  );
+}
+
+const dash = { secondary: "6 3", warning: "3 3", critical: "9 3 2 3", success: "6 3" };
+function TrajectoryChart({ data, series, continuous = false }) {
+  return (
+    <ResponsiveContainer width="100%" height={355}>
+      <LineChart data={data}>
+        <CartesianGrid strokeDasharray="3 3" />
+        <XAxis dataKey="step" />
+        {continuous ? <YAxis domain={["auto", "auto"]} /> : <YAxis allowDecimals={false} />}
+        <Tooltip />
+        <Legend verticalAlign="top" iconType="circle" iconSize={9} />
+        {series.map(([key, name, tone]) => (
+          <Line
+            key={key}
+            dataKey={key}
+            name={name}
+            stroke={`var(--wb-${tone})`}
+            strokeDasharray={dash[tone]}
+            strokeWidth={2}
+            dot={false}
+            connectNulls={false}
+            isAnimationActive={false}
+          />
+        ))}
+      </LineChart>
+    </ResponsiveContainer>
+  );
+}
+
+export default function TrustT3Workbench({ navigation, model, profileSelector, playIcon }) {
+  const { p, result, running, error, status, interrupted } = model;
+  const full = result?.rows.find((row) => row.method === "m5_full");
+  const exportJSON = () => {
+    if (!result) return;
+    const url = URL.createObjectURL(
+        new Blob([JSON.stringify(result, null, 2)], { type: "application/json" }),
+      ),
+      a = document.createElement("a");
+    a.href = url;
+    a.download = "imas-t3-experiment.json";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  return (
+    <MotionProvider active view="t3" running={running} result={result}>
+      <ExperimentLayout
+        studyId="trust"
+        navigation={navigation}
+        sidebar={<T3Sidebar model={model} profileSelector={profileSelector} playIcon={playIcon} />}
+        authors="E1 · Расчет доверия"
+        title="Модель доверия T3"
+        description="Последовательная квалификация агентов и робастное коллективное решение. Расчёт выполняется независимо от T1 и T2."
+        aiSectionVisible={false}
+        progress={
+          <ExperimentProgress
+            running={running}
+            interrupted={interrupted && !error}
+            progress={{
+              message: status,
+              completed: result?.trajectory.length ?? 0,
+              total: p.horizon,
+              percent: result ? 100 : 0,
+              indeterminate: running,
+            }}
+          />
+        }
+        error={
+          error ? (
+            <div role="alert" className="error-banner">
+              {error}
+            </div>
+          ) : null
+        }
+      >
+        <div className="r27-note">
+          <strong>Модель доверия T3</strong> · Синтетические данные. Контекстные границы не прошли
+          эксплуатационную калибровку. Автоматическое принятие решений не разрешено.
+        </div>
+        {p.rosterMode === "variable" ? (
+          <div className="r27-note">
+            Выбор размера и состава до текущего наблюдения. Граница нарушителей неизменна. Скользящая
+            квалификация расходует общий риск по всем возможным концам окон; отложенный режим ждёт
+            восстановления общей доставки. Ни один вариант не разрешает эксплуатационное автоматическое
+            решение.
+          </div>
+        ) : p.rosterMode === "adaptive" ? (
+          <div className="r27-note">
+            Состав фиксирован по размеру, но меняется по истории проверенной доставки, без использования
+            текущих свидетельств. Один статистический процесс на агента; граница нарушителей не уменьшается.
+            Накопленная оценка относится к выбранному потоку, а не к мгновенному доверию.
+          </div>
+        ) : p.rosterMode !== "global" ? (
+          <div className="r27-note">
+            Состав задаётся до начала моделирования по объявленным доменам связи. Глобальная граница
+            нарушителей не уменьшается. Фиксированный состав не адаптируется к непредсказуемой смене
+            топологии. Для банка доступен выбор только среди заранее заданных составов.
+          </div>
+        ) : null}
+        {p.contextStatistic === "sparseMean" ? (
+          <div className="r27-note">
+            При неполной связи верхнее дополнение используется только в детекторе, нижняя медиана — только для
+            допуска. Требуются различные зарегистрированные группы, фиксированный размер состава и
+            обоснованный контекст.
+          </div>
+        ) : null}
+        {p.contextStatistic === "boundedMean" ? (
+          <div className="r27-note">
+            Средняя требует полный фиксированный состав различных групп наблюдателей, контекстный детектор и
+            обоснованную нижнюю границу. Пропуски не дают права на допуск.
+          </div>
+        ) : null}
+        {p.actualFaults > p.badBound ? (
+          <div className="r27-note">
+            Проектная граница ниже фактического числа нарушителей: стресс-режим, гарантия полного усечения не
+            применяется.
+          </div>
+        ) : null}
+        {!result ? (
+          <div className="wb-trace-pending" aria-busy={running}>
+            {running
+              ? "Идёт расчёт. Показатели появятся после получения результата."
+              : "Запустите эксперимент для сравнения M4 и M5 и построения траекторий."}
+          </div>
+        ) : (
+          <>
+            {full && (
+              <div className="kpi-grid" aria-label="Показатели M5 с полным усечением">
+                <Kpi label="Доступность M5" value={pct(full.decision_coverage)} note="Полное усечение" />
+                <Kpi
+                  label="Правильные решения"
+                  value={pct(full.probability_correct)}
+                  note="M5 за весь горизонт"
+                />
+                <Kpi label="RMSE M5" value={num(full.rmse_to_truth)} note="По принятым решениям" />
+                <Kpi label="Обнаружение" value={pct(full.detection_rate)} note="M5 с полным усечением" />
+              </div>
+            )}
+            <Panel
+              title="Показатели полного горизонта"
+              headerAside={
+                <button className="inline-action" onClick={exportJSON}>
+                  Экспорт JSON
+                </button>
+              }
+            >
+              <div className="r27-table-scroll">
+                <table className="r27-table">
+                  <thead>
+                    <tr>
+                      <th>Метод</th>
+                      <th>Доступность</th>
+                      <th>Правильные решения</th>
+                      <th>RMSE (принятые)</th>
+                      <th>Обнаружение</th>
+                      <th>Ложный карантин</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {result.rows.map((r) => (
+                      <tr key={r.method}>
+                        <th>
+                          {
+                            {
+                              proposed_robust: "M4",
+                              m5_full: "M5, полное усечение",
+                              m5_partial: "M5, частичное усечение",
+                            }[r.method]
+                          }
+                        </th>
+                        <td>{pct(r.decision_coverage)}</td>
+                        <td>{pct(r.probability_correct)}</td>
+                        <td>{num(r.rmse_to_truth)}</td>
+                        <td>{pct(r.detection_rate)}</td>
+                        <td>{r.false_honest_count}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p>
+                M5 с частичным усечением — исследовательский контроль, не обладает гарантией полного усечения.
+                Пропущенные решения не заменяются нулём.
+              </p>
+            </Panel>
+            <Panel title="Траектория коллективного решения" chartFrame>
+              <TrajectoryChart
+                data={result.trajectory}
+                continuous
+                series={[
+                  ["truth", "Эталон", "secondary"],
+                  ["m5_full", "M5, полное усечение", "accent"],
+                  ["proposed_robust", "M4", "warning"],
+                ]}
+              />
+            </Panel>
+            <Panel title="Состояние допуска агентов" chartFrame>
+              <TrajectoryChart
+                data={result.trajectory}
+                series={[
+                  ["honest_admitted", "Штатные, допущены", "accent"],
+                  ["byzantine_admitted", "Нарушители, допущены", "warning"],
+                  ["honest_quarantined", "Штатные, карантин", "secondary"],
+                  ["byzantine_quarantined", "Нарушители, карантин", "critical"],
+                ]}
+              />
+            </Panel>
+            {result.trajectory.some((x) => x.availability) ? (
+              <>
+                <Panel title="Диагностика доступности свидетельств" chartFrame>
+                  <p>Потеря кворума или контекста не является доказательством компрометации.</p>
+                  <TrajectoryChart
+                    data={result.trajectory}
+                    series={[
+                      ["availability.noQuorum", "Нет кворума", "warning"],
+                      ["availability.persistentQuorumLoss", "Устойчивая потеря кворума", "critical"],
+                      ["availability.noContext", "Нет контекста", "secondary"],
+                    ]}
+                  />
+                </Panel>
+              </>
+            ) : null}
+            {result.passport.rosterBank ? (
+              <>
+                <Panel title="Выбор контура наблюдения (состояние после такта)" chartFrame>
+                  <p>
+                    Банк использует раздельную квалификацию; общий риск{" "}
+                    {pct(result.passport.rosterBank.totalRisk)} распределён между{" "}
+                    {result.passport.rosterBank.members.length} контурами. Карантин любого контура блокирует
+                    допуск. Выбор действует со следующего такта.
+                  </p>
+                  <TrajectoryChart
+                    data={result.trajectory}
+                    series={[
+                      ...result.passport.rosterBank.members.map((m, i) => [
+                        `rosterBank.selected.${m.id}`,
+                        m.id,
+                        ["accent", "warning", "success"][i % 3],
+                      ]),
+                      ["rosterBank.vetoed", "Запрет всех контуров", "critical"],
+                    ]}
+                  />
+                </Panel>
+              </>
+            ) : null}
+            {result.passport.adaptiveRoster ? (
+              <>
+                <Panel title="Адаптация состава наблюдателей" chartFrame>
+                  <p>
+                    Общий бюджет {pct(result.passport.adaptiveRoster.totalRisk)};{" "}
+                    {result.passport.adaptiveRoster.sizes
+                      ? `допустимые размеры: ${result.passport.adaptiveRoster.sizes.join(", ")}`
+                      : `размер состава ${result.passport.adaptiveRoster.groups}`}
+                    ; выбор по телеметрии предыдущих тактов. Число замен суммируется по всем агентам.
+                  </p>
+                  <TrajectoryChart
+                    data={result.trajectory}
+                    series={[
+                      ["adaptiveRoster.replacements", "Замены наблюдателей", "warning"],
+                      ["adaptiveRoster.selectedObserved", "Получено в выбранных составах", "accent"],
+                      ["adaptiveRoster.telemetryObserved", "Все проверенные доставки", "secondary"],
+                    ]}
+                  />
+                </Panel>
+              </>
+            ) : null}
+            {result.advisorySummary ? (
+              <>
+                <Panel title="Деградированный режим поддержки оператора" chartFrame>
+                  <p>
+                    Предложено рекомендаций: {result.advisorySummary.offered}; совпали с модельным эталоном:{" "}
+                    {result.advisorySummary.correctOffline}; недоступны: {result.advisorySummary.unavailable}.
+                    Эти значения не входят в доступность квалифицированных решений. Требуется независимая
+                    проверка оператором.
+                  </p>
+                  <TrajectoryChart
+                    data={result.trajectory}
+                    continuous
+                    series={[
+                      ["advisory.value", "Рекомендация", "secondary"],
+                      ["m5_full", "Квалифицированное решение", "accent"],
+                    ]}
+                  />
+                </Panel>
+              </>
+            ) : null}
+            <details>
+              <summary>Паспорт эксперимента</summary>
+              <pre className="e2-json-preview">{JSON.stringify(result.passport, null, 2)}</pre>
+            </details>
+          </>
+        )}
+      </ExperimentLayout>
+    </MotionProvider>
+  );
 }

@@ -117,3 +117,8 @@
   max-height: none;
   margin-inline: auto;
 }
+
+/* A wrapped progress header needs room for its first and last lines. */
+@media (max-width: 640px) {
+  #imas-app .imas-experiment-content :is(.progress-strip, .progress-head) { border-radius: var(--wb-radius) !important; }
+}

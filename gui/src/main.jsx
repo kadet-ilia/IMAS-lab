@@ -27,7 +27,7 @@ import {MonteCarloPlanner} from "./MonteCarloPlanner.jsx";
 import { TopologyPlayback,baselineReplay } from "./ExperimentVisuals.jsx";
 import LyapunovPanel from "./LyapunovPanel.jsx";
 import TrustAnalyticsPanel from "./TrustAnalyticsPanel.jsx";
-import TrustT3Workbench from "./TrustT3Workbench.jsx";
+import TrustT3Workbench, {useT3Workbench} from "./TrustT3Workbench.jsx";
 import {decisionDomain,relativeDecisionRow,decisionTicks} from "./trustPresentation.js";
 import {T2_DEFAULTS} from "./trustArticleModel.js";
 import {pairedEffect} from "./trustAnalytics.js";
@@ -314,7 +314,11 @@ function StateHeatmap({ states, agents, steps }) {
   );
 }
 
-function Sidebar({ config, setConfig, scenario, setScenario, attackLevel, setAttackLevel, onRun, running,onManualStepsChange }) {
+function TrustProfile({value,onChange}) {
+  return <SelectField label="Профиль доверия E1" value={value} onChange={onChange}><option value="T1">T1 — Beta + EigenTrust</option><option value="T2">T2 — рекуррентное и интегральное доверие</option><option value="T3">T3 — исследование</option></SelectField>;
+}
+
+function Sidebar({ profileSelector, config, setConfig, scenario, setScenario, attackLevel, setAttackLevel, onRun, running,onManualStepsChange }) {
   const set = (key) => (value) => setConfig((current) => ({ ...current, [key]: value }));
   const ratio = ((config.n_byzantine / Math.max(config.n_agents, 1)) * 100).toFixed(1);
   const effectiveTotal = config.n_agents + config.n_sybil_agents;
@@ -346,7 +350,7 @@ function Sidebar({ config, setConfig, scenario, setScenario, attackLevel, setAtt
 
         <div className="sidebar-section">
           <h3>Параметры доверия</h3>
-          <SelectField label="Профиль доверия E1" value={config.trust_model} onChange={set("trust_model")}><option value="T1">T1 — Beta + EigenTrust</option><option value="T2">T2 — рекуррентное и интегральное доверие</option></SelectField>
+          {profileSelector}
           {config.trust_model==="T2"?<><p>Синтетическое скалярное свидетельство q, формулы (9), (11)–(14); T2 не подтверждает модель ИС СН.</p><NumberField label="T2: память λ" value={config.t2_lambda} min={0} max={.99} step={.01} onChange={set("t2_lambda")}/><NumberField label="T2: вес прямого доверия α" value={config.t2_alpha} min={0} max={1} step={.05} onChange={set("t2_alpha")}/><BoolField label="T2: пороговый допуск" checked={config.t2_admission_enabled} onChange={set("t2_admission_enabled")}/><NumberField label="T2: порог допуска" value={config.t2_admission_threshold} min={0} max={1} step={.05} onChange={set("t2_admission_threshold")}/><BoolField label="T2: накопительный критерий" checked={config.t2_cusum_enabled} onChange={set("t2_cusum_enabled")}/><NumberField label="T2: минимальное качество μq" value={config.t2_quality_floor} min={0} max={1} step={.05} onChange={set("t2_quality_floor")}/><NumberField label="T2: порог zlim" value={config.t2_cusum_limit} min={0} max={100000} step={.1} onChange={set("t2_cusum_limit")}/></>:null}
           <NumberField label="Окно наблюдения (шагов)" value={config.trust_window_steps} min={2} max={100} onChange={set("trust_window_steps")} tooltip={PARAMETER_TOOLTIPS.trust_window_steps} />
           <NumberField label="Скорость забывания (λ)" value={Number((1 - config.forgetting_factor).toFixed(3))} min={0} max={0.4} step={0.01} onChange={(value) => set("forgetting_factor")(1 - value)} tooltip={PARAMETER_TOOLTIPS.forgetting_factor} />
@@ -787,6 +791,14 @@ function App() {
   const [scenario, setScenario] = useState("collusion");
   const [attackLevel, setAttackLevel] = useState("high");
   const [activeTab, setActiveTab] = useState(()=>experimentTabFromSearch(window.location.search));
+  const isT3=activeTab==="t3";
+  const t3=useT3Workbench(isT3);
+  const profileSelector=<TrustProfile value={isT3?"T3":config.trust_model} onChange={model=>{
+    // T3 runs in its own worker. Only T1/T2 belong to the baseline engine.
+    if(model==="T3"){setActiveTab("t3");return;}
+    setConfig(current=>({...current,trust_model:model}));
+    if(isT3)setActiveTab("trace");
+  }}/>;
   const lastExperimentRef=useRef(activeTab);
   const initialTraceRequested=useRef(false);
   const [trace, setTrace] = useState(null);
@@ -906,10 +918,10 @@ function App() {
     });
   };
   const toggleFullscreen = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
-  const isResearch=activeTab.startsWith("study-"),isT3=activeTab==="t3";
+  const isResearch=activeTab.startsWith("study-");
   const researchReady=isResearch&&researchRuntime?.studyId===activeTab.slice(6);
-  const visibleRunning=isT3?false:isResearch?(researchReady&&Boolean(researchRuntime.running)):activeTab==="stability"?Boolean(lyapunovRuntime?.running):running;
-  const visibleSeed=isT3?"—":isResearch?(researchReady?researchRuntime.seed:"—"):config.seed;
+  const visibleRunning=isT3?t3.running:isResearch?(researchReady&&Boolean(researchRuntime.running)):activeTab==="stability"?Boolean(lyapunovRuntime?.running):running;
+  const visibleSeed=isT3?t3.p.seed:isResearch?(researchReady?researchRuntime.seed:"—"):config.seed;
   const lastTimestamp=isResearch?(researchReady&&researchRuntime.lastCompletedAt?new Date(researchRuntime.lastCompletedAt).toLocaleString("ru-RU"):"—"):(activeTab==="stability"?(lyapunovRuntime?.hasResult?"Результат расчёта":"—"):(lastRun?.at ? lastRun.at.toLocaleString("ru-RU") : "—"));
   const experimentNavigation = (
 <nav className={"r27-experiment-navigation"+(activeTab==="help2027"?" r27-help-navigation":"")} aria-label="Выбор эксперимента">
@@ -929,28 +941,28 @@ function App() {
   return <div id="imas-app" className="app-shell"><SkipToExperiment/><ResearchTopbar><label htmlFor="imas-experiment-select" className="lab-study">
 <select id="imas-experiment-select" aria-label="Выбор эксперимента" value={activeTab.startsWith("study-")?activeTab:"trace"} onChange={e=>setActiveTab(e.target.value)}>
 {EXPERIMENT_ROUTES.map(item=><option key={item.id} value={item.tab}>{item.label}</option>)}
-</select></label><div className="top-meta"><strong role="status" aria-atomic="true" className={visibleRunning?"busy-text":"ready-text"}>{isT3?"Экспериментальный режим T3":visibleRunning?"Выполняется":"Готов к запуску"}</strong>{!isT3&&<><span className="meta-separator"/><span>Сид:</span><strong>{visibleSeed}</strong></>}{!isResearch&&!isT3&&(activeTab==="stability"?lyapunovRuntime?.cacheHit:lastRun?.cacheHit)?<span className="cache-badge">кэш</span>:null}</div><div className="toolbar">
-{activeTab!=="help2027"&&!isT3?<>
-<button onClick={isResearch?()=>researchActionsRef.current?.newSeed():newSeed} disabled={isResearch?(!researchReady||visibleRunning):running}><Icon name="seed"/>Новый сид</button>
-<button className="primary-small" onClick={isResearch?()=>researchActionsRef.current?.start():runForTab} disabled={isResearch?(!researchReady||visibleRunning):(visibleRunning||activeTab==="data")}><Icon name="play"/>Запустить</button>
-<button className="stop-run" title="Остановить" aria-label="Остановить" onClick={isResearch?()=>researchActionsRef.current?.stop():activeTab==="stability"?()=>lyapunovActionsRef.current?.stop():stop} disabled={isResearch?(!researchReady||!visibleRunning):!visibleRunning}><Icon name="stop"/>Остановить</button>
-<button onClick={isResearch?()=>researchActionsRef.current?.reset():reset} disabled={isResearch?(!researchReady||visibleRunning):visibleRunning}><Icon name="reset"/>Сбросить</button>
+</select></label><div className="top-meta"><strong role="status" aria-atomic="true" className={visibleRunning?"busy-text":"ready-text"}>{visibleRunning?"Выполняется":"Готов к запуску"}</strong><span className="meta-separator"/><span>Сид:</span><strong>{visibleSeed}</strong>{!isResearch&&!isT3&&(activeTab==="stability"?lyapunovRuntime?.cacheHit:lastRun?.cacheHit)?<span className="cache-badge">кэш</span>:null}</div><div className="toolbar">
+{activeTab!=="help2027"?<>
+<button onClick={isT3?t3.newSeed:isResearch?()=>researchActionsRef.current?.newSeed():newSeed} disabled={isT3?t3.running:isResearch?(!researchReady||visibleRunning):running}><Icon name="seed"/>Новый сид</button>
+<button className="primary-small" onClick={isT3?t3.start:isResearch?()=>researchActionsRef.current?.start():runForTab} disabled={isResearch?(!researchReady||visibleRunning):(visibleRunning||activeTab==="data")}><Icon name="play"/>Запустить</button>
+<button className="stop-run" title="Остановить" aria-label="Остановить" onClick={isT3?t3.stop:isResearch?()=>researchActionsRef.current?.stop():activeTab==="stability"?()=>lyapunovActionsRef.current?.stop():stop} disabled={isResearch?(!researchReady||!visibleRunning):!visibleRunning}><Icon name="stop"/>Остановить</button>
+<button onClick={isT3?t3.reset:isResearch?()=>researchActionsRef.current?.reset():reset} disabled={isResearch?(!researchReady||visibleRunning):visibleRunning}><Icon name="reset"/>Сбросить</button>
 </>:null}
-{activeTab!=="help2027"&&!isT3 && <SettingsToggle/>}
+{activeTab!=="help2027" && <SettingsToggle/>}
 <button type="button" className={"r27-nav-right"+(activeTab==="help2027"?" active":"")} onClick={()=>setActiveTab("help2027")}>Справка</button>
 <AISettingsButton/>
-{!isT3&&<FigureExportPicker activeTab={activeTab}/>}
+<FigureExportPicker activeTab={activeTab}/>
 <ThemeToggle/>
 <button className="icon-button" title="Полноэкранный режим" onClick={toggleFullscreen}><Icon name="fullscreen"/></button>
 </div></ResearchTopbar>
     <div className={"workspace"+(activeTab==="help2027"?" research-2027-workspace":"")}>
-      {isT3?<TrustT3Workbench navigation={experimentNavigation}/> : isResearch
+      {isT3?<TrustT3Workbench navigation={experimentNavigation} model={t3} profileSelector={profileSelector} playIcon={<Icon name="play"/>}/> : isResearch
         ? <ResearchStudy key={activeTab} studyId={activeTab.slice(6)} navigation={experimentNavigation} ref={researchActionsRef} onRuntimeChange={setResearchRuntime} onExportSvg={exportVisibleCharts}/>
         : activeTab==="help2027"
           ? <main className="content r27-research-content">{experimentNavigation}<ResearchHelp baselineArticle={<TrustHelpArticle/>} baselineSections={HELP_SECTIONS}/></main>
           : <MotionProvider active={activeTab!=="data"} view={activeTab} result={visibleRunning?null:displayedResult} running={visibleRunning}>
             <ExperimentLayout
-              sidebar={<Sidebar config={config} setConfig={setConfig} scenario={scenario} setScenario={setScenario} attackLevel={attackLevel} setAttackLevel={setAttackLevel} onRun={runForTab} running={visibleRunning} onManualStepsChange={onManualStepsChange}/>}
+              sidebar={<Sidebar profileSelector={profileSelector} config={config} setConfig={setConfig} scenario={scenario} setScenario={setScenario} attackLevel={attackLevel} setAttackLevel={setAttackLevel} onRun={runForTab} running={visibleRunning} onManualStepsChange={onManualStepsChange}/>}
               navigation={experimentNavigation}
               studyId="trust"
               aiResult={!visibleRunning&&displayedResult&&!displayedResult.partial?displayedResult:null}
@@ -975,7 +987,12 @@ function App() {
             </ExperimentLayout></MotionProvider>}
     </div>
     <footer className="statusbar">
-      {isT3?<span>Независимый исследовательский режим T3 · синтетические данные</span>:<>
+      {isT3?<>
+        <span>Шаги: {t3.result?.trajectory.length??"—"} / {t3.p.horizon}</span>
+        <span>Время: {t3.elapsed==null?"—":formatSeconds(t3.elapsed/1000)}</span>
+        <span>{t3.status}</span><span>Сид: {visibleSeed}</span>
+        <span className="status-log">T3 · Синтетические данные · Требуется независимая валидация</span>
+      </>:<>
       <span>Шаги: {isResearch?(researchReady?(researchRuntime?.steps??"—"):"—"):activeTab==="stability"?(lyapunovRuntime?.completed??0)+" прогонов / "+(lyapunovRuntime?.total??0):(currentTrace?.series?.at(-1)?.step??0)+" / "+config.n_steps}</span>
       <span>Время: {isResearch?(researchReady&&researchRuntime?.elapsedMs!=null?formatSeconds(researchRuntime.elapsedMs/1000):"—"):(lastRun?formatSeconds(lastRun.seconds):"—")}</span>
       <span>{isResearch?(visibleRunning?"Вычисляется":researchRuntime?.hasResult?"Завершено":"—"):(progress?String(progress.completed??0)+" / "+String(progress.total??0):"—")}</span>
