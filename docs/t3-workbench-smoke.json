@@ -1,0 +1,54 @@
+{
+  "passed": 3,
+  "rows": [
+    {
+      "contextStress": false,
+      "detector": "fixed",
+      "coverage": 0.8857142857142857,
+      "correct": 0.7,
+      "falseHonest": 0,
+      "detection": 1
+    },
+    {
+      "contextStress": false,
+      "detector": "cusum",
+      "coverage": 0.8857142857142857,
+      "correct": 0.7,
+      "falseHonest": 0,
+      "detection": 1
+    },
+    {
+      "contextStress": false,
+      "detector": "eprocess",
+      "coverage": 0.8857142857142857,
+      "correct": 0.7,
+      "falseHonest": 0,
+      "detection": 1
+    },
+    {
+      "contextStress": true,
+      "detector": "fixed",
+      "coverage": 0.17857142857142858,
+      "correct": 0.14285714285714285,
+      "falseHonest": 6,
+      "detection": 1
+    },
+    {
+      "contextStress": true,
+      "detector": "cusum",
+      "coverage": 0.17857142857142858,
+      "correct": 0.14285714285714285,
+      "falseHonest": 0,
+      "detection": 1
+    },
+    {
+      "contextStress": true,
+      "detector": "eprocess",
+      "coverage": 0.17857142857142858,
+      "correct": 0.14285714285714285,
+      "falseHonest": 4,
+      "detection": 1
+    }
+  ],
+  "scope": "adapted V8 with actual T3 engine helpers; not browser or full E1 regression"
+}

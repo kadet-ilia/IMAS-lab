@@ -1,0 +1,76 @@
+#imas-app .workspace > .t3-workbench {
+  grid-column: 1 / -1;
+  min-width: 0;
+  padding: 0 var(--space-4) var(--space-5);
+}
+.t3-body {
+  max-width: 1440px;
+  margin: var(--space-5) auto;
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+.t3-body h1 { font: 700 var(--text-xl)/1.25 var(--font-display); margin: 0; }
+.t3-body h2 { font-size: var(--text-lg); margin: var(--space-5) 0 var(--space-3); }
+.t3-body section h2 { font-size: var(--text-md); margin-top: 0; }
+.t3-body p { color: var(--wb-secondary); margin: var(--space-2) 0; }
+.t3-body :is(section,details,.t3-chart,.t3-actions,.t3-table) {
+  background: var(--wb-surface);
+  border: 1px solid var(--wb-border);
+  border-radius: var(--radius-sm);
+  padding: var(--space-4);
+  margin: var(--space-3) 0;
+  min-width: 0;
+}
+.t3-notice {
+  --signal: var(--wb-warning);
+  border-left: 3px solid var(--signal);
+  background: color-mix(in srgb, var(--signal) 9%, var(--wb-surface));
+  padding: var(--space-3);
+  margin: var(--space-3) 0;
+  border-radius: var(--radius-xs);
+}
+.t3-error { --signal: var(--wb-critical); }
+.t3-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%, 350px),1fr));
+  gap: var(--space-4);
+}
+.t3-fields label {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  min-width: 0;
+  color: var(--wb-secondary);
+}
+.t3-fields label.t3-check { flex-direction: row; align-items: center; justify-content: start; }
+.t3-fields input[type=checkbox] { flex: 0 0 16px; height: 16px; margin: 0; }
+.t3-fields :is(input[type=number],select) {
+  min-width: 0;
+  width: 100%;
+  height: 36px;
+  padding: 0 var(--space-2);
+  font: inherit;
+  border: 1px solid var(--wb-border);
+  border-radius: var(--radius-xs);
+  text-overflow: ellipsis;
+}
+.t3-fields :disabled { opacity: .65; cursor: not-allowed; }
+.t3-fields option { background: var(--wb-surface); color: var(--wb-text); }
+.t3-body :focus-visible { outline: 2px solid var(--wb-focus); outline-offset: 2px; }
+.t3-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.t3-actions button { padding: 8px 14px; }
+.t3-actions [role=status] { color: var(--wb-secondary); }
+.t3-body .t3-table { overflow-x: auto; padding: 0; }
+.t3-table table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+.t3-table :is(th,td) { padding: var(--space-3); text-align: right; }
+.t3-table th:first-child { text-align: left; }
+.t3-chart { height: 340px; }
+.t3-chart .recharts-line-curve { stroke-width: 2; }
+.t3-body summary { cursor: pointer; font-weight: 600; }
+.t3-body pre { overflow: auto; max-height: 300px; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--font-mono); }
+@media (max-width: 640px) {
+  #imas-app .workspace > .t3-workbench { padding-inline: var(--space-2); }
+  .t3-body .t3-chart { padding-inline: 0; height: 400px; }
+}
+#imas-app .t3-workbench > .r27-experiment-navigation { margin-inline: 0; max-width: 100%; }

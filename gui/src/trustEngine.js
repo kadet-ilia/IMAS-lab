@@ -1,3 +1,4 @@
+import {plannedRosterT3} from "./trustT3/localRoster.js";
 import {robustnessStep,isolationAudit,traceMetric,auditTrace} from "./trustTraceDiagnostics.js";
 import {monteCarloAudit,E1_SHARED_METRICS} from "./e1MonteCarlo.js";
 import {groupTelemetry,absoluteTail,buildE1Panel} from "./e1MonteCarloPanelData.js";
@@ -13,6 +14,8 @@ import {auditFactorialDesign,estimateFactorialContrasts,FACTORIAL_AUDIT_VERSION}
 import {METRIC_PASSPORT_VERSION,passportForStudy,auditResultMetrics} from "./metricPassport.js";
 import {CONTROLLER,PAIR,AGGREGATOR_METRICS,CONTROLLER_METRICS,PAIR_METRICS,sensitivityRunDiagnostics,scopedSensitivityRows,sensitivityPointSummaries,sensitivityContrasts,sensitivityPassport} from "./e1SensitivityP0.js";
 import {P2_MODES,makeP2Plan,assembleP2} from "./e1SensitivityP2.js";
+import {createT3SimulationController,T3_INTEGRATION_VERSION} from "./trustT3/simulation.js";
+import {validateT3ContextSchedule,t3ContextAt} from "./trustT3/contextSchedule.js";
 /**
  * IMAS_LaB_test — browser-only JavaScript port of experiment.py.
  *
@@ -395,8 +398,10 @@ function configDetail(c){return {...c,modelVersion:TRUST_MODEL_VERSION,
  topology_semantics:c.network_enabled&&c.n_sybil_agents>0&&c.network_topology!=="complete"?
   "base_"+c.network_topology+"+forced_sybil_clique_and_index_anchors":
   c.network_enabled?c.network_topology:"complete_without_transport_constraints"};}
-export function simulateRun(rawConfig={},scenario="collusion",runIndex=0,scenarioIndex=0,detail=false,onStep=null,collectMc=false,collectScience=false,collectSensitivity=false){
+export function simulateRun(rawConfig={},scenario="collusion",runIndex=0,scenarioIndex=0,detail=false,onStep=null,collectMc=false,collectScience=false,collectSensitivity=false,researchOptions=null){
  const c=validateConfig(rawConfig),startWall=performance.now(),n=c.n_agents+c.n_sybil_agents,r=createRng(c.seed,scenarioIndex,runIndex);
+ const decisionOnly=researchOptions?.isolationScope==="decision_only";
+ if(researchOptions!==null&&(!decisionOnly||c.trust_model!=="T2"||c.n_sybil_agents!==0||detail||collectMc||collectScience||collectSensitivity||!c.paired_exogenous_events))throw Error("decision-only research requires paired T2 scalar summary without dynamic enrollment");
  const sybil=all(n).map(i=>i>=c.n_agents),bad=sybil.slice(),badIds=r.choice(all(c.n_agents),c.n_byzantine);badIds.forEach(i=>bad[i]=true);
  const a=buildAdjacency(c,r,bad),groups=Array(n).fill(0);
  r.choice(all(n),clamp(Math.round(n*c.partition_fraction),1,n-1)).forEach(i=>groups[i]=1);
@@ -425,7 +430,7 @@ export function simulateRun(rawConfig={},scenario="collusion",runIndex=0,scenari
  for(let t=0;t<c.n_steps;t++){
   const eligible=all(n).map(i=>!sybil[i]||t+1>=c.sybil_activation_step);
   for(let i=0;i<n;i++){if(!active[i]&&eligible[i]&&(sybil[i]&&until[i]<0||until[i]>=0&&until[i]<t)){active[i]=true;low[i]=0;if(isT2)t2.cusum[i]=0;}}
-  const running=active.map((x,i)=>x&&eligible[i]),partition=Boolean(c.network_enabled&&c.partition_enabled&&t+1>=c.partition_start_step&&t+1<=c.partition_end_step);
+  const running=active.map((x,i)=>(decisionOnly||x)&&eligible[i]),partition=Boolean(c.network_enabled&&c.partition_enabled&&t+1>=c.partition_start_step&&t+1<=c.partition_end_step);
   const {comps,labels}=components(a,running,groups,partition);
   const proposalsRng=c.paired_exogenous_events?exogenousEventRng(c.seed,runIndex,"proposal",t):r;
   const proposed=samples(t,scenario,c,bad,sybil,proposalsRng),trustT0=performance.now(),direct=isT2?t2.direct:betaTrust(hist,c,n),scores=isT2?[...t2.local]:Array(n).fill(c.initial_trust);
@@ -437,7 +442,7 @@ export function simulateRun(rawConfig={},scenario="collusion",runIndex=0,scenari
   const tx=transport(t,proposed,running,comps,queue,lastValues,lastSteps,c,r,runIndex,record);
   transportWallMs+=performance.now()-transportT0;
   const deliveredAvailable=tx.available.filter(Boolean).length;
-  if(isT2)tx.available=t2Admission(tx.available,rep,c);
+  if(isT2)tx.available=t2Admission(decisionOnly?tx.available.map((v,i)=>v&&active[i]):tx.available,rep,c);
   const aggregateT0=performance.now();
   const decisions=aggregateProposals(tx.values,rep,tx.available,c);
   const scienceAudit=collectScience?aggregationTrace(tx.values,rep,tx.available,bad,c,true):null;
@@ -479,9 +484,9 @@ export function simulateRun(rawConfig={},scenario="collusion",runIndex=0,scenari
   trustWallMs+=performance.now()-evidenceT0;
   if(c.isolation_enabled&&t+1>=c.minimum_evidence_steps){
    for(let i=0;i<n;i++){
-    low[i]=running[i]&&(!isT2||t2.hasEvidence[i])&&newScores[i]<c.isolation_threshold?low[i]+1:0;
+    low[i]=active[i]&&running[i]&&(!isT2||t2.hasEvidence[i])&&newScores[i]<c.isolation_threshold?low[i]+1:0;
     const cumulative=isT2&&c.t2_cusum_enabled&&t2.hasEvidence[i]&&t2.cusum[i]>c.t2_cusum_limit;
-    if(running[i]&&(low[i]>=c.isolation_patience||cumulative)){
+    if(active[i]&&running[i]&&(low[i]>=c.isolation_patience||cumulative)){
      if(isolatedAt[i]===null)isolatedAt[i]=t+1;
      const postAttack=attackOpportunity[i]!==null&&t+1>=attackOpportunity[i];
      if(bad[i]&&postAttack&&firstAttackIsolationAt[i]===null)firstAttackIsolationAt[i]=t+1;
@@ -529,7 +534,7 @@ export function simulateRun(rawConfig={},scenario="collusion",runIndex=0,scenari
       communication_messages:delivered,communication_attempted:attempted,communication_lost:lost,communication_bandwidth_dropped:dropped,communication_expired:expired,communication_queued:queued,
       delivery_ratio:ratio,simulation_wall_ms:performance.now()-startWall,aggregation_bundle_wall_ms:aggregateBundleWallMs,trust_evidence_wall_ms:trustWallMs,transport_wall_ms:transportWallMs,completed_steps:c.n_steps};
  });
- if(!detail)return{rows,trajectory:series,...(collectScience||collectSensitivity?{detection}: {}),...(sensitivityTrust?{sensitivityTrust}: {})};
+ if(!detail)return{rows,trajectory:series,...(decisionOnly?{researchPassport:{isolationScope:"decision_only",trustModel:"T2",cooldown:c.isolation_cooldown_steps,decisionTiming:"pre_evidence",scope:"research only; T2 admission and cooldown retained"}}:{}),...(collectScience||collectSensitivity?{detection}: {}),...(sensitivityTrust?{sensitivityTrust}: {})};
  const sourceEventLog=sourceJournal?{
     schemaVersion:2,modelVersion:TRUST_MODEL_VERSION,seed:c.seed,runIndex,scenario,
     totalEvents:sourceJournal.events.length,limit:sourceJournal.limit,complete:true,
@@ -925,4 +930,86 @@ export function runActionSync(payload,progress=()=>{}){
  const plan=makePlan(payload),done=[];
  for(const task of plan.tasks){done.push(runTask(plan,task));progress(done.length,plan.total);}
  return assembleResult(plan,done);
+}
+
+// Separate experimental entry point. The legacy E1 methods, schema, planner
+// and trust_model validation remain unchanged. No T3 fallback to T1.
+export function simulateT3Run(rawConfig={},scenario="collusion",runIndex=0,scenarioIndex=0,options={}){
+ const c=validateConfig({...rawConfig,trust_model:"T1",paired_exogenous_events:true});
+ if(c.n_sybil_agents!==0)throw Error("T3 integration: dynamic identity enrollment not implemented");
+ if(!Number.isSafeInteger(options.badBound)||options.badBound<0||options.badBound>=c.n_agents/2)throw Error("T3 integration: explicit proposal fault bound required");
+ const stress=options.evidenceStress??null;
+ if(stress!==null&&(!c.network_enabled||Object.getPrototypeOf(stress)!==Object.prototype||Object.keys(stress).some(k=>!["sharedLoss","observerLoss"].includes(k))||![stress.sharedLoss,stress.observerLoss].every(x=>Number.isFinite(x)&&x>=0&&x<=1)))throw Error("invalid additional evidence loss stress");
+ const n=c.n_agents,r=createRng(c.seed,scenarioIndex,runIndex),bad=Array(n).fill(false),sybil=Array(n).fill(false);
+ r.choice(all(n),c.n_byzantine).forEach(i=>bad[i]=true);
+ const a=buildAdjacency(c,r,bad),groups=Array(n).fill(0);
+ r.choice(all(n),clamp(Math.round(n*c.partition_fraction),1,n-1)).forEach(i=>groups[i]=1);
+ const localSize=options.localRosterSize,localMode=options.localRosterMode??"local",bankSize=options.rosterBankSize;
+ const dynamic=options.dynamicTopology??false,freshTopology=options.freshTopology??false;
+ if(typeof freshTopology!=="boolean"||freshTopology&&!dynamic)throw Error("fresh topology requires dynamic mode");
+ if(options.policy?.contextAdaptiveRoster!==undefined&&(localSize!==undefined||bankSize!==undefined))throw Error("adaptive roster is a separate research arm");
+ if(typeof dynamic!=="boolean"||dynamic&&(!c.network_enabled||!c.partition_enabled))throw Error("dynamic topology requires network partition");
+ if(bankSize!==undefined&&(!dynamic||localSize!==undefined||options.policy?.contextStatistic!=="sparseMean"||options.policy?.contextObserverRoster!==undefined))throw Error("bank requires dynamic topology and sparse mode");
+ const agents=all(n).map(i=>"a"+i),alternate=Array(n).fill(0),novel=Array(n).fill(0);
+ if(dynamic){
+   const count=groups.filter(Boolean).length,samePartition=(a,b)=>a.every((x,i)=>x===b[i])||a.every((x,i)=>x!==b[i]);
+   const chooseDistinct=(out,prior,stage)=>{const rng=createRng(c.seed,runIndex,stage);for(let attempt=0;attempt<128;attempt++){out.fill(0);rng.choice(all(n),count).forEach(i=>out[i]=1);if(prior.every(p=>!samePartition(p,out)))return;}throw Error("distinct dynamic partition library unavailable");};
+   chooseDistinct(alternate,[groups],7901);chooseDistinct(novel,[groups,alternate],7902);
+ }
+ const topologyRng=dynamic?createRng(c.seed,runIndex,7903):null;
+ const bank=bankSize===undefined?null:[{id:"global",groups:n-1,roster:Object.fromEntries(agents.map(a=>[a,agents.filter(b=>b!==a)]))},...([groups,alternate].map((d,i)=>({id:"hybrid"+i,groups:bankSize,roster:plannedRosterT3(agents,d,bankSize,options.groupBadBound??options.badBound,"hybrid")})))];
+ let regime=0,freshDomains=null;const topologyHistory=[];
+ if(options.localRosterMode!==undefined&&localSize===undefined)throw Error("roster mode requires roster size");
+ if(localSize!==undefined&&(!c.network_enabled||!c.partition_enabled||options.policy?.contextStatistic!=="sparseMean"||options.policy?.contextObserverRoster!==undefined))throw Error("planned local roster requires declared partition and sparse mode");
+ const effectivePolicy=localSize===undefined?options.policy:{...options.policy,contextExpectedGroups:localSize,contextObserverRoster:plannedRosterT3(all(n).map(i=>"a"+i),groups,localSize,options.groupBadBound??options.badBound,localMode)};
+ const controller=createT3SimulationController({n,horizon:c.n_steps,badBound:options.badBound,groupBadBound:options.groupBadBound,
+   model:options.model,policy:effectivePolicy,rosterBank:bank,advisory:options.advisory??false,aggregation:{radius:c.clip_radius,minWeight:c.minimum_weight||Number.EPSILON,min:c.safe_action_min,max:c.safe_action_max,partialK:c.trim_each_side,...options.aggregation}});
+ const contextSchedule=validateT3ContextSchedule(options.contextSchedule,c.n_steps,options.policy?.detectorMode==="contextual"?({...(options.policy.contextProfiles??{nominal:.92,degraded:.25}),...options.policy.contextProfileSets}):null);
+ const running=Array(n).fill(true),queue=[],lastValues=Array(n).fill(NaN),lastSteps=Array(n).fill(-1e9),trajectory=[];
+ const firstQuarantine=Array(n).fill(null),firstAttack=all(c.n_steps).find(t=>activeAttack(t,scenario,c));
+ const startWall=performance.now();
+ for(let t=0;t<c.n_steps;t++){
+   const partition=Boolean(c.network_enabled&&c.partition_enabled&&t+1>=c.partition_start_step&&t+1<=c.partition_end_step);
+   if(dynamic&&partition&&(t+1-c.partition_start_step)%20===0){
+     if(freshTopology){freshDomains=Array(n).fill(0);topologyRng.choice(all(n),groups.filter(Boolean).length).forEach(i=>freshDomains[i]=1);regime=topologyHistory.length;topologyHistory.push({tick:t+1,domains:[...freshDomains]});}
+     else regime=topologyRng.integer(0,2);
+   }
+   const {comps,labels}=components(a,running,dynamic&&partition?(freshTopology?freshDomains:[groups,alternate,novel][regime]):groups,partition);
+   const proposed=samples(t,scenario,c,bad,sybil,exogenousEventRng(c.seed,runIndex,"proposal",t));
+   const tx=transport(t,proposed,running,comps,queue,lastValues,lastSteps,c,r,runIndex);
+   const phase=t3ContextAt(contextSchedule,t+1);
+   const evidenceConfig=phase?{...c,honest_quality:phase.honestQuality,byzantine_quality:phase.byzantineQuality}:c;
+   const evidence=observations(t,scenario,evidenceConfig,bad,running,labels,r,tx.budget,runIndex);
+   // Extra evidence-only stress, same keyed draws across arms; proposals unchanged.
+   const stressRng=stress?createRng(c.seed,runIndex,6606,t):null,sharedOutage=stress?stressRng.random()<stress.sharedLoss:false;
+   if(stress){for(let j=0;j<n;j++){const drop=stressRng.random()<stress.observerLoss&&j%2===0;if(sharedOutage||drop)evidence.matrix[j].fill(NaN);}}
+   const step=controller.advance({values:tx.values,available:tx.available,evidence:evidence.matrix,contextProfile:phase?.profile??null});
+   const m4=aggregateProposals(tx.values,step.scores,step.admitted,c).proposed_robust;
+   // Truth labels are used exclusively below for offline measurement.
+   for(let i=0;i<n;i++)if(step.post[i].status==="QUARANTINED"&&firstQuarantine[i]===null)firstQuarantine[i]=t+1;
+   trajectory.push({step:t+1,truth:c.desired_action,attack_active:Number(activeAttack(t,scenario,c)),
+     proposed_robust:m4,m5_full:step.full.value,m5_partial:step.partial.value,
+     ...(options.advisory?{advisory:step.advisory}:{}),m5_full_reason:step.full.reason??null,m5_partial_reason:step.partial.reason??null,
+     delivered_available_agents:tx.available.filter(Boolean).length,admitted:step.admitted.filter(Boolean).length,
+     honest_admitted:step.admitted.filter((v,i)=>v&&!bad[i]).length,byzantine_admitted:step.admitted.filter((v,i)=>v&&bad[i]).length,
+     honest_quarantined:step.post.filter((v,i)=>v.status==="QUARANTINED"&&!bad[i]).length,
+     byzantine_quarantined:step.post.filter((v,i)=>v.status==="QUARANTINED"&&bad[i]).length,
+     ...(stress?{evidenceStress:{sharedOutage}}:{}),...(dynamic?{topologyRegime:partition?regime:null}:{}),...(controller.adaptivePassport?{adaptiveRoster:{replacements:step.post.reduce((s,x)=>s+x.adaptiveRoster.replacements,0),selected:step.post.map(x=>x.adaptiveRoster.selected),sizeMean:step.post.reduce((s,x)=>s+x.adaptiveRoster.size,0)/n,telemetryObserved:step.post.reduce((s,x)=>s+x.adaptiveRoster.telemetryObserved,0),selectedObserved:step.post.reduce((s,x)=>s+x.groups,0),waitingRestart:step.post.filter(x=>x.qualificationWaitingRestart).length,exhausted:step.post.filter(x=>x.qualificationExhausted).length,suspended:step.post.filter(x=>x.qualificationSuspended).length,episode2Plus:step.post.filter(x=>x.qualificationEpisode>=2).length}}:{}),...(step.bankDiagnostics?{rosterBank:step.bankDiagnostics}:{}),
+     ...(step.post[0]?.availability?{availability:{meanDelivery:mean(step.post.map(x=>x.availability.deliveryFraction)),noQuorum:step.post.filter(x=>!x.availability.quorum).length,persistentQuorumLoss:step.post.filter(x=>x.availability.persistentQuorumLoss).length,noContext:step.post.filter(x=>!x.availability.contextVerified).length}}:{}),
+     ...(phase?{contextProfile:phase.profile,contextGeneratorQuality:phase.honestQuality,contextDiagnostics:step.contextDiagnostics??null}:{}),
+     ...(options.detail?{post:step.post}:{} )});
+ }
+ const attackStep=firstAttack===undefined?null:firstAttack+1;
+ const detected=firstQuarantine.filter((v,i)=>bad[i]&&v!==null&&attackStep!==null&&v>=attackStep);
+ const rows=["proposed_robust","m5_full","m5_partial"].map(method=>{
+   const accepted=trajectory.filter(x=>good(x[method])),correct=accepted.filter(x=>Math.abs(x[method]-x.truth)<=c.correctness_tolerance),attack=trajectory.filter(x=>x.attack_active);
+   return {scenario,run:runIndex,method,trust_model:"T3",decision_coverage:accepted.length/c.n_steps,probability_correct:correct.length/c.n_steps,
+     accuracy_accepted:accepted.length?correct.length/accepted.length:null,rmse_to_truth:accepted.length?Math.sqrt(mean(accepted.map(x=>(x[method]-x.truth)**2))):null,
+     attack_coverage:attack.length?attack.filter(x=>good(x[method])).length/attack.length:null,
+     attack_correct:attack.length?attack.filter(x=>good(x[method])&&Math.abs(x[method]-x.truth)<=c.correctness_tolerance).length/attack.length:null,
+     detection_rate:attackStep!==null&&c.n_byzantine?detected.length/c.n_byzantine:null,mean_detection_delay_steps:detected.length?mean(detected.map(v=>v-attackStep)):null,
+     false_honest_count:firstQuarantine.filter((v,i)=>!bad[i]&&v!==null).length,premature_byzantine_isolations:firstQuarantine.filter((v,i)=>bad[i]&&v!==null&&(attackStep===null||v<attackStep)).length,
+     honest_admission_fraction:mean(trajectory.map(x=>x.honest_admitted/(n-c.n_byzantine))),simulation_wall_ms:performance.now()-startWall};
+ });
+ return {rows,trajectory,...(options.advisory?{advisorySummary:{scope:"operator-only, never included in qualified coverage",offered:trajectory.filter(x=>x.advisory?.available).length,correctOffline:trajectory.filter(x=>x.advisory?.available&&Math.abs(x.advisory.value-x.truth)<=c.correctness_tolerance).length,unavailable:trajectory.filter(x=>x.advisory!==null&&!x.advisory?.available).length,operationalAuthorization:false}}:{}),passport:{version:controller.adaptivePassport?.version==="t3-adaptive-roster-0.16.0"?"t3-e1-adaptive-0.16.0":controller.adaptivePassport?"t3-e1-adaptive-0.15.0":bank?"t3-e1-bank-0.14.0":T3_INTEGRATION_VERSION,seed:c.seed,runIndex,scenario,decision_timing:"pre_evidence",quarantine_scope:"decision_only",evidence:"synthetic_scalar; one group per registered identity",rng:"keyed-exogenous-v1",faultBound:options.badBound,groupFaultBound:controller.policy.badBound,actualFaultCountOffline:c.n_byzantine,qualification:controller.qualification,model:controller.model,policy:controller.policy,statistical_claim:"conditional; not calibrated for synthetic adversarial process",legacySchema:false,...(options.advisory?{advisory:{scope:"operator-only fallback, prior quarantine/recovery excluded, full trim; no autonomous action",operationalAuthorization:false}}:{}),...(stress?{evidenceStress:{...stress,scope:"additional evidence-only common-tick and observer-correlated loss; proposals unchanged"}}:{}),...(dynamic?{dynamicTopology:{version:"switching-domains-v1",block:20,scope:"three balanced synthetic partitions; timing not supplied to policy; third distinct partition not used to construct bank",domains:[groups,alternate,novel]}}:{}),...(bank?{rosterBank:controller.bankPassport}:{}),...(controller.adaptivePassport?{adaptiveRoster:controller.adaptivePassport}:{}),...(freshTopology?{freshTopology:{scope:"new random balanced partition each block; no current partition given to selector",history:topologyHistory}}:{}),...(localSize!==undefined?{localRoster:{size:localSize,mode:localMode,scope:"synthetic predeclared partition domains; fixed throughout run; no fault labels used for selection",domains:[...groups]}}:{}),...(controller.contextConfig?{contextDetector:{statistic:controller.policy.contextStatistic??"median",profiles:controller.contextConfig.profiles,expectedGroups:controller.policy.contextExpectedGroups??null,...(controller.policy.contextStatistic==="sparseMean"?{missingness:"upper completion for detection, lower median for admission; fixed distinct roster and conditional null required"}:{})}}:{}),...(contextSchedule?{contextSchedule,contextScope:"exogenous synthetic generator; profile conditional bound not established"}:{})}};
 }

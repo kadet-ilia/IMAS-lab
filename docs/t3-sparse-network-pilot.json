@@ -1,0 +1,5259 @@
+{
+  "seed": 20270102,
+  "runs": 3,
+  "summary": [
+    {
+      "key": "nominal_loss10/median-cusum",
+      "n": 3,
+      "coverage": 0.8874999999999998,
+      "correct": 0.8624999999999999,
+      "falseHonest": 0,
+      "detected": null,
+      "recoveryCoverage": 1,
+      "delivery": 0.9000942460317459
+    },
+    {
+      "key": "nominal_loss10/complete-eprocess",
+      "n": 3,
+      "coverage": 0,
+      "correct": 0,
+      "falseHonest": 0,
+      "detected": null,
+      "recoveryCoverage": 0,
+      "delivery": 0.9000942460317459
+    },
+    {
+      "key": "nominal_loss10/sparse-cusum",
+      "n": 3,
+      "coverage": 0.88125,
+      "correct": 0.8562500000000001,
+      "falseHonest": 0,
+      "detected": null,
+      "recoveryCoverage": 1,
+      "delivery": 0.9000942460317459
+    },
+    {
+      "key": "nominal_loss10/sparse-eprocess",
+      "n": 3,
+      "coverage": 0.88125,
+      "correct": 0.8562500000000001,
+      "falseHonest": 0,
+      "detected": null,
+      "recoveryCoverage": 1,
+      "delivery": 0.9000942460317459
+    },
+    {
+      "key": "nominal_loss10/sparse-eprocess-dwell3",
+      "n": 3,
+      "coverage": 0.88125,
+      "correct": 0.8562500000000001,
+      "falseHonest": 0,
+      "detected": null,
+      "recoveryCoverage": 1,
+      "delivery": 0.9000942460317459
+    },
+    {
+      "key": "attack_loss0/median-cusum",
+      "n": 3,
+      "coverage": 0.8874999999999998,
+      "correct": 0.8395833333333332,
+      "falseHonest": 0,
+      "detected": 1,
+      "recoveryCoverage": 1,
+      "delivery": 1
+    },
+    {
+      "key": "attack_loss0/complete-eprocess",
+      "n": 3,
+      "coverage": 0.8874999999999998,
+      "correct": 0.8395833333333332,
+      "falseHonest": 0,
+      "detected": 1,
+      "recoveryCoverage": 1,
+      "delivery": 1
+    },
+    {
+      "key": "attack_loss0/sparse-cusum",
+      "n": 3,
+      "coverage": 0.8874999999999998,
+      "correct": 0.8395833333333332,
+      "falseHonest": 0,
+      "detected": 1,
+      "recoveryCoverage": 1,
+      "delivery": 1
+    },
+    {
+      "key": "attack_loss0/sparse-eprocess",
+      "n": 3,
+      "coverage": 0.8874999999999998,
+      "correct": 0.8395833333333332,
+      "falseHonest": 0,
+      "detected": 1,
+      "recoveryCoverage": 1,
+      "delivery": 1
+    },
+    {
+      "key": "attack_loss0/sparse-eprocess-dwell3",
+      "n": 3,
+      "coverage": 0.8874999999999998,
+      "correct": 0.8395833333333332,
+      "falseHonest": 0,
+      "detected": 1,
+      "recoveryCoverage": 1,
+      "delivery": 1
+    },
+    {
+      "key": "attack_loss05/median-cusum",
+      "n": 3,
+      "coverage": 0.8874999999999998,
+      "correct": 0.8333333333333334,
+      "falseHonest": 0,
+      "detected": 1,
+      "recoveryCoverage": 1,
+      "delivery": 0.9504166666666668
+    },
+    {
+      "key": "attack_loss05/complete-eprocess",
+      "n": 3,
+      "coverage": 0,
+      "correct": 0,
+      "falseHonest": 0,
+      "detected": 1,
+      "recoveryCoverage": 0,
+      "delivery": 0.9504166666666668
+    },
+    {
+      "key": "attack_loss05/sparse-cusum",
+      "n": 3,
+      "coverage": 0.8874999999999998,
+      "correct": 0.8354166666666666,
+      "falseHonest": 0,
+      "detected": 1,
+      "recoveryCoverage": 1,
+      "delivery": 0.9504166666666668
+    },
+    {
+      "key": "attack_loss05/sparse-eprocess",
+      "n": 3,
+      "coverage": 0.8874999999999998,
+      "correct": 0.8354166666666666,
+      "falseHonest": 0,
+      "detected": 1,
+      "recoveryCoverage": 1,
+      "delivery": 0.9504166666666668
+    },
+    {
+      "key": "attack_loss05/sparse-eprocess-dwell3",
+      "n": 3,
+      "coverage": 0.8874999999999998,
+      "correct": 0.8354166666666666,
+      "falseHonest": 0,
+      "detected": 1,
+      "recoveryCoverage": 1,
+      "delivery": 0.9504166666666668
+    },
+    {
+      "key": "attack_loss10/median-cusum",
+      "n": 3,
+      "coverage": 0.8874999999999998,
+      "correct": 0.8250000000000001,
+      "falseHonest": 0,
+      "detected": 1,
+      "recoveryCoverage": 1,
+      "delivery": 0.9000942460317459
+    },
+    {
+      "key": "attack_loss10/complete-eprocess",
+      "n": 3,
+      "coverage": 0,
+      "correct": 0,
+      "falseHonest": 0,
+      "detected": 0.9166666666666666,
+      "recoveryCoverage": 0,
+      "delivery": 0.9000942460317459
+    },
+    {
+      "key": "attack_loss10/sparse-cusum",
+      "n": 3,
+      "coverage": 0.88125,
+      "correct": 0.8250000000000001,
+      "falseHonest": 0,
+      "detected": 1,
+      "recoveryCoverage": 1,
+      "delivery": 0.9000942460317459
+    },
+    {
+      "key": "attack_loss10/sparse-eprocess",
+      "n": 3,
+      "coverage": 0.88125,
+      "correct": 0.8250000000000001,
+      "falseHonest": 0,
+      "detected": 1,
+      "recoveryCoverage": 1,
+      "delivery": 0.9000942460317459
+    },
+    {
+      "key": "attack_loss10/sparse-eprocess-dwell3",
+      "n": 3,
+      "coverage": 0.88125,
+      "correct": 0.8250000000000001,
+      "falseHonest": 0,
+      "detected": 1,
+      "recoveryCoverage": 1,
+      "delivery": 0.9000942460317459
+    },
+    {
+      "key": "attack_loss20/median-cusum",
+      "n": 3,
+      "coverage": 0.8854166666666666,
+      "correct": 0.8208333333333333,
+      "falseHonest": 0,
+      "detected": 1,
+      "recoveryCoverage": 1,
+      "delivery": 0.7996279761904761
+    },
+    {
+      "key": "attack_loss20/complete-eprocess",
+      "n": 3,
+      "coverage": 0,
+      "correct": 0,
+      "falseHonest": 0,
+      "detected": 0,
+      "recoveryCoverage": 0,
+      "delivery": 0.7996279761904761
+    },
+    {
+      "key": "attack_loss20/sparse-cusum",
+      "n": 3,
+      "coverage": 0.4479166666666667,
+      "correct": 0.41041666666666665,
+      "falseHonest": 0,
+      "detected": 1,
+      "recoveryCoverage": 0.14444444444444446,
+      "delivery": 0.7996279761904761
+    },
+    {
+      "key": "attack_loss20/sparse-eprocess",
+      "n": 3,
+      "coverage": 0.4479166666666667,
+      "correct": 0.41041666666666665,
+      "falseHonest": 0,
+      "detected": 1,
+      "recoveryCoverage": 0.14444444444444446,
+      "delivery": 0.7996279761904761
+    },
+    {
+      "key": "attack_loss20/sparse-eprocess-dwell3",
+      "n": 3,
+      "coverage": 0.44166666666666665,
+      "correct": 0.4041666666666666,
+      "falseHonest": 0,
+      "detected": 1,
+      "recoveryCoverage": 0.1277777777777778,
+      "delivery": 0.7996279761904761
+    },
+    {
+      "key": "attack_partition/median-cusum",
+      "n": 3,
+      "coverage": 0.8604166666666666,
+      "correct": 0.7833333333333333,
+      "falseHonest": 0,
+      "detected": 1,
+      "recoveryCoverage": 1,
+      "delivery": 0.8035714285714285
+    },
+    {
+      "key": "attack_partition/complete-eprocess",
+      "n": 3,
+      "coverage": 0.39375,
+      "correct": 0.36874999999999997,
+      "falseHonest": 0,
+      "detected": 1,
+      "recoveryCoverage": 0.6666666666666666,
+      "delivery": 0.8035714285714285
+    },
+    {
+      "key": "attack_partition/sparse-cusum",
+      "n": 3,
+      "coverage": 0.39375,
+      "correct": 0.36874999999999997,
+      "falseHonest": 0,
+      "detected": 1,
+      "recoveryCoverage": 0.6666666666666666,
+      "delivery": 0.8035714285714285
+    },
+    {
+      "key": "attack_partition/sparse-eprocess",
+      "n": 3,
+      "coverage": 0.39375,
+      "correct": 0.36874999999999997,
+      "falseHonest": 0,
+      "detected": 1,
+      "recoveryCoverage": 0.6666666666666666,
+      "delivery": 0.8035714285714285
+    },
+    {
+      "key": "attack_partition/sparse-eprocess-dwell3",
+      "n": 3,
+      "coverage": 0.3812499999999999,
+      "correct": 0.36041666666666666,
+      "falseHonest": 0,
+      "detected": 1,
+      "recoveryCoverage": 0.6333333333333333,
+      "delivery": 0.8035714285714285
+    }
+  ],
+  "rows": [
+    {
+      "scenario": "nominal_loss10",
+      "arm": "median-cusum",
+      "run": 0,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 0,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.8875,
+        "probability_correct": 0.86875,
+        "accuracy_accepted": 0.9788732394366197,
+        "rmse_to_truth": 0.04497506759189937,
+        "attack_coverage": null,
+        "attack_correct": null,
+        "detection_rate": null,
+        "mean_detection_delay_steps": null,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.7901785714285701,
+        "simulation_wall_ms": 1971
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.55,
+          "correct": 0.525,
+          "observedFraction": 0.8989880952380952,
+          "firstDecision": 19,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 1,
+          "correct": 0.9666666666666667,
+          "observedFraction": 0.8996825396825396,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 1,
+          "correct": 1,
+          "observedFraction": 0.895952380952381,
+          "firstDecision": 101,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        }
+      ]
+    },
+    {
+      "scenario": "nominal_loss10",
+      "arm": "complete-eprocess",
+      "run": 0,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 0,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0,
+        "probability_correct": 0,
+        "accuracy_accepted": null,
+        "rmse_to_truth": null,
+        "attack_coverage": null,
+        "attack_correct": null,
+        "detection_rate": null,
+        "mean_detection_delay_steps": null,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0,
+        "simulation_wall_ms": 1725
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0,
+          "correct": 0,
+          "observedFraction": 0.8989880952380952,
+          "firstDecision": null,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 0,
+          "correct": 0,
+          "observedFraction": 0.8996825396825396,
+          "firstDecision": null,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 0,
+          "correct": 0,
+          "observedFraction": 0.895952380952381,
+          "firstDecision": null,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        }
+      ]
+    },
+    {
+      "scenario": "nominal_loss10",
+      "arm": "sparse-cusum",
+      "run": 0,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 0,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.88125,
+        "probability_correct": 0.8625,
+        "accuracy_accepted": 0.9787234042553191,
+        "rmse_to_truth": 0.04525703855687904,
+        "attack_coverage": null,
+        "attack_correct": null,
+        "detection_rate": null,
+        "mean_detection_delay_steps": null,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.7872023809523797,
+        "simulation_wall_ms": 1865
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.525,
+          "correct": 0.5,
+          "observedFraction": 0.8989880952380952,
+          "firstDecision": 20,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 1,
+          "correct": 0.9666666666666667,
+          "observedFraction": 0.8996825396825396,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 1,
+          "correct": 1,
+          "observedFraction": 0.895952380952381,
+          "firstDecision": 101,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        }
+      ]
+    },
+    {
+      "scenario": "nominal_loss10",
+      "arm": "sparse-eprocess",
+      "run": 0,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 0,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.88125,
+        "probability_correct": 0.8625,
+        "accuracy_accepted": 0.9787234042553191,
+        "rmse_to_truth": 0.04525703855687904,
+        "attack_coverage": null,
+        "attack_correct": null,
+        "detection_rate": null,
+        "mean_detection_delay_steps": null,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.7872023809523797,
+        "simulation_wall_ms": 1836
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.525,
+          "correct": 0.5,
+          "observedFraction": 0.8989880952380952,
+          "firstDecision": 20,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 1,
+          "correct": 0.9666666666666667,
+          "observedFraction": 0.8996825396825396,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 1,
+          "correct": 1,
+          "observedFraction": 0.895952380952381,
+          "firstDecision": 101,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        }
+      ]
+    },
+    {
+      "scenario": "nominal_loss10",
+      "arm": "sparse-eprocess-dwell3",
+      "run": 0,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 0,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.88125,
+        "probability_correct": 0.8625,
+        "accuracy_accepted": 0.9787234042553191,
+        "rmse_to_truth": 0.04525703855687904,
+        "attack_coverage": null,
+        "attack_correct": null,
+        "detection_rate": null,
+        "mean_detection_delay_steps": null,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.7872023809523797,
+        "simulation_wall_ms": 1856
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.525,
+          "correct": 0.5,
+          "observedFraction": 0.8989880952380952,
+          "firstDecision": 20,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 1,
+          "correct": 0.9666666666666667,
+          "observedFraction": 0.8996825396825396,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 1,
+          "correct": 1,
+          "observedFraction": 0.895952380952381,
+          "firstDecision": 101,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        }
+      ]
+    },
+    {
+      "scenario": "nominal_loss10",
+      "arm": "median-cusum",
+      "run": 1,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 1,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.8875,
+        "probability_correct": 0.85,
+        "accuracy_accepted": 0.9577464788732394,
+        "rmse_to_truth": 0.045966294744788874,
+        "attack_coverage": null,
+        "attack_correct": null,
+        "detection_rate": null,
+        "mean_detection_delay_steps": null,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.8023809523809513,
+        "simulation_wall_ms": 1742
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.55,
+          "correct": 0.55,
+          "observedFraction": 0.8986309523809524,
+          "firstDecision": 19,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 1,
+          "correct": 0.9666666666666667,
+          "observedFraction": 0.9005952380952381,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 1,
+          "correct": 0.9333333333333333,
+          "observedFraction": 0.8998809523809523,
+          "firstDecision": 101,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        }
+      ]
+    },
+    {
+      "scenario": "nominal_loss10",
+      "arm": "complete-eprocess",
+      "run": 1,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 1,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0,
+        "probability_correct": 0,
+        "accuracy_accepted": null,
+        "rmse_to_truth": null,
+        "attack_coverage": null,
+        "attack_correct": null,
+        "detection_rate": null,
+        "mean_detection_delay_steps": null,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0,
+        "simulation_wall_ms": 1761
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0,
+          "correct": 0,
+          "observedFraction": 0.8986309523809524,
+          "firstDecision": null,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 0,
+          "correct": 0,
+          "observedFraction": 0.9005952380952381,
+          "firstDecision": null,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 0,
+          "correct": 0,
+          "observedFraction": 0.8998809523809523,
+          "firstDecision": null,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        }
+      ]
+    },
+    {
+      "scenario": "nominal_loss10",
+      "arm": "sparse-cusum",
+      "run": 1,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 1,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.88125,
+        "probability_correct": 0.84375,
+        "accuracy_accepted": 0.9574468085106383,
+        "rmse_to_truth": 0.045899624767125266,
+        "attack_coverage": null,
+        "attack_correct": null,
+        "detection_rate": null,
+        "mean_detection_delay_steps": null,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.7991071428571417,
+        "simulation_wall_ms": 1845
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.525,
+          "correct": 0.525,
+          "observedFraction": 0.8986309523809524,
+          "firstDecision": 20,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 1,
+          "correct": 0.9666666666666667,
+          "observedFraction": 0.9005952380952381,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 1,
+          "correct": 0.9333333333333333,
+          "observedFraction": 0.8998809523809523,
+          "firstDecision": 101,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        }
+      ]
+    },
+    {
+      "scenario": "nominal_loss10",
+      "arm": "sparse-eprocess",
+      "run": 1,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 1,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.88125,
+        "probability_correct": 0.84375,
+        "accuracy_accepted": 0.9574468085106383,
+        "rmse_to_truth": 0.045899624767125266,
+        "attack_coverage": null,
+        "attack_correct": null,
+        "detection_rate": null,
+        "mean_detection_delay_steps": null,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.7991071428571417,
+        "simulation_wall_ms": 1780
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.525,
+          "correct": 0.525,
+          "observedFraction": 0.8986309523809524,
+          "firstDecision": 20,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 1,
+          "correct": 0.9666666666666667,
+          "observedFraction": 0.9005952380952381,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 1,
+          "correct": 0.9333333333333333,
+          "observedFraction": 0.8998809523809523,
+          "firstDecision": 101,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        }
+      ]
+    },
+    {
+      "scenario": "nominal_loss10",
+      "arm": "sparse-eprocess-dwell3",
+      "run": 1,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 1,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.88125,
+        "probability_correct": 0.84375,
+        "accuracy_accepted": 0.9574468085106383,
+        "rmse_to_truth": 0.045899624767125266,
+        "attack_coverage": null,
+        "attack_correct": null,
+        "detection_rate": null,
+        "mean_detection_delay_steps": null,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.7991071428571417,
+        "simulation_wall_ms": 1799
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.525,
+          "correct": 0.525,
+          "observedFraction": 0.8986309523809524,
+          "firstDecision": 20,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 1,
+          "correct": 0.9666666666666667,
+          "observedFraction": 0.9005952380952381,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 1,
+          "correct": 0.9333333333333333,
+          "observedFraction": 0.8998809523809523,
+          "firstDecision": 101,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        }
+      ]
+    },
+    {
+      "scenario": "nominal_loss10",
+      "arm": "median-cusum",
+      "run": 2,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 2,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.8875,
+        "probability_correct": 0.86875,
+        "accuracy_accepted": 0.9788732394366197,
+        "rmse_to_truth": 0.04841997296441269,
+        "attack_coverage": null,
+        "attack_correct": null,
+        "detection_rate": null,
+        "mean_detection_delay_steps": null,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.8086309523809512,
+        "simulation_wall_ms": 1749
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.55,
+          "correct": 0.55,
+          "observedFraction": 0.8994642857142857,
+          "firstDecision": 19,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 1,
+          "correct": 0.9833333333333333,
+          "observedFraction": 0.905436507936508,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 1,
+          "correct": 0.9666666666666667,
+          "observedFraction": 0.9011507936507936,
+          "firstDecision": 101,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        }
+      ]
+    },
+    {
+      "scenario": "nominal_loss10",
+      "arm": "complete-eprocess",
+      "run": 2,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 2,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0,
+        "probability_correct": 0,
+        "accuracy_accepted": null,
+        "rmse_to_truth": null,
+        "attack_coverage": null,
+        "attack_correct": null,
+        "detection_rate": null,
+        "mean_detection_delay_steps": null,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0,
+        "simulation_wall_ms": 1651
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0,
+          "correct": 0,
+          "observedFraction": 0.8994642857142857,
+          "firstDecision": null,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 0,
+          "correct": 0,
+          "observedFraction": 0.905436507936508,
+          "firstDecision": null,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 0,
+          "correct": 0,
+          "observedFraction": 0.9011507936507936,
+          "firstDecision": null,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        }
+      ]
+    },
+    {
+      "scenario": "nominal_loss10",
+      "arm": "sparse-cusum",
+      "run": 2,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 2,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.88125,
+        "probability_correct": 0.8625,
+        "accuracy_accepted": 0.9787234042553191,
+        "rmse_to_truth": 0.0486017985555081,
+        "attack_coverage": null,
+        "attack_correct": null,
+        "detection_rate": null,
+        "mean_detection_delay_steps": null,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.8032738095238084,
+        "simulation_wall_ms": 1760
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.525,
+          "correct": 0.525,
+          "observedFraction": 0.8994642857142857,
+          "firstDecision": 20,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 1,
+          "correct": 0.9833333333333333,
+          "observedFraction": 0.905436507936508,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 1,
+          "correct": 0.9666666666666667,
+          "observedFraction": 0.9011507936507936,
+          "firstDecision": 101,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        }
+      ]
+    },
+    {
+      "scenario": "nominal_loss10",
+      "arm": "sparse-eprocess",
+      "run": 2,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 2,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.88125,
+        "probability_correct": 0.8625,
+        "accuracy_accepted": 0.9787234042553191,
+        "rmse_to_truth": 0.0486017985555081,
+        "attack_coverage": null,
+        "attack_correct": null,
+        "detection_rate": null,
+        "mean_detection_delay_steps": null,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.8032738095238084,
+        "simulation_wall_ms": 1871
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.525,
+          "correct": 0.525,
+          "observedFraction": 0.8994642857142857,
+          "firstDecision": 20,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 1,
+          "correct": 0.9833333333333333,
+          "observedFraction": 0.905436507936508,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 1,
+          "correct": 0.9666666666666667,
+          "observedFraction": 0.9011507936507936,
+          "firstDecision": 101,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        }
+      ]
+    },
+    {
+      "scenario": "nominal_loss10",
+      "arm": "sparse-eprocess-dwell3",
+      "run": 2,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 2,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.88125,
+        "probability_correct": 0.8625,
+        "accuracy_accepted": 0.9787234042553191,
+        "rmse_to_truth": 0.0486017985555081,
+        "attack_coverage": null,
+        "attack_correct": null,
+        "detection_rate": null,
+        "mean_detection_delay_steps": null,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.8032738095238084,
+        "simulation_wall_ms": 1860
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.525,
+          "correct": 0.525,
+          "observedFraction": 0.8994642857142857,
+          "firstDecision": 20,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 1,
+          "correct": 0.9833333333333333,
+          "observedFraction": 0.905436507936508,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 1,
+          "correct": 0.9666666666666667,
+          "observedFraction": 0.9011507936507936,
+          "firstDecision": 101,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss0",
+      "arm": "median-cusum",
+      "run": 0,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 0,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.8875,
+        "probability_correct": 0.85625,
+        "accuracy_accepted": 0.9647887323943662,
+        "rmse_to_truth": 0.046570139451850956,
+        "attack_coverage": 1,
+        "attack_correct": 0.9636363636363636,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 13,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.8867647058823529,
+        "simulation_wall_ms": 1848
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.55,
+          "correct": 0.525,
+          "observedFraction": 1,
+          "firstDecision": 19,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 1,
+          "correct": 0.9666666666666667,
+          "observedFraction": 1,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 1,
+          "correct": 0.9666666666666667,
+          "observedFraction": 1,
+          "firstDecision": 101,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss0",
+      "arm": "complete-eprocess",
+      "run": 0,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 0,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.8875,
+        "probability_correct": 0.85625,
+        "accuracy_accepted": 0.9647887323943662,
+        "rmse_to_truth": 0.046570139451850956,
+        "attack_coverage": 1,
+        "attack_correct": 0.9636363636363636,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 12,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.8867647058823529,
+        "simulation_wall_ms": 1838
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.55,
+          "correct": 0.525,
+          "observedFraction": 1,
+          "firstDecision": 19,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 1,
+          "correct": 0.9666666666666667,
+          "observedFraction": 1,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 1,
+          "correct": 0.9666666666666667,
+          "observedFraction": 1,
+          "firstDecision": 101,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss0",
+      "arm": "sparse-cusum",
+      "run": 0,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 0,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.8875,
+        "probability_correct": 0.85625,
+        "accuracy_accepted": 0.9647887323943662,
+        "rmse_to_truth": 0.046570139451850956,
+        "attack_coverage": 1,
+        "attack_correct": 0.9636363636363636,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 27.75,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.8867647058823529,
+        "simulation_wall_ms": 1862
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.55,
+          "correct": 0.525,
+          "observedFraction": 1,
+          "firstDecision": 19,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 1,
+          "correct": 0.9666666666666667,
+          "observedFraction": 1,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 1,
+          "correct": 0.9666666666666667,
+          "observedFraction": 1,
+          "firstDecision": 101,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss0",
+      "arm": "sparse-eprocess",
+      "run": 0,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 0,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.8875,
+        "probability_correct": 0.85625,
+        "accuracy_accepted": 0.9647887323943662,
+        "rmse_to_truth": 0.046570139451850956,
+        "attack_coverage": 1,
+        "attack_correct": 0.9636363636363636,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 12,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.8867647058823529,
+        "simulation_wall_ms": 1823
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.55,
+          "correct": 0.525,
+          "observedFraction": 1,
+          "firstDecision": 19,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 1,
+          "correct": 0.9666666666666667,
+          "observedFraction": 1,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 1,
+          "correct": 0.9666666666666667,
+          "observedFraction": 1,
+          "firstDecision": 101,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss0",
+      "arm": "sparse-eprocess-dwell3",
+      "run": 0,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 0,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.8875,
+        "probability_correct": 0.85625,
+        "accuracy_accepted": 0.9647887323943662,
+        "rmse_to_truth": 0.046570139451850956,
+        "attack_coverage": 1,
+        "attack_correct": 0.9636363636363636,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 12,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.8867647058823529,
+        "simulation_wall_ms": 1854
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.55,
+          "correct": 0.525,
+          "observedFraction": 1,
+          "firstDecision": 19,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 1,
+          "correct": 0.9666666666666667,
+          "observedFraction": 1,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 1,
+          "correct": 0.9666666666666667,
+          "observedFraction": 1,
+          "firstDecision": 101,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss0",
+      "arm": "median-cusum",
+      "run": 1,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 1,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.8875,
+        "probability_correct": 0.825,
+        "accuracy_accepted": 0.9295774647887324,
+        "rmse_to_truth": 0.0514275732742219,
+        "attack_coverage": 1,
+        "attack_correct": 0.9181818181818182,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 13,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.8867647058823529,
+        "simulation_wall_ms": 1768
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.55,
+          "correct": 0.55,
+          "observedFraction": 1,
+          "firstDecision": 19,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 1,
+          "correct": 0.9166666666666666,
+          "observedFraction": 1,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 1,
+          "correct": 0.9166666666666666,
+          "observedFraction": 1,
+          "firstDecision": 101,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss0",
+      "arm": "complete-eprocess",
+      "run": 1,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 1,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.8875,
+        "probability_correct": 0.825,
+        "accuracy_accepted": 0.9295774647887324,
+        "rmse_to_truth": 0.0514275732742219,
+        "attack_coverage": 1,
+        "attack_correct": 0.9181818181818182,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 12,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.8867647058823529,
+        "simulation_wall_ms": 1758
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.55,
+          "correct": 0.55,
+          "observedFraction": 1,
+          "firstDecision": 19,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 1,
+          "correct": 0.9166666666666666,
+          "observedFraction": 1,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 1,
+          "correct": 0.9166666666666666,
+          "observedFraction": 1,
+          "firstDecision": 101,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss0",
+      "arm": "sparse-cusum",
+      "run": 1,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 1,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.8875,
+        "probability_correct": 0.825,
+        "accuracy_accepted": 0.9295774647887324,
+        "rmse_to_truth": 0.0514275732742219,
+        "attack_coverage": 1,
+        "attack_correct": 0.9181818181818182,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 27,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.8867647058823529,
+        "simulation_wall_ms": 1758
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.55,
+          "correct": 0.55,
+          "observedFraction": 1,
+          "firstDecision": 19,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 1,
+          "correct": 0.9166666666666666,
+          "observedFraction": 1,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 1,
+          "correct": 0.9166666666666666,
+          "observedFraction": 1,
+          "firstDecision": 101,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss0",
+      "arm": "sparse-eprocess",
+      "run": 1,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 1,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.8875,
+        "probability_correct": 0.825,
+        "accuracy_accepted": 0.9295774647887324,
+        "rmse_to_truth": 0.0514275732742219,
+        "attack_coverage": 1,
+        "attack_correct": 0.9181818181818182,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 12,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.8867647058823529,
+        "simulation_wall_ms": 1896
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.55,
+          "correct": 0.55,
+          "observedFraction": 1,
+          "firstDecision": 19,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 1,
+          "correct": 0.9166666666666666,
+          "observedFraction": 1,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 1,
+          "correct": 0.9166666666666666,
+          "observedFraction": 1,
+          "firstDecision": 101,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss0",
+      "arm": "sparse-eprocess-dwell3",
+      "run": 1,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 1,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.8875,
+        "probability_correct": 0.825,
+        "accuracy_accepted": 0.9295774647887324,
+        "rmse_to_truth": 0.0514275732742219,
+        "attack_coverage": 1,
+        "attack_correct": 0.9181818181818182,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 12,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.8867647058823529,
+        "simulation_wall_ms": 1783
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.55,
+          "correct": 0.55,
+          "observedFraction": 1,
+          "firstDecision": 19,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 1,
+          "correct": 0.9166666666666666,
+          "observedFraction": 1,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 1,
+          "correct": 0.9166666666666666,
+          "observedFraction": 1,
+          "firstDecision": 101,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss0",
+      "arm": "median-cusum",
+      "run": 2,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 2,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.8875,
+        "probability_correct": 0.8375,
+        "accuracy_accepted": 0.9436619718309859,
+        "rmse_to_truth": 0.052822264639789014,
+        "attack_coverage": 1,
+        "attack_correct": 0.9272727272727272,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 13,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.8867647058823529,
+        "simulation_wall_ms": 1737
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.55,
+          "correct": 0.55,
+          "observedFraction": 1,
+          "firstDecision": 19,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 1,
+          "correct": 0.95,
+          "observedFraction": 1,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 1,
+          "correct": 0.9166666666666666,
+          "observedFraction": 1,
+          "firstDecision": 101,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss0",
+      "arm": "complete-eprocess",
+      "run": 2,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 2,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.8875,
+        "probability_correct": 0.8375,
+        "accuracy_accepted": 0.9436619718309859,
+        "rmse_to_truth": 0.052822264639789014,
+        "attack_coverage": 1,
+        "attack_correct": 0.9272727272727272,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 12,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.8867647058823529,
+        "simulation_wall_ms": 1802
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.55,
+          "correct": 0.55,
+          "observedFraction": 1,
+          "firstDecision": 19,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 1,
+          "correct": 0.95,
+          "observedFraction": 1,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 1,
+          "correct": 0.9166666666666666,
+          "observedFraction": 1,
+          "firstDecision": 101,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss0",
+      "arm": "sparse-cusum",
+      "run": 2,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 2,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.8875,
+        "probability_correct": 0.8375,
+        "accuracy_accepted": 0.9436619718309859,
+        "rmse_to_truth": 0.052822264639789014,
+        "attack_coverage": 1,
+        "attack_correct": 0.9272727272727272,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 27.75,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.8867647058823529,
+        "simulation_wall_ms": 1826
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.55,
+          "correct": 0.55,
+          "observedFraction": 1,
+          "firstDecision": 19,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 1,
+          "correct": 0.95,
+          "observedFraction": 1,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 1,
+          "correct": 0.9166666666666666,
+          "observedFraction": 1,
+          "firstDecision": 101,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss0",
+      "arm": "sparse-eprocess",
+      "run": 2,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 2,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.8875,
+        "probability_correct": 0.8375,
+        "accuracy_accepted": 0.9436619718309859,
+        "rmse_to_truth": 0.052822264639789014,
+        "attack_coverage": 1,
+        "attack_correct": 0.9272727272727272,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 12,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.8867647058823529,
+        "simulation_wall_ms": 1882
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.55,
+          "correct": 0.55,
+          "observedFraction": 1,
+          "firstDecision": 19,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 1,
+          "correct": 0.95,
+          "observedFraction": 1,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 1,
+          "correct": 0.9166666666666666,
+          "observedFraction": 1,
+          "firstDecision": 101,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss0",
+      "arm": "sparse-eprocess-dwell3",
+      "run": 2,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 2,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.8875,
+        "probability_correct": 0.8375,
+        "accuracy_accepted": 0.9436619718309859,
+        "rmse_to_truth": 0.052822264639789014,
+        "attack_coverage": 1,
+        "attack_correct": 0.9272727272727272,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 12,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.8867647058823529,
+        "simulation_wall_ms": 1845
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.55,
+          "correct": 0.55,
+          "observedFraction": 1,
+          "firstDecision": 19,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 1,
+          "correct": 0.95,
+          "observedFraction": 1,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 1,
+          "correct": 0.9166666666666666,
+          "observedFraction": 1,
+          "firstDecision": 101,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss05",
+      "arm": "median-cusum",
+      "run": 0,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 0,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.8875,
+        "probability_correct": 0.85625,
+        "accuracy_accepted": 0.9647887323943662,
+        "rmse_to_truth": 0.04816933506475591,
+        "attack_coverage": 1,
+        "attack_correct": 0.9636363636363636,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 13,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.8382352941176459,
+        "simulation_wall_ms": 1670
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.55,
+          "correct": 0.525,
+          "observedFraction": 0.949047619047619,
+          "firstDecision": 19,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 1,
+          "correct": 0.9666666666666667,
+          "observedFraction": 0.9504365079365079,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 1,
+          "correct": 0.9666666666666667,
+          "observedFraction": 0.946984126984127,
+          "firstDecision": 101,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss05",
+      "arm": "complete-eprocess",
+      "run": 0,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 0,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0,
+        "probability_correct": 0,
+        "accuracy_accepted": null,
+        "rmse_to_truth": null,
+        "attack_coverage": 0,
+        "attack_correct": 0,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 45,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0,
+        "simulation_wall_ms": 1796
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0,
+          "correct": 0,
+          "observedFraction": 0.949047619047619,
+          "firstDecision": null,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 0,
+          "correct": 0,
+          "observedFraction": 0.9504365079365079,
+          "firstDecision": null,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 3
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 0,
+          "correct": 0,
+          "observedFraction": 0.946984126984127,
+          "firstDecision": null,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss05",
+      "arm": "sparse-cusum",
+      "run": 0,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 0,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.8875,
+        "probability_correct": 0.85,
+        "accuracy_accepted": 0.9577464788732394,
+        "rmse_to_truth": 0.048683277721160156,
+        "attack_coverage": 1,
+        "attack_correct": 0.9545454545454546,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 31.5,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.8338235294117634,
+        "simulation_wall_ms": 1797
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.55,
+          "correct": 0.525,
+          "observedFraction": 0.949047619047619,
+          "firstDecision": 19,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 1,
+          "correct": 0.9666666666666667,
+          "observedFraction": 0.9504365079365079,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 1,
+          "correct": 0.95,
+          "observedFraction": 0.946984126984127,
+          "firstDecision": 101,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss05",
+      "arm": "sparse-eprocess",
+      "run": 0,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 0,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.8875,
+        "probability_correct": 0.85,
+        "accuracy_accepted": 0.9577464788732394,
+        "rmse_to_truth": 0.048683277721160156,
+        "attack_coverage": 1,
+        "attack_correct": 0.9545454545454546,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 13,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.8338235294117634,
+        "simulation_wall_ms": 1770
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.55,
+          "correct": 0.525,
+          "observedFraction": 0.949047619047619,
+          "firstDecision": 19,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 1,
+          "correct": 0.9666666666666667,
+          "observedFraction": 0.9504365079365079,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 1,
+          "correct": 0.95,
+          "observedFraction": 0.946984126984127,
+          "firstDecision": 101,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss05",
+      "arm": "sparse-eprocess-dwell3",
+      "run": 0,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 0,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.8875,
+        "probability_correct": 0.85,
+        "accuracy_accepted": 0.9577464788732394,
+        "rmse_to_truth": 0.048683277721160156,
+        "attack_coverage": 1,
+        "attack_correct": 0.9545454545454546,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 13,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.8338235294117634,
+        "simulation_wall_ms": 1711
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.55,
+          "correct": 0.525,
+          "observedFraction": 0.949047619047619,
+          "firstDecision": 19,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 1,
+          "correct": 0.9666666666666667,
+          "observedFraction": 0.9504365079365079,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 1,
+          "correct": 0.95,
+          "observedFraction": 0.946984126984127,
+          "firstDecision": 101,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss05",
+      "arm": "median-cusum",
+      "run": 1,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 1,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.8875,
+        "probability_correct": 0.825,
+        "accuracy_accepted": 0.9295774647887324,
+        "rmse_to_truth": 0.050355013406832634,
+        "attack_coverage": 1,
+        "attack_correct": 0.9181818181818182,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 13,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.8459558823529398,
+        "simulation_wall_ms": 1671
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.55,
+          "correct": 0.55,
+          "observedFraction": 0.9507142857142857,
+          "firstDecision": 19,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 1,
+          "correct": 0.9,
+          "observedFraction": 0.950515873015873,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 1,
+          "correct": 0.9333333333333333,
+          "observedFraction": 0.9512698412698413,
+          "firstDecision": 101,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss05",
+      "arm": "complete-eprocess",
+      "run": 1,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 1,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0,
+        "probability_correct": 0,
+        "accuracy_accepted": null,
+        "rmse_to_truth": null,
+        "attack_coverage": 0,
+        "attack_correct": 0,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 29.75,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0,
+        "simulation_wall_ms": 1742
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0,
+          "correct": 0,
+          "observedFraction": 0.9507142857142857,
+          "firstDecision": null,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 0,
+          "correct": 0,
+          "observedFraction": 0.950515873015873,
+          "firstDecision": null,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 0,
+          "correct": 0,
+          "observedFraction": 0.9512698412698413,
+          "firstDecision": null,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss05",
+      "arm": "sparse-cusum",
+      "run": 1,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 1,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.8875,
+        "probability_correct": 0.825,
+        "accuracy_accepted": 0.9295774647887324,
+        "rmse_to_truth": 0.05052934553072377,
+        "attack_coverage": 1,
+        "attack_correct": 0.9181818181818182,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 30.25,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.8422794117647046,
+        "simulation_wall_ms": 1728
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.55,
+          "correct": 0.55,
+          "observedFraction": 0.9507142857142857,
+          "firstDecision": 19,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 1,
+          "correct": 0.9,
+          "observedFraction": 0.950515873015873,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 1,
+          "correct": 0.9333333333333333,
+          "observedFraction": 0.9512698412698413,
+          "firstDecision": 101,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss05",
+      "arm": "sparse-eprocess",
+      "run": 1,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 1,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.8875,
+        "probability_correct": 0.825,
+        "accuracy_accepted": 0.9295774647887324,
+        "rmse_to_truth": 0.05052934553072377,
+        "attack_coverage": 1,
+        "attack_correct": 0.9181818181818182,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 13.25,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.8422794117647046,
+        "simulation_wall_ms": 1899
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.55,
+          "correct": 0.55,
+          "observedFraction": 0.9507142857142857,
+          "firstDecision": 19,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 1,
+          "correct": 0.9,
+          "observedFraction": 0.950515873015873,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 1,
+          "correct": 0.9333333333333333,
+          "observedFraction": 0.9512698412698413,
+          "firstDecision": 101,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss05",
+      "arm": "sparse-eprocess-dwell3",
+      "run": 1,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 1,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.8875,
+        "probability_correct": 0.825,
+        "accuracy_accepted": 0.9295774647887324,
+        "rmse_to_truth": 0.05052934553072377,
+        "attack_coverage": 1,
+        "attack_correct": 0.9181818181818182,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 13.25,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.8422794117647046,
+        "simulation_wall_ms": 1795
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.55,
+          "correct": 0.55,
+          "observedFraction": 0.9507142857142857,
+          "firstDecision": 19,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 1,
+          "correct": 0.9,
+          "observedFraction": 0.950515873015873,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 1,
+          "correct": 0.9333333333333333,
+          "observedFraction": 0.9512698412698413,
+          "firstDecision": 101,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss05",
+      "arm": "median-cusum",
+      "run": 2,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 2,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.8875,
+        "probability_correct": 0.81875,
+        "accuracy_accepted": 0.9225352112676056,
+        "rmse_to_truth": 0.05406960454675901,
+        "attack_coverage": 1,
+        "attack_correct": 0.9,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 13,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.8426470588235283,
+        "simulation_wall_ms": 1771
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.55,
+          "correct": 0.55,
+          "observedFraction": 0.9501190476190476,
+          "firstDecision": 19,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 1,
+          "correct": 0.9333333333333333,
+          "observedFraction": 0.9536507936507936,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 1,
+          "correct": 0.8833333333333333,
+          "observedFraction": 0.9505555555555556,
+          "firstDecision": 101,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss05",
+      "arm": "complete-eprocess",
+      "run": 2,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 2,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0,
+        "probability_correct": 0,
+        "accuracy_accepted": null,
+        "rmse_to_truth": null,
+        "attack_coverage": 0,
+        "attack_correct": 0,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 35,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0,
+        "simulation_wall_ms": 1781
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0,
+          "correct": 0,
+          "observedFraction": 0.9501190476190476,
+          "firstDecision": null,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 0,
+          "correct": 0,
+          "observedFraction": 0.9536507936507936,
+          "firstDecision": null,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 0,
+          "correct": 0,
+          "observedFraction": 0.9505555555555556,
+          "firstDecision": null,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss05",
+      "arm": "sparse-cusum",
+      "run": 2,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 2,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.8875,
+        "probability_correct": 0.83125,
+        "accuracy_accepted": 0.9366197183098591,
+        "rmse_to_truth": 0.05373867418451626,
+        "attack_coverage": 1,
+        "attack_correct": 0.9181818181818182,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 31,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.8374999999999988,
+        "simulation_wall_ms": 1868
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.55,
+          "correct": 0.55,
+          "observedFraction": 0.9501190476190476,
+          "firstDecision": 19,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 1,
+          "correct": 0.95,
+          "observedFraction": 0.9536507936507936,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 1,
+          "correct": 0.9,
+          "observedFraction": 0.9505555555555556,
+          "firstDecision": 101,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss05",
+      "arm": "sparse-eprocess",
+      "run": 2,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 2,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.8875,
+        "probability_correct": 0.83125,
+        "accuracy_accepted": 0.9366197183098591,
+        "rmse_to_truth": 0.05373867418451626,
+        "attack_coverage": 1,
+        "attack_correct": 0.9181818181818182,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 12.75,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.8374999999999988,
+        "simulation_wall_ms": 1839
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.55,
+          "correct": 0.55,
+          "observedFraction": 0.9501190476190476,
+          "firstDecision": 19,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 1,
+          "correct": 0.95,
+          "observedFraction": 0.9536507936507936,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 1,
+          "correct": 0.9,
+          "observedFraction": 0.9505555555555556,
+          "firstDecision": 101,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss05",
+      "arm": "sparse-eprocess-dwell3",
+      "run": 2,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 2,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.8875,
+        "probability_correct": 0.83125,
+        "accuracy_accepted": 0.9366197183098591,
+        "rmse_to_truth": 0.05373867418451626,
+        "attack_coverage": 1,
+        "attack_correct": 0.9181818181818182,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 12.75,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.8374999999999988,
+        "simulation_wall_ms": 1875
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.55,
+          "correct": 0.55,
+          "observedFraction": 0.9501190476190476,
+          "firstDecision": 19,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 1,
+          "correct": 0.95,
+          "observedFraction": 0.9536507936507936,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 1,
+          "correct": 0.9,
+          "observedFraction": 0.9505555555555556,
+          "firstDecision": 101,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss10",
+      "arm": "median-cusum",
+      "run": 0,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 0,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.8875,
+        "probability_correct": 0.85,
+        "accuracy_accepted": 0.9577464788732394,
+        "rmse_to_truth": 0.049085097779232,
+        "attack_coverage": 1,
+        "attack_correct": 0.9636363636363636,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 13,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.7900735294117635,
+        "simulation_wall_ms": 1746
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.55,
+          "correct": 0.525,
+          "observedFraction": 0.8989880952380952,
+          "firstDecision": 19,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 1,
+          "correct": 0.95,
+          "observedFraction": 0.8996825396825396,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 1,
+          "correct": 0.9666666666666667,
+          "observedFraction": 0.895952380952381,
+          "firstDecision": 101,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss10",
+      "arm": "complete-eprocess",
+      "run": 0,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 0,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0,
+        "probability_correct": 0,
+        "accuracy_accepted": null,
+        "rmse_to_truth": null,
+        "attack_coverage": 0,
+        "attack_correct": 0,
+        "detection_rate": 0.75,
+        "mean_detection_delay_steps": 86.33333333333333,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0,
+        "simulation_wall_ms": 1699
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0,
+          "correct": 0,
+          "observedFraction": 0.8989880952380952,
+          "firstDecision": null,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 0,
+          "correct": 0,
+          "observedFraction": 0.8996825396825396,
+          "firstDecision": null,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 0,
+          "correct": 0,
+          "observedFraction": 0.895952380952381,
+          "firstDecision": null,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 3
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss10",
+      "arm": "sparse-cusum",
+      "run": 0,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 0,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.88125,
+        "probability_correct": 0.8375,
+        "accuracy_accepted": 0.950354609929078,
+        "rmse_to_truth": 0.051753240885578256,
+        "attack_coverage": 1,
+        "attack_correct": 0.9545454545454546,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 36.25,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.7709558823529398,
+        "simulation_wall_ms": 1805
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.525,
+          "correct": 0.5,
+          "observedFraction": 0.8989880952380952,
+          "firstDecision": 20,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 1,
+          "correct": 0.9333333333333333,
+          "observedFraction": 0.8996825396825396,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 1,
+          "correct": 0.9666666666666667,
+          "observedFraction": 0.895952380952381,
+          "firstDecision": 101,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss10",
+      "arm": "sparse-eprocess",
+      "run": 0,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 0,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.88125,
+        "probability_correct": 0.8375,
+        "accuracy_accepted": 0.950354609929078,
+        "rmse_to_truth": 0.051753240885578256,
+        "attack_coverage": 1,
+        "attack_correct": 0.9545454545454546,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 13.5,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.7709558823529398,
+        "simulation_wall_ms": 1767
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.525,
+          "correct": 0.5,
+          "observedFraction": 0.8989880952380952,
+          "firstDecision": 20,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 1,
+          "correct": 0.9333333333333333,
+          "observedFraction": 0.8996825396825396,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 1,
+          "correct": 0.9666666666666667,
+          "observedFraction": 0.895952380952381,
+          "firstDecision": 101,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss10",
+      "arm": "sparse-eprocess-dwell3",
+      "run": 0,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 0,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.88125,
+        "probability_correct": 0.8375,
+        "accuracy_accepted": 0.950354609929078,
+        "rmse_to_truth": 0.051753240885578256,
+        "attack_coverage": 1,
+        "attack_correct": 0.9545454545454546,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 13.5,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.7709558823529398,
+        "simulation_wall_ms": 1770
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.525,
+          "correct": 0.5,
+          "observedFraction": 0.8989880952380952,
+          "firstDecision": 20,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 1,
+          "correct": 0.9333333333333333,
+          "observedFraction": 0.8996825396825396,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 1,
+          "correct": 0.9666666666666667,
+          "observedFraction": 0.895952380952381,
+          "firstDecision": 101,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss10",
+      "arm": "median-cusum",
+      "run": 1,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 1,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.8875,
+        "probability_correct": 0.8125,
+        "accuracy_accepted": 0.9154929577464789,
+        "rmse_to_truth": 0.05279157610598937,
+        "attack_coverage": 1,
+        "attack_correct": 0.9,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 13,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.804411764705881,
+        "simulation_wall_ms": 1726
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.55,
+          "correct": 0.55,
+          "observedFraction": 0.8986309523809524,
+          "firstDecision": 19,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 1,
+          "correct": 0.8833333333333333,
+          "observedFraction": 0.9005952380952381,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 1,
+          "correct": 0.9166666666666666,
+          "observedFraction": 0.8998809523809523,
+          "firstDecision": 101,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss10",
+      "arm": "complete-eprocess",
+      "run": 1,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 1,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0,
+        "probability_correct": 0,
+        "accuracy_accepted": null,
+        "rmse_to_truth": null,
+        "attack_coverage": 0,
+        "attack_correct": 0,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 64.5,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0,
+        "simulation_wall_ms": 1725
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0,
+          "correct": 0,
+          "observedFraction": 0.8986309523809524,
+          "firstDecision": null,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 0,
+          "correct": 0,
+          "observedFraction": 0.9005952380952381,
+          "firstDecision": null,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 0,
+          "correct": 0,
+          "observedFraction": 0.8998809523809523,
+          "firstDecision": null,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss10",
+      "arm": "sparse-cusum",
+      "run": 1,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 1,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.88125,
+        "probability_correct": 0.81875,
+        "accuracy_accepted": 0.9290780141843972,
+        "rmse_to_truth": 0.05318848635394518,
+        "attack_coverage": 1,
+        "attack_correct": 0.9181818181818182,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 34.5,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.7838235294117635,
+        "simulation_wall_ms": 1750
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.525,
+          "correct": 0.525,
+          "observedFraction": 0.8986309523809524,
+          "firstDecision": 20,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 1,
+          "correct": 0.9,
+          "observedFraction": 0.9005952380952381,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 1,
+          "correct": 0.9333333333333333,
+          "observedFraction": 0.8998809523809523,
+          "firstDecision": 101,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss10",
+      "arm": "sparse-eprocess",
+      "run": 1,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 1,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.88125,
+        "probability_correct": 0.81875,
+        "accuracy_accepted": 0.9290780141843972,
+        "rmse_to_truth": 0.05318848635394518,
+        "attack_coverage": 1,
+        "attack_correct": 0.9181818181818182,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 13.75,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.7838235294117635,
+        "simulation_wall_ms": 1784
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.525,
+          "correct": 0.525,
+          "observedFraction": 0.8986309523809524,
+          "firstDecision": 20,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 1,
+          "correct": 0.9,
+          "observedFraction": 0.9005952380952381,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 1,
+          "correct": 0.9333333333333333,
+          "observedFraction": 0.8998809523809523,
+          "firstDecision": 101,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss10",
+      "arm": "sparse-eprocess-dwell3",
+      "run": 1,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 1,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.88125,
+        "probability_correct": 0.81875,
+        "accuracy_accepted": 0.9290780141843972,
+        "rmse_to_truth": 0.05318848635394518,
+        "attack_coverage": 1,
+        "attack_correct": 0.9181818181818182,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 13.75,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.7838235294117635,
+        "simulation_wall_ms": 1751
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.525,
+          "correct": 0.525,
+          "observedFraction": 0.8986309523809524,
+          "firstDecision": 20,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 1,
+          "correct": 0.9,
+          "observedFraction": 0.9005952380952381,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 1,
+          "correct": 0.9333333333333333,
+          "observedFraction": 0.8998809523809523,
+          "firstDecision": 101,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss10",
+      "arm": "median-cusum",
+      "run": 2,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 2,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.8875,
+        "probability_correct": 0.8125,
+        "accuracy_accepted": 0.9154929577464789,
+        "rmse_to_truth": 0.056204393596020336,
+        "attack_coverage": 1,
+        "attack_correct": 0.8909090909090909,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 13,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.8040441176470574,
+        "simulation_wall_ms": 1741
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.55,
+          "correct": 0.55,
+          "observedFraction": 0.8994642857142857,
+          "firstDecision": 19,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 1,
+          "correct": 0.9166666666666666,
+          "observedFraction": 0.905436507936508,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 1,
+          "correct": 0.8833333333333333,
+          "observedFraction": 0.9011507936507936,
+          "firstDecision": 101,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss10",
+      "arm": "complete-eprocess",
+      "run": 2,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 2,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0,
+        "probability_correct": 0,
+        "accuracy_accepted": null,
+        "rmse_to_truth": null,
+        "attack_coverage": 0,
+        "attack_correct": 0,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 87.25,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0,
+        "simulation_wall_ms": 1686
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0,
+          "correct": 0,
+          "observedFraction": 0.8994642857142857,
+          "firstDecision": null,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 0,
+          "correct": 0,
+          "observedFraction": 0.905436507936508,
+          "firstDecision": null,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 0,
+          "correct": 0,
+          "observedFraction": 0.9011507936507936,
+          "firstDecision": null,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss10",
+      "arm": "sparse-cusum",
+      "run": 2,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 2,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.88125,
+        "probability_correct": 0.81875,
+        "accuracy_accepted": 0.9290780141843972,
+        "rmse_to_truth": 0.05548351587390636,
+        "attack_coverage": 1,
+        "attack_correct": 0.9090909090909091,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 34.5,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.7764705882352934,
+        "simulation_wall_ms": 1721
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.525,
+          "correct": 0.525,
+          "observedFraction": 0.8994642857142857,
+          "firstDecision": 20,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 1,
+          "correct": 0.9166666666666666,
+          "observedFraction": 0.905436507936508,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 1,
+          "correct": 0.9166666666666666,
+          "observedFraction": 0.9011507936507936,
+          "firstDecision": 101,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss10",
+      "arm": "sparse-eprocess",
+      "run": 2,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 2,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.88125,
+        "probability_correct": 0.81875,
+        "accuracy_accepted": 0.9290780141843972,
+        "rmse_to_truth": 0.05548351587390636,
+        "attack_coverage": 1,
+        "attack_correct": 0.9090909090909091,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 13.25,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.7764705882352934,
+        "simulation_wall_ms": 1762
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.525,
+          "correct": 0.525,
+          "observedFraction": 0.8994642857142857,
+          "firstDecision": 20,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 1,
+          "correct": 0.9166666666666666,
+          "observedFraction": 0.905436507936508,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 1,
+          "correct": 0.9166666666666666,
+          "observedFraction": 0.9011507936507936,
+          "firstDecision": 101,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss10",
+      "arm": "sparse-eprocess-dwell3",
+      "run": 2,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 2,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.88125,
+        "probability_correct": 0.81875,
+        "accuracy_accepted": 0.9290780141843972,
+        "rmse_to_truth": 0.05548351587390636,
+        "attack_coverage": 1,
+        "attack_correct": 0.9090909090909091,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 13.25,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.7764705882352934,
+        "simulation_wall_ms": 1734
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.525,
+          "correct": 0.525,
+          "observedFraction": 0.8994642857142857,
+          "firstDecision": 20,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 1,
+          "correct": 0.9166666666666666,
+          "observedFraction": 0.905436507936508,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 1,
+          "correct": 0.9166666666666666,
+          "observedFraction": 0.9011507936507936,
+          "firstDecision": 101,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss20",
+      "arm": "median-cusum",
+      "run": 0,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 0,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.8875,
+        "probability_correct": 0.825,
+        "accuracy_accepted": 0.9295774647887324,
+        "rmse_to_truth": 0.056201498895036194,
+        "attack_coverage": 1,
+        "attack_correct": 0.9181818181818182,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 13,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.7011029411764703,
+        "simulation_wall_ms": 1644
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.55,
+          "correct": 0.525,
+          "observedFraction": 0.8005357142857142,
+          "firstDecision": 19,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 1,
+          "correct": 0.9333333333333333,
+          "observedFraction": 0.8002777777777778,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 1,
+          "correct": 0.9166666666666666,
+          "observedFraction": 0.7930952380952381,
+          "firstDecision": 101,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss20",
+      "arm": "complete-eprocess",
+      "run": 0,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 0,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0,
+        "probability_correct": 0,
+        "accuracy_accepted": null,
+        "rmse_to_truth": null,
+        "attack_coverage": 0,
+        "attack_correct": 0,
+        "detection_rate": 0,
+        "mean_detection_delay_steps": null,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0,
+        "simulation_wall_ms": 1408
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0,
+          "correct": 0,
+          "observedFraction": 0.8005357142857142,
+          "firstDecision": null,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 0,
+          "correct": 0,
+          "observedFraction": 0.8002777777777778,
+          "firstDecision": null,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 0,
+          "correct": 0,
+          "observedFraction": 0.7930952380952381,
+          "firstDecision": null,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss20",
+      "arm": "sparse-cusum",
+      "run": 0,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 0,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.39375,
+        "probability_correct": 0.35625,
+        "accuracy_accepted": 0.9047619047619048,
+        "rmse_to_truth": 0.05912125933583312,
+        "attack_coverage": 0.2909090909090909,
+        "attack_correct": 0.2545454545454545,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 50,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.4433823529411768,
+        "simulation_wall_ms": 1663
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.525,
+          "correct": 0.475,
+          "observedFraction": 0.8005357142857142,
+          "firstDecision": 20,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 0.5666666666666667,
+          "correct": 0.5,
+          "observedFraction": 0.8002777777777778,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 2
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 0.13333333333333333,
+          "correct": 0.13333333333333333,
+          "observedFraction": 0.7930952380952381,
+          "firstDecision": 102,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss20",
+      "arm": "sparse-eprocess",
+      "run": 0,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 0,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.39375,
+        "probability_correct": 0.35625,
+        "accuracy_accepted": 0.9047619047619048,
+        "rmse_to_truth": 0.05912125933583312,
+        "attack_coverage": 0.2909090909090909,
+        "attack_correct": 0.2545454545454545,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 15.5,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.4433823529411768,
+        "simulation_wall_ms": 1675
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.525,
+          "correct": 0.475,
+          "observedFraction": 0.8005357142857142,
+          "firstDecision": 20,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 0.5666666666666667,
+          "correct": 0.5,
+          "observedFraction": 0.8002777777777778,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 0.13333333333333333,
+          "correct": 0.13333333333333333,
+          "observedFraction": 0.7930952380952381,
+          "firstDecision": 102,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss20",
+      "arm": "sparse-eprocess-dwell3",
+      "run": 0,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 0,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.38125,
+        "probability_correct": 0.3375,
+        "accuracy_accepted": 0.8852459016393442,
+        "rmse_to_truth": 0.060116686562760174,
+        "attack_coverage": 0.2727272727272727,
+        "attack_correct": 0.22727272727272727,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 15.5,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.4349264705882356,
+        "simulation_wall_ms": 1649
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.525,
+          "correct": 0.475,
+          "observedFraction": 0.8005357142857142,
+          "firstDecision": 20,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 0.5666666666666667,
+          "correct": 0.5,
+          "observedFraction": 0.8002777777777778,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 0.1,
+          "correct": 0.08333333333333333,
+          "observedFraction": 0.7930952380952381,
+          "firstDecision": 102,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss20",
+      "arm": "median-cusum",
+      "run": 1,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 1,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.88125,
+        "probability_correct": 0.81875,
+        "accuracy_accepted": 0.9290780141843972,
+        "rmse_to_truth": 0.05415130203072489,
+        "attack_coverage": 0.990909090909091,
+        "attack_correct": 0.9090909090909091,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 13,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.7121323529411759,
+        "simulation_wall_ms": 1574
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.55,
+          "correct": 0.55,
+          "observedFraction": 0.8002380952380952,
+          "firstDecision": 19,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 0.9833333333333333,
+          "correct": 0.9166666666666666,
+          "observedFraction": 0.795952380952381,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 1,
+          "correct": 0.9,
+          "observedFraction": 0.8001984126984127,
+          "firstDecision": 101,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss20",
+      "arm": "complete-eprocess",
+      "run": 1,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 1,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0,
+        "probability_correct": 0,
+        "accuracy_accepted": null,
+        "rmse_to_truth": null,
+        "attack_coverage": 0,
+        "attack_correct": 0,
+        "detection_rate": 0,
+        "mean_detection_delay_steps": null,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0,
+        "simulation_wall_ms": 1309
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0,
+          "correct": 0,
+          "observedFraction": 0.8002380952380952,
+          "firstDecision": null,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 0,
+          "correct": 0,
+          "observedFraction": 0.795952380952381,
+          "firstDecision": null,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 0,
+          "correct": 0,
+          "observedFraction": 0.8001984126984127,
+          "firstDecision": null,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss20",
+      "arm": "sparse-cusum",
+      "run": 1,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 1,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.4125,
+        "probability_correct": 0.39375,
+        "accuracy_accepted": 0.9545454545454546,
+        "rmse_to_truth": 0.05588702117278595,
+        "attack_coverage": 0.3181818181818182,
+        "attack_correct": 0.3,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 46.75,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.4500000000000005,
+        "simulation_wall_ms": 1641
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.525,
+          "correct": 0.525,
+          "observedFraction": 0.8002380952380952,
+          "firstDecision": 20,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 0.7,
+          "correct": 0.65,
+          "observedFraction": 0.795952380952381,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 3
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 0.05,
+          "correct": 0.05,
+          "observedFraction": 0.8001984126984127,
+          "firstDecision": 106,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss20",
+      "arm": "sparse-eprocess",
+      "run": 1,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 1,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.4125,
+        "probability_correct": 0.39375,
+        "accuracy_accepted": 0.9545454545454546,
+        "rmse_to_truth": 0.05588702117278595,
+        "attack_coverage": 0.3181818181818182,
+        "attack_correct": 0.3,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 15.75,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.4500000000000005,
+        "simulation_wall_ms": 1609
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.525,
+          "correct": 0.525,
+          "observedFraction": 0.8002380952380952,
+          "firstDecision": 20,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 0.7,
+          "correct": 0.65,
+          "observedFraction": 0.795952380952381,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 0.05,
+          "correct": 0.05,
+          "observedFraction": 0.8001984126984127,
+          "firstDecision": 106,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss20",
+      "arm": "sparse-eprocess-dwell3",
+      "run": 1,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 1,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.4125,
+        "probability_correct": 0.39375,
+        "accuracy_accepted": 0.9545454545454546,
+        "rmse_to_truth": 0.05588702117278595,
+        "attack_coverage": 0.3181818181818182,
+        "attack_correct": 0.3,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 15.75,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.4485294117647065,
+        "simulation_wall_ms": 1662
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.525,
+          "correct": 0.525,
+          "observedFraction": 0.8002380952380952,
+          "firstDecision": 20,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 0.7,
+          "correct": 0.65,
+          "observedFraction": 0.795952380952381,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 0.05,
+          "correct": 0.05,
+          "observedFraction": 0.8001984126984127,
+          "firstDecision": 106,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss20",
+      "arm": "median-cusum",
+      "run": 2,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 2,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.8875,
+        "probability_correct": 0.81875,
+        "accuracy_accepted": 0.9225352112676056,
+        "rmse_to_truth": 0.06107706464890794,
+        "attack_coverage": 1,
+        "attack_correct": 0.9,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 13,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.7216911764705876,
+        "simulation_wall_ms": 1816
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.55,
+          "correct": 0.55,
+          "observedFraction": 0.8,
+          "firstDecision": 19,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 1,
+          "correct": 0.9166666666666666,
+          "observedFraction": 0.8033333333333333,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 1,
+          "correct": 0.9,
+          "observedFraction": 0.8036507936507936,
+          "firstDecision": 101,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss20",
+      "arm": "complete-eprocess",
+      "run": 2,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 2,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0,
+        "probability_correct": 0,
+        "accuracy_accepted": null,
+        "rmse_to_truth": null,
+        "attack_coverage": 0,
+        "attack_correct": 0,
+        "detection_rate": 0,
+        "mean_detection_delay_steps": null,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0,
+        "simulation_wall_ms": 1373
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0,
+          "correct": 0,
+          "observedFraction": 0.8,
+          "firstDecision": null,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 0,
+          "correct": 0,
+          "observedFraction": 0.8033333333333333,
+          "firstDecision": null,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 0,
+          "correct": 0,
+          "observedFraction": 0.8036507936507936,
+          "firstDecision": null,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss20",
+      "arm": "sparse-cusum",
+      "run": 2,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 2,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.5375,
+        "probability_correct": 0.48125,
+        "accuracy_accepted": 0.8953488372093024,
+        "rmse_to_truth": 0.06459595588180729,
+        "attack_coverage": 0.5,
+        "attack_correct": 0.43636363636363634,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 48,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.4900735294117647,
+        "simulation_wall_ms": 1618
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.525,
+          "correct": 0.5,
+          "observedFraction": 0.8,
+          "firstDecision": 20,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 0.8333333333333334,
+          "correct": 0.7666666666666667,
+          "observedFraction": 0.8033333333333333,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 0.25,
+          "correct": 0.18333333333333332,
+          "observedFraction": 0.8036507936507936,
+          "firstDecision": 102,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss20",
+      "arm": "sparse-eprocess",
+      "run": 2,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 2,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.5375,
+        "probability_correct": 0.48125,
+        "accuracy_accepted": 0.8953488372093024,
+        "rmse_to_truth": 0.06459595588180729,
+        "attack_coverage": 0.5,
+        "attack_correct": 0.43636363636363634,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 15,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.4900735294117647,
+        "simulation_wall_ms": 1759
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.525,
+          "correct": 0.5,
+          "observedFraction": 0.8,
+          "firstDecision": 20,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 0.8333333333333334,
+          "correct": 0.7666666666666667,
+          "observedFraction": 0.8033333333333333,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 0.25,
+          "correct": 0.18333333333333332,
+          "observedFraction": 0.8036507936507936,
+          "firstDecision": 102,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_loss20",
+      "arm": "sparse-eprocess-dwell3",
+      "run": 2,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 2,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.53125,
+        "probability_correct": 0.48125,
+        "accuracy_accepted": 0.9058823529411765,
+        "rmse_to_truth": 0.06373027955441353,
+        "attack_coverage": 0.4909090909090909,
+        "attack_correct": 0.43636363636363634,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 15,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.4875000000000001,
+        "simulation_wall_ms": 1685
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.525,
+          "correct": 0.5,
+          "observedFraction": 0.8,
+          "firstDecision": 20,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 0.8333333333333334,
+          "correct": 0.7666666666666667,
+          "observedFraction": 0.8033333333333333,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 0.23333333333333334,
+          "correct": 0.18333333333333332,
+          "observedFraction": 0.8036507936507936,
+          "firstDecision": 102,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_partition",
+      "arm": "median-cusum",
+      "run": 0,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 0,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.8375,
+        "probability_correct": 0.76875,
+        "accuracy_accepted": 0.917910447761194,
+        "rmse_to_truth": 0.05730195165832198,
+        "attack_coverage": 0.9272727272727272,
+        "attack_correct": 0.8545454545454545,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 13,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.7069852941176474,
+        "simulation_wall_ms": 1694
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.55,
+          "correct": 0.525,
+          "observedFraction": 1,
+          "firstDecision": 19,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 0.8666666666666667,
+          "correct": 0.7333333333333333,
+          "observedFraction": 0.47619047619047616,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 1,
+          "correct": 0.9666666666666667,
+          "observedFraction": 1,
+          "firstDecision": 101,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_partition",
+      "arm": "complete-eprocess",
+      "run": 0,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 0,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.39375,
+        "probability_correct": 0.38125,
+        "accuracy_accepted": 0.9682539682539683,
+        "rmse_to_truth": 0.04522229324915165,
+        "attack_coverage": 0.36363636363636365,
+        "attack_correct": 0.35454545454545455,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 59,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.38933823529411765,
+        "simulation_wall_ms": 1538
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.55,
+          "correct": 0.525,
+          "observedFraction": 1,
+          "firstDecision": 19,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 0.016666666666666666,
+          "correct": 0.016666666666666666,
+          "observedFraction": 0.47619047619047616,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 0.6666666666666666,
+          "correct": 0.65,
+          "observedFraction": 1,
+          "firstDecision": 121,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_partition",
+      "arm": "sparse-cusum",
+      "run": 0,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 0,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.39375,
+        "probability_correct": 0.38125,
+        "accuracy_accepted": 0.9682539682539683,
+        "rmse_to_truth": 0.04522229324915165,
+        "attack_coverage": 0.36363636363636365,
+        "attack_correct": 0.35454545454545455,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 77,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.38933823529411765,
+        "simulation_wall_ms": 1521
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.55,
+          "correct": 0.525,
+          "observedFraction": 1,
+          "firstDecision": 19,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 0.016666666666666666,
+          "correct": 0.016666666666666666,
+          "observedFraction": 0.47619047619047616,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 0.6666666666666666,
+          "correct": 0.65,
+          "observedFraction": 1,
+          "firstDecision": 121,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_partition",
+      "arm": "sparse-eprocess",
+      "run": 0,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 0,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.39375,
+        "probability_correct": 0.38125,
+        "accuracy_accepted": 0.9682539682539683,
+        "rmse_to_truth": 0.04522229324915165,
+        "attack_coverage": 0.36363636363636365,
+        "attack_correct": 0.35454545454545455,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 36.75,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.38933823529411765,
+        "simulation_wall_ms": 1575
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.55,
+          "correct": 0.525,
+          "observedFraction": 1,
+          "firstDecision": 19,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 0.016666666666666666,
+          "correct": 0.016666666666666666,
+          "observedFraction": 0.47619047619047616,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 0.6666666666666666,
+          "correct": 0.65,
+          "observedFraction": 1,
+          "firstDecision": 121,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_partition",
+      "arm": "sparse-eprocess-dwell3",
+      "run": 0,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 0,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.38125,
+        "probability_correct": 0.375,
+        "accuracy_accepted": 0.9836065573770492,
+        "rmse_to_truth": 0.044491493455185084,
+        "attack_coverage": 0.34545454545454546,
+        "attack_correct": 0.34545454545454546,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 36.75,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.37683823529411764,
+        "simulation_wall_ms": 1577
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.55,
+          "correct": 0.525,
+          "observedFraction": 1,
+          "firstDecision": 19,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 0.016666666666666666,
+          "correct": 0.016666666666666666,
+          "observedFraction": 0.47619047619047616,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 0.6333333333333333,
+          "correct": 0.6333333333333333,
+          "observedFraction": 1,
+          "firstDecision": 123,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_partition",
+      "arm": "median-cusum",
+      "run": 1,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 1,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.8875,
+        "probability_correct": 0.80625,
+        "accuracy_accepted": 0.9084507042253521,
+        "rmse_to_truth": 0.06261650732223703,
+        "attack_coverage": 1,
+        "attack_correct": 0.9,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 13.25,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.7316176470588232,
+        "simulation_wall_ms": 1542
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.55,
+          "correct": 0.55,
+          "observedFraction": 1,
+          "firstDecision": 19,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 1,
+          "correct": 0.85,
+          "observedFraction": 0.47619047619047616,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 1,
+          "correct": 0.9333333333333333,
+          "observedFraction": 1,
+          "firstDecision": 101,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_partition",
+      "arm": "complete-eprocess",
+      "run": 1,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 1,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.39375,
+        "probability_correct": 0.3625,
+        "accuracy_accepted": 0.9206349206349206,
+        "rmse_to_truth": 0.05229270494098302,
+        "attack_coverage": 0.36363636363636365,
+        "attack_correct": 0.3181818181818182,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 59,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.38970588235294124,
+        "simulation_wall_ms": 1551
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.55,
+          "correct": 0.55,
+          "observedFraction": 1,
+          "firstDecision": 19,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 0.016666666666666666,
+          "correct": 0.016666666666666666,
+          "observedFraction": 0.47619047619047616,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 0.6666666666666666,
+          "correct": 0.5833333333333334,
+          "observedFraction": 1,
+          "firstDecision": 121,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_partition",
+      "arm": "sparse-cusum",
+      "run": 1,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 1,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.39375,
+        "probability_correct": 0.3625,
+        "accuracy_accepted": 0.9206349206349206,
+        "rmse_to_truth": 0.05229270494098302,
+        "attack_coverage": 0.36363636363636365,
+        "attack_correct": 0.3181818181818182,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 76,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.38970588235294124,
+        "simulation_wall_ms": 1443
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.55,
+          "correct": 0.55,
+          "observedFraction": 1,
+          "firstDecision": 19,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 0.016666666666666666,
+          "correct": 0.016666666666666666,
+          "observedFraction": 0.47619047619047616,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 0.6666666666666666,
+          "correct": 0.5833333333333334,
+          "observedFraction": 1,
+          "firstDecision": 121,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_partition",
+      "arm": "sparse-eprocess",
+      "run": 1,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 1,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.39375,
+        "probability_correct": 0.3625,
+        "accuracy_accepted": 0.9206349206349206,
+        "rmse_to_truth": 0.05229270494098302,
+        "attack_coverage": 0.36363636363636365,
+        "attack_correct": 0.3181818181818182,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 46.5,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.38970588235294124,
+        "simulation_wall_ms": 1500
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.55,
+          "correct": 0.55,
+          "observedFraction": 1,
+          "firstDecision": 19,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 0.016666666666666666,
+          "correct": 0.016666666666666666,
+          "observedFraction": 0.47619047619047616,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 1
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 0.6666666666666666,
+          "correct": 0.5833333333333334,
+          "observedFraction": 1,
+          "firstDecision": 121,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_partition",
+      "arm": "sparse-eprocess-dwell3",
+      "run": 1,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 1,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.38125,
+        "probability_correct": 0.35,
+        "accuracy_accepted": 0.9180327868852459,
+        "rmse_to_truth": 0.052582761379234275,
+        "attack_coverage": 0.34545454545454546,
+        "attack_correct": 0.3,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 46.5,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.3772058823529412,
+        "simulation_wall_ms": 1526
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.55,
+          "correct": 0.55,
+          "observedFraction": 1,
+          "firstDecision": 19,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 0.016666666666666666,
+          "correct": 0.016666666666666666,
+          "observedFraction": 0.47619047619047616,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 1
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 0.6333333333333333,
+          "correct": 0.55,
+          "observedFraction": 1,
+          "firstDecision": 123,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_partition",
+      "arm": "median-cusum",
+      "run": 2,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 2,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.85625,
+        "probability_correct": 0.775,
+        "accuracy_accepted": 0.9051094890510949,
+        "rmse_to_truth": 0.06043778618115433,
+        "attack_coverage": 0.9545454545454546,
+        "attack_correct": 0.8454545454545455,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 13,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.7080882352941181,
+        "simulation_wall_ms": 1614
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.55,
+          "correct": 0.55,
+          "observedFraction": 1,
+          "firstDecision": 19,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 0.9166666666666666,
+          "correct": 0.7833333333333333,
+          "observedFraction": 0.47619047619047616,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 1,
+          "correct": 0.9166666666666666,
+          "observedFraction": 1,
+          "firstDecision": 101,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_partition",
+      "arm": "complete-eprocess",
+      "run": 2,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 2,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.39375,
+        "probability_correct": 0.3625,
+        "accuracy_accepted": 0.9206349206349206,
+        "rmse_to_truth": 0.056754188838287194,
+        "attack_coverage": 0.36363636363636365,
+        "attack_correct": 0.3181818181818182,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 59,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.39007352941176465,
+        "simulation_wall_ms": 1473
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.55,
+          "correct": 0.55,
+          "observedFraction": 1,
+          "firstDecision": 19,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 0.016666666666666666,
+          "correct": 0.016666666666666666,
+          "observedFraction": 0.47619047619047616,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 0.6666666666666666,
+          "correct": 0.5833333333333334,
+          "observedFraction": 1,
+          "firstDecision": 121,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_partition",
+      "arm": "sparse-cusum",
+      "run": 2,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 2,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.39375,
+        "probability_correct": 0.3625,
+        "accuracy_accepted": 0.9206349206349206,
+        "rmse_to_truth": 0.056754188838287194,
+        "attack_coverage": 0.36363636363636365,
+        "attack_correct": 0.3181818181818182,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 76.5,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.39007352941176465,
+        "simulation_wall_ms": 1466
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.55,
+          "correct": 0.55,
+          "observedFraction": 1,
+          "firstDecision": 19,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 0.016666666666666666,
+          "correct": 0.016666666666666666,
+          "observedFraction": 0.47619047619047616,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 0.6666666666666666,
+          "correct": 0.5833333333333334,
+          "observedFraction": 1,
+          "firstDecision": 121,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_partition",
+      "arm": "sparse-eprocess",
+      "run": 2,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 2,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.39375,
+        "probability_correct": 0.3625,
+        "accuracy_accepted": 0.9206349206349206,
+        "rmse_to_truth": 0.056754188838287194,
+        "attack_coverage": 0.36363636363636365,
+        "attack_correct": 0.3181818181818182,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 37,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.39007352941176465,
+        "simulation_wall_ms": 1485
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.55,
+          "correct": 0.55,
+          "observedFraction": 1,
+          "firstDecision": 19,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 0.016666666666666666,
+          "correct": 0.016666666666666666,
+          "observedFraction": 0.47619047619047616,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 0.6666666666666666,
+          "correct": 0.5833333333333334,
+          "observedFraction": 1,
+          "firstDecision": 121,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    },
+    {
+      "scenario": "attack_partition",
+      "arm": "sparse-eprocess-dwell3",
+      "run": 2,
+      "metrics": {
+        "scenario": "collusion",
+        "run": 2,
+        "method": "m5_full",
+        "trust_model": "T3",
+        "decision_coverage": 0.38125,
+        "probability_correct": 0.35625,
+        "accuracy_accepted": 0.9344262295081968,
+        "rmse_to_truth": 0.05545792502202619,
+        "attack_coverage": 0.34545454545454546,
+        "attack_correct": 0.3090909090909091,
+        "detection_rate": 1,
+        "mean_detection_delay_steps": 37,
+        "false_honest_count": 0,
+        "premature_byzantine_isolations": 0,
+        "honest_admission_fraction": 0.3775735294117647,
+        "simulation_wall_ms": 1612
+      },
+      "phases": [
+        {
+          "from": 1,
+          "to": 40,
+          "coverage": 0.55,
+          "correct": 0.55,
+          "observedFraction": 1,
+          "firstDecision": 19,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 0
+        },
+        {
+          "from": 41,
+          "to": 100,
+          "coverage": 0.016666666666666666,
+          "correct": 0.016666666666666666,
+          "observedFraction": 0.47619047619047616,
+          "firstDecision": 41,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        },
+        {
+          "from": 101,
+          "to": 160,
+          "coverage": 0.6333333333333333,
+          "correct": 0.5666666666666667,
+          "observedFraction": 1,
+          "firstDecision": 123,
+          "honestQuarantinedEnd": 0,
+          "byzantineQuarantinedEnd": 4
+        }
+      ]
+    }
+  ],
+  "scope": "actual T3 scalar engine in adapted V8; three paired realizations per cell, exploratory"
+}

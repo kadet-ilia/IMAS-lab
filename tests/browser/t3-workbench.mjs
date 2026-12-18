@@ -1,0 +1,95 @@
+import assert from "node:assert/strict";
+import {createRequire} from "node:module";
+import {pathToFileURL} from "node:url";
+const require=createRequire(new URL("../../gui/package.json",import.meta.url));
+const {chromium}=require("playwright-core");
+const pkg=(await import(pathToFileURL(require.resolve("@sparticuz/chromium")).href)).default;
+const executablePath=process.env.IMAS_CHROMIUM_PATH||process.env.CHROME_PATH||(process.platform==="linux"?await pkg.executablePath():undefined);
+if(!executablePath)throw Error("Set IMAS_CHROMIUM_PATH to an installed Chromium/Chrome executable");
+const browser=await chromium.launch({executablePath,args:process.platform==="linux"&&!process.env.IMAS_CHROMIUM_PATH&&!process.env.CHROME_PATH?pkg.args:["--no-sandbox","--disable-dev-shm-usage"],headless:true});
+try{
+ const page=await browser.newPage({acceptDownloads:true}),errors=[];
+ page.on("pageerror",e=>errors.push(e.message));
+ await page.goto(new URL("/workspace.html?experiment=E1",process.env.IMAS_BASE_URL||"http://127.0.0.1:4173").href,{waitUntil:"domcontentloaded"});
+ await page.getByRole("button",{name:"T3 — исследование",exact:true}).click();
+ await page.getByRole("heading",{name:"Модель доверия T3"}).waitFor();
+ const panel=page.locator(".t3-workbench");
+ await panel.getByTestId("t3-detector").waitFor({timeout:10000}).catch(()=>{throw Error("T3_UI_CONTRACT_MISSING: rebuild gui and restart preview from current revision");});
+ assert.equal(await panel.getByTestId("t3-detector").getAttribute("aria-label"),"Детектор");
+ assert.equal(await panel.getByTestId("t3-contextStatistic").getAttribute("aria-label"),"Статистика детектора");
+ await panel.getByTestId("t3-n").fill("7");
+ await panel.getByTestId("t3-actualFaults").fill("1");
+ await panel.getByTestId("t3-badBound").fill("1");
+ await panel.getByTestId("t3-detector").selectOption("eprocess");
+ await panel.getByTestId("t3-contextStatistic").selectOption("boundedMean");
+ await panel.getByTestId("t3-contextStress").check();
+ await panel.getByTestId("t3-restartUnqualified").check();
+ await panel.getByTestId("t3-contextUncertain").check();
+ await panel.getByRole("button",{name:"Запустить T3",exact:true}).click();
+ const outcome=panel.getByRole("heading",{name:"Показатели полного горизонта"}).or(panel.getByRole("alert"));
+ await outcome.first().waitFor({timeout:60000});
+ if(await panel.getByRole("alert").count())throw Error("T3_WORKER_FAILURE: "+await panel.getByRole("alert").innerText());
+ // Check the standalone workspace and live palette changes without rerunning T3.
+ const themes=new Set(),colors=new Set();
+ for(const button of await page.locator(".theme-switch .sketch-dot").all()){
+  await button.click();
+  await page.waitForFunction(()=>!document.documentElement.classList.contains("theme-morph"));
+  themes.add(await page.locator("html").getAttribute("data-sketch"));
+  const stroke=await panel.locator(".t3-chart .recharts-line-curve").nth(1).evaluate(line=>getComputedStyle(line).stroke);
+  assert.notEqual(stroke,"none");
+  colors.add(stroke);
+ }
+ assert.equal(themes.size,5);
+ assert.equal(colors.size,5);
+ const viewport=page.viewportSize();
+ for(const width of [1440,390]){
+  await page.setViewportSize({width,height:900});
+  await page.waitForFunction(()=>Array.from(document.querySelectorAll(".t3-chart .recharts-wrapper")).every(chart=>chart.clientWidth<=chart.closest(".t3-chart").clientWidth));
+  assert.ok(await panel.evaluate(el=>el.clientWidth>=el.parentElement.clientWidth-2 && el.scrollWidth<=el.clientWidth+1),"T3 workspace width at "+width);
+ }
+ await page.setViewportSize(viewport);
+ const downloadPromise=page.waitForEvent("download");
+ await panel.getByRole("button",{name:"Экспорт JSON"}).click();
+ const download=await downloadPromise,stream=await download.createReadStream(),parts=[];
+ for await(const part of stream)parts.push(part);
+ const result=JSON.parse(Buffer.concat(parts).toString("utf8"));
+ assert.equal(result.trajectory.length,140);assert.equal(result.passport.contextDetector.statistic,"boundedMean");assert.equal(result.passport.contextSchedule[1].profile,"uncertain");assert.equal(result.assumptions.operationalAuthorization,false);assert.equal(result.rows.length,3);
+ // Second run exercises the new sparse path with actual E1 transport stress.
+ await panel.getByTestId("t3-contextStatistic").selectOption("sparseMean");
+ await panel.getByTestId("t3-restartGoodTicks").fill("3");
+ await panel.getByTestId("t3-messageLoss").fill("0.1");
+ await panel.getByTestId("t3-partitionStress").check();
+ await panel.getByTestId("t3-rosterMode").selectOption("hybrid");
+ await panel.getByTestId("t3-rosterSize").fill("4");
+ await panel.getByTestId("t3-missingPatience").fill("6");
+ await panel.getByRole("button",{name:"Запустить T3",exact:true}).click();
+ await outcome.first().waitFor({timeout:60000});
+ if(await panel.getByRole("alert").count())throw Error("T3_SPARSE_WORKER_FAILURE: "+await panel.getByRole("alert").innerText());
+ const nextDownload=page.waitForEvent("download");
+ await panel.getByRole("button",{name:"Экспорт JSON"}).click();
+ const nextStream=await (await nextDownload).createReadStream(),nextParts=[];
+ for await(const part of nextStream)nextParts.push(part);
+ const sparse=JSON.parse(Buffer.concat(nextParts).toString("utf8"));
+ assert.equal(sparse.trajectory.length,140);assert.equal(sparse.passport.contextDetector.statistic,"sparseMean");assert.ok(sparse.passport.contextDetector.missingness);assert.equal(sparse.parameters.messageLoss,.1);assert.equal(sparse.parameters.partitionStress,true);assert.equal(sparse.passport.localRoster.mode,"hybrid");assert.equal(sparse.passport.localRoster.size,4);assert.equal(sparse.passport.qualification.missingRevocationPatience,6);assert.ok(sparse.trajectory.every(x=>x.availability));assert.equal(sparse.passport.qualification.restartGoodTicks,3);assert.equal(sparse.assumptions.operationalAuthorization,false);
+ await panel.getByTestId("t3-dynamicTopology").check();
+ await panel.getByTestId("t3-rosterMode").selectOption("bank");
+ await panel.getByRole("button",{name:"Запустить T3",exact:true}).click();
+ await outcome.first().waitFor({timeout:60000});
+ if(await panel.getByRole("alert").count())throw Error("T3_BANK_WORKER_FAILURE: "+await panel.getByRole("alert").innerText());
+ const bankDownload=page.waitForEvent("download");await panel.getByRole("button",{name:"Экспорт JSON"}).click();const bankParts=[];
+ for await(const part of await (await bankDownload).createReadStream())bankParts.push(part);
+ const bank=JSON.parse(Buffer.concat(bankParts).toString("utf8"));assert.equal(bank.passport.rosterBank.members.length,3);assert.equal(bank.passport.rosterBank.operationalAuthorization,false);assert.ok(bank.trajectory.every(x=>x.rosterBank));assert.equal(bank.parameters.dynamicTopology,true);
+ await panel.getByTestId("t3-rosterMode").selectOption("adaptive");
+ await panel.getByTestId("t3-freshTopology").check();
+ await panel.getByTestId("t3-adaptiveMemory").fill("0.8");
+ await panel.getByRole("button",{name:"Запустить T3",exact:true}).click();
+ await outcome.first().waitFor({timeout:60000});
+ if(await panel.getByRole("alert").count())throw Error("T3_ADAPTIVE_WORKER_FAILURE: "+await panel.getByRole("alert").innerText());
+ const adaptiveDownload=page.waitForEvent("download");await panel.getByRole("button",{name:"Экспорт JSON"}).click();const adaptiveParts=[];
+ for await(const part of await (await adaptiveDownload).createReadStream())adaptiveParts.push(part);
+ const adaptive=JSON.parse(Buffer.concat(adaptiveParts).toString("utf8"));
+ assert.equal(adaptive.version,"t3-workbench-0.15.0");assert.equal(adaptive.passport.adaptiveRoster.totalRisk,.05);assert.equal(adaptive.passport.adaptiveRoster.groups,4);assert.equal(adaptive.passport.adaptiveRoster.operationalAuthorization,false);assert.equal(adaptive.parameters.adaptiveMemory,.8);assert.equal(adaptive.passport.freshTopology.history.length,3);assert.ok(adaptive.trajectory.every(x=>x.adaptiveRoster.selectedObserved<=x.adaptiveRoster.telemetryObserved));
+ await page.getByRole("button",{name:"Динамика доверия и выявление нарушителей",exact:true}).click();
+ await panel.waitFor({state:"detached"});assert.equal(await panel.count(),0);assert.deepEqual(errors,[]);
+ console.log("T3_BROWSER_SMOKE_PASS");
+}finally{await browser.close();}

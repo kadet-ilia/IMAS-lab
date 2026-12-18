@@ -1,0 +1,10 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {auditComparison,auditScale} from "../../gui/src/trustT3/evidenceAudit.js";
+const scenarios=["nominal","dynamic","on_off","collusion"],arms=["T1","T2",...["default","overlap","legacy","sequential"].flatMap(m=>["full","partial"].map(k=>"T3-"+m+"-m5_"+k))];
+const phase=ticks=>({ticks,accepted:ticks,correctCount:ticks,incorrectCount:0,abstainCount:0,attackTicks:0,coverage:ticks?1:null,correct:ticks?1:null,incorrect:ticks?0:null,abstain:ticks?0:null,rmse:ticks?0:null,attackCoverage:null,attackCorrect:null});
+function archive(){const rows=scenarios.flatMap(scenario=>arms.map(arm=>({scenario,arm,run:0,coverage:1,correct:1,incorrect:0,abstain:0,rmse:0,loss:0,phases:{full:phase(100),qualification:phase(0),operational:phase(100)}})));return {config:{n_steps:100,paired_exogenous_events:true},runs:1,warmup:0,beta:.1,rows,summary:rows.map(r=>({...r,n:1,rmse_n:1,fullCoverage:1,fullCorrect:1}))};}
+test("complete archive recomputed",()=>{const r=auditComparison(archive());assert.equal(r.records,40);assert.equal(r.recomputed[0].full.loss,0);});
+test("duplicate or incomplete archive rejected",()=>{let a=archive();a.rows[1]=a.rows[0];assert.throws(()=>auditComparison(a));a=archive();a.rows.pop();assert.throws(()=>auditComparison(a));});
+test("tampered counts, summary and loss rejected",()=>{let a=archive();a.rows[0].phases.full.correctCount=99;assert.throws(()=>auditComparison(a));a=archive();a.summary[0].correct=.9;assert.throws(()=>auditComparison(a));a=archive();a.rows[0].loss=.1;assert.throws(()=>auditComparison(a));});
+test("short scale cannot pass full horizon",()=>{const rows=[21,50,100,160].map(n=>({n,f:4,horizon:40,orderedPairs:n*(n-1),processedEvidence:40*n*(n-1),initMs:1,meanTickMs:1,p95TickMs:2,maxTickMs:3,finalAdmitted:n,finalQuarantined:0,firstDecision:34,coverage:7/40}));assert.equal(auditScale({rows}).fullHorizon,false);assert.equal(auditScale({rows},{requiredHorizon:40}).fullHorizon,true);rows[0].processedEvidence--;assert.throws(()=>auditScale({rows}));});

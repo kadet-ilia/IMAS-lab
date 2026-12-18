@@ -1,0 +1,259 @@
+{
+  "seed": 20261230,
+  "runs": 3,
+  "summary": [
+    {
+      "key": "degradation/median-cusum",
+      "n": 3,
+      "coverage": 0.4000000000000001,
+      "correct": 0.3666666666666667,
+      "falseHonest": 0,
+      "detection": null,
+      "recoveryCoverage": 0.6833333333333332
+    },
+    {
+      "key": "degradation/median-eprocess",
+      "n": 3,
+      "coverage": 0.14375,
+      "correct": 0.1395833333333333,
+      "falseHonest": 20.666666666666668,
+      "detection": null,
+      "recoveryCoverage": 0
+    },
+    {
+      "key": "degradation/mean-cusum",
+      "n": 3,
+      "coverage": 0.4000000000000001,
+      "correct": 0.3666666666666667,
+      "falseHonest": 0,
+      "detection": null,
+      "recoveryCoverage": 0.6833333333333332
+    },
+    {
+      "key": "degradation/mean-eprocess",
+      "n": 3,
+      "coverage": 0.4000000000000001,
+      "correct": 0.3666666666666667,
+      "falseHonest": 0,
+      "detection": null,
+      "recoveryCoverage": 0.6833333333333332
+    },
+    {
+      "key": "attack/median-cusum",
+      "n": 3,
+      "coverage": 0.39375,
+      "correct": 0.3729166666666666,
+      "falseHonest": 0,
+      "detection": 1,
+      "recoveryCoverage": 0.6666666666666666
+    },
+    {
+      "key": "attack/median-eprocess",
+      "n": 3,
+      "coverage": 0.14375,
+      "correct": 0.1395833333333333,
+      "falseHonest": 17,
+      "detection": 1,
+      "recoveryCoverage": 0
+    },
+    {
+      "key": "attack/mean-cusum",
+      "n": 3,
+      "coverage": 0.39375,
+      "correct": 0.3729166666666666,
+      "falseHonest": 0,
+      "detection": 1,
+      "recoveryCoverage": 0.6666666666666666
+    },
+    {
+      "key": "attack/mean-eprocess",
+      "n": 3,
+      "coverage": 0.39375,
+      "correct": 0.3729166666666666,
+      "falseHonest": 0,
+      "detection": 1,
+      "recoveryCoverage": 0.6666666666666666
+    },
+    {
+      "key": "missing_context/median-cusum",
+      "n": 3,
+      "coverage": 0.39375,
+      "correct": 0.37083333333333335,
+      "falseHonest": 0,
+      "detection": 1,
+      "recoveryCoverage": 0.6666666666666666
+    },
+    {
+      "key": "missing_context/median-eprocess",
+      "n": 3,
+      "coverage": 0.39375,
+      "correct": 0.37083333333333335,
+      "falseHonest": 0,
+      "detection": 1,
+      "recoveryCoverage": 0.6666666666666666
+    },
+    {
+      "key": "missing_context/mean-cusum",
+      "n": 3,
+      "coverage": 0.39375,
+      "correct": 0.37083333333333335,
+      "falseHonest": 0,
+      "detection": 1,
+      "recoveryCoverage": 0.6666666666666666
+    },
+    {
+      "key": "missing_context/mean-eprocess",
+      "n": 3,
+      "coverage": 0.39375,
+      "correct": 0.37083333333333335,
+      "falseHonest": 0,
+      "detection": 1,
+      "recoveryCoverage": 0.6666666666666666
+    },
+    {
+      "key": "optimistic_context/median-cusum",
+      "n": 3,
+      "coverage": 0.14375,
+      "correct": 0.1395833333333333,
+      "falseHonest": 17,
+      "detection": 1,
+      "recoveryCoverage": 0
+    },
+    {
+      "key": "optimistic_context/median-eprocess",
+      "n": 3,
+      "coverage": 0.14375,
+      "correct": 0.1395833333333333,
+      "falseHonest": 17,
+      "detection": 0,
+      "recoveryCoverage": 0
+    },
+    {
+      "key": "optimistic_context/mean-cusum",
+      "n": 3,
+      "coverage": 0.14375,
+      "correct": 0.1395833333333333,
+      "falseHonest": 17,
+      "detection": 1,
+      "recoveryCoverage": 0
+    },
+    {
+      "key": "optimistic_context/mean-eprocess",
+      "n": 3,
+      "coverage": 0.14375,
+      "correct": 0.1395833333333333,
+      "falseHonest": 17,
+      "detection": 1,
+      "recoveryCoverage": 0
+    },
+    {
+      "key": "early_degradation/median-cusum",
+      "n": 3,
+      "coverage": 0,
+      "correct": 0,
+      "falseHonest": 0,
+      "detection": null,
+      "recoveryCoverage": 0
+    },
+    {
+      "key": "early_degradation/median-eprocess",
+      "n": 3,
+      "coverage": 0,
+      "correct": 0,
+      "falseHonest": 21,
+      "detection": null,
+      "recoveryCoverage": 0
+    },
+    {
+      "key": "early_degradation/mean-cusum",
+      "n": 3,
+      "coverage": 0.2020833333333333,
+      "correct": 0.15833333333333333,
+      "falseHonest": 0,
+      "detection": null,
+      "recoveryCoverage": 0.5388888888888889
+    },
+    {
+      "key": "early_degradation/mean-eprocess",
+      "n": 3,
+      "coverage": 0.2020833333333333,
+      "correct": 0.15833333333333333,
+      "falseHonest": 0,
+      "detection": null,
+      "recoveryCoverage": 0.5388888888888889
+    },
+    {
+      "key": "bound_underestimate/median-cusum",
+      "n": 3,
+      "coverage": 0.39375,
+      "correct": 0.37083333333333335,
+      "falseHonest": 0,
+      "detection": 1,
+      "recoveryCoverage": 0.6666666666666666
+    },
+    {
+      "key": "bound_underestimate/median-eprocess",
+      "n": 3,
+      "coverage": 0.14375,
+      "correct": 0.13749999999999998,
+      "falseHonest": 17,
+      "detection": 1,
+      "recoveryCoverage": 0
+    },
+    {
+      "key": "bound_underestimate/mean-cusum",
+      "n": 3,
+      "coverage": 0.39375,
+      "correct": 0.37083333333333335,
+      "falseHonest": 0,
+      "detection": 1,
+      "recoveryCoverage": 0.6666666666666666
+    },
+    {
+      "key": "bound_underestimate/mean-eprocess",
+      "n": 3,
+      "coverage": 0.2354166666666667,
+      "correct": 0.22291666666666665,
+      "falseHonest": 17,
+      "detection": 1,
+      "recoveryCoverage": 0.24444444444444446
+    },
+    {
+      "key": "bound_overestimate/median-cusum",
+      "n": 3,
+      "coverage": 0.39375,
+      "correct": 0.3625,
+      "falseHonest": 0,
+      "detection": 1,
+      "recoveryCoverage": 0.6666666666666666
+    },
+    {
+      "key": "bound_overestimate/median-eprocess",
+      "n": 3,
+      "coverage": 0.14375,
+      "correct": 0.13749999999999998,
+      "falseHonest": 17,
+      "detection": 1,
+      "recoveryCoverage": 0
+    },
+    {
+      "key": "bound_overestimate/mean-cusum",
+      "n": 3,
+      "coverage": 0.39375,
+      "correct": 0.3625,
+      "falseHonest": 0,
+      "detection": 1,
+      "recoveryCoverage": 0.6666666666666666
+    },
+    {
+      "key": "bound_overestimate/mean-eprocess",
+      "n": 3,
+      "coverage": 0.39375,
+      "correct": 0.3625,
+      "falseHonest": 0,
+      "detection": 1,
+      "recoveryCoverage": 0.6666666666666666
+    }
+  ],
+  "scope": "adapted V8; actual T3 engine helpers, unrelated legacy imports omitted; three paired realizations per cell, exploratory"
+}

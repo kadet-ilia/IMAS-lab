@@ -1,0 +1,76 @@
+{
+  "seed": 20270104,
+  "runs": 1000,
+  "horizon": 160,
+  "start": 41,
+  "risk": 0.01,
+  "summary": [
+    {
+      "scenario": "independent_null",
+      "runs": 1000,
+      "alarms": 0,
+      "alarmRate": 0,
+      "premature": 0,
+      "afterStart": 0,
+      "meanDelay": null,
+      "completeFraction": 1,
+      "informativeFraction": 0.499175
+    },
+    {
+      "scenario": "common_loss_null",
+      "runs": 1000,
+      "alarms": 0,
+      "alarmRate": 0,
+      "premature": 0,
+      "afterStart": 0,
+      "meanDelay": null,
+      "completeFraction": 1,
+      "informativeFraction": 0.50036875
+    },
+    {
+      "scenario": "selective_balanced",
+      "runs": 1000,
+      "alarms": 1000,
+      "alarmRate": 1,
+      "premature": 0,
+      "afterStart": 1,
+      "meanDelay": 31.822,
+      "completeFraction": 1,
+      "informativeFraction": 0.4992125
+    },
+    {
+      "scenario": "selective_rare_high",
+      "runs": 1000,
+      "alarms": 236,
+      "alarmRate": 0.236,
+      "premature": 0,
+      "afterStart": 0.236,
+      "meanDelay": 95.94491525423729,
+      "completeFraction": 1,
+      "informativeFraction": 0.19735
+    },
+    {
+      "scenario": "selective_audit_dropout",
+      "runs": 1000,
+      "alarms": 707,
+      "alarmRate": 0.707,
+      "premature": 0,
+      "afterStart": 0.707,
+      "meanDelay": 74.51202263083451,
+      "completeFraction": 0.89905625,
+      "informativeFraction": 0.449825
+    },
+    {
+      "scenario": "heterogeneous_null_violation",
+      "runs": 1000,
+      "alarms": 1000,
+      "alarmRate": 1,
+      "premature": 1,
+      "afterStart": 0,
+      "meanDelay": null,
+      "completeFraction": 1,
+      "informativeFraction": 1
+    }
+  ],
+  "scope": "synthetic independent external paired audits; equal conditional delivery null; heterogeneous case deliberately violates comparability; no compromise identification"
+}

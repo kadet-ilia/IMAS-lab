@@ -1,0 +1,6 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {groupMedianLowerT3,syntheticMedianCalibrationT3} from "../../gui/src/trustT3/groupCalibration.js";
+test("median bound agrees with exhaustive Bernoulli enumeration for even and odd groups",()=>{for(const m of [3,4,5,6]){const f=1,h=m-f,p=.37;let e=0;for(let mask=0;mask<2**h;mask++){const a=Array.from({length:h},(_,i)=>(mask>>i)&1),k=a.reduce((s,x)=>s+x,0),b=[...a,...Array(f).fill(0)].sort((x,y)=>x-y);e+=(b[Math.floor((m-1)/2)]+b[Math.floor(m/2)])/2*p**k*(1-p)**(h-k);}assert.ok(Math.abs(groupMedianLowerT3({groups:m,badBound:f,successProbability:p}).lower-e)<1e-12);}});
+test("more contamination cannot improve lower bound; zero and unit endpoints",()=>{const lower=(f,p)=>groupMedianLowerT3({groups:20,badBound:f,successProbability:p}).lower;assert.equal(lower(4,0),0);assert.equal(lower(4,1),1);assert.ok(lower(4,.25)<lower(0,.25));assert.throws(()=>lower(10,.25));});
+test("independent degraded generator does not justify .25 group baseline",()=>{const x=syntheticMedianCalibrationT3({honestQuality:.25});assert.ok(x.lower<.002);assert.equal(x.usableForCurrentContextConfig,false);assert.equal(syntheticMedianCalibrationT3().usableForCurrentContextConfig,true);});
