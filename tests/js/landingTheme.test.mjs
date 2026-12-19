@@ -97,10 +97,10 @@ test("catalog handoff is same-origin and contains no selected experiment",()=>{
   assert.match(intro,/if\(!window\.imasCatalogDirect\)/);
   assert.match(intro,/window\.IMASPicker\.show\(\{direct:true\}\)/);
 });
-test("all six catalog entries resolve to the actual workspace tabs",()=>{
+test("all seven catalog entries resolve to the actual workspace tabs",()=>{
   const {api}=environment();
-  const expected=["trace","study-uncertainty","study-probgraph","study-petri","study-cascade","study-misinformation"];
-  assert.equal(EXPERIMENT_CATALOG.length,6);
+  const expected=["trace","study-uncertainty","study-probgraph","study-petri","study-cascade","study-misinformation","t3"];
+  assert.equal(EXPERIMENT_CATALOG.length,7);
   assert.deepEqual(EXPERIMENT_ROUTES.map(x=>x.tab),expected);
   for(const [i,item] of EXPERIMENT_CATALOG.entries()){
     assert.equal(item.id,"E"+(i+1));
@@ -113,11 +113,13 @@ test("all six catalog entries resolve to the actual workspace tabs",()=>{
     assert.equal(target.pathname,"/workspace.html");
     assert.equal(target.searchParams.get("theme"),"mono");
     assert.equal(experimentTabFromSearch(target.search),item.tab);
-    if(i>0)assert.equal(item.article.title,STUDY_DEFS.find(d=>"study-"+d.id===item.tab).title);
+    if(item.tab.startsWith("study-"))assert.equal(item.article.title,STUDY_DEFS.find(d=>"study-"+d.id===item.tab).title);
   }
   assert.equal(EXPERIMENT_CATALOG[0].article.authors,"Ушаков Илья Алексеевич");
+  assert.match(EXPERIMENT_CATALOG[6].article.publication,/004\.056:004\.89/);
+  assert.match(EXPERIMENT_CATALOG[6].article.title,/^Метод статистически обоснованного управления доверием/);
   assert.match(EXPERIMENT_CATALOG[0].article.source,/ИМАС_2_2026/);
-  for(const query of ["","?experiment=E7","?experiment=study-petri","?experiment=E2&experiment=E3","?experiment=https://example.com"])assert.equal(experimentTabFromSearch(query),"trace");
+  for(const query of ["","?experiment=E8","?experiment=study-petri","?experiment=E2&experiment=E3","?experiment=https://example.com"])assert.equal(experimentTabFromSearch(query),"trace");
   assert.equal(new URL(api.workspaceURL("light","https://example.com")).searchParams.has("experiment"),false);
 });
 
@@ -126,8 +128,8 @@ test("public picker metadata exactly matches the scientific catalog",()=>{
   const ctx={};vm.runInNewContext(dataSource,ctx);
   assert.deepEqual(JSON.parse(JSON.stringify(ctx.IMAS_EXPERIMENT_CATALOG)),JSON.parse(JSON.stringify(EXPERIMENT_CATALOG)));
 });
-test("the actual animation overlay has six navigable experiment tiles",()=>{
-  const matches=[...intro.matchAll(/class="previewTile" data-experiment="(E[1-6])"/g)];
+test("the actual animation overlay has seven navigable experiment tiles",()=>{
+  const matches=[...intro.matchAll(/class="previewTile" data-experiment="(E[1-7])"/g)];
   assert.deepEqual(matches.map(x=>x[1]),EXPERIMENT_ROUTES.map(x=>x.id));
   for(const item of EXPERIMENT_ROUTES){
     assert.ok(intro.includes('href="/workspace.html?experiment='+item.id+'"'));
@@ -161,8 +163,8 @@ test("five carousel layouts produce finite, bounded cyclic positions",()=>{
  assert.deepEqual(Array.from(api.variants),["rail","orbital","coverflow","drum","helix"]);
  for(const kind of api.variants){
   assert.ok(intro.includes('value="'+kind+'"'));
-  for(const [w,h] of [[320,180],[500,280],[800,480],[1280,650]])for(let p=-6;p<6;p+=.25)for(let i=0;i<6;i++)for(const tilt of [0,.5,1]){
-    const g=api.geometry(kind,i,p,w,h,tilt),repeat=api.geometry(kind,i,p+6,w,h,tilt);
+  for(const [w,h] of [[320,180],[500,280],[800,480],[1280,650]])for(let p=-7;p<7;p+=.25)for(let i=0;i<7;i++)for(const tilt of [0,.5,1]){
+    const g=api.geometry(kind,i,p,w,h,tilt),repeat=api.geometry(kind,i,p+7,w,h,tilt);
     assert.ok(Object.values(g).every(Number.isFinite));
     assert.ok(g.k>0&&g.opacity>=0&&g.opacity<=1&&g.x>=0&&g.x<=w&&g.y>=0&&g.y<=h);
     for(const key of ["x","y","k","rot","roll","opacity"])assert.ok(Math.abs(g[key]-repeat[key])<1e-8,kind+" "+key);
@@ -170,9 +172,9 @@ test("five carousel layouts produce finite, bounded cyclic positions",()=>{
   const front=api.geometry(kind,0,0,800,480,0);
   assert.equal(front.k,1);
  }
- assert.equal(api.nearest(-1),5);
- assert.equal(api.nearest(6),0);
- assert.equal(api.delta(0,5),1);
+ assert.equal(api.nearest(-1),6);
+ assert.equal(api.nearest(7),0);
+ assert.equal(api.delta(0,6),1);
 });
 test("carousel controls and neural field are present without replacing the handoff document",()=>{
  const src=readFileSync(new URL("../../gui/public/experiment-picker.js",import.meta.url),"utf8");

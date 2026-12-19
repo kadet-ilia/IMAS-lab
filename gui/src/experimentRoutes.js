@@ -6,6 +6,7 @@ export const EXPERIMENT_ROUTES = Object.freeze([
   {id:"E4",tab:"study-petri",label:"Опасные состояния"},
   {id:"E5",tab:"study-cascade",label:"Каскадные последствия"},
   {id:"E6",tab:"study-misinformation",label:"Нарушение коллективного решения"},
+  {id:"E7",tab:"t3",label:"Механизм доверия"},
 ].map(Object.freeze));
 
 export function experimentTabFromSearch(search="") {

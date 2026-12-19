@@ -2,19 +2,20 @@
    CSS transforms and Canvas 2D; no external libraries or WebGL. */
 (() => {
   const variants=Object.freeze(["rail","orbital","coverflow","drum","helix"]);
-  const mod=(v,n=6)=>((v%n)+n)%n;
-  const delta=(i,p)=>mod(i-p+3)-3;
+  const count=globalThis.IMAS_EXPERIMENT_CATALOG?.length??7,half=count/2;
+  const mod=(v,n=count)=>((v%n)+n)%n;
+  const delta=(i,p)=>mod(i-p+half)-half;
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
   const nearest=p=>mod(Math.round(p));
   // Size and position are CSS pixels. Depth and scale are normalized.
   function geometry(kind,i,p,w,h,tilt=0){
-    const d=delta(i,p),a=d*Math.PI/3,front=(1+Math.cos(a))/2;
+    const d=delta(i,p),a=d*Math.PI/half,front=(1+Math.cos(a))/2;
     const bw=Math.min(Math.max(1,w-10),clamp(w*.34,132,238)),bh=Math.min(Math.max(1,h-16),clamp(h*.62,162,300));
     const r=Math.max(0,(w-bw)*.44),ry=h*(.09+.14*clamp(tilt,0,1));
     let x=w/2,y=h*.5,k=1,rot=0,roll=0,z=front,opacity=1,hook=0;
     switch(kind){
       case "orbital":x+=Math.sin(a)*r;y=h*.46+Math.cos(a)*ry*.65;k=.51+.49*front;rot=-Math.sin(a)*35;roll=Math.sin(a)*4;break;
-      case "coverflow":x+=d*Math.min(w*.235,195);y+=Math.abs(d)*h*.025;k=1-Math.min(2.8,Math.abs(d))*.19;rot=-Math.sign(d)*Math.min(58,Math.abs(d)*32);z=1-Math.abs(d)/3;opacity=Math.abs(d)>2.45?.20:1;break;
+      case "coverflow":x+=d*Math.min(w*.235,195);y+=Math.abs(d)*h*.025;k=1-Math.min(2.8,Math.abs(d))*.19;rot=-Math.sign(d)*Math.min(58,Math.abs(d)*32);z=1-Math.abs(d)/half;opacity=Math.abs(d)>2.45?.20:1;break;
       case "drum":x+=Math.sin(a)*r*.69;y+=Math.sin(a)*h*.26;k=.48+.52*front;rot=Math.sin(a)*23;roll=Math.sin(a)*11;break;
       case "helix":x+=Math.sin(a)*r;y+=Math.sin(a+.55)*h*.20-Math.sin(.55)*h*.20;k=.48+.52*front;rot=-Math.sin(a)*36;roll=Math.sin(a)*8;break;
       default: x+=Math.sin(a)*r;y=h*.25+Math.cos(a)*ry+bh*(.55+.45*front)/2+9;k=.55+.45*front;rot=-Math.sin(a)*38;hook=h*.25+Math.cos(a)*ry;break;

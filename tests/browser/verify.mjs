@@ -110,7 +110,7 @@ if(await page.evaluate(()=>window.__pickerDocumentSentinel)!=="same-document")th
 if(await page.locator("html").getAttribute("data-sketch")!=="neon")throw Error("Theme was lost during landing handoff");
 if(await page.locator("#imas-experiment-select").count())throw Error("Workspace unexpectedly mounted in the picker");
 const cards=page.locator("#hoPreview .previewTile");
-if(await cards.count()!==6)throw Error("Expected six experiments");
+if(await cards.count()!==7)throw Error("Expected seven experiments");
 const article=page.locator("#hoArticle");
 const definitions=[
   ["E1","trace","Математическая модель интеллектуальной мультиагентной системы"],
@@ -118,6 +118,7 @@ const definitions=[
   ["E3","study-probgraph","Графо-вероятностное моделирование"],
   ["E4","study-petri","Формальное моделирование"],
   ["E5","study-cascade","Метод оценки рисков нарушения функционирования"],
+  ["E7","t3","Метод статистически обоснованного управления доверием"],
   ["E6","study-misinformation","Метод оценки рисков нарушения процессов коллективного принятия решений"],
 ];
 const variants=["rail","orbital","coverflow","drum","helix"];
@@ -164,7 +165,7 @@ for(const width of [1920,1280,800,390]){
   await page.setViewportSize({width,height:900});
   for(const variant of variants){
     await carouselPicker.selectOption(variant);
-    await selectExperiment("E6");
+    await selectExperiment("E7");
     await page.waitForFunction(v=>{const s=document.querySelector("#pickerScene");return s.dataset.renderedVariant===v&&s.dataset.renderedSize===s.clientWidth+"x"+s.clientHeight;},variant);
     const geometry=await page.evaluate(()=>{
       const grid=document.querySelector("#hoPreview").getBoundingClientRect(),panel=document.querySelector("#hoArticle").getBoundingClientRect();
@@ -244,7 +245,7 @@ await page.unroute(threeCDN);
 await page.evaluate(()=>{localStorage.clear();sessionStorage.clear();});
 await page.setViewportSize({width:1491,height:1023});
 await page.emulateMedia({reducedMotion:"no-preference"});
-console.log("IMAS_LANDING_ACCEPTANCE direct catalog, 5 carousel layouts, neural field, 5 themes, 6 article routes, return and reload");
+console.log("IMAS_LANDING_ACCEPTANCE direct catalog, 5 carousel layouts, neural field, 5 themes, 7 article routes, return and reload");
 await page.addInitScript(()=>sessionStorage.setItem("imas-e2-presentation-v1","detailed"));
 const errors = [];
 const warnings = [];
@@ -683,7 +684,7 @@ if((await page.getByRole("combobox",{name:"Режим исследования"}
 
 const authorA = "Авторы · ктн Ушаков И.А. · Трофимова Н.А.";
 const authorB = "Авторы · ктн Ушаков И.А. · ктн Харжевская А.В. · Егоров Е.В.";
-if((await page.locator('main[data-study="trust"] > .imas-experiment-heading > .r27-kicker').textContent()).trim()!==authorA)throw Error("Incorrect authors for trust");
+if((await page.locator('main[data-study="trust"] > .imas-experiment-heading > .r27-kicker').textContent()).trim()!=="Автор · Ушаков Илья Алексеевич")throw Error("Incorrect authors for trust");
 const trustTitle = "Математическая модель интеллектуальной мультиагентной системы поддержки принятия решений для защищенных информационных систем специального назначения";
 if((await page.locator('main[data-study="trust"] > .imas-experiment-heading > h2.r27-study-title').textContent()).trim()!==trustTitle) throw Error("Trust experiment title is absent or differs from the required wording");
 

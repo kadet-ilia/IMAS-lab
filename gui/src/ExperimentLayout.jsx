@@ -1,3 +1,4 @@
+import {EXPERIMENT_CATALOG} from "./experimentCatalog.js";
 import {AIAnalysisPanel} from "./ai/AIWorkspace.jsx";
 import {MotionProvider, MotionControl, useFrameAccent, useStudyMotion} from "./E1Motion.jsx";
 import {useDisclosureFocus} from "./Workbench.jsx";
@@ -8,10 +9,11 @@ import {availablePanelFormats,savePanelAsset} from "./figureExport.js";
 import {useE2ContextHelp} from "./automaticDecisions/E2ContextHelp.jsx";
 
 /**
- * Single structural shell for all six equally supported experiments.
+ * Single structural shell for all experiments.
  * Workspace must have exactly two adjacent children: aside.sidebar and main.content.
  * Experimental differences belong inside the body, not in the page chrome.
  */
+const articleIds = {trust:"E1", mechanism:"E7"};
 const studyScopes = {uncertainty:"E2", probgraph:"E3", petri:"E4", cascade:"E5", misinformation:"E6"};
 
 export function ExperimentLayout({motionResult, motionRunning, ...props}) {
@@ -23,15 +25,17 @@ export function ExperimentLayout({motionResult, motionRunning, ...props}) {
 }
 
 function LayoutBody({sidebar,navigation,authors,title,description=null,progress=null,error=null,studyId,children,aiResult=null,aiSourceFactory,aiSourceIdentity=aiResult,aiRunning=false,aiTitle=title,aiSectionVisible=true}){
+ const paper=EXPERIMENT_CATALOG.find(x=>x.id===articleIds[studyId]);
  const mainRef=useRef(null);useE2ContextHelp(mainRef,studyId);
  return <>
   {sidebar}
   <main ref={mainRef} className="content r27-experiment-content imas-experiment-content" data-study={studyId}>
    {navigation}
    <details className="imas-experiment-heading"><summary>Об эксперименте</summary>
-    <div className="r27-kicker">{authors}</div>
-    <h2 className="r27-study-title">{title}</h2>
-    {description?<p className="r27-study-purpose">{description}</p>:null}
+    <div className="r27-kicker">{paper?"Автор · "+paper.article.authors:authors}</div>
+    <h2 className="r27-study-title">{paper?.article.title??title}</h2>
+    {paper?<><p className="r27-study-purpose">{paper.article.institution} · {paper.article.publication}</p>
+    <p className="r27-study-purpose">{paper.objective}</p></>:description?<p className="r27-study-purpose">{description}</p>:null}
    </details>
    {progress}
    {error}

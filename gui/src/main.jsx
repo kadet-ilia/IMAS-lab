@@ -792,14 +792,16 @@ function App() {
   const [attackLevel, setAttackLevel] = useState("high");
   const [activeTab, setActiveTab] = useState(()=>experimentTabFromSearch(window.location.search));
   const [t3Selected,setT3Selected]=useState(false);
-  const isT3=t3Selected && !activeTab.startsWith("study-") && activeTab!=="help2027";
-  const t3=useT3Workbench(isT3,activeTab);
+  const isMechanism=activeTab==="t3";
+  const isT3=isMechanism||(t3Selected && !activeTab.startsWith("study-") && activeTab!=="help2027");
+  const e1T3=useT3Workbench(isT3&&!isMechanism,activeTab);
+  const mechanism=useT3Workbench(isMechanism,"t3");
+  const t3=isMechanism?mechanism:e1T3;
   const profileSelector=<TrustProfile value={isT3?"T3":config.trust_model} onChange={model=>{
     // T3 runs in its own worker. Only T1/T2 belong to the baseline engine.
     setT3Selected(model==="T3");
     if(model==="T3")return;
     setConfig(current=>({...current,trust_model:model}));
-    if(activeTab==="t3")setActiveTab("trace");
   }}/>;
   const lastExperimentRef=useRef(activeTab);
   const initialTraceRequested=useRef(false);
@@ -865,13 +867,13 @@ function App() {
     }catch(reason){setError(reason.message||String(reason));}
     finally{runningRef.current=false;setRunning(false);}
   };
-  // The catalog selects the experiment before mount. Do not start E1 behind an E2–E6 page.
+  // The catalog selects the experiment before mount. Do not start E1 behind another experiment.
   useEffect(()=>{
-    if(!initialTraceRequested.current&&!activeTab.startsWith("study-")&&activeTab!=="help2027"){
+    if(!initialTraceRequested.current&&!isT3&&!activeTab.startsWith("study-")&&activeTab!=="help2027"){
       initialTraceRequested.current=true;
       request("trace");
     }
-  },[activeTab]);
+  },[activeTab,isT3]);
   const stop=()=>stopBrowserExperiment();
 
   const reset = () => {
@@ -929,10 +931,10 @@ function App() {
 <nav className={"r27-experiment-navigation"+(activeTab==="help2027"?" r27-help-navigation":"")} aria-label="Выбор эксперимента">
 
 <div className="r27-mode-tabs" role="group" aria-label="Режим эксперимента">
- {["trace","mc","sensitivity","stability","data","t3"].includes(activeTab)
-   ? [["trace","Динамика доверия и выявление нарушителей"],["mc","Монте-Карло"],["sensitivity","Чувствительность"],["stability","Устойчивость и точность"],["data","Данные"],["t3","Механизм доверия"]].map(([id,name])=>
-      <ModeButton key={id} active={activeTab===id} onClick={()=>{if(id==="t3")setT3Selected(true);setActiveTab(id);}}>{name}</ModeButton>)
-   : <span className="r27-mode-placeholder">Основной режим</span>}
+ {["trace","mc","sensitivity","stability","data"].includes(activeTab)
+   ? [["trace","Динамика доверия и выявление нарушителей"],["mc","Монте-Карло"],["sensitivity","Чувствительность"],["stability","Устойчивость и точность"],["data","Данные"]].map(([id,name])=>
+      <ModeButton key={id} active={activeTab===id} onClick={()=>setActiveTab(id)}>{name}</ModeButton>)
+   : <span className="r27-mode-placeholder">{isMechanism?"E7 · Механизм доверия":"Основной режим"}</span>}
 </div>
 
 {activeTab==="help2027"?<button type="button" className="r27-manual-return" onClick={()=>setActiveTab(lastExperimentRef.current)}>Вернуться к экспериментам</button>:null}
@@ -941,7 +943,7 @@ function App() {
   );
 
   return <div id="imas-app" className="app-shell"><SkipToExperiment/><ResearchTopbar><label htmlFor="imas-experiment-select" className="lab-study">
-<select id="imas-experiment-select" aria-label="Выбор эксперимента" value={activeTab.startsWith("study-")?activeTab:"trace"} onChange={e=>setActiveTab(e.target.value)}>
+<select id="imas-experiment-select" aria-label="Выбор эксперимента" value={isMechanism||activeTab.startsWith("study-")?activeTab:"trace"} onChange={e=>setActiveTab(e.target.value)}>
 {EXPERIMENT_ROUTES.map(item=><option key={item.id} value={item.tab}>{item.label}</option>)}
 </select></label><div className="top-meta"><strong role="status" aria-atomic="true" className={visibleRunning?"busy-text":"ready-text"}>{visibleRunning?"Выполняется":"Готов к запуску"}</strong><span className="meta-separator"/><span>Сид:</span><strong>{visibleSeed}</strong>{!isResearch&&!isT3&&(activeTab==="stability"?lyapunovRuntime?.cacheHit:lastRun?.cacheHit)?<span className="cache-badge">кэш</span>:null}</div><div className="toolbar">
 {activeTab!=="help2027"?<>
@@ -958,7 +960,7 @@ function App() {
 <button className="icon-button" title="Полноэкранный режим" onClick={toggleFullscreen}><Icon name="fullscreen"/></button>
 </div></ResearchTopbar>
     <div className={"workspace"+(activeTab==="help2027"?" research-2027-workspace":"")}>
-      {isT3?<TrustT3Workbench navigation={experimentNavigation} model={t3} profileSelector={profileSelector} playIcon={<Icon name="play"/>}/> : isResearch
+      {isT3?<TrustT3Workbench key={isMechanism?"E7":"E1"} navigation={experimentNavigation} model={t3} profileSelector={isMechanism?null:profileSelector} playIcon={<Icon name="play"/>}/> : isResearch
         ? <ResearchStudy key={activeTab} studyId={activeTab.slice(6)} navigation={experimentNavigation} ref={researchActionsRef} onRuntimeChange={setResearchRuntime} onExportSvg={exportVisibleCharts}/>
         : activeTab==="help2027"
           ? <main className="content r27-research-content">{experimentNavigation}<ResearchHelp baselineArticle={<TrustHelpArticle/>} baselineSections={HELP_SECTIONS}/></main>
@@ -971,7 +973,6 @@ function App() {
               aiRunning={visibleRunning}
               aiSectionVisible={activeTab!=="data"}
               aiTitle={{trace:"Динамика доверия и выявление нарушителей",mc:"Монте-Карло",sensitivity:"Чувствительность",stability:"Устойчивость и точность"}[activeTab]}
-              authors="Авторы · ктн Ушаков И.А. · Трофимова Н.А."
               title="Математическая модель интеллектуальной мультиагентной системы поддержки принятия решений для защищенных информационных систем специального назначения"
               description="Моделирование динамики доверия, репутации и устойчивости коллективного решения при кибервоздействиях."
               progress={activeTab==="stability"?<ProgressStrip running={visibleRunning} progress={{
@@ -1000,7 +1001,7 @@ function App() {
       <span>{isResearch?(visibleRunning?"Вычисляется":researchRuntime?.hasResult?"Завершено":"—"):(progress?String(progress.completed??0)+" / "+String(progress.total??0):"—")}</span>
       <span>Сид: {activeTab==="help2027"?"—":visibleSeed}</span>
       <span>Последний прогон: {lastTimestamp}</span>
-      <span className="status-log">{isResearch?"Синтетическая модель — результаты требуют независимой валидации":activeTab==="help2027"?"Единая справка по шести экспериментам":lastRun?.log?"Лог: "+lastRun.log:""}</span>
+      <span className="status-log">{isResearch?"Синтетическая модель — результаты требуют независимой валидации":activeTab==="help2027"?"Единая справка по семи экспериментам":lastRun?.log?"Лог: "+lastRun.log:""}</span>
       </>}
     </footer>
   </div>;

@@ -45,7 +45,7 @@
   }
   function workspaceURL(mode,experiment) {
     const target = new URL("/workspace.html", location.href);
-    if(/^E[1-6]$/.test(experiment))target.searchParams.set("experiment",experiment);
+    if(/^E[1-7]$/.test(experiment))target.searchParams.set("experiment",experiment);
     target.searchParams.set("theme",normalize(mode)||"emerald");
     return target.href;
   }

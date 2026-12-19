@@ -1,3 +1,4 @@
+import { Comparison, DetectorCharts, RosterCharts } from "./T3Comparison.jsx";
 import React, { useState } from "react";
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid, Legend } from "recharts";
 import { ExperimentPanel as Panel, ExperimentKpi as Kpi } from "./ExperimentLayout.jsx";
@@ -225,6 +226,13 @@ function ArchivedPaper({ preview }) {
   }, []);
   return (
     <>
+      {preview && snapshot && !open && (
+        <>
+          <Comparison result={snapshot} condition={condition} source="Сохранённая серия статьи" />
+          <RosterCharts groups={snapshot.groups} condition={condition} source="Основная серия статьи" />
+          <DetectorCharts summary={snapshot.context.summary} label={label} source="Сохранённая серия § 5.7" />
+        </>
+      )}
       <details onToggle={(e) => setOpen(e.currentTarget.open)}>
         <summary>Результаты статьи · 4000 прогонов и проверка детекторов</summary>
         {open && snapshot ? (
@@ -233,7 +241,8 @@ function ArchivedPaper({ preview }) {
               Сохранённый расчёт по плану таблицы 2. Чтобы повторить его, выберите «Статья · шесть серий» и
               отключите пилот.
             </p>
-            <PaperResults r={snapshot} />
+            <PaperResults r={snapshot} source="Сохранённая серия статьи" />
+            <DetectorCharts summary={snapshot.context.summary} label={label} source="Сохранённая серия § 5.7" />
             <Panel
               title="Чувствительность к эталону · § 5.7"
               subtitle="10 000 парных траекторий на сценарий, сид 20261226. Задержка включает начальный такт."
@@ -494,7 +503,7 @@ const condition = (s) =>
     : s.includes(":")
       ? label(s.split(":")[0]) + " · " + s.split(":")[1] + " %"
       : label(s);
-function PaperResults({ r }) {
+function PaperResults({ r, source = r.pilot ? "Пилотный расчёт" : "Текущий расчёт" }) {
   const { groups, pairs, checks: c, gates, time } = r;
   const limits = groups.filter((x) => x.key === "checks" || x.key === "losses");
   const applied = limits.reduce((s, x) => s + x.applies, 0),
@@ -509,6 +518,8 @@ function PaperResults({ r }) {
     });
   return (
     <>
+      <Comparison result={r} condition={condition} source={source} />
+      <RosterCharts groups={groups} condition={condition} source={source} />
       <div className="kpi-grid">
         <Kpi
           label="Прогоны"
@@ -746,23 +757,26 @@ export function StudyResults({ result: r, exportJSON }) {
       {r.paper ? (
         <PaperResults r={r} />
       ) : r.contrasts ? (
-        <Panel
-          title="Сравнение методов"
-          subtitle="Парные разности с приближёнными 95 % интервалами без поправки за множественность. Отрицательная ΔJ означает меньшие потери первого варианта."
-        >
-          <Table
-            heads={["Сценарий", "Вариант", "С чем сравниваем", "Такты", "ΔPс", "ΔJ", "95 % для ΔJ"]}
-            rows={r.contrasts.map((c) => [
-              label(c.scenario),
-              c.arm,
-              c.reference,
-              c.phase === "full" ? "1–140" : "41–140",
-              fmt(c.deltaCorrect.mean),
-              fmt(c.deltaLoss.mean),
-              ci(c.deltaLoss),
-            ])}
-          />
-        </Panel>
+        <>
+          <Comparison result={r} condition={condition} source="Текущий расчёт" />
+          <Panel
+            title="Сравнение методов"
+            subtitle="Парные разности с приближёнными 95 % интервалами без поправки за множественность. Отрицательная ΔJ означает меньшие потери первого варианта."
+          >
+            <Table
+              heads={["Сценарий", "Вариант", "С чем сравниваем", "Такты", "ΔPс", "ΔJ", "95 % для ΔJ"]}
+              rows={r.contrasts.map((c) => [
+                label(c.scenario),
+                c.arm,
+                c.reference,
+                c.phase === "full" ? "1–140" : "41–140",
+                fmt(c.deltaCorrect.mean),
+                fmt(c.deltaLoss.mean),
+                ci(c.deltaLoss),
+              ])}
+            />
+          </Panel>
+        </>
       ) : r.audit ? (
         <>
           <Panel title="Сравнение составов">
@@ -817,6 +831,7 @@ export function StudyResults({ result: r, exportJSON }) {
         </>
       ) : r.scalar ? (
         <>
+          <DetectorCharts summary={r.context.summary} label={label} source="Текущий расчёт" />
           <Panel title="Последовательная граница">
             <Table
               heads={["Закон", "Испытания", "Нарушения", "Верхняя граница 95 %", "Квалификация", "Тревога"]}

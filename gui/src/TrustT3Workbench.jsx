@@ -177,7 +177,7 @@ function T3Sidebar({ model, profileSelector, playIcon }) {
     <aside className="sidebar r27-unified-settings">
       <div className="sidebar-scroll">
         <h2>Параметры</h2>
-        <h3>Параметры доверия</h3>
+        {profileSelector && <h3>Параметры доверия</h3>}
         {profileSelector}
         <StudyControls model={model} />
         {!model.fixed && model.mode !== "data" && (
@@ -549,12 +549,11 @@ export default function TrustT3Workbench({ navigation, model, profileSelector, p
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   return (
-    <MotionProvider active={model.mode !== "data"} view={model.mode} running={running} result={result}>
+    <MotionProvider scope={model.mode === "t3" ? "E7" : "E1"} active={model.mode !== "data"} view={model.mode} running={running} result={result}>
       <ExperimentLayout
-        studyId="trust"
+        studyId={model.mode === "t3" ? "mechanism" : "trust"}
         navigation={navigation}
         sidebar={<T3Sidebar model={model} profileSelector={profileSelector} playIcon={playIcon} />}
-        authors="E1 · Расчет доверия"
         title={modeLabels[model.mode]}
         description="Последовательная квалификация агентов и робастное коллективное решение. Расчёт выполняется независимо от T1 и T2."
         aiSectionVisible={false}
