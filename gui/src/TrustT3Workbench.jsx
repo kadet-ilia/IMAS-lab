@@ -20,9 +20,9 @@ import {
 import { MotionProvider } from "./E1Motion.jsx";
 const pct = (x) => (Number.isFinite(x) ? (100 * x).toFixed(2) + " %" : "—");
 const num = (x) => (Number.isFinite(x) ? x.toFixed(5) : "—");
-export function useT3Workbench(active, mode) {
+export function useT3Workbench(active, mode, section) {
+  const protocol = section ?? "agent";
   const [p, setP] = useState(T3_WORKBENCH_DEFAULTS),
-    [protocol, setProtocol] = useState("agent"),
     [designs, setDesigns] = useState({});
   const [archive, setArchive] = useState({}),
     [running, setRunning] = useState(false),
@@ -38,12 +38,12 @@ export function useT3Workbench(active, mode) {
     ...designs[key],
   };
   const { result, elapsed } = running || interrupted || error ? {} : (archive[key] ?? {});
-  const seed = key === "paper" ? "по протоколу" : fixed ? design.seed : p.seed;
+  const seed = section === "data" ? "—" : key === "paper" ? "по протоколу" : fixed ? design.seed : p.seed;
   const ref = useRef(null);
   useEffect(() => {
     if (ref.current) stop();
     clear();
-  }, [active, mode]);
+  }, [active, mode, protocol]);
   useEffect(
     () => () => {
       ref.current?.terminate();
@@ -69,15 +69,17 @@ export function useT3Workbench(active, mode) {
   };
   const configure = (name, value) => {
     clear();
-    if (name === "protocol") {
-      setProtocol(value);
-      return;
-    }
     setDesigns((old) => ({ ...old, [key]: { ...old[key], [name]: value } }));
     setArchive((old) => ({ ...old, [key]: undefined }));
   };
   const reset = () => {
-    setProtocol("agent");
+    if (section) {
+      setArchive(old => ({ ...old, [key]: undefined }));
+      setDesigns(old => ({ ...old, [key]: undefined }));
+      if (!fixed) setP(T3_WORKBENCH_DEFAULTS);
+      clear();
+      return;
+    }
     setDesigns({});
     setArchive({});
     setP(T3_WORKBENCH_DEFAULTS);
@@ -138,8 +140,9 @@ export function useT3Workbench(active, mode) {
     ? `Прогоны: ${progress.completed} / ${progress.total}`
     : result?.trajectory
       ? `Шаги: ${result.trajectory.length} / ${p.horizon}`
-      : modeLabels[mode];
+      : protocols[section] ?? modeLabels[mode];
   return {
+    section,
     mode,
     design,
     configure,
@@ -179,6 +182,7 @@ function T3Sidebar({ model, profileSelector, playIcon }) {
         <h2>Параметры</h2>
         {profileSelector && <h3>Параметры доверия</h3>}
         {profileSelector}
+        {model.section === "data" && <p>Здесь собраны завершённые расчёты E7. Изменение параметров или сброс очищает результат только выбранного подраздела.</p>}
         <StudyControls model={model} />
         {!model.fixed && model.mode !== "data" && (
           <>
@@ -549,9 +553,9 @@ export default function TrustT3Workbench({ navigation, model, profileSelector, p
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   return (
-    <MotionProvider scope={model.mode === "t3" ? "E7" : "E1"} active={model.mode !== "data"} view={model.mode} running={running} result={result}>
+    <MotionProvider scope={model.section ? "E7" : "E1"} active={model.mode !== "data"} view={model.mode} running={running} result={result}>
       <ExperimentLayout
-        studyId={model.mode === "t3" ? "mechanism" : "trust"}
+        studyId={model.section ? "mechanism" : "trust"}
         navigation={navigation}
         sidebar={<T3Sidebar model={model} profileSelector={profileSelector} playIcon={playIcon} />}
         title={modeLabels[model.mode]}
@@ -631,12 +635,12 @@ export default function TrustT3Workbench({ navigation, model, profileSelector, p
           </>
         )}
         {model.mode === "data" ? (
-          <DataArchive archive={model.archive} />
+          <DataArchive archive={model.archive} mechanism={Boolean(model.section)} />
         ) : !result ? (
           <div className="wb-trace-pending" aria-busy={running}>
             {running
               ? "Идёт расчёт. Показатели появятся после получения результата."
-              : `Запустите эксперимент · ${model.fixed ? protocols[model.design.protocol] : modeLabels[model.mode]}`}
+              : `Запустите эксперимент · ${model.section ? protocols[model.section] : modeLabels[model.mode]}`}
           </div>
         ) : !result.trajectory ? (
           <StudyResults result={result} exportJSON={exportJSON} />

@@ -1,4 +1,5 @@
-import { Comparison, DetectorCharts, RosterCharts } from "./T3Comparison.jsx";
+import { Quorum, AgentStates, Acceptance, Recovery, Calibration } from "./T3Insights.jsx";
+import { Comparison, Bars, RosterCharts } from "./T3Comparison.jsx";
 import React, { useState } from "react";
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid, Legend } from "recharts";
 import { ExperimentPanel as Panel, ExperimentKpi as Kpi } from "./ExperimentLayout.jsx";
@@ -10,6 +11,15 @@ export const modeLabels = {
   stability: "Устойчивость и точность",
   data: "Данные",
   t3: "Механизм доверия",
+};
+export const mechanismTabs = {
+  comparison: "Сравнение методов",
+  agent: "Допуск агента",
+  recovery: "Повторный допуск",
+  confirmation: "Приёмка состава",
+  calibration: "Детекторы и границы",
+  paper: "Серии статьи",
+  data: "Данные",
 };
 export const protocols = {
   paper: "Статья · шесть серий",
@@ -165,8 +175,7 @@ export function StudyControls({ model }) {
   if (mode === "data" || mode === "trace") return null;
   return (
     <div className="sidebar-section">
-      <h3>{modeLabels[mode]}</h3>
-      {mode === "t3" && field("protocol", "Протокол исследования", protocols)}
+      <h3>{mode === "t3" ? protocols[d.protocol] : modeLabels[mode]}</h3>
       {fixed && d.protocol === "paper" && (
         <>
           {field("series", "Серия статьи", {
@@ -214,82 +223,101 @@ export function StudyControls({ model }) {
     </div>
   );
 }
-function ArchivedPaper({ preview }) {
-  const [snapshot, setSnapshot] = useState(null),
-    [error, setError] = useState(false),
-    [open, setOpen] = useState(false);
+function ArchivedPaper({ section }) {
+  const [snapshot, setSnapshot] = useState(null);
+  const [error, setError] = useState(false);
   React.useEffect(() => {
     import("./trustT3/paperResults.json").then(
       (m) => setSnapshot(m.default),
       () => setError(true),
     );
   }, []);
+  if (!snapshot)
+    return (
+      <p>
+        {error ? "Не удалось загрузить сохранённую серию. Можно запустить новый расчёт." : "Загрузка серии…"}
+      </p>
+    );
+  const source = "Сохранённая серия статьи";
+  const main = snapshot.groups.filter((x) => x.key === "main");
   return (
-    <>
-      {preview && snapshot && !open && (
+    <section aria-label="Сохранённые результаты">
+      <p className="r27-note">
+        <strong>{source}.</strong>{" "}
+        {section === "comparison"
+          ? "Связная сеть, 160 тактов. Новый расчёт использует отдельный план на 140 тактов."
+          : section === "paper"
+            ? "Показаны все шесть серий. Выбор в параметрах относится к следующему запуску."
+            : section === "calibration"
+              ? "10 000 траекторий на сценарий, сид 20261226."
+              : "21 агент, 4 нарушителя, 160 тактов."}{" "}
+        Изменения параметров применяются при запуске.
+      </p>
+      {section === "comparison" && <Comparison result={snapshot} condition={condition} source={source} />}
+      {section === "paper" && <PaperResults r={snapshot} source={source} />}
+      {section === "confirmation" && (
+        <Acceptance
+          source={source}
+          label={label}
+          audit={{
+            summary: main,
+            decisions: snapshot.gates.map((x) => ({
+              scenario: x.scenario,
+              runs: main[0].n,
+              empirical: x.empirical,
+              certified: x.passed,
+              recoveryLower: x.lowerR,
+              detectionLower: x.lowerD,
+              falseUpper: x.upperQ,
+              wrongDifferenceUpper: x.upperWrong,
+            })),
+          }}
+        />
+      )}
+      {section === "recovery" && (
+        <Recovery
+          saved
+          source={source}
+          label={label}
+          groups={snapshot.groups
+            .filter((g) => g.key === "checks")
+            .map((g) => ({
+              scenario: g.scenario,
+              n: g.n,
+              checks: g.arm,
+              limit: { ceiling: Math.max(0, 40 - g.arm - snapshot.checks.idealSamples) / 40 },
+              summary: {
+                recovery: { mean: g.recovery },
+                incorrect: { mean: g.incorrect },
+                delta: {
+                  normal95: snapshot.pairs.find((x) => x.key === "checks" && x.scenario === g.scenario)
+                    .recovery.ci,
+                },
+              },
+            }))}
+        />
+      )}
+      {(section === "calibration" || section === "paper") && (
         <>
-          <Comparison result={snapshot} condition={condition} source="Сохранённая серия статьи" />
-          <RosterCharts groups={snapshot.groups} condition={condition} source="Основная серия статьи" />
-          <DetectorCharts summary={snapshot.context.summary} label={label} source="Сохранённая серия § 5.7" />
+          <Calibration context={snapshot.context} label={label} source={source + " · § 5.7"} />
+          <Panel
+            title="Чувствительность к эталону · § 5.7"
+            subtitle="10 000 парных траекторий на сценарий, сид 20261226. Задержка включает начальный такт."
+          >
+            <Table
+              heads={["Сценарий", "Детектор", "Тревога", "Выявление", "Задержка"]}
+              rows={snapshot.context.summary.map((x) => [
+                label(x.scenario),
+                label(x.method),
+                pct(x.alarmRate),
+                pct(x.detectionRate),
+                fmt(x.meanDelay),
+              ])}
+            />
+          </Panel>
         </>
       )}
-      <details onToggle={(e) => setOpen(e.currentTarget.open)}>
-        <summary>Результаты статьи · 4000 прогонов и проверка детекторов</summary>
-        {open && snapshot ? (
-          <>
-            <p>
-              Сохранённый расчёт по плану таблицы 2. Чтобы повторить его, выберите «Статья · шесть серий» и
-              отключите пилот.
-            </p>
-            <PaperResults r={snapshot} source="Сохранённая серия статьи" />
-            <DetectorCharts summary={snapshot.context.summary} label={label} source="Сохранённая серия § 5.7" />
-            <Panel
-              title="Чувствительность к эталону · § 5.7"
-              subtitle="10 000 парных траекторий на сценарий, сид 20261226. Задержка включает начальный такт."
-            >
-              <Table
-                heads={["Сценарий", "Детектор", "Тревога", "Выявление", "Задержка"]}
-                rows={snapshot.context.summary.map((x) => [
-                  label(x.scenario),
-                  label(x.method),
-                  pct(x.alarmRate),
-                  pct(x.detectionRate),
-                  fmt(x.meanDelay),
-                ])}
-              />
-            </Panel>
-          </>
-        ) : (
-          <p>{error ? "Не удалось загрузить сохранённый результат." : "Загрузка…"}</p>
-        )}
-      </details>
-      {preview && snapshot && !open && (
-        <Panel
-          title="Что меняет неполнота наблюдений"
-          subtitle="Сохранённое сравнение из статьи · 21 агент, 4 нарушителя, 40 тактов после соединения сети"
-        >
-          <Table
-            heads={["Потери", "Три проверки", "Одна проверка", "Изменение выдачи"]}
-            rows={snapshot.pairs
-              .filter((x) => x.key === "checks")
-              .map((x) => {
-                const arms = snapshot.groups.filter((g) => g.key === "checks" && g.scenario === x.scenario);
-                return [
-                  condition(x.scenario),
-                  pct(arms[0].recovery),
-                  pct(arms[1].recovery),
-                  (x.recovery.mean > 0 ? "+" : "") + (100 * x.recovery.mean).toFixed(3) + " п. п.",
-                ];
-              })}
-          />
-          <p>
-            При потерях 10 % адаптивный состав в основной серии обнаруживал нарушение на 7,14 такта раньше
-            полного состава. Доступность после восстановления снизилась с 37,13 % до 24,21 %. Совокупность
-            критериев приёмки не выполнена ни в одном из четырёх режимов.
-          </p>
-        </Panel>
-      )}
-    </>
+    </section>
   );
 }
 export function Mechanism({ model }) {
@@ -315,7 +343,8 @@ export function Mechanism({ model }) {
           }[k]
         }
       </div>
-      <ArchivedPaper preview={k === "agent" && !model.result && !model.running} />
+      {!model.result && !model.running && k === "agent" && <Quorum parameters={model.p} />}
+      {!model.result && !model.running && k !== "agent" && <ArchivedPaper section={k} />}
       <details>
         <summary>Чем T3 отличается от T1 и T2 · проверяемые положения</summary>
         <p>
@@ -401,6 +430,7 @@ export function AgentDiagnostics({ result }) {
           ]}
         />
       </Panel>
+      <AgentStates data={data} states={states} />
       <Panel
         title="Свидетельства и обнаружение деградации"
         subtitle="Вход допуска и вход детектора различаются при асимметричной обработке пропусков."
@@ -458,12 +488,12 @@ export function AgentDiagnostics({ result }) {
     </>
   );
 }
-export function DataArchive({ archive }) {
+export function DataArchive({ archive, mechanism }) {
   const entries = Object.entries(archive).filter(([, v]) => v?.result);
   function save(value, name) {
     const link = document.createElement("a");
     link.href = URL.createObjectURL(new Blob([JSON.stringify(value, null, 2)], { type: "application/json" }));
-    link.download = "E1-T3-" + name + ".json";
+    link.download = (mechanism ? "E7-" : "E1-T3-") + name + ".json";
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   }
@@ -472,7 +502,11 @@ export function DataArchive({ archive }) {
       {entries.map(([key, { result, elapsed }]) => (
         <section className="data-row" key={key}>
           <div>
-            <h3>{modeLabels[key] ?? protocols[key]}</h3>
+            <h3>
+              {mechanism
+                ? mechanismTabs[key === "trace" ? "agent" : key]
+                : (modeLabels[key] ?? protocols[key])}
+            </h3>
             <p>
               Сид {result.paper ? "по протоколу" : (result.design?.seed ?? result.parameters?.seed)} ·{" "}
               {(elapsed / 1000).toFixed(2)} с
@@ -530,6 +564,25 @@ function PaperResults({ r, source = r.pilot ? "Пилотный расчёт" : 
         <Kpi label="Проверки (17)–(18)" value={c.combinations} note={"Нарушений: " + c.failures} />
         <Kpi label="Минимум n*" value={c.idealSamples} note="Идеальные наблюдения" />
       </div>
+      <p className="r27-note">
+        <strong>{source}.</strong>{" "}
+        {r.pilot
+          ? "Один повтор проверяет ход расчёта. Статистические выводы по пилоту недопустимы."
+          : gates.length
+            ? "Критерии по границам пройдены в " +
+              gates.filter((x) => x.passed).length +
+              " из " +
+              gates.length +
+              " режимов."
+            : "Сравнивайте варианты только внутри выбранной серии."}{" "}
+        {applied > 0
+          ? "Условие полного повторного допуска выполнено в " +
+            applied +
+            " случаях. Нарушений предела — " +
+            violations +
+            "."
+          : ""}
+      </p>
       <Panel
         title="Три утверждения статьи"
         subtitle="Численная проверка не заменяет доказательство. Гарантия статистических проверок не распространяется на правильность решения."
@@ -638,6 +691,22 @@ function PaperResults({ r, source = r.pilot ? "Пилотный расчёт" : 
                     fmt(x.delay),
                     x.delayN,
                     pct(x.falseQ),
+                  ])}
+                />
+              )}
+              {["rules", "checks", "long"].includes(key) && (
+                <Bars
+                  unit=" %"
+                  data={[...new Set(subset.map((x) => x.scenario))].map((s) => ({
+                    name: s === "correlated" ? "Зависимые" : condition(s),
+                    ...Object.fromEntries(
+                      subset.filter((x) => x.scenario === s).map((x) => ["arm" + x.arm, x.recovery * 100]),
+                    ),
+                  }))}
+                  series={d.arms.map((arm, i) => [
+                    "arm" + arm,
+                    "Восстановление · " + armName(arm),
+                    i ? "var(--wb-accent)" : "var(--wb-secondary)",
                   ])}
                 />
               )}
@@ -779,6 +848,7 @@ export function StudyResults({ result: r, exportJSON }) {
         </>
       ) : r.audit ? (
         <>
+          <Acceptance audit={r.audit} label={label} source="Текущий расчёт" />
           <Panel title="Сравнение составов">
             <Table
               heads={[
@@ -831,7 +901,7 @@ export function StudyResults({ result: r, exportJSON }) {
         </>
       ) : r.scalar ? (
         <>
-          <DetectorCharts summary={r.context.summary} label={label} source="Текущий расчёт" />
+          <Calibration context={r.context} scalar={r.scalar} label={label} source="Текущий расчёт" />
           <Panel title="Последовательная граница">
             <Table
               heads={["Закон", "Испытания", "Нарушения", "Верхняя граница 95 %", "Квалификация", "Тревога"]}
@@ -863,23 +933,26 @@ export function StudyResults({ result: r, exportJSON }) {
           </Panel>
         </>
       ) : mode === "t3" ? (
-        <Panel
-          title="Восстановление за 40 тактов"
-          subtitle="Условный предел действует только при полном повторном наборе кворума. ΔR относительно трёх проверок."
-        >
-          <Table
-            heads={["Потери", "g", "R", "Предел (19)", "ΔR", "95 % для ΔR", "Ошибка"]}
-            rows={r.groups.map((x) => [
-              label(x.scenario),
-              x.checks,
-              pct(x.summary.recovery.mean),
-              pct(x.limit.ceiling),
-              fmt(x.summary.delta.mean),
-              ci(x.summary.delta),
-              pct(x.summary.incorrect.mean),
-            ])}
-          />
-        </Panel>
+        <>
+          <Recovery groups={r.groups} label={label} source="Текущий расчёт" />
+          <Panel
+            title="Восстановление за 40 тактов"
+            subtitle="Условный предел действует только при полном повторном наборе кворума. ΔR относительно трёх проверок."
+          >
+            <Table
+              heads={["Потери", "g", "R", "Предел (19)", "ΔR", "95 % для ΔR", "Ошибка"]}
+              rows={r.groups.map((x) => [
+                label(x.scenario),
+                x.checks,
+                pct(x.summary.recovery.mean),
+                pct(x.limit.ceiling),
+                fmt(x.summary.delta.mean),
+                ci(x.summary.delta),
+                pct(x.summary.incorrect.mean),
+              ])}
+            />
+          </Panel>
+        </>
       ) : (
         <>
           <Panel

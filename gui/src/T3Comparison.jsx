@@ -1,3 +1,4 @@
+import { expectedLoss } from "./trustT3/decisionMetrics.js";
 import React, { useState } from "react";
 import {
   ResponsiveContainer,
@@ -10,7 +11,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { ExperimentPanel as Panel } from "./ExperimentLayout.jsx";
+import { ExperimentPanel as Panel, ExperimentKpi as Kpi } from "./ExperimentLayout.jsx";
 
 const number = (x) => x.toLocaleString("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const signed = (x) => (x > 0 ? "+" : "") + number(x);
@@ -26,13 +27,13 @@ const variants = [
   ["global", "Полный состав", secondary],
   ["variable-guard", "Адаптивный", accent],
 ];
-const grid = {
+export const grid = {
   minWidth: 0,
   display: "grid",
   gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,410px),1fr))",
   gap: 12,
 };
-function Bars({ data, series, stacked = false, unit = " п. п.", width = 100 }) {
+export function Bars({ data, series, stacked = false, fractionScale = false, unit = " п. п.", width = 100 }) {
   return (
     <ResponsiveContainer width="100%" height={Math.max(240, 78 + data.length * 42)}>
       <BarChart data={data} layout="vertical" margin={{ right: 12, top: 8, bottom: 4, left: 0 }}>
@@ -46,12 +47,15 @@ function Bars({ data, series, stacked = false, unit = " п. п.", width = 100 })
         />
         <XAxis
           type="number"
-          domain={stacked ? [0, 100] : ["auto", "auto"]}
+          domain={stacked && !fractionScale ? [0, 100] : ["auto", "auto"]}
           tickFormatter={(v) => Number(v.toFixed(3))}
           tick={{ fontSize: 11, fill: "var(--wb-plot-label)" }}
         />
         <ReferenceLine x={0} stroke={secondary} />
-        <Tooltip formatter={(v) => number(v) + unit} cursor={{ fill: "var(--wb-accent)", opacity: 0.08 }} />
+        <Tooltip
+          formatter={(v) => (fractionScale ? v.toFixed(5) : number(v)) + unit}
+          cursor={{ fill: "var(--wb-accent)", opacity: 0.08 }}
+        />
         <Legend iconType="square" iconSize={9} wrapperStyle={{ fontSize: 12 }} />
         {series.map(([key, name, color]) => (
           <Bar
@@ -159,11 +163,30 @@ export function Comparison({ result, condition, source }) {
             </select>
           </label>
         </div>
+        <div className="kpi-grid">
+          <Kpi label="Верно · T3" value={number(delta.target) + " %"} note="Оператор M5" />
+          <Kpi label="Δ к T1" value={signed(delta.t1)} note="Процентные пункты" />
+          <Kpi label="Δ к T2" value={signed(delta.t2)} note={live ? "M4, k = 4 · п. п." : "M4 · п. п."} />
+          <Kpi
+            label="Выигрыш у T2"
+            value={differences.filter((x) => x.t2 > 1e-10).length + " / " + differences.length}
+            note="Сценарии по средним"
+          />
+        </div>
         <p className="r27-note" aria-live="polite">
           <strong>
             T3 · M5 в сценарии «{condition(scenario)}» — {number(delta.target)} %
           </strong>{" "}
-          верных решений. Разница с T1 составляет {signed(delta.t1)} п. п., с T2 — {signed(delta.t2)} п. п.
+          верных решений.{" "}
+          {Math.abs(delta.t2) < 1e-10
+            ? "Правильность совпала с T2."
+            : delta.t2 > 0
+              ? "Средняя правильность выше, чем у T2."
+              : "Средняя правильность ниже, чем у T2."}{" "}
+          {full
+            ? "Включены отказы при начальной квалификации."
+            : "Начальная квалификация исключена из окна сравнения."}{" "}
+          {live || !full ? "При том же допуске замена M4 на M5 даёт " + signed(delta.m4) + " п. п." : ""}
         </p>
       </Panel>
       <div style={grid}>
@@ -192,6 +215,47 @@ export function Comparison({ result, condition, source }) {
           <Bars data={differences} series={series} width={live ? 85 : 117} />
         </Panel>
       </div>
+      {live && (
+        <Panel
+          chartFrame
+          title="Потери с учётом цены отказа"
+          subtitle={
+            condition(scenario) +
+            " · J = Pош + β × Pотк. Чем меньше, тем лучше. Показаны вклады ошибок и отказов при β = " +
+            result.beta +
+            "."
+          }
+        >
+          <Bars
+            stacked
+            unit=""
+            data={selected.map((g) => ({
+              name: g.arm,
+              error: g.incorrect,
+              refusal: result.beta * g.abstain,
+            }))}
+            series={[
+              ["error", "Ошибки", "var(--wb-critical)"],
+              ["refusal", "Цена отказов", warning],
+            ]}
+            fractionScale
+          />
+          <p className="r27-note">
+            Разность J между T3 с M5 и T2 с M4 при k = 4 составляет{" "}
+            {(
+              expectedLoss(
+                selected.find((g) => g.arm === "T3-M5-k4"),
+                result.beta,
+              ) -
+              expectedLoss(
+                selected.find((g) => g.arm === "T2-M4-k4"),
+                result.beta,
+              )
+            ).toFixed(5)}
+            . Отрицательная разность означает меньшие потери T3. Парные интервалы приведены в таблице.
+          </p>
+        </Panel>
+      )}
     </div>
   );
 }

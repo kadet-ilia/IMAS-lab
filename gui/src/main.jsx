@@ -27,6 +27,7 @@ import {MonteCarloPlanner} from "./MonteCarloPlanner.jsx";
 import { TopologyPlayback,baselineReplay } from "./ExperimentVisuals.jsx";
 import LyapunovPanel from "./LyapunovPanel.jsx";
 import TrustAnalyticsPanel from "./TrustAnalyticsPanel.jsx";
+import {mechanismTabs} from "./T3Research.jsx";
 import TrustT3Workbench, {useT3Workbench} from "./TrustT3Workbench.jsx";
 import {decisionDomain,relativeDecisionRow,decisionTicks} from "./trustPresentation.js";
 import {T2_DEFAULTS} from "./trustArticleModel.js";
@@ -795,7 +796,9 @@ function App() {
   const isMechanism=activeTab==="t3";
   const isT3=isMechanism||(t3Selected && !activeTab.startsWith("study-") && activeTab!=="help2027");
   const e1T3=useT3Workbench(isT3&&!isMechanism,activeTab);
-  const mechanism=useT3Workbench(isMechanism,"t3");
+  const [section,setSection]=useState("comparison");
+  const mechanism=useT3Workbench(isMechanism,section==="data"?"data":"t3",section);
+  const dataView=activeTab==="data"||(isMechanism&&section==="data");
   const t3=isMechanism?mechanism:e1T3;
   const profileSelector=<TrustProfile value={isT3?"T3":config.trust_model} onChange={model=>{
     // T3 runs in its own worker. Only T1/T2 belong to the baseline engine.
@@ -931,10 +934,12 @@ function App() {
 <nav className={"r27-experiment-navigation"+(activeTab==="help2027"?" r27-help-navigation":"")} aria-label="Выбор эксперимента">
 
 <div className="r27-mode-tabs" role="group" aria-label="Режим эксперимента">
- {["trace","mc","sensitivity","stability","data"].includes(activeTab)
+ {isMechanism ? Object.entries(mechanismTabs).map(([id,name])=>
+    <ModeButton key={id} active={section===id} onClick={()=>setSection(id)}>{name}</ModeButton>)
+   : ["trace","mc","sensitivity","stability","data"].includes(activeTab)
    ? [["trace","Динамика доверия и выявление нарушителей"],["mc","Монте-Карло"],["sensitivity","Чувствительность"],["stability","Устойчивость и точность"],["data","Данные"]].map(([id,name])=>
       <ModeButton key={id} active={activeTab===id} onClick={()=>setActiveTab(id)}>{name}</ModeButton>)
-   : <span className="r27-mode-placeholder">{isMechanism?"E7 · Механизм доверия":"Основной режим"}</span>}
+   : <span className="r27-mode-placeholder">Основной режим</span>}
 </div>
 
 {activeTab==="help2027"?<button type="button" className="r27-manual-return" onClick={()=>setActiveTab(lastExperimentRef.current)}>Вернуться к экспериментам</button>:null}
@@ -947,10 +952,10 @@ function App() {
 {EXPERIMENT_ROUTES.map(item=><option key={item.id} value={item.tab}>{item.label}</option>)}
 </select></label><div className="top-meta"><strong role="status" aria-atomic="true" className={visibleRunning?"busy-text":"ready-text"}>{visibleRunning?"Выполняется":"Готов к запуску"}</strong><span className="meta-separator"/><span>Сид:</span><strong>{visibleSeed}</strong>{!isResearch&&!isT3&&(activeTab==="stability"?lyapunovRuntime?.cacheHit:lastRun?.cacheHit)?<span className="cache-badge">кэш</span>:null}</div><div className="toolbar">
 {activeTab!=="help2027"?<>
-<button onClick={isT3?t3.newSeed:isResearch?()=>researchActionsRef.current?.newSeed():newSeed} disabled={isT3?(t3.running||activeTab==="data"||t3.fixed&&t3.design.protocol==="paper"):isResearch?(!researchReady||visibleRunning):running}><Icon name="seed"/>Новый сид</button>
-<button className="primary-small" onClick={isT3?t3.start:isResearch?()=>researchActionsRef.current?.start():runForTab} disabled={isResearch?(!researchReady||visibleRunning):(visibleRunning||activeTab==="data")}><Icon name="play"/>Запустить</button>
+<button onClick={isT3?t3.newSeed:isResearch?()=>researchActionsRef.current?.newSeed():newSeed} disabled={isT3?(t3.running||dataView||t3.fixed&&t3.design.protocol==="paper"):isResearch?(!researchReady||visibleRunning):running}><Icon name="seed"/>Новый сид</button>
+<button className="primary-small" onClick={isT3?t3.start:isResearch?()=>researchActionsRef.current?.start():runForTab} disabled={isResearch?(!researchReady||visibleRunning):(visibleRunning||dataView)}><Icon name="play"/>Запустить</button>
 <button className="stop-run" title="Остановить" aria-label="Остановить" onClick={isT3?t3.stop:isResearch?()=>researchActionsRef.current?.stop():activeTab==="stability"?()=>lyapunovActionsRef.current?.stop():stop} disabled={isResearch?(!researchReady||!visibleRunning):!visibleRunning}><Icon name="stop"/>Остановить</button>
-<button onClick={isT3?t3.reset:isResearch?()=>researchActionsRef.current?.reset():reset} disabled={isResearch?(!researchReady||visibleRunning):visibleRunning}><Icon name="reset"/>Сбросить</button>
+<button onClick={isT3?t3.reset:isResearch?()=>researchActionsRef.current?.reset():reset} disabled={isResearch?(!researchReady||visibleRunning):visibleRunning||(isMechanism&&dataView)}><Icon name="reset"/>Сбросить</button>
 </>:null}
 {activeTab!=="help2027" && <SettingsToggle/>}
 <button type="button" className={"r27-nav-right"+(activeTab==="help2027"?" active":"")} onClick={()=>setActiveTab("help2027")}>Справка</button>
@@ -960,7 +965,7 @@ function App() {
 <button className="icon-button" title="Полноэкранный режим" onClick={toggleFullscreen}><Icon name="fullscreen"/></button>
 </div></ResearchTopbar>
     <div className={"workspace"+(activeTab==="help2027"?" research-2027-workspace":"")}>
-      {isT3?<TrustT3Workbench key={isMechanism?"E7":"E1"} navigation={experimentNavigation} model={t3} profileSelector={isMechanism?null:profileSelector} playIcon={<Icon name="play"/>}/> : isResearch
+      {isT3?<TrustT3Workbench key={isMechanism?section:"E1"} navigation={experimentNavigation} model={t3} profileSelector={isMechanism?null:profileSelector} playIcon={<Icon name="play"/>}/> : isResearch
         ? <ResearchStudy key={activeTab} studyId={activeTab.slice(6)} navigation={experimentNavigation} ref={researchActionsRef} onRuntimeChange={setResearchRuntime} onExportSvg={exportVisibleCharts}/>
         : activeTab==="help2027"
           ? <main className="content r27-research-content">{experimentNavigation}<ResearchHelp baselineArticle={<TrustHelpArticle/>} baselineSections={HELP_SECTIONS}/></main>
