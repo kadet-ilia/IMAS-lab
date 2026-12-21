@@ -108,3 +108,17 @@ test("application cloud tags and metadata aliases appear only in Proxy",async()=
   assert.ok(rows.every(m=>m.executionLocation===(mode==="local"?"local":"cloud")));
  }
 });
+test("local scientific calls renew expired catalog only for the same model revision",async()=>{
+ let now=0,digest=local.digest,generated=0;
+ const adapter=createOllamaAdapter({mode:"local",verifiedLocal:true,allowedModels:[local.name],clock:()=>now,fetchImpl:async(url,init)=>{
+  if(url.endsWith("/tags"))return Response.json({models:[{...local,digest}]});
+  assert.equal(JSON.parse(init.body).options.num_ctx,16384);
+  generated++;return Response.json(response());
+ }});
+ await adapter.listModels();
+ now+=61000;
+ await adapter.generate({...req,contextTokens:16384});
+ digest="b".repeat(64);now+=61000;
+ await assert.rejects(adapter.generate({...req,contextTokens:16384}),{code:"ROLE_MODEL_REVISION_CHANGED"});
+ assert.equal(generated,1);
+});

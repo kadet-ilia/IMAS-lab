@@ -93,6 +93,13 @@ export function e1TraceReport(result,analysis=[],isapConclusions){
 }
 
 const templates={
+ "E1.trace":[
+  "механизма расчёта доверия в одном прогоне",
+  "Определить, как взвешивание и усечение влияют на точность коллективной оценки и выявление нарушителей.",
+  "Точность и доступность оценок М1–М4","Выявление и изоляция агентов",
+  /rmse|mae|coverage|correct/i,/detection|isolation|false/i,
+  "Сравнивай методы на одних тактах. Разделяй эффект взвешивания, усечения и изоляции."
+ ],
  "E1.monte_carlo":[
   "механизма расчёта доверия в серии прогонов Монте-Карло",
   "Сопоставить результаты М1–М4 по независимым прогонам и оценить неопределённость различий.",
@@ -220,12 +227,21 @@ function representativeFacts(facts,limit=24){
  return result;
 }
 
-export function experimentReport(identity,{configuration,facts,limitations=[],analysis=[],conclusions=[],describe=f=>f.metric,unit=f=>f.unit,context=[]}){
- const {experiment,mode,modelVersion}=identity;
+function templateFor({experiment,mode}){
  const e2Area=/^A[1-6]/.exec(mode??"")?.[0];
  const key=experiment==="E2"?(mode==="stability"?"A5":e2Area??"A1")
   :experiment==="E1"&&templates["E1."+mode]?"E1."+mode:experiment;
- const [subject,objective,primaryTitle,secondaryTitle,primaryPattern,secondaryPattern,methodology]=templates[key];
+ return templates[key];
+}
+
+export function researchBrief(identity){
+ const [subject,objective,primary,secondary,,,methodology]=templateFor(identity);
+ return {topic:"Достоверность и устойчивость коллективных решений в многоагентных системах",subject,objective,primary,secondary,methodology};
+}
+
+export function experimentReport(identity,{configuration,facts,limitations=[],analysis=[],conclusions=[],describe=f=>f.metric,unit=f=>f.unit,context=[]}){
+ const {experiment,mode,modelVersion}=identity;
+ const [subject,objective,primaryTitle,secondaryTitle,primaryPattern,secondaryPattern,methodology]=templateFor(identity);
  const matches=(f,pattern)=>pattern.test(f.metric)||pattern.test(f.kind??"");
  const primary=facts.filter(f=>matches(f,primaryPattern)&&!matches(f,secondaryPattern));
  const overview=representativeFacts(primary.length?primary:facts);

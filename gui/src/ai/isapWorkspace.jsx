@@ -186,6 +186,7 @@ export function IsapWorkspace({experiment,result,sourceFactory,sourceIdentity,fi
     <ol>{report.semanticReview.issues.map((i,n)=><li key={n}>{i.blockId} · {i.field} — {i.reason}</li>)}</ol>
    </details>:null}
    <div className="ai-row">{["json","md","docx"].map(format=><button type="button" key={format} onClick={()=>exportDraft(format)}>Скачать {format.toUpperCase()}</button>)}</div>
+   {report.acceptedUsage?<p>Токены принятых ответов по всем этапам, включая восстановленные. Вход — {report.acceptedUsage.inputTokens??"нет данных"}, выход — {report.acceptedUsage.outputTokens??"нет данных"}. Отклонённые попытки не учтены.</p>:null}
    <ReportDocument text={report.text}/>
    {report.reconciliation?<pre>{JSON.stringify(report.reconciliation,null,2)}</pre>:null}
   </details>:null}

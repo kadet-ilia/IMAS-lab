@@ -6,6 +6,7 @@ import {operatorAuthorized} from "../../ai-gateway/security/authorization.mjs";
 import {GatewayError,LIMITS,GATEWAY_VERSION} from "../../ai-gateway/core/gateway.mjs";
 import {buildExperimentPacket} from "../../ai-gateway/analysis/packet.mjs";
 import {evidenceGroups,planNarrativeContext} from "../../ai-gateway/analysis/narrative.mjs";
+import {generateScientificReport} from "../../ai-gateway/analysis/scientificReport.mjs";
 import {generateNarrativeReport} from "../../ai-gateway/analysis/narrativeEngine.mjs";
 import {hashJSON} from "../../ai-gateway/analysis/canonical.mjs";
 import {localGateway,localTimeoutConfig} from "./aiLocalRuntime.mjs";
@@ -120,6 +121,8 @@ export function createOperatorAnalysisHandler({env,dist,settingsRoot,openGateway
    }
    const body=await readBody(req,controller.signal);
    const fields=path==="/api/ai/local/prepare"?["source"]:["source","packetSha256","groupIds","connectionId","modelId","maxBytes","maxOutputTokens"];
+   const scientific=path==="/api/ai/local/analyze"&&body?.scientific===true;
+   if(scientific)fields.push("scientific");
    const direct=path==="/api/ai/local/analyze"&&directCloud(body?.connectionId);
    const proxy=direct||path==="/api/ai/local/analyze"&&body?.connectionId==="ollama-proxy";
    const webHttp=path==="/api/ai/local/analyze"&&body?.connectionId==="openwebui-local"&&String(env.AI_GATEWAY_OPENWEBUI_ORIGIN??"").startsWith("http://");
@@ -134,7 +137,11 @@ export function createOperatorAnalysisHandler({env,dist,settingsRoot,openGateway
     return jsonSend(res,200,{experiment:packet.experiment,mode:packet.mode,runId:packet.runId,sourceCommit:packet.sourceCommit,modelVersion:packet.modelVersion,sourceAudit:packet.sourceAudit,sourceSha256:packet.sourceSha256,packetSha256:packet.packetSha256,factCount:packet.facts.length,groups:evidenceGroups(packet),sourceInventory:packet.sourceInventory,limitations:packet.limitations,scientificAcceptance:false});
    }
    if(packet.packetSha256!==body.packetSha256)fail("PACKET_HASH_MISMATCH");
-   const prepared=await planNarrativeContext(packet,{groupIds:body.groupIds,maxBytes:body.maxBytes});
+   if(scientific){
+    const groups=evidenceGroups(packet);
+    if(packet.section||body.groupIds.length!==groups.length||groups.some((g,i)=>body.groupIds[i]!==g.id))fail("BAD_CONTEXT_SELECTION");
+   }
+   const prepared=scientific?null:await planNarrativeContext(packet,{groupIds:body.groupIds,maxBytes:body.maxBytes});
    // Reconstruct source and context before any provider discovery or inference.
    // In the interactive operator UI, the deliberate Analyze action authorizes
    // this single cloud request. No separate per-source registration is needed.
@@ -149,10 +156,14 @@ export function createOperatorAnalysisHandler({env,dist,settingsRoot,openGateway
    if(!model||(webHttp?(model.providerId!=="openwebui"||!["local","unknown"].includes(model.executionLocation)||model.verifiedLocal===true||model.transportSecurity!=="plaintext"||model.publicOnly!==true):proxy?(model.executionLocation!=="cloud"||model.verifiedLocal===true||(body.connectionId==="openrouter-default"?model.providerId!=="openrouter"||!model.freeVerified:model.providerId!==(direct&&body.connectionId!=="ollama-cloud"?body.connectionId:"ollama"))):(model.executionLocation!=="local"||model.verifiedLocal!==true||model.transportSecurity==="plaintext")))fail("DATA_POLICY_DENIED");
    const dataClass=publicRequest?"PUBLIC":"LOCAL_ONLY";
    // Byte limit is not a token counter. The provider may reject a small context window.
-   const {generated,report,attempts}=await generateNarrativeReport(session.gateway,packet,prepared,{
+   const request={
     connectionId:body.connectionId,modelId:body.modelId,dataClass,externalConsent:publicRequest,freeOnly:body.connectionId==="openrouter-default",maxOutputTokens:body.maxOutputTokens
-   },{subject:"operator",signal:controller.signal,sourceResult:source.result});
-   const record={schemaVersion:"imas-ai-archive-v1",id:crypto.randomUUID(),createdAt:new Date().toISOString(),experiment:packet.experiment,mode:packet.mode,runId:packet.runId,sourceCommit:packet.sourceCommit,modelVersion:packet.modelVersion,sourceAudit:packet.sourceAudit,gatewayVersion:GATEWAY_VERSION,providerId:generated.providerId,connectionId:generated.connectionId,modelId:generated.modelId,dataClass,...(webHttp?{externalConsent:true,executionLocation:model.executionLocation,transportSecurity:"plaintext",sourceApproval:"operator_launch"}:proxy?{externalConsent:true,executionLocation:"cloud",sourceApproval:"operator_launch"}:{}),groupIds:prepared.context.groupIds,contextBytes:prepared.contextBytes,maxContextBytes:body.maxBytes,maxOutputTokens:body.maxOutputTokens,temperature:0,elapsedMs:Math.max(0,Date.now()-started),usage:generated.usage??null,report};
+   };
+   const options={subject:"operator",signal:controller.signal,sourceResult:source.result};
+   const {generated,report,attempts,contextBytes}=scientific?
+    await generateScientificReport(session.gateway,packet,request,{...options,maxBytes:body.maxBytes,contextWindow:model.contextWindow,maxCalls:publicRequest?2:32}):
+    await generateNarrativeReport(session.gateway,packet,prepared,request,options);
+   const record={schemaVersion:"imas-ai-archive-v1",id:crypto.randomUUID(),createdAt:new Date().toISOString(),experiment:packet.experiment,mode:packet.mode,runId:packet.runId,sourceCommit:packet.sourceCommit,modelVersion:packet.modelVersion,sourceAudit:packet.sourceAudit,gatewayVersion:GATEWAY_VERSION,providerId:generated.providerId,connectionId:generated.connectionId,modelId:generated.modelId,dataClass,...(webHttp?{externalConsent:true,executionLocation:model.executionLocation,transportSecurity:"plaintext",sourceApproval:"operator_launch"}:proxy?{externalConsent:true,executionLocation:"cloud",sourceApproval:"operator_launch"}:{}),groupIds:body.groupIds,contextBytes:contextBytes??prepared.contextBytes,maxContextBytes:body.maxBytes,maxOutputTokens:body.maxOutputTokens,temperature:0,elapsedMs:Math.max(0,Date.now()-started),usage:generated.usage??null,report};
    const completed={...record,generationAttempts:attempts};
    const recordSha256=await hashJSON(completed);
    if(!controller.signal.aborted)jsonSend(res,200,{...completed,recordSha256});

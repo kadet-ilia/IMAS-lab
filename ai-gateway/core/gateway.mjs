@@ -48,7 +48,7 @@ export function createGateway({runtime, connections = [], reserve,audit,localTim
       connectionId,providerId:c.providerId, ...m
     })));
   }
-  async function generate(request, {subject, signal, onDelta,responseSchema,nativeGenerate=false,correction=false,thinking,temperature} = {}) {
+  async function generate(request, {subject, signal, onDelta,responseSchema,nativeGenerate=false,correction=false,thinking,temperature,contextTokens} = {}) {
     // Internal API only; no arbitrary messages or addresses exposed via HTTP.
     if (!plain(request) || !idOk(request.connectionId) || !idOk(request.modelId) ||
         !["PUBLIC","RESTRICTED","LOCAL_ONLY"].includes(request.dataClass) ||
@@ -73,6 +73,7 @@ export function createGateway({runtime, connections = [], reserve,audit,localTim
     if(schema&&c.providerId!=="ollama")fail("STRUCTURED_PROVIDER_UNSUPPORTED");
     if(temperature!==undefined&&(typeof temperature!=="number"||!Number.isFinite(temperature)||temperature<0||temperature>1))fail("BAD_TEMPERATURE");
     if(thinking!==undefined&&(typeof thinking!=="boolean"||thinking!==false||c.providerId!=="ollama"))fail("BAD_THINKING_POLICY");
+    if(contextTokens!==undefined&&(request.connectionId!=="ollama-local"||c.providerId!=="ollama"||![8192,16384,32768].includes(contextTokens)||m.contextWindow&&contextTokens>m.contextWindow))fail("BAD_CONTEXT_BUDGET");
     if(nativeGenerate&&c.providerId!=="ollama")fail("BAD_NATIVE_GENERATION");
     if(schema){
       if(onDelta)fail("STRUCTURED_STREAM_UNSUPPORTED");
@@ -104,13 +105,17 @@ export function createGateway({runtime, connections = [], reserve,audit,localTim
     try {
       const result=await Promise.race([stop, Promise.resolve().then(()=>{
         if(controller.signal.aborted) fail("CANCELLED");
-        return c.adapter.generate({modelId:m.modelId,messages:messages.map(({role,content})=>({role,content})),maxOutputTokens,signal:controller.signal,...(schema?{responseSchema:schema}:{}),...(nativeGenerate?{nativeGenerate:true}:{}),...(thinking===false?{thinking:false}:{}),...(temperature!==undefined?{temperature}:{}),...(typeof onDelta==="function"?{onDelta:delta=>{if(!controller.signal.aborted)onDelta(delta);}}:{})});
+        return c.adapter.generate({modelId:m.modelId,messages:messages.map(({role,content})=>({role,content})),maxOutputTokens,signal:controller.signal,...(contextTokens?{contextTokens}:{}),...(schema?{responseSchema:schema}:{}),...(nativeGenerate?{nativeGenerate:true}:{}),...(thinking===false?{thinking:false}:{}),...(temperature!==undefined?{temperature}:{}),...(typeof onDelta==="function"?{onDelta:delta=>{if(!controller.signal.aborted)onDelta(delta);}}:{})});
       })]);
       if (!plain(result)||typeof result.text!=="string"||!result.text.trim()||size(result.text)>LIMITS.responseBytes) fail("BAD_PROVIDER_RESPONSE");
       const u=result.usage;
       if(u&&Number.isSafeInteger(u.outputTokens)&&u.outputTokens>maxOutputTokens)fail("OUTPUT_BUDGET_EXCEEDED");
       usage=u?{inputTokens:Number.isSafeInteger(u.inputTokens)&&u.inputTokens>=0?u.inputTokens:null,outputTokens:Number.isSafeInteger(u.outputTokens)&&u.outputTokens>=0?u.outputTokens:null,cost:typeof u.cost==="number"&&Number.isFinite(u.cost)&&u.cost>=0?u.cost:null}:null;
-      const structured=schema?parseStructured(result.text,schema):undefined;
+      let structured;
+      if(schema){
+        try{structured=parseStructured(result.text,schema);}
+        catch(error){if(usage&&error instanceof GatewayError)error.usage=usage;throw error;}
+      }
       outcome="completed";
       return {providerId:c.providerId,connectionId:request.connectionId,modelId:m.modelId,text:result.text,validationStatus:"unverified",...(u?{usage}:{}),...(schema?{structured}:{})};
     } catch (e) {

@@ -29,7 +29,8 @@ const server=createLocalServer({env,jobsRoot,settingsRoot:jobsRoot,executeJob:as
 },dist:join(gui,"dist"),discoverLocal:async()=>({providers:[{providerId:"ollama",configured:true,status:"reachable"}],models:[model,{providerId:"openrouter",connectionId:"openrouter-default",modelId:"fixture:free",executionLocation:"cloud",verifiedLocal:false,eligible:true}]}),openAnalysisGateway:async()=>{
  const gateway=createGateway({runtime:"local",reserve:async()=>true,connections:[{providerId:"ollama",connectionId:"ollama-local",models:[model],adapter:{generate:async({messages})=>{
   const c=JSON.parse(messages[1].content);contexts.push(c);
-  return {text:JSON.stringify({contextSha256:await hashJSON(c),highlights:[{evidenceId:c.facts[0].id,interpretation:c.facts[0].allowedInterpretation}]})};
+  assert.ok(c.research.objective&&c.configuration.n_agents);
+  return {usage:{inputTokens:123,outputTokens:75},text:JSON.stringify({interpretation:"Итоговая погрешность зависит от состава принятых предложений.",limitations:"Один прогон описывает только выбранные условия.",conclusion:"Следует проверить сохранение эффекта на независимых прогонах.",references:[c.entries[0].id]})};
  }}}]});return {gateway,close(){}};
 }});
 await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
@@ -42,7 +43,7 @@ try{
  await page.getByTestId("ai-analysis-panel").waitFor();
  assert.equal(requests.length,0,"AI requests must be explicitly initiated");
  const panel=page.getByTestId("ai-analysis-panel");
- assert.equal(await page.locator(".topbar .toolbar > :last-child").getAttribute("data-testid"),"ai-settings-button");
+ assert.equal(await page.locator(".topbar .toolbar > .ai-settings-trigger").getAttribute("data-testid"),"ai-settings-button");
  assert.equal(await page.locator("main > :last-child").getAttribute("data-testid"),"ai-analysis-panel");
  await panel.getByRole("button",{name:"Открыть AI-анализ"}).click();
  await panel.getByText("Доступен текущий результат поддерживаемого режима.",{exact:true}).waitFor({timeout:60000});
@@ -101,7 +102,7 @@ try{
   await dialog.getByRole("radio",{name:provider,exact:true}).check();
   const port=dialog.getByLabel("Порт сервера");
   if(provider==="Open WebUI"||provider==="Ollama")assert.equal(await port.inputValue(),provider==="Ollama"?"11434":"3000");
-  if(provider==="Open WebUI"){const scheme=dialog.getByLabel("Протокол Open WebUI");assert.equal(await scheme.inputValue(),"https");assert.equal(await scheme.locator('option[value="http"]').evaluate(option=>option.disabled),true);}
+  if(provider==="Open WebUI")await dialog.getByText(/HTTP запрещён серверной политикой/).waitFor();
   if(provider!=="Ollama"&&provider!=="Open WebUI")assert.equal(await port.count(),0);
   assert.equal(await dialog.getByLabel(/API-токен/).count(),provider==="Ollama"?0:1);
  }
@@ -115,14 +116,15 @@ try{
  assert.equal(await surface(dialog),await surface(page.locator(".topbar")));
  await select.selectOption("ollama-local|fixture:local");
  await dialog.getByRole("button",{name:"Закрыть",exact:true}).click();
- const theme=page.getByRole("button",{name:"Тёмная тема",exact:true});
+ const theme=page.getByRole("radio",{name:"Deep Obsidian",exact:true});
  await theme.click();
+ await page.waitForFunction(()=>!document.documentElement.classList.contains("theme-morph"));
  await page.getByTestId("ai-settings-button").click();
  assert.equal(await page.locator("html").getAttribute("data-theme"),"dark");
  assert.equal(await surface(dialog),await surface(page.locator(".topbar")));
  assert.equal(await surface(dialog.getByLabel("Модель AI")),await surface(dialog));
  await dialog.getByRole("button",{name:"Закрыть",exact:true}).click();
- await theme.click();
+ await page.getByRole("radio",{name:"Porcelain",exact:true}).click();
  const prepare=panel.getByRole("button",{name:"Подготовить доказательный пакет"});
  const prepareResponse=Promise.race([
   page.waitForResponse(r=>new URL(r.url()).pathname==="/api/ai/local/prepare"),
@@ -134,13 +136,19 @@ try{
  const pr=await prepareResponse;assert.equal(pr.status(),200,await pr.text());
  await panel.getByTestId("ai-prepared").waitFor({timeout:30000});
  assert.equal(contexts.length,0);
- await panel.getByLabel("Разрешаю анализ выбранных данных указанной локальной моделью в рамках LOCAL_ONLY.").check();
+ await panel.getByLabel("Разрешаю анализ данных эксперимента указанной локальной моделью в рамках LOCAL_ONLY.").check();
  const analyze=panel.getByRole("button",{name:"Выполнить научный анализ"});
- await analyze.click();await panel.getByTestId("ai-report").waitFor({timeout:30000});
+ const analysisResponse=page.waitForResponse(r=>new URL(r.url()).pathname==="/api/ai/local/analyze");
+ await analyze.click();
+ const response=await analysisResponse;
+ assert.equal(response.status(),200,await response.text());
+ await panel.getByTestId("ai-report").waitFor({timeout:30000});
  await panel.getByRole("heading",{name:"7. Выводы",exact:true}).waitFor();
  const reportDocument=panel.locator(".ai-report-document");
  assert.equal(await reportDocument.getByRole("table").count(),4);
- assert.equal(contexts.length,1);
+ const firstCalls=contexts.length;
+ assert.ok(firstCalls>0);
+ assert.ok((await panel.innerText()).includes("Токены на входе — "+firstCalls*123));
  assert.equal(contexts.at(-1).section,undefined);
  await panel.getByRole("button",{name:"Сохранить в архив",exact:true}).click();
  await panel.getByRole("button",{name:"Сохранено в архиве",exact:true}).waitFor();
@@ -148,9 +156,10 @@ try{
  const docxBytes=readFileSync(await docx.path());
  assert.equal(docxBytes.readUInt32LE(0),0x04034b50);
  assert.ok(docxBytes.includes(Buffer.from("<w:tbl>")));
+ assert.ok(docxBytes.includes(Buffer.from("Следует проверить сохранение эффекта")));
  await analyze.click();await panel.getByRole("button",{name:"Сохранить в архив",exact:true}).waitFor({timeout:30000});
  await panel.getByRole("button",{name:"Сохранить в архив",exact:true}).click();await panel.getByRole("button",{name:"Сохранено в архиве",exact:true}).waitFor();
- assert.equal(contexts.length,2);
+ assert.equal(contexts.length,2*firstCalls);
  await page.reload({waitUntil:"domcontentloaded"});await page.getByTestId("ai-settings-button").click();
  await dialog.getByText("Доверенная локальная сессия активна. Токен оператора не требуется.",{exact:true}).waitFor();
  assert.equal(await dialog.getByLabel("Токен оператора AI").count(),0);
