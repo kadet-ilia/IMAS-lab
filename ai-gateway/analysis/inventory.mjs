@@ -8,6 +8,7 @@ const pointer=(source,path)=>path.split("/").slice(1).reduce((x,k)=>x?.[unesc(k)
 const e1Sections=["/metrics","/summary","/isolation_audit","/bootstrap_comparisons","/aggregate_points","/controller_points","/paired_points","/main_effects","/interaction_effects","/ablation_rows","/ablation_controller_rows","/ablation_contrasts","/p2/grid","/p2/global/indices","/p2/pareto","/p2/robustCandidates","/primary","/pilot","/paired_rmse","/arms","/contrasts","/operators","/operator_contrasts","/operator_interactions","/engineering","/theorem","/acceptance"];
 const otherSections=["/rows","/pairedEffects","/scenarioMetrics","/robustnessSensitivity","/statesByTime","/witness","/oracleBenchmark","/multipleTesting"];
 function sectionsFor(experiment,r){
+ if(experiment==="E7")return ["/contrasts","/rows"];
  if(experiment==="E1")return e1Sections;
  if(experiment!=="E2")return otherSections;
  if(Array.isArray(r.metrics))return ["/metrics"];

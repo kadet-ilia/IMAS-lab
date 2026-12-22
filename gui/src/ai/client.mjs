@@ -21,7 +21,7 @@ export const eligibleLocal=m=>m?.eligible===true&&m.executionLocation==="local"&
 export const eligibleWebHttp=m=>m?.eligible===true&&m.connectionId==="openwebui-local"&&["local","unknown"].includes(m.executionLocation)&&m.verifiedLocal!==true&&m.transportSecurity==="plaintext"&&m.publicOnly===true;
 export const eligibleProxy=m=>m?.eligible===true&&m.executionLocation==="cloud"&&m.verifiedLocal!==true&&m.connectionId==="ollama-proxy";
 export function snapshotSource(experiment,result,runId,section){
- if(!/^E[1-6]$/.test(experiment)||!/^[A-Za-z0-9._:/-]{1,200}$/.test(runId)||!result||typeof result!=="object"||Array.isArray(result))throw Error("INVALID_SOURCE_IDENTITY");
+ if(!/^E[1-7]$/.test(experiment)||!/^[A-Za-z0-9._:/-]{1,200}$/.test(runId)||!result||typeof result!=="object"||Array.isArray(result))throw Error("INVALID_SOURCE_IDENTITY");
  const json=JSON.stringify({experiment,runId,result,...(section?{section}:{})});
  if(new TextEncoder().encode(json).length>SOURCE_ENVELOPE_MAX_BYTES)throw Error("PAYLOAD_TOO_LARGE");
  return JSON.parse(json);

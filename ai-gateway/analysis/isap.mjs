@@ -1,4 +1,5 @@
 // ISAP with server-owned profiles and reference-checked scientific drafts.
+import {buildChecks,checkedText,inspectClaims} from "./scientificChecks.mjs";
 import {GatewayError,LIMITS} from "../core/gateway.mjs";
 import {canonicalSourceJSON,hashJSON} from "./canonical.mjs";
 import {buildExperimentPacket} from "./packet.mjs";
@@ -21,7 +22,7 @@ export const ISAP_PROFILES=Object.freeze([
  ["e2.robustness","E2","Робастность",false],["e2.dynamics","E2","Динамика и устойчивость",false],
  ["e2.optimization","E2","Оптимизация",false],["e2.queue","E2","Оперативность и СМО",false],
  ["e3.probgraph","E3","Распространение",true],["e4.bounded","E4","Ограниченная достижимость",true],
- ["e5.cascade","E5","Каскадные отказы",true],["e6.misinformation","E6","Дезинформация",true]
+ ["e5.cascade","E5","Каскадные отказы",true],["e6.misinformation","E6","Дезинформация",true],["e7.comparison","E7","Сравнение механизмов доверия",true]
 ].map(([id,experiment,title])=>Object.freeze({id,experiment,title,implemented:true})));
 const system=[
  "Ты научный аналитик IMAS-Lab. Подготовь глубокий русскоязычный научный анализ одного блока, а не перечень чисел.",
@@ -96,7 +97,7 @@ function profileFor({experiment,mode}){
   const areas={A2:"sensitivity",A3:"robustness",A4:"optimization",A5:"dynamics",A6:"queue",stability:"dynamics"};
   return "e2."+(areas[mode]??areas[mode.split("_")[0]]??"effectiveness");
  }
- return {"E3":"e3.probgraph","E4":"e4.bounded","E5":"e5.cascade","E6":"e6.misinformation"}[experiment];
+ return {"E3":"e3.probgraph","E4":"e4.bounded","E5":"e5.cascade","E6":"e6.misinformation","E7":"e7.comparison"}[experiment];
 }
 async function prepareEvidenceIsap(source,maxBytes){
  const packet=await buildExperimentPacket(source),profileId=profileFor(packet);
@@ -338,12 +339,14 @@ export async function analyzeIsap(gateway,{source,connectionId,modelId,subject="
    ...lines.slice(2).map(text=>text?.replace(/^## /,"### ")),
    ...(findings.length?[reportTable(["ID","Показатель","Значение","Нижняя граница","Верхняя граница","Источник"],
     findings.map(f=>[f.id,reportFactLabel(f),f.value,f.lower,f.upper,f.sources.join(", ")]))]:[])];
- const report={schemaVersion:ISAP_VERSION,identity:plan.identity,planSha256:plan.planSha256,connectionId,modelId,maxOutputTokens,temperature:0,
+ const profile=review?null:buildChecks({...plan.identity,configuration:plan.configuration,facts:findings},source.result);
+ const verification=profile?inspectClaims(profile):null;
+ const report={...(verification?{verification}:{}),schemaVersion:ISAP_VERSION,identity:plan.identity,planSha256:plan.planSha256,connectionId,modelId,maxOutputTokens,temperature:0,
   status:"reference_checked_unreviewed_draft",scientificAcceptance:false,operationalApproval:false,semanticValidation:false,completeSourceCoverage:false,
   blockCount:plan.requests.length-1,expectedBlockCount:plan.requests.length-1,synthesisComplete:true,acceptedUsage:usageTotals(results),providerCalls:results.length,providerCallsThisRun:callsThisRun,generationAttemptsThisRun,resumedBlocks,jobSha256,quality:plan.quality,configuration:plan.configuration,researchContext:plan.researchContext,results,
   ...(review?{semanticReview:review.audit,scientificConclusions:review.conclusions,hypotheses:plan.hypotheses}:{}),
   ...(peerReview?{peerReview:review.peer,modelRevisions}:{}),
   ...(rolePlan?{rolePlanSha256:rolePlan.planSha256,modelRevisions,reconciliation:reconcileRoleEvidence(results)}:{}),
-  text:reportBody.filter(line=>line!==undefined).join("\n\n")};
+  text:profile?checkedText(profile,verification):reportBody.filter(line=>line!==undefined).join("\n\n")};
  return {...report,reportSha256:await hashJSON(report)};
 }

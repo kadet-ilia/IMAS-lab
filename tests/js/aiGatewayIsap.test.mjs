@@ -12,7 +12,7 @@ const draft=c=>{
 };
 test("ISAP native E1 plans all required blocks and fixes provenance",async()=>{
  const p=await prepareIsap(source);
- assert.deepEqual([...new Set(ISAP_PROFILES.map(p=>p.experiment))],["E1","E2","E3","E4","E5","E6"]);
+ assert.deepEqual([...new Set(ISAP_PROFILES.map(p=>p.experiment))],["E1","E2","E3","E4","E5","E6","E7"]);
  assert.equal(p.requests.length,21);
  assert.equal(new Set(p.requests.map(x=>x.blockId)).size,21);
  assert.ok(p.requests.every(x=>x.contextBytes<=24000&&x.context.block.evidence.length));

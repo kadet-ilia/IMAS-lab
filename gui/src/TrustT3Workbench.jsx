@@ -560,7 +560,10 @@ export default function TrustT3Workbench({ navigation, model, profileSelector, p
         sidebar={<T3Sidebar model={model} profileSelector={profileSelector} playIcon={playIcon} />}
         title={modeLabels[model.mode]}
         description="Последовательная квалификация агентов и робастное коллективное решение. Расчёт выполняется независимо от T1 и T2."
-        aiSectionVisible={false}
+        aiSectionVisible={model.section==="comparison"}
+        aiResult={result}
+        aiRunning={running}
+        aiTitle="Сравнение механизмов доверия T1, T2 и T3"
         progress={
           <ExperimentProgress
             running={running}

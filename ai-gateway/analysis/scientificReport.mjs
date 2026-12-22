@@ -1,10 +1,11 @@
+import {buildChecks,checkedText,claimRequest,inspectClaims} from "./scientificChecks.mjs";
 import {GatewayError} from "../core/gateway.mjs";
 import {parseStructured} from "../core/structured.mjs";
 import {hashJSON,hashSourceJSON} from "./canonical.mjs";
 import {e1ScientificViews} from "./isapE1.mjs";
 import {verifyPacketHash} from "./packet.mjs";
 import {evidenceGroups,interpretationFor,reportFactLabel,reportFactUnit} from "./narrative.mjs";
-import {researchBrief,readerReport,e1TraceReport,experimentReport} from "./technicalReport.mjs";
+import {researchBrief,readerReport,experimentReport} from "./technicalReport.mjs";
 
 const bytes=x=>new TextEncoder().encode(JSON.stringify(x)).length;
 const fail=code=>{throw new GatewayError(code);};
@@ -15,6 +16,7 @@ const instruction="Ты научный сотрудник. Пиши связны
  "Различай наблюдение и гипотезу о механизме. Не придумывай числа, причины, значимость или гарантии. Сопоставляй одинаковые сценарии и знаменатели. "+
  "Не перечисляй поля, коды и ссылки в тексте. Используй русские названия. Точные значения уже есть в таблицах. ";
 const policies={
+ E7:"Сравнивай одинаковые фазы и величину усечения. Отделяй смену механизма доверия от смены оператора. Положительная разность потерь означает ухудшение.",
  E1:"Сопоставь ошибку оценивания, доступность решений и последствия изоляции. Один прогон не устанавливает закономерность.",
  E2:"Оцени достижение цели автоматизации с учётом пропусков, ложных реакций и потерь. Отделяй идеальный ориентир от реализуемых политик.",
  E3:"Различай частоту опасного состояния и долю затронутых агентов. Для множественных сравнений учитывай поправку.",
@@ -59,6 +61,7 @@ const part="Проанализируй только этот блок. В interp
 export async function generateScientificReport(gateway,packet,request,{sourceResult,maxBytes,subject,signal,contextWindow,maxCalls=32}){
  await verifyPacketHash(packet);
  if(await hashSourceJSON(sourceResult)!==packet.sourceSha256)fail("PACKET_HASH_MISMATCH");
+ const profile=buildChecks(packet,sourceResult);
  const local=request.connectionId==="ollama-local",privateSource=local&&request.dataClass==="LOCAL_ONLY";
  const sourceBytes=bytes(sourceResult);
  const raw=privateSource&&sourceBytes<=sourceJournalLimit;
@@ -146,42 +149,46 @@ export async function generateScientificReport(gateway,packet,request,{sourceRes
  }
  const final=await run(pages[0],true);
  const facts=packet.facts,highlights=facts.filter(f=>factsByRef.get(final.id).includes(f.id));
- const body=trace?e1TraceReport(sourceResult):
-  readerReport(packet,{configuration:packet.configuration,facts,highlights})??
-  experimentReport(packet,{configuration:packet.configuration,facts,describe:reportFactLabel,unit:reportFactUnit,analysis:[],conclusions:[]});
- const insert=(heading,text)=>{
-  const at=body.findIndex(s=>s.startsWith(heading));
-  if(at>=0)body.splice(at+1,0,text);
- };
- // The model may paraphrase a branching witness as a chain or treat reaching
- // the threshold as exceeding it. Quote the simulator for these statements.
- const excluded=[];
- function published(text){
-  if(!formal)return text;
-  return text.split(/(?<=[.!?])\s+/u).filter(sentence=>{
-   if(/(?:[АA]\d+|превышени[а-яё]* порог|отсутстви[а-яё]* (?:иных|других|альтернативных).*пут)/iu.test(sentence)){
-    excluded.push(sentence);return false;
+ let verification=null,verificationInstruction=null,text;
+ if(profile){
+  // Read the draft independently of the calculation. External requests do not
+  // receive extra calls or data outside the consent for the initial analysis.
+  const review=claimRequest(profile,final);
+  let answer=null;
+  if(privateSource&&calls.length<maxCalls&&bytes(review.messages)<=budget){
+   const call={role:"verification",attempt:1,contextBytes:bytes(review.messages),contextSha256:await hashJSON(review.messages),usage:null};
+   calls.push(call);
+   verificationInstruction=review.messages[0].content;
+   try{
+    const reply=await gateway.generate({...request,messages:review.messages},{subject,signal,temperature:0,thinking:false,contextTokens,responseSchema:review.schema});
+    signal?.throwIfAborted();
+    call.usage=reply.usage??null;
+    answer=parseStructured(reply.text,review.schema);
+   }catch(error){
+    if(signal?.aborted||error.code!=="STRUCTURED_RESPONSE_INVALID")throw error;
+    call.usage=error.usage??null;
+    call.rejected=true;
    }
-   return true;
-  }).join(" ");
+  }
+  verification=inspectClaims(profile,answer);
+  text=checkedText(profile,verification);
+ }else{
+  const body=experimentReport(packet,{configuration:packet.configuration,facts,describe:reportFactLabel,unit:reportFactUnit,
+   analysis:[final.interpretation],limitations:[final.limitations],conclusions:[final.conclusion]});
+  body.splice(1,0,"Черновик для эксперта. Для этого режима автоматическая проверка выводов не реализована.");
+  text=body.filter(Boolean).join("\n\n");
  }
- insert("## 7.",published(final.conclusion));
- insert("## 6.",published(final.limitations));
- insert(trace?"## 6.":"## 5.",published(final.interpretation));
- if(formal?.verdict==="reachable"&&formal.witness?.length){
-  insert("## 5.","Последовательность событий по журналу расчёта. "+formal.witness.join(". ")+".");
- }
- body.splice(1,0,"Черновик научно-технического отчёта. Интерпретация результатов требует экспертной проверки.");
  const groups=evidenceGroups(packet);
- const audit={research,excluded,sourceBytes,systemInstructions:{analysis:initialPages>1?messages([],false)[0].content:null,synthesis:messages([],true)[0].content},configuration:packet.configuration,roles:["system","user"],raw,sourceProjection:sourceResult.analysisProjection??null,
+ const audit={research,verification,sourceBytes,systemInstructions:{verification:verificationInstruction,analysis:initialPages>1?messages([],false)[0].content:null,synthesis:messages([],true)[0].content},configuration:packet.configuration,roles:["system","user"],raw,sourceProjection:sourceResult.analysisProjection??null,
   sourceSections:Object.keys(data),initialPages,contextTokens:contextTokens??contextWindow??null,calls,stages};
  const report={schemaVersion:"imas-narrative-report-v1",presentation:"reader_report",status:"evidence_checked_scoped",
   scientificAcceptance:false,operationalApproval:false,semanticValidation:false,packetSha256:packet.packetSha256,sourceSha256:packet.sourceSha256,
-  contextSha256:await hashJSON({base,packetSha256:packet.packetSha256,raw,limit,instruction,part,synthesis}),audit,facts,limitations:packet.limitations,
+  contextSha256:await hashJSON({base,packetSha256:packet.packetSha256,raw,limit,instruction,part,synthesis,
+   verification:profile?{protocol:verification.protocol,questions:profile.checks.map(c=>c.question),next:profile.next,verificationInstruction}:null}),audit,facts,limitations:packet.limitations,
   highlights:highlights.map(f=>({evidenceId:f.id,interpretation:interpretationFor(f,packet.experiment)})),supplementedEvidenceIds:[],
   coverage:{packetFacts:facts.length,selectedFacts:facts.length,renderedFacts:facts.length,omittedFacts:0,modelHighlights:highlights.length,
    mandatorySupplemented:0,selectedGroups:groups.length,packetGroups:groups.length,scopeCoverage:1,selectedEvidenceCoverage:1,
    completeSourceCoverage:raw&&!sourceResult.analysisProjection,unadaptedSourceSections:packet.sourceInventory?.sectionsWithoutFactReference??[]},
-  text:body.filter(Boolean).join("\n\n")};
+  text};
  return {generated:{...generated,usage:usageTotals(calls)},report,attempts:calls.length,contextBytes:calls.reduce((n,c)=>n+c.contextBytes,0)};
 }

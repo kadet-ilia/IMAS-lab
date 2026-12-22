@@ -11,6 +11,7 @@ const prose={interpretation:"Изменение условий влияет на
 const mock=fn=>({generate:async({messages},options)=>{
  const c=JSON.parse(messages[1].content);
  assert.deepEqual(messages.map(x=>x.role),["system","user"]);
+ if(c.questions)return {text:JSON.stringify({claims:Object.fromEntries(Object.keys(c.questions).map(id=>[id,"да"])),focus:Object.keys(c.questions)[0],next:"first"}),usage:{inputTokens:123,outputTokens:20}};
  assert.ok(c.configuration.agents&&c.research.topic&&c.research.objective);
  return {text:JSON.stringify({...prose,references:[c.entries[0].id],...fn(c,options)}),usage:{inputTokens:123,outputTokens:20}};
 }});
@@ -23,7 +24,8 @@ test("all facts and raw sections reach the local analyst, all intermediate concl
  assert.ok(p.facts.every(f=>seen.has(f.id)));
  assert.ok(Object.keys(s.result).every(k=>k==="config"||rows.some(e=>e.path?.[0]===k)));
  assert.ok(report.audit.stages.slice(0,-1).every(r=>seen.has(r.id)));
- assert.ok(attempts>1&&report.text.includes(prose.conclusion)&&report.text.includes(prose.interpretation));
+ assert.ok(attempts>1&&report.audit.stages.at(-1).conclusion===prose.conclusion);
+ assert.ok(!report.text.includes(prose.conclusion)&&report.text.includes("поправки Холма"));
  assert.equal(generated.usage.inputTokens,attempts*123);
  assert.equal(generated.usage.outputTokens,attempts*20);
 });
@@ -39,7 +41,7 @@ test("E4 quotes the computed witness instead of an invented chain",async()=>{
  const {report}=await generateScientificReport(mock(()=>({interpretation:"Доказана достижимость порога. Агент А2 передал воздействие А3.",limitations:"Отсутствие других найденных путей не доказывает уникальности."})),p,request,{sourceResult:s.result,maxBytes:48000});
  assert.ok(report.text.includes(s.result.witness.at(-1)));
  assert.doesNotMatch(report.text,/Агент А2 передал|Отсутствие других найденных путей/);
- assert.equal(report.audit.excluded.length,2);
+ assert.equal(report.audit.verification.decisions.find(x=>x.id==="unique").status,"corrected");
 });
 test("external requests include evidence only, even when the raw journal fits",async()=>{
  const s=source("E4"),p=await buildExperimentPacket(s);
@@ -62,7 +64,7 @@ test("ISAP synthesis consumes conclusions and cited evidence from every complete
   return {text:JSON.stringify({contextSha256:c.contextSha256,blockId:c.block.id,observations:[item],interpretation:item,limitations:item,conclusion:item})};
  }};
  const report=await analyzeIsap(gateway,{source:s,...request,expectedPlanSha256:plan.planSha256});
- assert.ok(ids.length>1&&report.text.includes(prose.conclusion));
+ assert.ok(ids.length>1&&report.text.includes("поправки Холма")&&!report.text.includes(prose.conclusion));
 });
 test("E5 and E6 keep all rows and paired trials with the default output budget",async()=>{
  for(const [experiment,id,agents] of [["E5","cascade",8],["E6","misinformation",7]]){

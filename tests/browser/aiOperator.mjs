@@ -29,6 +29,7 @@ const server=createLocalServer({env,jobsRoot,settingsRoot:jobsRoot,executeJob:as
 },dist:join(gui,"dist"),discoverLocal:async()=>({providers:[{providerId:"ollama",configured:true,status:"reachable"}],models:[model,{providerId:"openrouter",connectionId:"openrouter-default",modelId:"fixture:free",executionLocation:"cloud",verifiedLocal:false,eligible:true}]}),openAnalysisGateway:async()=>{
  const gateway=createGateway({runtime:"local",reserve:async()=>true,connections:[{providerId:"ollama",connectionId:"ollama-local",models:[model],adapter:{generate:async({messages})=>{
   const c=JSON.parse(messages[1].content);contexts.push(c);
+  if(c.questions)return {usage:{inputTokens:123,outputTokens:75},text:JSON.stringify({claims:Object.fromEntries(Object.keys(c.questions).map(id=>[id,"не упомянуто"])),focus:"weight",next:"first"})};
   assert.ok(c.research.objective&&c.configuration.n_agents);
   return {usage:{inputTokens:123,outputTokens:75},text:JSON.stringify({interpretation:"Итоговая погрешность зависит от состава принятых предложений.",limitations:"Один прогон описывает только выбранные условия.",conclusion:"Следует проверить сохранение эффекта на независимых прогонах.",references:[c.entries[0].id]})};
  }}}]});return {gateway,close(){}};
@@ -156,7 +157,8 @@ try{
  const docxBytes=readFileSync(await docx.path());
  assert.equal(docxBytes.readUInt32LE(0),0x04034b50);
  assert.ok(docxBytes.includes(Buffer.from("<w:tbl>")));
- assert.ok(docxBytes.includes(Buffer.from("Следует проверить сохранение эффекта")));
+ assert.ok(docxBytes.includes(Buffer.from("Сравнить М3 и М4 в парных сериях")));
+ assert.ok(!docxBytes.includes(Buffer.from("Следует проверить сохранение эффекта")));
  await analyze.click();await panel.getByRole("button",{name:"Сохранить в архив",exact:true}).waitFor({timeout:30000});
  await panel.getByRole("button",{name:"Сохранить в архив",exact:true}).click();await panel.getByRole("button",{name:"Сохранено в архиве",exact:true}).waitFor();
  assert.equal(contexts.length,2*firstCalls);
@@ -207,6 +209,17 @@ try{
  assert.equal(await verifyPacketHash(packet),true);
  assert.deepEqual(publishedApi,[]);
  assert.equal(await publishedPanel.getByRole("button",{name:"Выполнить научный анализ"}).count(),0);
+ await published.locator("#imas-experiment-select").selectOption("t3");
+ await published.getByLabel("Число прогонов",{exact:true}).fill("1");
+ await published.getByRole("button",{name:"Запустить",exact:true}).click();
+ await published.locator(".t3-comparison").getByText(/Текущий расчёт/).waitFor();
+ await publishedPanel.getByRole("button",{name:"Открыть AI-анализ"}).click();
+ await publishedPanel.getByRole("button",{name:"Подготовить доказательный пакет"}).click();
+ const [e7]=await Promise.all([published.waitForEvent("download"),publishedPanel.getByRole("button",{name:"Скачать доказательный пакет JSON"}).click()]);
+ const exported=JSON.parse(readFileSync(await e7.path(),"utf8"));
+ assert.equal(exported.experiment,"E7");
+ assert.equal(exported.facts.length,64);
+ await verifyPacketHash(exported);
  await published.close();
  console.log("AI operator browser acceptance: header settings, single experiment summary, DOCX, archive comparison, ISAP report and browser-only export");
 }finally{await browser?.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));rmSync(jobsRoot,{recursive:true,force:true});}

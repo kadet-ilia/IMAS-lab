@@ -6,7 +6,7 @@ import {evidenceGroups} from "../../ai-gateway/analysis/narrative.mjs";
 const args=process.argv.slice(2);
 const showGroups=args.at(-1)==="--groups";
 if(showGroups)args.pop();
-if(![3,4].includes(args.length)||!/^E[1-6]$/.test(args[0])||args.length===4&&!/^[a-f0-9]{40}$/i.test(args[3])){
+if(![3,4].includes(args.length)||!/^E[1-7]$/.test(args[0])||args.length===4&&!/^[a-f0-9]{40}$/i.test(args[3])){
  console.error("Usage: node gui/server/aiEvidenceCheck.mjs EXPERIMENT JSON_FILE RUN_ID [SOURCE_COMMIT] [--groups]");
  process.exitCode=2;
 }else{

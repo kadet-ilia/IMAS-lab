@@ -14,7 +14,7 @@ import {useE2ContextHelp} from "./automaticDecisions/E2ContextHelp.jsx";
  * Experimental differences belong inside the body, not in the page chrome.
  */
 const articleIds = {trust:"E1", mechanism:"E7"};
-const studyScopes = {uncertainty:"E2", probgraph:"E3", petri:"E4", cascade:"E5", misinformation:"E6"};
+const studyScopes = {mechanism:"E7",uncertainty:"E2", probgraph:"E3", petri:"E4", cascade:"E5", misinformation:"E6"};
 
 export function ExperimentLayout({motionResult, motionRunning, ...props}) {
  const scope = studyScopes[props.studyId];

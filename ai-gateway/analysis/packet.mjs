@@ -1,3 +1,5 @@
+import {executeStudy} from "../../gui/src/research2027.js";
+import {comparisonEvidence} from "./e7Comparison.mjs";
 import {buildExtractionInventory} from "./inventory.mjs";
 import {extractExtendedE1} from "./nativeE1.mjs";
 import {e1TraceSection,e1StabilityEvidence,e1MonteCarloSection} from "./e1Sections.mjs";
@@ -14,7 +16,7 @@ import {auditTrace} from "../../gui/src/trustTraceDiagnostics.js";
 import {TRUST_METHOD_IDS} from "../../gui/src/trustMethods.js";
 import {createResearchResult,RESULT_SCHEMA} from "../../gui/src/automaticDecisions/resultContract.js";
 export const PACKET_SCHEMA="imas-experiment-analysis-v1";
-export const STUDIES=Object.freeze({E1:"trust",E2:"automatic-decisions",E3:"probgraph",E4:"petri",E5:"cascade",E6:"misinformation"});
+export const STUDIES=Object.freeze({E1:"trust",E2:"automatic-decisions",E3:"probgraph",E4:"petri",E5:"cascade",E6:"misinformation",E7:"mechanism"});
 const fail=code=>{throw new GatewayError(code);};
 const finite=Number.isFinite;
 const text=x=>typeof x==="string"&&x.trim().length>0&&x.length<=1000;
@@ -112,6 +114,8 @@ function legacy(id,r,out,limitations){
  const ds=descriptors(id);
  if(id==="petri"){
   if(!["reachable","unreachable_within_bound","inconclusive"].includes(r.verdict))fail("INVALID_SOURCE");
+  const replay=executeStudy("petri",{...r.config,record_marking_log:0});
+  if(["verdict","processed","enqueued","isolationPolicy","witness"].some(k=>JSON.stringify(r[k])!==JSON.stringify(replay[k])))fail("SOURCE_AUDIT_FAILED");
   const scope={group:"formal_search",scenario:null,method:null,baseline:null,runs:null};
   for(const [k,d] of ds)putPoint(out,d,scope,r,k,"","exact");
   for(const [k,d] of [["steps",descriptor("horizon","ticks","bounded search")],["criticalCount",descriptor("criticalCount","count","compromise threshold")],["stateLimit",descriptor("stateLimit","count","search cap")]])
@@ -164,7 +168,7 @@ export async function buildExperimentPacket({experiment,runId,sourceCommit=null,
  // Input must be an exported JSON object, not live mutable UI state.
  const source=canonicalSourceJSON(result),r=JSON.parse(source);
  const e2Stability=experiment==="E2"&&r?.version===STABILITY_VERSION;
- if(!r||!text(r.modelVersion)&&!(experiment==="E1"&&text(r.runs?.[0]?.modelVersion))&&!(experiment==="E2"&&isNativeE2(r))&&!e2Stability)fail("INVALID_SOURCE");
+ if(!r||experiment!=="E7"&&!text(r.modelVersion)&&!(experiment==="E1"&&text(r.runs?.[0]?.modelVersion))&&!(experiment==="E2"&&isNativeE2(r))&&!e2Stability)fail("INVALID_SOURCE");
  if(experiment==="E2"&&!isNativeE2(r)&&!e2Stability){
   const embeddedCommit=r.provenance?.commit;
   if(!gitCommit(embeddedCommit)||sourceCommit!==null&&embeddedCommit!==sourceCommit)fail("SOURCE_COMMIT_MISMATCH");
@@ -173,7 +177,12 @@ export async function buildExperimentPacket({experiment,runId,sourceCommit=null,
  let facts=[],mode,sectionTitle;
  const limitations=["Synthetic/model-bounded study; no operational certification or external scientific acceptance."];
  try{
-  if(experiment==="E1"&&r.studyVersion===LYAPUNOV_STUDY_VERSION){
+  if(experiment==="E7"){
+   if(section)fail("BAD_ANALYSIS_SECTION");
+   facts=comparisonEvidence(r);
+   mode="comparison";
+   limitations.push("Парные разности проверены по числу исходов. Интервалы без поправки на множественные сравнения.");
+  }else if(experiment==="E1"&&r.studyVersion===LYAPUNOV_STUDY_VERSION){
    ({facts,sectionTitle}=e1StabilityEvidence(r,section));
    mode="stability";
    limitations.push("Sampled scalar feedback study. Observed disturbance bounds do not prove stability of the full multi-agent system.");
@@ -202,7 +211,7 @@ export async function buildExperimentPacket({experiment,runId,sourceCommit=null,
  if(!facts.length||facts.length>10000)fail("INVALID_EVIDENCE_COUNT");
  const packet={schemaVersion:PACKET_SCHEMA,experiment,studyId:STUDIES[experiment],mode,runId,sourceCommit,sourceSha256:await sha256(source),...(sectionTitle?{section:{...section,title:sectionTitle}}:{}),
   modelVersion:r.modelVersion??r.version??r.runs[0].modelVersion,metricPassportVersion:r.metricPassportVersion??null,
-  configuration:r.configuration??r.config??{},sourceAudit:mode==="stability"?(e2Stability?"trajectory_recomputed":"run_metrics_rechecked"):sectionTitle?"scoped_extraction":experiment==="E2"?(isNativeE2(r)?"native_reconstructed":"contract_only"):"internal_rechecked",
+  configuration:experiment==="E7"?{...r.config,beta:r.beta,runs:r.runs,warmup:r.warmup}:r.configuration??r.config??{},sourceAudit:mode==="stability"?(e2Stability?"trajectory_recomputed":"run_metrics_rechecked"):sectionTitle?"scoped_extraction":experiment==="E2"?(isNativeE2(r)?"native_reconstructed":"contract_only"):"internal_rechecked",
   scientificAcceptance:false,limitations:[...new Set(limitations)],sourceInventory:buildExtractionInventory(experiment,r,facts),
   facts:facts.map((f,i)=>({id:"F"+String(i+1).padStart(5,"0"),...f}))};
  return {...packet,packetSha256:await hashJSON(packet)};
