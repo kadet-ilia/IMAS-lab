@@ -1,4 +1,4 @@
-/** Introductory explanations for all six equal-status IMAS-lab experiments.
+/** Introductory explanations for E1–E6. The E7 introduction belongs to the mechanism manual.
  * These are explanatory analogies, not replacements for the scientific model.
  */
 export const SIMPLE_GUIDES={

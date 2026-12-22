@@ -7,7 +7,7 @@ import {runResearchBrowser,stopResearchBrowser} from "./researchBrowserClient.js
 import {TopologyPlayback,StudyVisualization,ScenarioComparisonMatrix} from "./ExperimentVisuals.jsx";
 import {ResearchSettings} from "./ResearchSettings.jsx";
 import {ExperimentLayout,ExperimentPanel,ExperimentKpi,ExperimentProgress} from "./ExperimentLayout.jsx";
-import {UnifiedHelp} from "./UnifiedHelp.jsx";
+const UnifiedHelp = React.lazy(() => import("./UnifiedHelp.jsx"));
 import {FRACTION_METRICS,formatStudyValue} from "./metricFormatting.js";
 import "./research2027.css";
 
@@ -277,5 +277,5 @@ const LegacyResearchStudy=forwardRef(function LegacyResearchStudy({studyId,navig
 });
 export const ResearchStudy=forwardRef(function ResearchStudy(props,ref){return props.studyId==="uncertainty"?<AutomaticDecisions {...props} ref={ref}/>:<LegacyResearchStudy {...props} ref={ref}/>;});
 export function ResearchHelp({baselineArticle,baselineSections}){
- return <UnifiedHelp baselineArticle={baselineArticle} baselineSections={baselineSections} researchTheory={THEORY}/>;
+ return <React.Suspense fallback={<p role="status">Загрузка справки…</p>}><UnifiedHelp baselineArticle={baselineArticle} baselineSections={baselineSections}/></React.Suspense>;
 }

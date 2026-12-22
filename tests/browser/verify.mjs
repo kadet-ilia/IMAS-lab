@@ -77,12 +77,25 @@ const browser = await playwright.launch({ executablePath, args: launchArgs, head
 // the bundled single-process Chromium before the rest of the smoke tests.
 const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1, reducedMotion:"reduce" });
 const page = await context.newPage();
+async function checkTabBrand() {
+  const icon = page.locator('head link[rel="icon"]');
+  if (await page.title() !== "IMAS" || await icon.count() !== 1 || await icon.getAttribute("href") !== "/imas.svg")
+    throw Error("Unexpected IMAS tab title or icon on " + page.url());
+  const loaded = await icon.evaluate(async link => {
+    const image = new Image();
+    image.src = link.href;
+    await image.decode();
+    return image.naturalWidth > 0;
+  });
+  if (!loaded) throw Error("IMAS favicon failed to load");
+}
 const threeCDN="https://cdn.jsdelivr.net/**";
 await page.route(threeCDN,route=>route.abort());
 // Root route, shared themes, fallback when Three.js is unavailable, and return.
 await page.goto("http://127.0.0.1:4173/",{waitUntil:"domcontentloaded"});
 await page.waitForURL(url=>url.pathname==="/intro.html");
 await page.locator("#entryBtn").waitFor();
+await checkTabBrand();
 await page.waitForFunction(()=>document.documentElement.dataset.sketch==="emerald");
 if(await page.locator("#imas-app").count())throw Error("Workspace mounted on the landing");
 for(const id of ["neon","light","mono","obsidian","emerald"]){
@@ -102,6 +115,7 @@ await page.evaluate(()=>{
 await page.locator("#entryBtn").click();
 const pickerURL=url=>url.pathname==="/intro.html"&&url.searchParams.get("view")==="experiments";
 await page.waitForURL(pickerURL,{timeout:30000});
+await checkTabBrand();
 await page.locator("#handoff.catalog-ready").waitFor();
 await page.getByRole("heading",{name:"Выбор эксперимента",exact:true}).waitFor();
 if(await page.evaluate(()=>window.__previewSeen))throw Error("Intermediate preview appeared before the interactive carousel");
@@ -259,6 +273,7 @@ page.on("pageerror", (error) => errors.push(error.message));
 
 await page.goto("http://127.0.0.1:4173/?workspace=1", { waitUntil: "domcontentloaded", timeout: 30000 });
 await page.waitForURL(url=>url.pathname==="/workspace.html");
+await checkTabBrand();
 try {
   await page.getByText("Динамика решений и оценок").waitFor({ timeout: 30000 });
 } catch (error) {
@@ -904,9 +919,9 @@ const legacyControls = {
 const dashboardScreenshot = path.join(here, "dashboard.png");
 await page.screenshot({ path: dashboardScreenshot, fullPage: false });
 
-await page.locator(".r27-experiment-navigation").getByRole("button", { name: "Справка", exact: true }).click();
-await page.getByRole("heading", { name: "Единая справка по экспериментальному комплексу IMAS-lab" }).waitFor();
-await page.locator(".r27-help-branch").count().then(count=>{if(count!==7)throw Error("Expected seven documentation tree groups");});
+await page.getByRole("button", { name: "Справка", exact: true }).click();
+await page.getByRole("heading", { name: "Справка IMAS" }).waitFor();
+await page.locator(".r27-help-branch").count().then(count=>{if(count!==8)throw Error("Expected the overview and seven documentation tree groups");});
 await page.getByRole("searchbox", {name:"Поиск по содержанию справки"}).fill("Модель доверия");
 if(!(await page.getByRole("link", {name:"Модель доверия"}).count()))throw Error("Baseline mathematical help not indexed");
 await page.getByRole("searchbox", {name:"Поиск по содержанию справки"}).fill("");
@@ -1839,19 +1854,34 @@ console.log("E2_EXTERNAL_EXAMPLE "+JSON.stringify({split:ext.split,summary:ext.s
 await selectE2Mode(page,"Общее");
 await page.getByRole("combobox",{name:"Режим исследования"}).waitFor();
 
-await page.locator(".r27-experiment-navigation").getByRole("button", { name: "Справка", exact: true }).click();
-await page.getByRole("heading", { name: "Единая справка по экспериментальному комплексу IMAS-lab" }).waitFor();
-if((await page.locator(".r27-module-article").count())!==6)throw Error("Missing exactly six experiment manual articles");
-if((await page.locator(".r27-manual-equation").count())<25)throw Error("Missing mathematical equations");
-if((await page.locator(".r27-doc-simple").count())!==6)throw Error("UI-help: all six plain-language guides must appear");
+await page.getByRole("button", { name: "Справка", exact: true }).click();
+await page.getByRole("heading", { name: "Справка IMAS" }).waitFor();
+if((await page.locator(".r27-module-article").count())!==7)throw Error("Missing exactly seven experiment manual articles");
+const manualAudit=await page.locator(".r27-manual-layout").evaluate(root=>{
+  const chapters=[...root.querySelectorAll(".r27-manual-chapter")];
+  const topics=[...root.querySelectorAll(".r27-help-tree a")];
+  const formulas=[...root.querySelectorAll(".r27-manual-equation")];
+  return {
+    chapters:chapters.map(h=>h.querySelector("h2").textContent.split(" ")[0]),
+    broken:topics.filter(a=>!root.querySelector(a.hash)).map(a=>a.hash),
+    invalid:formulas.filter(e=>!e.querySelector("math")||e.querySelector(".katex-error")).length,
+    formulas:formulas.length,
+    routes:root.querySelectorAll(".manual-routes li").length,
+    internal:/\b(?:gui|tests|research)\/|[\w-]+\.(?:jsx?|mjs|py|md)\b/i.test(root.innerText)
+  };
+});
+if(manualAudit.chapters.join()!=="E1,E2,E3,E4,E5,E6,E7" || manualAudit.broken.length ||
+   manualAudit.internal || manualAudit.invalid || manualAudit.routes!==26 || manualAudit.formulas<210)
+ throw Error("Manual coverage or rendering error: "+JSON.stringify(manualAudit));
+if((await page.locator(".r27-doc-simple").count())!==7)throw Error("UI-help: all seven plain-language guides must appear");
 if((await page.locator(".r27-experiment-navigation .r27-manual-return").count())!==1 ||
    (await page.locator(".r27-manual-body .r27-manual-return").count())!==0)
  throw Error("UI-help: return button must be inside navigation, not help body");
 await page.getByRole("button",{name:"Вернуться к экспериментам"}).click();
 if((await page.getByRole("combobox",{name:"Выбор эксперимента"}).inputValue())!=="study-uncertainty")
  throw Error("UI-help: return did not restore the last experiment");
-await page.locator(".r27-experiment-navigation").getByRole("button",{name:"Справка",exact:true}).click();
-await page.getByRole("heading",{name:"Единая справка по экспериментальному комплексу IMAS-lab"}).waitFor();
+await page.getByRole("button", { name: "Справка",exact:true}).click();
+await page.getByRole("heading",{name:"Справка IMAS"}).waitFor();
 
 
 const report = {
@@ -2329,7 +2359,7 @@ await browser.close();
 
 const controlsPresent = Object.values(report.requiredControls).every((count) => count > 0);
 if (
-  report.title !== "Экспериментально-исследовательский стенд интеллектуальной мультиагентной системы поддержки принятия решений по обеспечению кибербезопасности" ||
+  report.title !== "IMAS" ||
   report.bodyLength < 2000 ||
   report.helpSections < 18 ||
   !controlsPresent ||

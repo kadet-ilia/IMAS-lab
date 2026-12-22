@@ -136,7 +136,6 @@
     $("hoNote").textContent="Колесо / перетаскивание · щелчок по центральной карточке — вход";
     const url=new URL(location.href);url.searchParams.set("view","experiments");
     try{history.replaceState(history.state,"",url);}catch{}
-    document.title="IMAS CyberSec — Выбор эксперимента";
     choose(kind);open(tiles[0].dataset.experiment);updateTheme(mode);field.start();render();wake();
     $("hoPickerHeading").focus({preventScroll:true});
   }

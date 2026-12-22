@@ -6,11 +6,11 @@ Target branch: `IMAS_Lab_test_AI`. The current release uses one overall AI analy
 | --- | --- | --- |
 | AI-01–03 | Baseline audit, Gateway, local runtime, Cloudflare assets | End-to-end staging run |
 | AI-04–08 | Authorization, quotas and provider adapters. Local Ollama, verified Open WebUI and operator-token OpenRouter in the companion | Live provider acceptance. OpenRouter jobs admit verified free models and preapproved PUBLIC sources |
-| AI-09–12 | Evidence adapters and ISAP profiles for E1–E6. E4 preserves bounded reachability | Independent scientific acceptance |
+| AI-09–12 | Evidence adapters and ISAP profiles for E1–E6 and E7 method comparison. E4 preserves bounded reachability | Independent scientific acceptance |
 | AI-13–15 | Single experiment analysis panel, export, existing archive, local ISAP jobs and report import | Published-browser acceptance |
 | AI-16 / AI-16.3 | Explicit benchmark-backed assignments, pinned Ollama revisions, a bounded role schedule and reconciliation of evidence references | Real multi-model qualification and expert review |
 | AI-17 | Durable local jobs, budget reservation, pause, cancellation and verified resume. The shared runner completed real E1 inference and verified all recovered checkpoints | Operator acceptance with the release deployment |
-| AI-18 | Reference-checked ISAP drafts, role positions and synthesis | Semantic/numerical review of drafts |
+| AI-18 | Reference-checked ISAP drafts and [calculation checks](SCIENTIFIC_CONTEXT.md) for supported scientific reports | Expert review and coverage of additional modes |
 | AI-19–20 | Offline acceptance scenarios and release gates | Full workflows and both real staging scenarios |
 
 ### Current rollout and verification

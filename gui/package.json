@@ -21,6 +21,7 @@
     "e2:dynamics-p2:merge": "node scripts/e2-dynamics-p2-merge.mjs"
   },
   "dependencies": {
+    "katex": "^0.19.1",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "recharts": "^3.1.0"
