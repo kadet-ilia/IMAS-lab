@@ -42,6 +42,9 @@ htmlcov/
 *.checkpoint.json
 *.stop
 gui/verification.json
+/gui/npm-audit-report.json
+/gui/npm-audit-production.json
+/gui/npm-audit-full.json
 gui/*.png
 gui/*.webp
 gui/*.svg
