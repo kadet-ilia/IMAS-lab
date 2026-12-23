@@ -1,3 +1,5 @@
+import {experimentById} from "./experimentCatalog.js";
+import {AIAnalysisPanel} from "./ai/AIWorkspace.jsx";
 import {MotionProvider, MotionControl, useFrameAccent, useStudyMotion} from "./E1Motion.jsx";
 import {useDisclosureFocus} from "./Workbench.jsx";
 import React, {useId,useRef,useState} from "react";
@@ -7,11 +9,11 @@ import {availablePanelFormats,savePanelAsset} from "./figureExport.js";
 import {useE2ContextHelp} from "./automaticDecisions/E2ContextHelp.jsx";
 
 /**
- * Single structural shell for all six equally supported experiments.
+ * Single structural shell for all experiments.
  * Workspace must have exactly two adjacent children: aside.sidebar and main.content.
  * Experimental differences belong inside the body, not in the page chrome.
  */
-const studyScopes = {uncertainty:"E2", probgraph:"E3", petri:"E4", cascade:"E5", misinformation:"E6"};
+const studyScopes = {mechanism:"E7",uncertainty:"E2", probgraph:"E3", petri:"E4", cascade:"E5", misinformation:"E6"};
 
 export function ExperimentLayout({motionResult, motionRunning, ...props}) {
  const scope = studyScopes[props.studyId];
@@ -21,20 +23,25 @@ export function ExperimentLayout({motionResult, motionRunning, ...props}) {
  </MotionProvider>;
 }
 
-function LayoutBody({sidebar,navigation,authors,title,description=null,progress=null,error=null,studyId,children}){
+function LayoutBody({sidebar,navigation,title,progress=null,error=null,studyId,children,aiResult=null,aiSourceFactory,aiSourceIdentity=aiResult,aiRunning=false,aiTitle=title,aiSectionVisible=true}){
+ const paper=experimentById(studyId==="trust"?"E1":studyScopes[studyId]);
  const mainRef=useRef(null);useE2ContextHelp(mainRef,studyId);
  return <>
   {sidebar}
   <main ref={mainRef} className="content r27-experiment-content imas-experiment-content" data-study={studyId}>
    {navigation}
-   <header className="imas-experiment-heading">
-    <div className="r27-kicker">{authors}</div>
-    <h2 className="r27-study-title">{title}</h2>
-    {description?<p className="r27-study-purpose">{description}</p>:null}
-   </header>
+   <details className="imas-experiment-heading"><summary>Об эксперименте</summary>
+    <div className="article-field-label">Авторы статьи</div>
+    <div className="r27-kicker">{paper.article.authors}</div>
+    <div className="article-field-label">Название статьи</div>
+    <h2 className="r27-study-title">{paper.article.title}</h2>
+    <div className="article-field-label">Цель исследования</div>
+    <p className="r27-study-purpose">{paper.objective}</p>
+   </details>
    {progress}
    {error}
    {studyId==="uncertainty"?<ResearchPresentation>{children}</ResearchPresentation>:children}
+   {aiSectionVisible&&(studyId==="trust"||studyScopes[studyId])?<AIAnalysisPanel key={aiTitle} title={aiTitle} experiment={studyId==="trust"?"E1":studyScopes[studyId]} result={aiResult} sourceFactory={aiSourceFactory} sourceIdentity={aiSourceIdentity} running={aiRunning}/>:null}
   </main>
  </>;
 }

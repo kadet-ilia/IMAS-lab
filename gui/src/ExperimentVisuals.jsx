@@ -20,7 +20,7 @@ function edgeSegment(a,b){
  const dx=b.x-a.x,dy=b.y-a.y,len=Math.max(1,Math.hypot(dx,dy)),margin=19;
  return {x1:a.x+dx/len*margin,y1:a.y+dy/len*margin,x2:b.x-dx/len*margin,y2:b.y-dy/len*margin};
 }
-export function TopologyPlayback({replay,compact=false,onExportSvg=null}){
+export function TopologyPlayback({replay,compact=false,overview=false,caption,onExportSvg=null}){
  const [cursor,setCursor]=useState(0),[playing,setPlaying]=useState(false),[rate,setRate]=useState(1),[selected,setSelected]=useState(null);
  const frames=replay?.frames||[],edges=replay?.edges||[],vertices=replay?.vertices||[];
  const total=frames.length;
@@ -44,15 +44,20 @@ export function TopologyPlayback({replay,compact=false,onExportSvg=null}){
  const graph=<svg className="r27-playback-svg" viewBox={compact?"40 9 470 446":"0 0 550 464"} role="img" aria-label={"Ориентированный граф взаимодействий. "+title}>
   <defs><marker id="imas-replay-arrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 z" fill="context-stroke"/></marker></defs>
   {visibleEdges.map(([a,b],i)=>{if(!pos[a]||!pos[b])return null;const segment=edgeSegment(pos[a],pos[b]),on=moving.some(e=>directed(e,[a,b]));return <line key={i} {...segment} stroke={on?"#df862e":"#95abc0"} strokeWidth={on?3.8:1.1} opacity={on?1:.49} markerEnd="url(#imas-replay-arrow)" className={on&&playing?"r27-pulse-edge":""}/>;})}
-  {pos.map((p,i)=>{const state=frame.status[i]||"normal",active=activeNodes.has(i),r=vertices.length>36?10:vertices.length>16?14:18;return <g key={i} onClick={()=>setSelected(i===selected?null:i)} className="r27-node" role="button" tabIndex="0" aria-label={"Агент "+(i+1)+" "+LABELS[state]} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();setSelected(i);}}}>
+  {pos.map((p,i)=>{const state=frame.status[i]||"normal",active=activeNodes.has(i),r=vertices.length>36?10:vertices.length>16?14:18;return <g key={i} onClick={()=>setSelected(i===selected?null:i)} data-state={state} className="r27-node" role="button" tabIndex="0" aria-label={"Агент "+(i+1)+" "+LABELS[state]} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();setSelected(i);}}}>
     <circle cx={p.x} cy={p.y} r={r+(selected===i?5:active?3:0)} fill={PALETTE[state]||PALETTE.normal} stroke={selected===i?"#163d65":active?"#d07622":"#416d91"} strokeWidth={selected===i?3:active?2.7:1.5}/>
     {vertices.length<=60?<text x={p.x} y={p.y+3.7} fill="#1c344d" textAnchor="middle" fontSize={vertices.length>20?9:11} fontWeight="700">{i+1}</text>:null}
     <title>{"Агент "+(i+1)+": "+(LABELS[state]||state)}</title>
   </g>;})}
  </svg>;
+ const statePanel = <div className="r27-playback-aside"><h4>Состояние модели</h4><p className="r27-playback-event">{frame.info||"Нет событий"}</p><div className="r27-status-legend">{counts.map(([k,v])=><div key={k}><i style={{background:PALETTE[k]}}/><span>{LABELS[k]||k}</span><b>{v}</b></div>)}</div>
+    {frame.value!==null&&frame.value!==undefined?<div className="r27-playback-value">{replay.valueLabel||"Показатель"}<strong>{round(frame.value)}</strong></div>:null}
+    {selected!==null?<p className="r27-node-detail">Агент А{selected+1}: {LABELS[frame.status[selected]]||frame.status[selected]}</p>:null}
+    {edges.length>650?<p className="r27-note">Для сохранения читаемости отображены первые 650 из {edges.length} рёбер.</p>:null}
+   </div>;
  return <section className={"r27-replay"+(compact?" r27-replay-compact":"")} aria-label="Пошаговое воспроизведение">
   <div className="r27-replay-heading">
-   <div><h3>{title}</h3><p>Такты и изменение состояния вершин; выделенные рёбра — события текущего шага.</p></div>
+   <div><h3 title={title}>{overview?({probgraph:"Граф распространения",petri:"Переходы сети Петри",cascade:"Зависимости агентов",misinformation:"Передача информации"}[overview]||"Сеть агентов"):title}</h3><p>Такты и изменение состояния вершин; выделенные рёбра — события текущего шага.</p></div>
    <div className="r27-replay-heading-actions">
     <strong>Такт {frame.step} / {frames.at(-1)?.step}</strong>
     {compact&&onExportSvg?<button type="button" className="r27-export-control"
@@ -61,12 +66,9 @@ export function TopologyPlayback({replay,compact=false,onExportSvg=null}){
      </button>:null}
    </div>
   </div>
+  {caption&&<p className="study-caption">{caption}</p>}
   <div className="r27-playback-grid"><div className="r27-playback-figure">{graph}</div>
-   <div className="r27-playback-aside"><h4>Состояние модели</h4><p className="r27-playback-event">{frame.info||"Нет событий"}</p><div className="r27-status-legend">{counts.map(([k,v])=><div key={k}><i style={{background:PALETTE[k]}}/><span>{LABELS[k]||k}</span><b>{v}</b></div>)}</div>
-    {frame.value!==null&&frame.value!==undefined?<div className="r27-playback-value">{replay.valueLabel||"Показатель"}<strong>{round(frame.value)}</strong></div>:null}
-    {selected!==null?<p className="r27-node-detail">Агент А{selected+1}: {LABELS[frame.status[selected]]||frame.status[selected]}</p>:null}
-    {edges.length>650?<p className="r27-note">Для сохранения читаемости отображены первые 650 из {edges.length} рёбер.</p>:null}
-   </div></div>
+   {!overview && statePanel}</div>
   <div className="r27-playback-controls">
    <button type="button" onClick={()=>{setPlaying(false);setCursor(0);}} title="В начало">|◀</button>
    <button type="button" onClick={()=>{setPlaying(false);setCursor(x=>Math.max(0,x-1));}} disabled={cursor===0} title="Предыдущий такт">◀</button>
@@ -75,7 +77,7 @@ export function TopologyPlayback({replay,compact=false,onExportSvg=null}){
    <input aria-label="Выбор такта" type="range" min="0" max={Math.max(0,total-1)} step="1" value={cursor} onChange={e=>{setPlaying(false);setCursor(Number(e.target.value));}}/>
    <label>Скорость <select value={rate} onChange={e=>setRate(Number(e.target.value))}><option value="0.5">0,5×</option><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
   </div>
-  {compact?<details className="r27-replay-notes"><summary>{replay.notes?.includes("Схематическое")?"Схематическая топология · Подробнее":"Описание и ограничения трассы"}</summary><p>{replay.notes||"Трасса иллюстрирует отдельную реализацию; статистические данные приведены отдельно."}</p></details>:<p className="r27-note">{replay.notes||"Трасса иллюстрирует отдельную реализацию; статистические данные приведены отдельно."}</p>}
+  {compact?<details className="r27-replay-notes" open={overview && selected!==null ? true : undefined}><summary>{replay.notes?.includes("Схематическое")?overview?"Схематическая топология · Состояние и ограничения":"Схематическая топология · Подробнее":"Описание и ограничения трассы"}</summary>{overview && statePanel}<p>{replay.notes||"Трасса иллюстрирует отдельную реализацию; статистические данные приведены отдельно."}</p></details>:<p className="r27-note">{replay.notes||"Трасса иллюстрирует отдельную реализацию; статистические данные приведены отдельно."}</p>}
  </section>;
 }
 /** Single comparison matrix, aligned side-by-side with the main graph for E2/E3/E5/E6. */
@@ -86,7 +88,7 @@ export function ScenarioComparisonMatrix({result,metric}){
  const measured=scenarios.map(s=>methods.map(m=>rows.find(x=>x.scenario===s&&x.method===m)?.[metric]));
  const numbers=measured.flat().filter(Number.isFinite),lo=Math.min(...numbers,0),hi=Math.max(...numbers,0),span=Math.max(hi-lo,1e-9);
  return <section className="panel r27-panel r27-comparison-matrix" aria-label="Сравнительная матрица по сценариям и методам">
-  <header className="panel-header"><div><h2>Сравнительная матрица по сценариям и методам</h2><p>Значения показателя, выбранного над графиком; цвет соответствует величине.</p></div></header>
+  <header className="panel-header"><div><h2>Сравнительная матрица по сценариям и методам</h2><p>Значения выбранного показателя; цвет соответствует величине.</p></div></header>
   <div className="panel-body">{metric&&methods.length&&scenarios.length&&numbers.length?
    <div className="r27-table-scroll"><table className="r27-table"><thead><tr><th>Сценарий</th>{methods.map(m=><th key={m}>{m}</th>)}</tr></thead>
    <tbody>{scenarios.map((scenario,i)=><tr key={scenario}><th>{scenario}</th>{methods.map((method,j)=>{

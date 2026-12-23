@@ -1,0 +1,258 @@
+{
+  "seed": 20270101,
+  "runs": 1000,
+  "horizon": 100,
+  "design": {
+    "groups": 20,
+    "badBound": 4
+  },
+  "summary": [
+    {
+      "scenario": "independent_mcar",
+      "runs": 1000,
+      "delivery": 0.7998835,
+      "comparisons": 200000,
+      "maxViolation": 0,
+      "arms": [
+        {
+          "method": "cusum",
+          "completion": "complete",
+          "alarms": 0,
+          "detectionRate": null,
+          "premature": null,
+          "meanDelay": null
+        },
+        {
+          "method": "cusum",
+          "completion": "upper",
+          "alarms": 0,
+          "detectionRate": null,
+          "premature": null,
+          "meanDelay": null
+        },
+        {
+          "method": "eprocess",
+          "completion": "complete",
+          "alarms": 0,
+          "detectionRate": null,
+          "premature": null,
+          "meanDelay": null
+        },
+        {
+          "method": "eprocess",
+          "completion": "upper",
+          "alarms": 0,
+          "detectionRate": null,
+          "premature": null,
+          "meanDelay": null
+        }
+      ]
+    },
+    {
+      "scenario": "correlated_mcar",
+      "runs": 1000,
+      "delivery": 0.7998215,
+      "comparisons": 200000,
+      "maxViolation": 0,
+      "arms": [
+        {
+          "method": "cusum",
+          "completion": "complete",
+          "alarms": 0,
+          "detectionRate": null,
+          "premature": null,
+          "meanDelay": null
+        },
+        {
+          "method": "cusum",
+          "completion": "upper",
+          "alarms": 0,
+          "detectionRate": null,
+          "premature": null,
+          "meanDelay": null
+        },
+        {
+          "method": "eprocess",
+          "completion": "complete",
+          "alarms": 0,
+          "detectionRate": null,
+          "premature": null,
+          "meanDelay": null
+        },
+        {
+          "method": "eprocess",
+          "completion": "upper",
+          "alarms": 0,
+          "detectionRate": null,
+          "premature": null,
+          "meanDelay": null
+        }
+      ]
+    },
+    {
+      "scenario": "correlated_hide_high",
+      "runs": 1000,
+      "delivery": 0.6985125,
+      "comparisons": 200000,
+      "maxViolation": 0,
+      "arms": [
+        {
+          "method": "cusum",
+          "completion": "complete",
+          "alarms": 0,
+          "detectionRate": null,
+          "premature": null,
+          "meanDelay": null
+        },
+        {
+          "method": "cusum",
+          "completion": "upper",
+          "alarms": 0,
+          "detectionRate": null,
+          "premature": null,
+          "meanDelay": null
+        },
+        {
+          "method": "eprocess",
+          "completion": "complete",
+          "alarms": 0,
+          "detectionRate": null,
+          "premature": null,
+          "meanDelay": null
+        },
+        {
+          "method": "eprocess",
+          "completion": "upper",
+          "alarms": 0,
+          "detectionRate": null,
+          "premature": null,
+          "meanDelay": null
+        }
+      ]
+    },
+    {
+      "scenario": "correlated_hide_low",
+      "runs": 1000,
+      "delivery": 0.7398805,
+      "comparisons": 200000,
+      "maxViolation": 0,
+      "arms": [
+        {
+          "method": "cusum",
+          "completion": "complete",
+          "alarms": 0,
+          "detectionRate": null,
+          "premature": null,
+          "meanDelay": null
+        },
+        {
+          "method": "cusum",
+          "completion": "upper",
+          "alarms": 0,
+          "detectionRate": null,
+          "premature": null,
+          "meanDelay": null
+        },
+        {
+          "method": "eprocess",
+          "completion": "complete",
+          "alarms": 1,
+          "detectionRate": null,
+          "premature": null,
+          "meanDelay": null
+        },
+        {
+          "method": "eprocess",
+          "completion": "upper",
+          "alarms": 0,
+          "detectionRate": null,
+          "premature": null,
+          "meanDelay": null
+        }
+      ]
+    },
+    {
+      "scenario": "attack_mcar",
+      "runs": 1000,
+      "delivery": 0.800043,
+      "comparisons": 200000,
+      "maxViolation": 0,
+      "arms": [
+        {
+          "method": "cusum",
+          "completion": "complete",
+          "alarms": 1000,
+          "detectionRate": 1,
+          "premature": 0,
+          "meanDelay": 18.35
+        },
+        {
+          "method": "cusum",
+          "completion": "upper",
+          "alarms": 1000,
+          "detectionRate": 1,
+          "premature": 0,
+          "meanDelay": 29.142
+        },
+        {
+          "method": "eprocess",
+          "completion": "complete",
+          "alarms": 1000,
+          "detectionRate": 1,
+          "premature": 0,
+          "meanDelay": 7.534
+        },
+        {
+          "method": "eprocess",
+          "completion": "upper",
+          "alarms": 1000,
+          "detectionRate": 1,
+          "premature": 0,
+          "meanDelay": 11.304
+        }
+      ]
+    },
+    {
+      "scenario": "attack_hide_low",
+      "runs": 1000,
+      "delivery": 0.4344835,
+      "comparisons": 200000,
+      "maxViolation": 0,
+      "arms": [
+        {
+          "method": "cusum",
+          "completion": "complete",
+          "alarms": 1000,
+          "detectionRate": 1,
+          "premature": 0,
+          "meanDelay": 18.365
+        },
+        {
+          "method": "cusum",
+          "completion": "upper",
+          "alarms": 0,
+          "detectionRate": 0,
+          "premature": 0,
+          "meanDelay": null
+        },
+        {
+          "method": "eprocess",
+          "completion": "complete",
+          "alarms": 1000,
+          "detectionRate": 1,
+          "premature": 0,
+          "meanDelay": 7.601
+        },
+        {
+          "method": "eprocess",
+          "completion": "upper",
+          "alarms": 0,
+          "detectionRate": 0,
+          "premature": 0,
+          "meanDelay": null
+        }
+      ]
+    }
+  ],
+  "scope": "paired synthetic latent group vectors; arbitrary within-tick correlation and value-dependent loss; actual detector functions; no field calibration"
+}

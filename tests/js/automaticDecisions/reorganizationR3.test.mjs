@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {E2_AREAS,E2_SERVICES,DEFAULT_AREA,resolveNavigation,SENSITIVITY_OWNERS,stageArea,E2_STAGE_AREAS} from "../../../gui/src/automaticDecisions/researchNavigation.js";
+import {E2_AREAS,DEFAULT_AREA,resolveNavigation,SENSITIVITY_OWNERS,stageArea,E2_STAGE_AREAS} from "../../../gui/src/automaticDecisions/researchNavigation.js";
 import {RESEARCH_AREAS} from "../../../gui/src/automaticDecisions/resultContract.js";
 const baseline=JSON.parse(readFileSync(new URL("../../../research/automatic-decisions/reorganization/baseline.json",import.meta.url),"utf8"));
 test("R3 exactly six scientific areas, unique routes, native runner reachability",()=>{
@@ -10,7 +10,7 @@ test("R3 exactly six scientific areas, unique routes, native runner reachability
  assert.equal(DEFAULT_AREA,"A1");
  const all=E2_AREAS.flatMap(a=>a.routes);
  assert.equal(all.length,26);assert.equal(new Set(all.map(r=>r.id)).size,all.length);
- assert.deepEqual([...new Set([...all,...E2_SERVICES].map(r=>r.runner))].sort(),["batch","data","dynamics","general","mc","mcExtended","optimization","patterns","queue","robustness","sensitivity","stability","verification"].sort());
+ assert.deepEqual([...new Set(all.map(r=>r.runner))].sort(),["data","dynamics","general","mc","mcExtended","optimization","patterns","queue","robustness","sensitivity","stability"].sort());
  for(const area of E2_AREAS)for(const r of area.routes){assert.ok(r.id.startsWith(area.id+"."));assert.equal(resolveNavigation(area.id,r.id).active,r);}
 });
 test("R3 historical ownership equals frozen R0; external field studies remain archive",()=>{
@@ -29,15 +29,13 @@ test("R3 sensitivity modes have one scientific owner, no deleted native mode",()
   assert.ok(r.allowedExperiments.includes(r.preset.experiment??"grid"));
  }
 });
-test("R3 services are not scientific areas; invalid ownership fails closed",()=>{
- assert.deepEqual(E2_SERVICES.map(r=>r.id),["batch","verification"]);
- for(const a of E2_AREAS)for(const service of E2_SERVICES){
-  const n=resolveNavigation(a.id,a.routes[0].id,service.id);
-  assert.equal(n.area,a);assert.equal(n.selected,a.routes[0]);assert.equal(n.active,service);assert.equal(n.service,true);
+test("E2 service routes are no longer reachable; invalid ownership fails closed",()=>{
+ for(const a of E2_AREAS)for(const id of ["batch","verification"]){
+  assert.throws(()=>resolveNavigation(a.id,id));
+  assert.throws(()=>resolveNavigation(a.id,a.routes[0].id,id));
  }
  assert.throws(()=>resolveNavigation("A1","A2.1"));
  assert.throws(()=>resolveNavigation("archive","E2.8"));
- assert.throws(()=>resolveNavigation("A1","A1.1","external"));
 });
 test("R3 primary presets preserve native identity and distinct scientific objectives",()=>{
  assert.equal(resolveNavigation("A1","A1.2").active.preset.series,"matched");

@@ -1,42 +1,5 @@
-/* P1: scoped chrome. Keep the native palette inside scientific plots and exports. */
-:root {
-  --wb-bg: #f1f5f9;
-  --wb-surface: #fff;
-  --wb-elevated: #e2e8f0;
-  --wb-border: #cbd5e1;
-  --wb-control: #64748b;
-  --wb-text: #0f172a;
-  --wb-secondary: #475569;
-  --wb-accent: #1d4ed8;
-  --wb-on-accent: #fff;
-  --wb-selection: #6d28d9;
-  --wb-success: #0f766e;
-  --wb-warning: #92400e;
-  --wb-critical: #b91c1c;
-  --wb-focus: #1d4ed8;
-  --wb-space: 4px;
-  --wb-radius: 6px;
-  --wb-font: Inter, "Segoe UI", Arial, sans-serif;
-  --wb-duration: 120ms;
-  --wb-easing: ease-out;
-}
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --wb-bg: #151e2a;
-  --wb-surface: #1c2837;
-  --wb-elevated: #243345;
-  --wb-border: #394b60;
-  --wb-control: #71859c;
-  --wb-text: #d3deea;
-  --wb-secondary: #aebed0;
-  --wb-accent: #89baf0;
-  --wb-on-accent: #0b1120;
-  --wb-selection: #c4b5fd;
-  --wb-success: #2dd4bf;
-  --wb-warning: #fbbf24;
-  --wb-critical: #f87171;
-  --wb-focus: #93c5fd;
-}
+/* Workbench layout; all colors resolve through imas-palette.css. */
+:root {--wb-space:4px;--wb-radius:6px;--wb-font:Inter,"Segoe UI",Arial,sans-serif;--wb-duration:120ms;--wb-easing:ease-out;}
 .app-shell {
   font-family: var(--wb-font);
   font-variant-numeric: tabular-nums;
@@ -62,6 +25,7 @@
 .app-shell .top-meta .ready-text { color: var(--wb-success); }
 .app-shell .top-meta .busy-text { color: var(--wb-warning); }
 .app-shell .topbar .toolbar > button,
+.app-shell .topbar .toolbar .figure-export-picker-trigger,
 .app-shell .r27-experiment-navigation button,
 .app-shell .r27-experiment-navigation #imas-experiment-select,
 .app-shell .sidebar .field :is(input,select) {
@@ -84,6 +48,7 @@
   font-weight: 650;
 }
 .app-shell .topbar .toolbar > button:not(.primary-small):enabled:hover,
+.app-shell .topbar .toolbar .figure-export-picker-trigger:enabled:hover,
 .app-shell .r27-experiment-navigation button:not(.active):enabled:hover {
   color: var(--wb-accent);
   background: var(--wb-elevated);
@@ -102,7 +67,7 @@
   box-shadow: 0 0 0 2px var(--wb-surface);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .topbar .toolbar > button, .r27-experiment-navigation button {
+  .topbar .toolbar > button, .topbar .toolbar .figure-export-picker-trigger, .r27-experiment-navigation button {
     transition: background-color var(--wb-duration) var(--wb-easing);
   }
 }
@@ -112,7 +77,6 @@
 .app-shell .workspace > aside.sidebar.r27-unified-settings,
 .app-shell .workspace .kpi-grid > .kpi,
 .app-shell .workspace .progress-strip,
-.app-shell .toolbar .figure-export-picker-trigger,
 .app-shell .r27-experiment-navigation .e2-study-navigation select {
   background: var(--wb-surface);
   border-color: var(--wb-border);
@@ -218,13 +182,12 @@
     color: var(--wb-text);
   }
   & .r27-manual-layout .help-article p.r27-document-caution { color: var(--wb-warning); }
-  & .topbar .toolbar .figure-export-picker-trigger:enabled:hover { color: var(--wb-accent); }
 }
 
 /* Legend text follows the canvas. Series swatches retain their colors. */
-.app-shell .recharts-legend-item .recharts-legend-item-text { color: #334155 !important; }
+.app-shell .recharts-legend-item .recharts-legend-item-text { color: var(--wb-text) !important; }
 .app-shell .r27-playback-aside .r27-note,
-.app-shell .r27-replay-notes :is(summary,p) { color: #475569; }
+.app-shell .r27-replay-notes :is(summary,p) { color: var(--wb-secondary); }
 :root[data-theme="dark"] .app-shell .sidebar .r27-mc-planner :is(p,label),
 :root[data-theme="dark"] .app-shell .r27-manual-layout .r27-manual-chapter > h2 {
   color: var(--wb-text);
@@ -264,7 +227,7 @@
   }
   & .e1-state-agents .e1-state-agent-selected {
     color: var(--wb-text);
-    background: #354c67;
+    background: var(--accent-soft);
   }
   & .meta-separator { background: var(--wb-border); }
   & .r27-playback-controls input { accent-color: var(--wb-accent); }
@@ -286,13 +249,6 @@
   }
   & :is(.e1mc-svg, .e1s-svg) { background: var(--wb-surface); }
   & .e1mc-svg > rect:first-of-type:is([fill="#fff"], [fill="#ffffff"]) { fill: var(--wb-surface); }
-  & svg[data-dynamics-chart] {
-    color: var(--wb-text);
-    fill: currentColor;
-    & > rect:first-of-type[fill="white"] { fill: var(--wb-surface); }
-    & :is(g, text)[fill="#27374a"] { fill: var(--wb-text); }
-    & text[fill="#9c4c30"] { fill: #efa78a; }
-  }
   & :is(.e1mc-svg, .e1s-svg, .e2a-chart) text:not([fill="#fff"],[fill="#ffffff"]) {
     fill: var(--wb-text);
   }
@@ -355,9 +311,9 @@
     background-color: var(--wb-elevated);
   }
   & :is(.progress-head em, .cache-badge) {
-    background: #1d3b40;
-    border-color: #48716f;
-    color: #a4d8cf;
+    background: var(--accent-soft);
+    border-color: var(--wb-border);
+    color: var(--wb-accent);
   }
   & :is(.partial-banner, .error-banner, .r27-error) {
     background: #3a2a32;
@@ -369,13 +325,13 @@
   & main :is(.r27-table, .e2-result-layout table, .table-wrap table) {
     color: var(--wb-text);
     & th { color: var(--wb-text); background-color: var(--wb-elevated); }
-    & tr:nth-child(even) { background-color: #202e3f; }
-    & tbody tr:hover { background-color: #2a3e55; }
+    & tr:nth-child(even) { background-color: var(--wb-elevated); }
+    & tbody tr:hover { background-color: var(--accent-soft); }
   }
   & .e2-decision-matrix td[data-outcome] { color: var(--wb-text); }
   & .e2-decision-matrix td[data-outcome="correct"] { background: #1d403d; }
   & .e2-decision-matrix td[data-outcome="error"] { background: #493134; }
-  & .e2-decision-matrix td[data-outcome="operator"] { background: #2a394c; }
+  & .e2-decision-matrix td[data-outcome="operator"] { background: var(--wb-elevated); }
   & .e2-result-layout .e2-no-value {
     background: repeating-linear-gradient(135deg, var(--wb-border) 0 3px, var(--wb-elevated) 3px 7px);
   }
@@ -543,3 +499,4 @@
 @media (max-width: 1119px) {
   .app-shell .workspace :is(input[type="range"], summary) { min-height: 24px; }
 }
+

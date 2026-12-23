@@ -1,0 +1,214 @@
+{
+  "seed": 20270109,
+  "runs": 1,
+  "n": 21,
+  "alpha": 0.05,
+  "delta": 0.0010416666666666667,
+  "hoeffdingRadius": 1.852961586820121,
+  "method": "one-sided Bernoulli-mgf KL inversion for bounded run scores",
+  "minimumZeroEventRuns": {
+    "wrong": 134,
+    "quarantine": 134,
+    "miss": 134
+  },
+  "beta": 0.1,
+  "requirements": {
+    "minCoverage": 0.2,
+    "maxWrong": 0.05,
+    "maxQuarantine": 0.05,
+    "maxMiss": 0.05
+  },
+  "scenarios": [
+    {
+      "loss": 0,
+      "alternatives": [
+        {
+          "arm": "global",
+          "coverage": 0.26875,
+          "wrong": 0.006249999999999978,
+          "abstain": 0.73125,
+          "loss": 0.07937499999999997,
+          "bounds": {
+            "coverageLower": 9.171552406428418e-13,
+            "wrongUpper": 0.9990397380508386,
+            "quarantineUpper": 0.9989583333333337,
+            "missUpper": 0.9989583333333337
+          },
+          "statisticalGate": "not_certified"
+        },
+        {
+          "arm": "global-third",
+          "coverage": 0.23125,
+          "wrong": 0.0062500000000000056,
+          "abstain": 0.76875,
+          "loss": 0.08312500000000002,
+          "bounds": {
+            "coverageLower": 1.176836406102666e-14,
+            "wrongUpper": 0.9990397380508386,
+            "quarantineUpper": 0.9989583333333337,
+            "missUpper": 0.9989583333333337
+          },
+          "statisticalGate": "not_certified"
+        },
+        {
+          "arm": "fixed-hybrid",
+          "coverage": 0.14375,
+          "wrong": 0,
+          "abstain": 0.85625,
+          "loss": 0.085625,
+          "bounds": {
+            "coverageLower": 0,
+            "wrongUpper": 0.9989583333333337,
+            "quarantineUpper": 0.9989583333333337,
+            "missUpper": 0.9989583333333337
+          },
+          "statisticalGate": "not_certified"
+        },
+        {
+          "arm": "bank",
+          "coverage": 0.30625,
+          "wrong": 0.025000000000000022,
+          "abstain": 0.69375,
+          "loss": 0.09437500000000003,
+          "bounds": {
+            "coverageLower": 2.4451995983554298e-11,
+            "wrongUpper": 0.999225190281228,
+            "quarantineUpper": 0.9989583333333337,
+            "missUpper": 0.9989583333333337
+          },
+          "statisticalGate": "not_certified"
+        }
+      ],
+      "selected": null,
+      "selectionScope": "descriptive minimizer among simultaneous gates; not field acceptance"
+    },
+    {
+      "loss": 0.1,
+      "alternatives": [
+        {
+          "arm": "global",
+          "coverage": 0.2375,
+          "wrong": 0.01874999999999999,
+          "abstain": 0.7625,
+          "loss": 0.09499999999999999,
+          "bounds": {
+            "coverageLower": 2.708944180085382e-14,
+            "wrongUpper": 0.9991691372582892,
+            "quarantineUpper": 0.9989583333333337,
+            "missUpper": 0.9989583333333337
+          },
+          "statisticalGate": "not_certified"
+        },
+        {
+          "arm": "global-third",
+          "coverage": 0.20625,
+          "wrong": 0.012499999999999983,
+          "abstain": 0.79375,
+          "loss": 0.09187499999999998,
+          "bounds": {
+            "coverageLower": 0,
+            "wrongUpper": 0.999107864620791,
+            "quarantineUpper": 0.9989583333333337,
+            "missUpper": 0.9989583333333337
+          },
+          "statisticalGate": "not_certified"
+        },
+        {
+          "arm": "fixed-hybrid",
+          "coverage": 0.1375,
+          "wrong": 0,
+          "abstain": 0.8625,
+          "loss": 0.08625000000000001,
+          "bounds": {
+            "coverageLower": 0,
+            "wrongUpper": 0.9989583333333337,
+            "quarantineUpper": 0.9989583333333337,
+            "missUpper": 0.9989583333333337
+          },
+          "statisticalGate": "not_certified"
+        },
+        {
+          "arm": "bank",
+          "coverage": 0.21875,
+          "wrong": 0.012500000000000011,
+          "abstain": 0.78125,
+          "loss": 0.09062500000000001,
+          "bounds": {
+            "coverageLower": 1.5543122344752192e-15,
+            "wrongUpper": 0.999107864620791,
+            "quarantineUpper": 0.9989583333333337,
+            "missUpper": 0.9989583333333337
+          },
+          "statisticalGate": "not_certified"
+        }
+      ],
+      "selected": null,
+      "selectionScope": "descriptive minimizer among simultaneous gates; not field acceptance"
+    },
+    {
+      "loss": 0.2,
+      "alternatives": [
+        {
+          "arm": "global",
+          "coverage": 0.1375,
+          "wrong": 0.0062500000000000056,
+          "abstain": 0.8625,
+          "loss": 0.09250000000000001,
+          "bounds": {
+            "coverageLower": 0,
+            "wrongUpper": 0.9990397380508386,
+            "quarantineUpper": 0.9989583333333337,
+            "missUpper": 0.9989583333333337
+          },
+          "statisticalGate": "not_certified"
+        },
+        {
+          "arm": "global-third",
+          "coverage": 0.11875,
+          "wrong": 0.012499999999999997,
+          "abstain": 0.88125,
+          "loss": 0.100625,
+          "bounds": {
+            "coverageLower": 0,
+            "wrongUpper": 0.999107864620791,
+            "quarantineUpper": 0.9989583333333337,
+            "missUpper": 0.9989583333333337
+          },
+          "statisticalGate": "not_certified"
+        },
+        {
+          "arm": "fixed-hybrid",
+          "coverage": 0,
+          "wrong": 0,
+          "abstain": 1,
+          "loss": 0.1,
+          "bounds": {
+            "coverageLower": 0,
+            "wrongUpper": 0.9989583333333337,
+            "quarantineUpper": 0.9989583333333337,
+            "missUpper": 0.9989583333333337
+          },
+          "statisticalGate": "not_certified"
+        },
+        {
+          "arm": "bank",
+          "coverage": 0.11875,
+          "wrong": 0.012499999999999997,
+          "abstain": 0.88125,
+          "loss": 0.100625,
+          "bounds": {
+            "coverageLower": 0,
+            "wrongUpper": 0.999107864620791,
+            "quarantineUpper": 0.9989583333333337,
+            "missUpper": 0.9989583333333337
+          },
+          "statisticalGate": "not_certified"
+        }
+      ],
+      "selected": null,
+      "selectionScope": "descriptive minimizer among simultaneous gates; not field acceptance"
+    }
+  ],
+  "operationalAuthorization": false,
+  "scope": "run-level synthetic bounds conditional on independent repetitions; no claim of actual infeasibility from a missing certificate"
+}

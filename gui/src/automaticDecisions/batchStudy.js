@@ -201,7 +201,11 @@ export function batchEvaluate(raw,unit){
  return {unit,summary,primary,ms:performance.now()-start};
 }
 export function batchSummary(records){
- const rows=records.flatMap(r=>r.summary.map(v=>({case:r.unit.case,rep:r.unit.rep,seed:r.unit.seed,...r.unit.values,...v,case:r.unit.case,rep:r.unit.rep,seed:r.unit.seed,ms:r.ms}))),groups=new Map();
+ // Preserve the export column order and authoritative run identity even if a summary contains conflicting metadata.
+ const rows=records.flatMap(r=>{
+  const identity={case:r.unit.case,rep:r.unit.rep,seed:r.unit.seed};
+  return r.summary.map(v=>({...identity,...r.unit.values,...v,...identity,ms:r.ms}));
+ }),groups=new Map();
  for(const r of rows){const key=JSON.stringify([r.case,r.policy]);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(r);}
  const stats=(a,k)=>{const v=a.map(r=>r[k]).filter(Number.isFinite);if(!v.length)return [null,null];const m=sum(v)/v.length;return [m,v.length>1?Math.sqrt(sum(v.map(x=>(x-m)**2))/(v.length-1)):null];};
  const aux=[...groups.values()].map(a=>{const [loss,lossSD]=stats(a,"loss"),[coverage,coverageSD]=stats(a,"coverage");return {case:a[0].case,policy:a[0].policy,reps:a.length,loss,lossSD,coverage,coverageSD};});

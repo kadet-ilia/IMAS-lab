@@ -1,4 +1,6 @@
-import {selectE2Mode,selectE2Route,selectE2Service,selectE2Analysis} from "./e2Navigation.mjs";
+import {experimentById} from "../../gui/src/experimentCatalog.js";
+import {selectE2Mode,selectE2Route,assertNoE2Services,selectE2Analysis} from "./e2Navigation.mjs";
+import {seedHistoricalBatch} from "./historicalBatchFixture.js";
 import fs, { createReadStream, createWriteStream } from "node:fs";
 import { mkdir, chmod, rm } from "node:fs/promises";
 import path from "node:path";
@@ -72,8 +74,193 @@ const launchEnv = usingSystemBrowser
     };
 
 const browser = await playwright.launch({ executablePath, args: launchArgs, headless: true, env: launchEnv });
-const context = await browser.newContext({ viewport: { width: 1491, height: 1023 }, deviceScaleFactor: 1 });
+// Use a single live browser context: closing the first context can terminate
+// the bundled single-process Chromium before the rest of the smoke tests.
+const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1, reducedMotion:"reduce" });
 const page = await context.newPage();
+async function checkTabBrand() {
+  const icon = page.locator('head link[rel="icon"]');
+  if (await page.title() !== "IMAS" || await icon.count() !== 1 || await icon.getAttribute("href") !== "/imas.svg")
+    throw Error("Unexpected IMAS tab title or icon on " + page.url());
+  const loaded = await icon.evaluate(async link => {
+    const image = new Image();
+    image.src = link.href;
+    await image.decode();
+    return image.naturalWidth > 0;
+  });
+  if (!loaded) throw Error("IMAS favicon failed to load");
+}
+const threeCDN="https://cdn.jsdelivr.net/**";
+await page.route(threeCDN,route=>route.abort());
+// Root route, shared themes, fallback when Three.js is unavailable, and return.
+await page.goto("http://127.0.0.1:4173/",{waitUntil:"domcontentloaded"});
+await page.waitForURL(url=>url.pathname==="/intro.html");
+await page.locator("#entryBtn").waitFor();
+await checkTabBrand();
+await page.waitForFunction(()=>document.documentElement.dataset.sketch==="emerald");
+if(await page.locator("#imas-app").count())throw Error("Workspace mounted on the landing");
+for(const id of ["neon","light","mono","obsidian","emerald"]){
+  await page.locator("#themeToggle").click();
+  await page.waitForFunction(id=>document.documentElement.dataset.sketch===id&&localStorage.getItem("imas.ui.theme")===id,id);
+}
+await page.locator("#themeToggle").click();
+await page.waitForFunction(()=>document.documentElement.dataset.sketch==="neon");
+// The same DOM must survive the handoff; only a tile click may open a workspace.
+if(await page.locator("#handoffVariant").count())throw Error("Obsolete transition selector on the landing");
+await page.evaluate(()=>{
+  window.__pickerDocumentSentinel="same-document";
+  window.__previewSeen=false;
+  const catalog=document.querySelector("#handoff");
+  new MutationObserver(()=>{if(!catalog.hidden&&!catalog.classList.contains("carousel-ready"))window.__previewSeen=true;}).observe(catalog,{attributes:true});
+});
+await page.locator("#entryBtn").click();
+const pickerURL=url=>url.pathname==="/intro.html"&&url.searchParams.get("view")==="experiments";
+await page.waitForURL(pickerURL,{timeout:30000});
+await checkTabBrand();
+await page.locator("#handoff.catalog-ready").waitFor();
+await page.getByRole("heading",{name:"Выбор эксперимента",exact:true}).waitFor();
+if(await page.evaluate(()=>window.__previewSeen))throw Error("Intermediate preview appeared before the interactive carousel");
+if(await page.locator("#handoffCanvas,#hoProgress,#hoStatus").count())throw Error("Obsolete handoff elements remain");
+if(await page.evaluate(()=>window.__pickerDocumentSentinel)!=="same-document")throw Error("The completed picker was replaced");
+if(await page.locator("html").getAttribute("data-sketch")!=="neon")throw Error("Theme was lost during landing handoff");
+if(await page.locator("#imas-experiment-select").count())throw Error("Workspace unexpectedly mounted in the picker");
+const cards=page.locator("#hoPreview .previewTile");
+if(await cards.count()!==7)throw Error("Expected seven experiments");
+const article=page.locator("#hoArticle");
+const definitions=[
+  ["E1","trace","Математическая модель интеллектуальной мультиагентной системы"],
+  ["E2","study-uncertainty","Модель распределённой поддержки принятия решений"],
+  ["E3","study-probgraph","Графо-вероятностное моделирование"],
+  ["E4","study-petri","Формальное моделирование"],
+  ["E5","study-cascade","Метод оценки рисков нарушения функционирования"],
+  ["E7","t3","Метод статистически обоснованного управления доверием"],
+  ["E6","study-misinformation","Метод оценки рисков нарушения процессов коллективного принятия решений"],
+];
+const variants=["rail","orbital","coverflow","drum","helix"];
+const carouselPicker=page.locator("#pickerVariant");
+const selectExperiment=async id=>{
+  await page.getByRole("button",{name:"Выбрать "+id,exact:true}).click();
+  await page.waitForFunction(id=>window.IMASPicker.stats().front===Number(id.slice(1))-1&&window.IMASPicker.stats().selected===id&&window.IMASPicker.stats().settled,id);
+};
+for(const variant of variants){
+  await carouselPicker.selectOption(variant);
+  await page.waitForFunction(v=>window.IMASPicker.stats().variant===v&&document.querySelector("#pickerScene").dataset.variant===v,variant);
+  await selectExperiment("E6");
+  await article.getByRole("heading",{name:/^Метод оценки рисков нарушения процессов коллективного принятия решений/}).waitFor();
+  await selectExperiment("E1");
+  await page.locator("#pickerTilt").click();
+  if(await page.locator("#pickerTilt").getAttribute("aria-pressed")!=="true")throw Error("Tilt control "+variant);
+  await page.locator("#pickerTilt").click();
+}
+await carouselPicker.selectOption("rail");
+for(const [id,,title] of definitions){
+  await selectExperiment(id);
+  await article.getByRole("heading",{name:new RegExp("^"+title)}).waitFor();
+  for(const field of ["Цель исследования","Реквизиты публикации"])await article.getByText(field,{exact:true}).waitFor();
+  for(const field of ["Связь с экспериментом","Оцениваемые показатели"])if(await article.getByText(field,{exact:true}).count())throw Error("Deprecated article field "+field);
+  const url=new URL(await page.locator("#pickerOpenExperiment").getAttribute("href"));
+  if(url.pathname!=="/workspace.html"||url.searchParams.get("experiment")!==id||url.searchParams.get("theme")!=="neon")throw Error("Wrong experiment link "+id);
+}
+await selectExperiment("E1");
+// A side card hover changes the permanent passport without navigating.
+await page.locator('.previewTile[data-experiment="E2"]').dispatchEvent("pointerenter",{pointerType:"mouse"});
+await article.getByRole("heading",{name:/^Модель распределённой поддержки принятия решений/}).waitFor();
+await selectExperiment("E1");
+for(const id of ["light","mono","obsidian","emerald"]){
+  await page.locator("#hoTheme").click();
+  await page.waitForFunction(id=>document.documentElement.dataset.sketch===id&&localStorage.getItem("imas.ui.theme")===id,id);
+}
+await page.waitForFunction(()=>new URL(document.querySelector("#pickerOpenExperiment").href).searchParams.get("theme")==="emerald");
+await page.emulateMedia({reducedMotion:"no-preference"});
+const before=await page.evaluate(()=>window.IMASPicker.stats().field.frames);
+await page.mouse.move(70,160);
+await page.waitForFunction(before=>{const f=window.IMASPicker.stats().field;return f.frames>before+2&&f.nodes>=30&&f.edges>0&&f.peak>0;},before);
+await page.emulateMedia({reducedMotion:"reduce"});
+for(const width of [1920,1280,800,390]){
+  await page.setViewportSize({width,height:900});
+  for(const variant of variants){
+    await carouselPicker.selectOption(variant);
+    await selectExperiment("E7");
+    await page.waitForFunction(v=>{const s=document.querySelector("#pickerScene");return s.dataset.renderedVariant===v&&s.dataset.renderedSize===s.clientWidth+"x"+s.clientHeight;},variant);
+    const geometry=await page.evaluate(()=>{
+      const grid=document.querySelector("#hoPreview").getBoundingClientRect(),panel=document.querySelector("#hoArticle").getBoundingClientRect();
+      const stage=document.querySelector("#pickerScene").getBoundingClientRect(),card=document.querySelector(".previewTile.pickerFront").getBoundingClientRect();
+      return {overflow:document.documentElement.scrollWidth>innerWidth+2,
+        overlap:grid.left<panel.right-1&&grid.right>panel.left+1&&grid.top<panel.bottom-1&&grid.bottom>panel.top+1,
+        horizontalClip:grid.left<0||grid.right>innerWidth+1||panel.left<0||panel.right>innerWidth+1,
+        cardClip:card.left<stage.left-4||card.right>stage.right+4||card.top<stage.top-4||card.bottom>stage.bottom+4};
+    });
+    if(geometry.overflow||geometry.overlap||geometry.horizontalClip||geometry.cardClip)throw Error("Carousel layout: "+variant+" "+width+" "+JSON.stringify(geometry));
+  }
+}
+await page.setViewportSize({width:1280,height:720});
+await carouselPicker.selectOption("helix");
+await page.reload({waitUntil:"domcontentloaded"});
+await page.locator("#handoff.carousel-ready").waitFor();
+if(await carouselPicker.inputValue()!=="helix")throw Error("Carousel preference lost on reload");
+for(const [id,tab] of definitions){
+  await selectExperiment(id);
+  await page.locator("#pickerOpenExperiment").click();
+  await page.waitForURL(url=>url.pathname==="/workspace.html"&&url.searchParams.get("experiment")===id,{timeout:30000});
+  await page.waitForFunction(tab=>document.querySelector("#imas-experiment-select")?.value===tab,tab);
+  if(id==="E1"){
+    for(const name of ["Deep Obsidian","Emerald CyberSec","Neon Grid","Porcelain","Mono Research"]){
+      await page.getByRole("radio",{name,exact:true}).click();
+      await page.waitForFunction(name=>document.querySelector('[role="radio"][aria-label="'+name+'"]')?.getAttribute("aria-checked")==="true",name);
+      // Theme morph intentionally interpolates surfaces for 450ms. Assert the settled colors, not the preceding animation frame.
+      await page.waitForFunction(()=>{
+        const root=getComputedStyle(document.documentElement),node=document.createElement("span");
+        const color=key=>{node.style.color=root.getPropertyValue(key).trim();return getComputedStyle(node).color;};
+        document.body.append(node);
+        try{
+          const surface=color("--bg-panel-solid"),bg=color("--bg-deep");
+          return [".topbar",".workspace > aside.sidebar",".workspace > main.content"].every((sel,i)=>{
+            const element=document.querySelector(sel);
+            return element&&getComputedStyle(element).backgroundColor===(i===2?bg:surface);
+          });
+        }finally{node.remove();}
+      },{},{timeout:4000});
+      const result=await page.evaluate(()=>{
+        const root=getComputedStyle(document.documentElement);
+        const roles=[["--wb-accent","--accent"],["--wb-selection","--accent"],["--wb-bg","--bg-deep"],["--wb-surface","--bg-panel-solid"],["--wb-focus","--accent"]];
+        const mismatched=roles.filter(([a,b])=>root.getPropertyValue(a).trim()!==root.getPropertyValue(b).trim());
+        const normalize=value=>{const el=document.createElement("span");el.style.color=value;document.body.append(el);const color=getComputedStyle(el).color;el.remove();return color;};
+        const expected=normalize(root.getPropertyValue("--bg-panel-solid").trim());
+        const surfaces=[".topbar",".workspace > aside.sidebar",".workspace > main.content"].map(selector=>{
+          const el=document.querySelector(selector);
+          return [selector,el?getComputedStyle(el).backgroundColor:null,selector.endsWith("main.content")?normalize(root.getPropertyValue("--bg-deep").trim()):expected];
+        });
+        return {mismatched,surfaces};
+      });
+      if(result.mismatched.length||result.surfaces.some(([,actual,expected])=>actual!==expected))throw Error("Theme chrome mismatch "+name+" "+JSON.stringify(result));
+    }
+    await page.getByRole("radio",{name:"Emerald CyberSec",exact:true}).click();
+    await page.waitForFunction(()=>document.documentElement.dataset.sketch==="emerald");
+  }
+  if(await page.locator("html").getAttribute("data-sketch")!=="emerald")throw Error("Theme lost at "+id);
+  await page.locator(".topbar").getByRole("button",{name:"Открыть каталог экспериментов",exact:true}).click();
+  await page.waitForURL(pickerURL);
+  await page.locator("#handoff.catalog-ready").waitFor();
+  if(!await page.evaluate(()=>window.imasCatalogDirect))throw Error("Direct picker replayed the scene");
+  await cards.first().waitFor();
+}
+await page.locator("#hoHome").click();
+await page.waitForURL(url=>url.pathname==="/intro.html"&&!url.searchParams.has("view"));
+await page.waitForFunction(()=>document.documentElement.dataset.sketch==="emerald");
+await page.locator("#entryBtn").click();
+await page.waitForURL(pickerURL,{timeout:30000});
+await cards.first().waitFor();
+if(await page.locator("html").getAttribute("data-sketch")!=="emerald")throw Error("Theme was lost during repeated entry");
+await page.reload({waitUntil:"domcontentloaded"});
+await page.locator("#handoff.catalog-ready").waitFor();
+await page.goto("http://127.0.0.1:4173/experiments.html",{waitUntil:"domcontentloaded"});
+await page.waitForURL(pickerURL);
+await page.locator("#handoff.catalog-ready").waitFor();
+await page.unroute(threeCDN);
+await page.evaluate(()=>{localStorage.clear();sessionStorage.clear();});
+await page.setViewportSize({width:1491,height:1023});
+await page.emulateMedia({reducedMotion:"no-preference"});
+console.log("IMAS_LANDING_ACCEPTANCE direct catalog, 5 carousel layouts, neural field, 5 themes, 7 article routes, return and reload");
 await page.addInitScript(()=>sessionStorage.setItem("imas-e2-presentation-v1","detailed"));
 const errors = [];
 const warnings = [];
@@ -85,7 +272,9 @@ page.on("console", (message) => {
 });
 page.on("pageerror", (error) => errors.push(error.message));
 
-await page.goto("http://127.0.0.1:4173", { waitUntil: "domcontentloaded", timeout: 30000 });
+await page.goto("http://127.0.0.1:4173/?workspace=1", { waitUntil: "domcontentloaded", timeout: 30000 });
+await page.waitForURL(url=>url.pathname==="/workspace.html");
+await checkTabBrand();
 try {
   await page.getByText("Динамика решений и оценок").waitFor({ timeout: 30000 });
 } catch (error) {
@@ -100,7 +289,7 @@ try {
   throw error;
 }
 
-const standardHeading = "Лабораторно-исследовательский стенд интеллектуальной мультиагентной системы поддержки принятия решений по обеспечению кибербезопасности";
+const standardHeading = "Экспериментально-исследовательский стенд интеллектуальной мультиагентной системы поддержки принятия решений по обеспечению кибербезопасности";
 async function assertStandardWorkspace(section) {
   const workspace = page.locator(".workspace");
   const structure = await workspace.evaluate(el => ({
@@ -119,7 +308,7 @@ async function assertStandardWorkspace(section) {
     throw Error(section+": workspace columns are not adjacent: "+JSON.stringify({aside,main}));
   }
   if((await page.locator("h1").count())!==1 ||
-     (await page.locator("h1").first().innerText()).replace(/\s+/g," ").trim()!==standardHeading){
+     (await page.locator("h1").first().getAttribute("title"))!==standardHeading){
     throw Error(section+": the only h1 must be the unified laboratory heading");
   }
   if(!(await workspace.locator(":scope > main.content > nav.r27-experiment-navigation").count())){
@@ -130,28 +319,120 @@ await assertStandardWorkspace("Расчет доверия");
 const titleGeometry=await page.locator(".topbar").evaluate(el=>{
  const brand=el.querySelector(".brand h1"),toolbar=el.querySelector(".toolbar");
  const a=brand.getBoundingClientRect(),b=toolbar.getBoundingClientRect(),bar=el.getBoundingClientRect();
- const lines=[...brand.querySelectorAll(".brand-line")].map(x=>x.getBoundingClientRect());
  const select=document.getElementById("imas-experiment-select");
  return {
   text:brand.innerText.replace(/\s+/g," ").trim(),left:a.left,right:a.right,top:a.top,bottom:a.bottom,
-  toolbarLeft:b.left,barLeft:bar.left,barRight:bar.right,barTop:bar.top,barBottom:bar.bottom,
+  toolbarLeft:b.left,toolbarTop:b.top,toolbarRight:b.right,toolbarBottom:b.bottom,barLeft:bar.left,barRight:bar.right,barTop:bar.top,barBottom:bar.bottom,
   scrollWidth:brand.scrollWidth,clientWidth:brand.clientWidth,scrollHeight:brand.scrollHeight,clientHeight:brand.clientHeight,
-  font:getComputedStyle(brand).fontSize,lines:lines.map(x=>({top:x.top,bottom:x.bottom})),
+  font:getComputedStyle(brand).fontSize,
   selectFont:getComputedStyle(select).fontSize,
   labelFont:getComputedStyle(select.closest("label")).fontSize,
   optionFont:getComputedStyle(select.options[0]).fontSize
  };
 });
 if(titleGeometry.text!==standardHeading||
- titleGeometry.lines.length!==2||titleGeometry.lines[0].top>=titleGeometry.lines[1].top||
- titleGeometry.right>titleGeometry.toolbarLeft+2||
+ (titleGeometry.right>titleGeometry.toolbarLeft+2 && titleGeometry.left<titleGeometry.toolbarRight-2 &&
+  titleGeometry.bottom>titleGeometry.toolbarTop+2 && titleGeometry.top<titleGeometry.toolbarBottom-2)||
  titleGeometry.top<titleGeometry.barTop-2||titleGeometry.bottom>titleGeometry.barBottom+2||
  titleGeometry.scrollWidth>titleGeometry.clientWidth+2||
  titleGeometry.scrollHeight>titleGeometry.clientHeight+2||
- titleGeometry.font!=="18px"||
- titleGeometry.labelFont!=="12px"||titleGeometry.selectFont!=="12px"||titleGeometry.optionFont!=="12px"){
- throw Error("Two-line left brand and experiment selector must match the active layout: "+JSON.stringify(titleGeometry));
+ !await page.locator(".topbar #imas-experiment-select").isVisible()){
+ throw Error("Unified IMAS-Lab header or study picker is clipped: "+JSON.stringify(titleGeometry));
 }
+// A4/B2/C1/D4 browser regression checks.
+await page.emulateMedia({reducedMotion:"no-preference"});
+const redesignHeader=page.locator(".topbar");
+await redesignHeader.getByRole("heading",{name:standardHeading,level:1,exact:true}).waitFor();
+if(await redesignHeader.locator(".brand-core .brand-agent").count()!==6 || await redesignHeader.locator(".brand-core .brand-packet").count()!==9)throw Error("A4 graph incomplete");
+await page.waitForFunction(()=>document.querySelector(".stand-letter")?.getAnimations().length>0);
+const samples=await redesignHeader.locator(".stand-letter").evaluateAll(letters=>{
+ const anim=letters.flatMap(letter=>letter.getAnimations());
+ for(const a of anim){a.pause();a.currentTime=100;}
+ const first=letters.filter(x=>Number(getComputedStyle(x).opacity)>.9).length;
+ for(const a of anim)a.currentTime=6000;
+ const full=letters.filter(x=>Number(getComputedStyle(x).opacity)>.9).length;
+ for(const a of anim)a.currentTime=13900;
+ const blank=letters.filter(x=>Number(getComputedStyle(x).opacity)>.05).length;
+ for(const a of anim){a.currentTime=0;a.play();}
+ return {first,full,blank,total:letters.length};
+});
+if(samples.first>=samples.total||samples.full!==samples.total||samples.blank!==0)throw Error("B2 phases incorrect: "+JSON.stringify(samples));
+const dotMatrix=redesignHeader.locator(".topbar-dot-matrix");
+await page.waitForFunction(()=>document.querySelector(".topbar-dot-matrix")?.width>300);
+await redesignHeader.evaluate(node=>node.dispatchEvent(new PointerEvent("pointerleave")));
+await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+const baselineDots=await dotMatrix.evaluate(node=>node.toDataURL());
+await dotMatrix.evaluate(node=>{const r=node.getBoundingClientRect();node.parentElement.dispatchEvent(new PointerEvent("pointermove",{pointerType:"mouse",clientX:r.left+r.width*.5,clientY:r.top+r.height*.5}));});
+await page.waitForFunction(before=>document.querySelector(".topbar-dot-matrix").toDataURL()!==before,baselineDots);
+await redesignHeader.evaluate(node=>node.dispatchEvent(new PointerEvent("pointerleave")));
+await page.waitForFunction(before=>document.querySelector(".topbar-dot-matrix").toDataURL()===before,baselineDots);
+const pauseMotion=redesignHeader.getByRole("button",{name:"Отключить анимацию верхней панели"});
+await pauseMotion.click();
+await page.waitForFunction(()=>document.querySelector(".topbar")?.dataset.motion==="still"&&[...document.querySelectorAll(".stand-letter")].every(el=>Number(getComputedStyle(el).opacity)===1));
+await pauseMotion.click();
+await page.emulateMedia({reducedMotion:"reduce"});
+await page.waitForFunction(()=>document.querySelector(".topbar")?.dataset.motion==="still");
+if(!await pauseMotion.isDisabled())throw Error("Reduced motion must take precedence");
+// Restore the original browser motion policy; freeze only the header for later screenshots.
+await page.emulateMedia({reducedMotion:"no-preference"});
+await page.waitForFunction(()=>document.querySelector(".topbar")?.dataset.motion==="animated");
+await pauseMotion.click();
+const redesignPicker=redesignHeader.getByRole("radiogroup",{name:"Эскиз оформления"});
+if(await redesignPicker.getByRole("radio").count()!==5 || await redesignPicker.locator(".sketch-preview-chart").count()!==5)throw Error("D4 miniatures missing");
+await redesignHeader.getByRole("button",{name:"Автоматическая тема"}).click();
+for (const colorScheme of ["dark","light"]) {
+  await page.emulateMedia({colorScheme});
+  await page.waitForFunction(mode=>document.documentElement.dataset.theme===mode,colorScheme);
+}
+for(const [label,s,t] of [["Deep Obsidian","obsidian","dark"],["Emerald CyberSec","emerald","light"],["Neon Grid","neon","dark"],["Mono Research","mono","light"],["Porcelain","light","light"]]){
+  const button=redesignPicker.getByRole("radio",{name:label,exact:true});
+  await button.click();
+  await page.waitForFunction(([s,t])=>document.documentElement.dataset.sketch===s&&document.documentElement.dataset.theme===t&&localStorage.getItem("imas.ui.theme")===s,[s,t]);
+  if(await button.getAttribute("aria-checked")!=="true")throw Error("Invalid theme selection: "+label);
+}
+await redesignPicker.getByRole("radio",{name:"Porcelain",exact:true}).press("ArrowRight");
+await page.waitForFunction(()=>document.documentElement.dataset.sketch==="mono");
+await redesignPicker.getByRole("radio",{name:"Deep Obsidian",exact:true}).click();
+await page.emulateMedia({colorScheme:"light"});
+if(await page.locator("html").getAttribute("data-theme")!=="dark")throw Error("Explicit theme overridden");
+await redesignPicker.getByRole("radio",{name:"Porcelain",exact:true}).click();
+// Global ink: live gradient movement on actual toolbar and dynamically mounted controls.
+const inkButton=redesignHeader.getByRole("button",{name:"Новый сид",exact:true});
+await inkButton.scrollIntoViewIfNeeded();
+const inkRect=await inkButton.boundingBox();
+if(!inkRect||inkRect.width<10)throw Error("Ink test button is not visible");
+await page.mouse.move(inkRect.x+inkRect.width*.2,inkRect.y+inkRect.height*.35);
+await page.waitForFunction(()=>document.querySelector('[data-imas-ink-active]')?.style.getPropertyValue("--imas-ink-strength")>.8);
+const inkFirst=await inkButton.evaluate(el=>({image:getComputedStyle(el).backgroundImage,x:parseFloat(el.style.getPropertyValue("--imas-ink-x")),angle:el.style.getPropertyValue("--imas-ink-angle")}));
+await page.mouse.move(inkRect.x+inkRect.width*.8,inkRect.y+inkRect.height*.65,{steps:6});
+await page.waitForFunction(first=>{const el=document.querySelector('[data-imas-ink-active]');return el&&parseFloat(el.style.getPropertyValue("--imas-ink-x"))>first+30},inkFirst.x);
+const inkSecond=await inkButton.evaluate(el=>({image:getComputedStyle(el).backgroundImage,angle:el.style.getPropertyValue("--imas-ink-angle")}));
+if(!inkFirst.image.includes("radial-gradient")||!inkSecond.image.includes("conic-gradient")||inkFirst.image===inkSecond.image||inkFirst.angle===inkSecond.angle)throw Error("Ink gradient does not follow cursor");
+await page.mouse.move(0,Math.min(inkRect.y+inkRect.height+80,900));
+await page.waitForFunction(()=>!document.querySelector('[data-imas-ink-active]'));
+await page.evaluate(()=>{
+ const host=document.createElement("div");host.id="ink-test-fixture";
+ host.innerHTML='<button type="button" id="ink-dynamic">Ink test</button><button type="button" disabled id="ink-disabled">Disabled</button>';
+ document.body.append(host);
+ const b=host.querySelector("#ink-dynamic");
+ b.style.backgroundImage="linear-gradient(90deg,red,blue)";
+ b.addEventListener("click",()=>b.dataset.clicked="yes");
+});
+const dynamicInk=page.locator("#ink-dynamic");
+const dispatchInk=(locator)=>locator.evaluate(el=>{const r=el.getBoundingClientRect();el.dispatchEvent(new PointerEvent("pointermove",{bubbles:true,pointerType:"mouse",clientX:r.left+r.width/2,clientY:r.top+r.height/2}));});
+await dispatchInk(dynamicInk);
+await page.waitForFunction(()=>document.querySelector("#ink-dynamic").hasAttribute("data-imas-ink-active"));
+if(!await dynamicInk.evaluate(el=>getComputedStyle(el).backgroundImage.includes("linear-gradient")))throw Error("Ink replaced existing gradient");
+await dynamicInk.evaluate(el=>el.click());
+if(await dynamicInk.getAttribute("data-clicked")!=="yes")throw Error("Ink intercepted button activation");
+await page.emulateMedia({reducedMotion:"reduce"});
+await page.waitForFunction(()=>!document.querySelector('[data-imas-ink-active]'));
+await dispatchInk(dynamicInk);
+if(await dynamicInk.getAttribute("data-imas-ink-active")!==null)throw Error("Ink ignores reduced motion");
+await page.emulateMedia({reducedMotion:"no-preference"});
+await dispatchInk(page.locator("#ink-disabled"));
+if(await page.locator("#ink-disabled").getAttribute("data-imas-ink-active")!==null)throw Error("Disabled button animated");
+await page.evaluate(()=>document.querySelector("#ink-test-fixture")?.remove());
 const trustSummary=page.locator(".trust-summary-table tbody tr");
 if((await trustSummary.count())!==4)throw Error("One-run results must contain four shared trust methods");
 const trustNames=await trustSummary.locator("td:first-child").allTextContents();
@@ -201,12 +482,16 @@ async function pageChromeSnapshot(){
   const sidebar=workspace.querySelector(":scope > aside.sidebar");
   const content=workspace.querySelector(":scope > main.content");
   const nav=content?.querySelector(":scope > nav.r27-experiment-navigation");
-  const heading=content?.querySelector(":scope > header.imas-experiment-heading");
+  const heading=content?.querySelector(":scope > details.imas-experiment-heading");
   const progress=content?.querySelector(":scope > .progress-strip");
   const e2 = content?.querySelector(":scope > .e2-result-layout");
   const overview=e2?.querySelector(".e2-disclosure .r27-study-topline > .r27-topology-full")||content?.querySelector(":scope > .trust-overview-grid")||
     content?.querySelector(":scope > .r27-study-topline > .r27-topology-full");
   const topology=overview?.querySelector(":scope > section.r27-replay");
+  const graph=topology?.querySelector(".r27-playback-svg")?.getBoundingClientRect();
+  if(!graph || graph.width<=0 || Math.abs(graph.width-graph.height)>1){
+    throw Error("Expected a square playback SVG in "+content.dataset.study+": "+JSON.stringify(graph));
+  }
   const summary=overview?.querySelector(":scope > section.panel")||
     content?.querySelector(":scope > .r27-study-topline > section.r27-summary-panel")||
     (e2||content)?.querySelector(":scope > section.r27-summary-panel");
@@ -250,7 +535,7 @@ const toolbarSignature=()=>page.locator(".topbar .toolbar").evaluate(node=>Array
 const trustToolbar=await toolbarSignature();
 // All five trust modes must preserve the shared page shell.
 const modeGroup=page.getByRole("group",{name:"Режим эксперимента"});
-const trustModes=[["trace","Один прогон"],["mc","Монте-Карло"],["sensitivity","Чувствительность"],["stability","Устойчивость и точность"],["data","Данные"]];
+const trustModes=[["trace","Динамика доверия и выявление нарушителей"],["mc","Монте-Карло"],["sensitivity","Чувствительность"],["stability","Устойчивость и точность"],["data","Данные"]];
 if((await modeGroup.getByRole("button").count())!==trustModes.length)throw Error("Five trust mode buttons must be visible");
 for(const [id,name] of trustModes){
   const button=modeGroup.getByRole("button",{name,exact:true});
@@ -402,22 +687,24 @@ if((await stepInput.inputValue())!=="300"||
  (await page.locator(".lyapunov-phase-grid > .lyapunov-phase").count())!==14)
  throw Error("Regression: 14 phases at 20 steps must produce T=300");
 await stepInput.fill("200");await stepInput.press("Tab");
-await modeGroup.getByRole("button",{name:"Один прогон",exact:true}).click();
+await modeGroup.getByRole("button",{name:"Динамика доверия и выявление нарушителей",exact:true}).click();
 await modeGroup.getByRole("button",{name:"Чувствительность",exact:true}).click();
 const ablationMode=page.locator(".sensitivity-action select");
 await ablationMode.selectOption("ablation");
 if((await ablationMode.inputValue())!=="ablation")throw Error("UP-07/09 ablation mode missing from sensitivity control");
 if(!(await page.getByText("Запустите абляционный эксперимент.").count()))throw Error("UP-07/09 ablation panel not mounted");
-await modeGroup.getByRole("button",{name:"Один прогон",exact:true}).click();
+await modeGroup.getByRole("button",{name:"Динамика доверия и выявление нарушителей",exact:true}).click();
 if((await page.getByRole("combobox",{name:"Режим исследования"}).count())!==0)throw Error("Trust mode selector should not remain duplicated in sidebar");
 
 
 
-const authorA = "Авторы · ктн Ушаков И.А. · Трофимова Н.А.";
-const authorB = "Авторы · ктн Ушаков И.А. · ктн Харжевская А.В. · Егоров Е.В.";
-if((await page.locator('main[data-study="trust"] > .imas-experiment-heading > .r27-kicker').innerText()).trim()!==authorA)throw Error("Incorrect authors for trust");
-const trustTitle = "Математическая модель интеллектуальной мультиагентной системы поддержки принятия решений для защищенных информационных систем специального назначения";
-if((await page.locator('main[data-study="trust"] > .imas-experiment-heading > h2.r27-study-title').innerText()).trim()!==trustTitle) throw Error("Trust experiment title is absent or differs from the required wording");
+async function checkArticle(id){
+ const record=experimentById(id);
+ const heading=page.locator("main.r27-experiment-content > details.imas-experiment-heading");
+ const fields=await heading.locator(":scope > :is(.r27-kicker,.r27-study-title,.r27-study-purpose)").allTextContents();
+ if(JSON.stringify(fields)!==JSON.stringify([record.article.authors,record.article.title,record.objective]))throw Error("Article mismatch: "+id);
+}
+await checkArticle("E1");
 
 async function assertNavButtonsEqual(section){
  const help=page.locator(".r27-experiment-navigation .r27-nav-right");
@@ -426,9 +713,9 @@ async function assertNavButtonsEqual(section){
   help.boundingBox(),mode.count().then(n=>n?mode.boundingBox():null),
   help.evaluate(el=>({helpSize:getComputedStyle(el).fontSize,modeSize:getComputedStyle(document.querySelector(".r27-mode-tab")||el).fontSize}))
  ]);
- if(!helpBox||Math.abs(helpBox.height-29)>1||
+ if(!helpBox||Math.abs(helpBox.height-39)>1||
     (modeBox&&Math.abs(helpBox.height-modeBox.height)>1)||
-    fonts.helpSize!==fonts.modeSize||fonts.helpSize!=="11px")
+    fonts.helpSize!==fonts.modeSize||fonts.helpSize!=="14px")
   throw Error(section+": Help and mode buttons must match height/font: "+JSON.stringify({helpBox,modeBox,fonts}));
 }
 await assertNavButtonsEqual("Расчет доверия");
@@ -452,17 +739,38 @@ if(!replayHeader||!svgHeaderButton||svgHeaderButton.y<replayHeader.y-1||
  throw Error("SVG export button is not at the upper-right of compact replay");
 
 const figureBox = await replay.locator(".r27-playback-figure").boundingBox();
+const notes=replay.locator(".r27-replay-notes summary");
+await notes.click();
 const playbackInfo = await replay.locator(".r27-playback-aside").boundingBox();
+await notes.click();
 const playbackControls = await replay.locator(".r27-playback-controls").boundingBox();
-if(!figureBox||figureBox.height<380)throw Error("Compact network canvas not enlarged: "+JSON.stringify(figureBox));
+if(!figureBox||figureBox.height<180)throw Error("Compact network canvas clipped: "+JSON.stringify(figureBox));
 if(!playbackInfo||playbackInfo.height>150)throw Error("Compact network state area too tall: "+JSON.stringify(playbackInfo));
 if(!playbackControls||playbackControls.height>90)throw Error("Playback controls use too many rows: "+JSON.stringify(playbackControls));
 if((await replay.locator(".r27-replay-notes summary").count())!==1)throw Error("Scientific network caveat should be preserved in collapsed details");
 
-if (!topologyBox || !summaryBox || !(summaryBox.x > topologyBox.x + topologyBox.width - 2)) {
-  throw new Error("Trust topology and summary table are not side-by-side");
+const trendBox=await trustOverview.locator(".lab-trend").boundingBox();
+if (!trendBox || !topologyBox || !summaryBox ||
+    trendBox.x+trendBox.width>topologyBox.x+2 || Math.abs(trendBox.y-topologyBox.y)>2 ||
+    Math.abs(trendBox.x-summaryBox.x)>2 || Math.abs(trendBox.width-summaryBox.width)>2 ||
+    summaryBox.y<trendBox.y+trendBox.height-2 ||
+    Math.abs(summaryBox.y+summaryBox.height-topologyBox.y-topologyBox.height)>2 ||
+    Math.abs(topologyBox.width-Math.max(260,(trendBox.width+topologyBox.width)*4/15))>2 ||
+    Math.abs(figureBox.width-figureBox.height)>2) {
+  throw Error("E1 requires two stacked left panels and a proportionally smaller network spanning both rows");
 }
-if (Math.abs(topologyBox.width*5-summaryBox.width*4)>10) throw new Error("E1 topology/summary ratio must be 4:5: "+JSON.stringify({topologyBox,summaryBox}));
+const traceViewport=page.viewportSize();
+try{
+  await page.setViewportSize({width:1024,height:900});
+  const stacked=await trustOverview.evaluate(el=>{
+    const rect=selector=>el.querySelector(selector).getBoundingClientRect();
+    const trend=rect(".lab-trend"),summary=rect(":scope > .panel"),network=rect(".r27-replay"),graph=rect(".r27-playback-svg");
+    return Math.abs(trend.x-summary.x)<=2&&Math.abs(trend.x-network.x)<=2&&
+      summary.y>=trend.bottom-2&&network.y>=summary.bottom-2&&
+      Math.abs(graph.width-graph.height)<=2&&graph.width<=440.5;
+  });
+  if(!stacked)throw Error("Narrow E1 layout must stack trend, summary and network in reading order");
+}finally{await page.setViewportSize(traceViewport);}
 const pairedPanels = page.locator(".trust-synced-grid > .panel");
 if ((await pairedPanels.count()) !== 2) throw new Error("Two synchronized charts are required");
 const decisionBounds = await pairedPanels.nth(0).boundingBox();
@@ -534,8 +842,9 @@ if(e1Spacing.rows!=="10px"||e1Spacing.pairs.some(g=>g!=="10px"))throw Error("E1 
 if(await zoomGrid.getByRole("checkbox",{name:"Относительная к эталону",exact:true}).count()!==0)throw Error("E1 decision scale toggle must be removed");
 if(await zoomGrid.getAttribute("data-decision-relative")!=="true"||await zoomGrid.getByText("Относительная оценка x/x*, безразм.",{exact:true}).count()!==1)throw Error("E1 mandatory normalized axis missing for nonzero reference");
 if(await zoomGrid.getByText("Эталон (x/x* = 1)",{exact:true}).count()===0)throw Error("E1 unit reference legend missing");
-const decisionUnitTick=pairedPanels.nth(0).locator(".recharts-yAxis .recharts-cartesian-axis-tick-value").filter({hasText:/^1$/});
-if(await decisionUnitTick.count()!==1||!await decisionUnitTick.isVisible())throw Error("E1 relative decision Y-axis must render the exact unit tick");
+const decisionUnitTick=pairedPanels.nth(0).locator('text.e1-relative-axis-tick[data-relative-tick="1"]').filter({hasText:/^1$/});
+await decisionUnitTick.waitFor({state:"visible",timeout:10000});
+if(await decisionUnitTick.count()!==1||!await decisionUnitTick.isVisible())throw Error("E1 relative decision Y-axis must render the exact unit tick; ticks="+JSON.stringify(await pairedPanels.nth(0).locator("text.e1-relative-axis-tick").allTextContents())+" domain="+JSON.stringify(await zoomGrid.evaluate(n=>[n.dataset.decisionYMin,n.dataset.decisionYMax])));
 for(const title of ["Экспорт абляции CSV","Экспорт критериев CSV","Экспорт полной траектории CSV"]){
  const button=analyticsPanel.getByRole("button",{name:title,exact:true});
  if(await button.count()!==1||!await button.evaluate(n=>n.classList.contains("panel-export-trigger")&&n.type==="button"))throw Error("E1 CSV export control must use standard project style: "+title);
@@ -613,9 +922,9 @@ const legacyControls = {
 const dashboardScreenshot = path.join(here, "dashboard.png");
 await page.screenshot({ path: dashboardScreenshot, fullPage: false });
 
-await page.locator(".r27-experiment-navigation").getByRole("button", { name: "Справка", exact: true }).click();
-await page.getByRole("heading", { name: "Единая справка по экспериментальному комплексу IMAS-lab" }).waitFor();
-await page.locator(".r27-help-branch").count().then(count=>{if(count!==7)throw Error("Expected seven documentation tree groups");});
+await page.getByRole("button", { name: "Справка", exact: true }).click();
+await page.getByRole("heading", { name: "Справка IMAS" }).waitFor();
+await page.locator(".r27-help-branch").count().then(count=>{if(count!==8)throw Error("Expected the overview and seven documentation tree groups");});
 await page.getByRole("searchbox", {name:"Поиск по содержанию справки"}).fill("Модель доверия");
 if(!(await page.getByRole("link", {name:"Модель доверия"}).count()))throw Error("Baseline mathematical help not indexed");
 await page.getByRole("searchbox", {name:"Поиск по содержанию справки"}).fill("");
@@ -631,7 +940,7 @@ const researchTabs = ["Автоматические решения", "Колле
 const researchValues = ["study-uncertainty","study-probgraph","study-petri","study-cascade","study-misinformation"];
 for (let i=0; i<researchTabs.length; i++) {
   await page.getByRole("combobox", { name: "Выбор эксперимента" }).selectOption(researchValues[i]);
-  await page.locator("main.r27-experiment-content > .imas-experiment-heading > h2.r27-study-title").waitFor({ timeout: 10000 });
+  await page.locator("main.r27-experiment-content > .imas-experiment-heading > h2.r27-study-title").waitFor({ state:"attached", timeout: 10000 });
   await assertStandardWorkspace(researchTabs[i]);
   const expectedNavigation = [...trustNavigation];
   if (i === 0) {
@@ -639,7 +948,8 @@ for (let i=0; i<researchTabs.length; i++) {
     if (index < 0) throw Error("Missing shared mode tabs");
     expectedNavigation.splice(index + 1, 0, {tag:"div",className:"e2-study-navigation",role:"group",type:null});
     const routes = page.locator("nav.r27-experiment-navigation > .e2-study-navigation");
-    for (const name of ["Исследование E2", "Общие службы E2"]) {
+    await assertNoE2Services(page);
+    for (const name of ["Исследование E2"]) {
       const select = routes.getByRole("combobox", {name, exact:true});
       if (!await select.isVisible() || !await select.locator("option").count()) throw Error("Missing E2 selector: "+name);
     }
@@ -662,8 +972,12 @@ for (let i=0; i<researchTabs.length; i++) {
    return {...rest,mainParts,overview:{display:structure.overview.display,gap:structure.overview.gap}};
   };
   const base=comparable(baselineChrome),actual=comparable(currentChrome);
+  // E1 alone stacks the trend and summary beside the smaller network card.
+  for(const node of ["topology","summary"]){
+    if(currentChrome[node].borderRadius==="0px") throw Error("Missing card radius: "+node);
+  }
   // Compare the common shell, not the intentionally distinct scientific body.
-  for(const key of ["overview","mainParts"]){delete base[key];delete actual[key];}
+  for(const key of ["overview","mainParts","topology","summary"]){delete base[key];delete actual[key];}
   if (i === 0) base.kpiCount = 6; // E2 has six primary metrics.
   if(JSON.stringify(base)!==JSON.stringify(actual)){
    const differences=Object.keys(base).filter(k=>JSON.stringify(base[k])!==JSON.stringify(actual[k])).map(k=>({component:k,trust:base[k],research:actual[k]}));
@@ -678,20 +992,26 @@ for (let i=0; i<researchTabs.length; i++) {
   if(currentChrome.kpiCount!==(i===0?6:4))throw Error("Unexpected primary KPI count: "+researchTabs[i]);
 
   await assertNavButtonsEqual(researchTabs[i]);
-  const authors=(await page.locator("main.r27-experiment-content > .imas-experiment-heading > .r27-kicker").innerText()).trim();
-  if(authors!==(i===0?"Автор · ктн Ушаков И.А.":(i===2||i===4)?authorB:authorA))throw Error("Wrong researcher attribution on "+researchTabs[i]+": "+authors);
+  await checkArticle("E"+(i+2));
   if ((await page.locator(".r27-theory-short").count())!==0) throw new Error("Inline mathematical theory must only be in unified help: "+researchTabs[i]);
   if ((await page.locator("main.r27-experiment-content .r27-formula").count())!==0) throw new Error("Unwanted formula on experiment page: "+researchTabs[i]);
   if (!(await page.locator(".r27-unified-settings input[type=number]").count())) throw new Error("Missing parameter inputs: " + researchTabs[i]);
   if (!(await page.locator(".r27-playback-svg").count())) throw new Error("Missing topology graph: " + researchTabs[i]);
 
   const researchMain = page.locator("main.r27-experiment-content");
+  const chromeSpacing=await researchMain.evaluate(root=>{
+    const blocks=[...root.children].filter(element=>element.getBoundingClientRect().height>0);
+    return blocks.slice(2).map((block,index)=>
+      block.getBoundingClientRect().top-blocks[index+1].getBoundingClientRect().bottom
+    );
+  });
+  if(chromeSpacing.some(gap=>Math.abs(gap-10)>.75))throw Error(researchTabs[i]+": inconsistent spacing "+chromeSpacing);
   const surface = await researchMain.evaluate(el=>({
     overflowY:getComputedStyle(el).overflowY,
     nested:el.querySelectorAll(".r27-root,.r27-study-content,.r27-results").length,
     panelCount:el.querySelectorAll("section.panel").length,
-    directHead:el.querySelector(":scope > header.imas-experiment-heading > h2.r27-study-title")?.textContent?.trim(),
-    author:el.querySelector(":scope > header.imas-experiment-heading > .r27-kicker")?.textContent?.trim()
+    directHead:el.querySelector(":scope > details.imas-experiment-heading > h2.r27-study-title")?.textContent?.trim(),
+    author:el.querySelector(":scope > details.imas-experiment-heading > .r27-kicker")?.textContent?.trim()
   }));
   if(surface.overflowY!=="auto" || surface.nested!==0 || surface.panelCount<1){
     throw Error(researchTabs[i]+": research layout must share the trust content scroller and independent panels: "+JSON.stringify(surface));
@@ -758,6 +1078,14 @@ await page.locator(".progress-strip").getByText(/Завершено калибр
 await page.locator(".topbar").getByRole("button",{name:"Остановить",exact:true}).click();
 await page.locator('[data-e2-phase="stopped"]').waitFor({timeout:15000});
 const e2PartialCount=Number(await page.locator('[data-e2-phase="stopped"]').getAttribute("data-e2-completed"));
+const preliminaryChart=page.locator(".e2a-chart-preliminary-pareto");
+await preliminaryChart.waitFor();
+const preliminaryScale=await preliminaryChart.evaluate(svg=>{
+ const parent=svg.parentElement,style=getComputedStyle(parent);
+ return svg.getBoundingClientRect().width/(parent.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight));
+});
+if(Math.abs(preliminaryScale-2/3)>.02)throw Error("E2: preliminary Pareto chart scale is "+preliminaryScale);
+
 if(!(e2PartialCount>0&&e2PartialCount<30))throw Error("E2 P2: stopping must retain a nonempty incomplete durable prefix");
 const [e2PartialFile]=await Promise.all([page.waitForEvent("download",{timeout:15000}),page.getByRole("button",{name:"Скачать JSON",exact:true}).click()]);
 const e2Partial=JSON.parse(fs.readFileSync(await e2PartialFile.path(),"utf8"));
@@ -826,16 +1154,7 @@ await page.getByRole("combobox",{name:"Таблица результатов"}).
 const topologyVisibleOnResearch = await page.locator(".r27-playback-svg").count();
 const researchScreenshot = path.join(here, "research2027.png");
 await page.screenshot({ path: researchScreenshot, fullPage: false });
-await selectE2Service(page,"verification");
-await page.getByText("Реестр всех 50 этапов, источники и ограничения",{exact:true}).click();
-if(await page.locator(".e2-research-table tbody tr").count()!==50)throw Error("E2 P2: incomplete historical catalog");
-await page.getByRole("textbox",{name:"Поиск по результатам E2"}).fill("E2.50");
-if(await page.locator(".e2-research-table tbody tr").count()!==1||!await page.locator('[data-stage="E2.50"]').getByRole("link",{name:"CI 47107133631"}).count())throw Error("E2 P2: E2.50 closure source absent");
-await page.getByRole("textbox",{name:"Поиск по результатам E2"}).fill("");
-await page.getByText("Реестр всех 50 этапов, источники и ограничения",{exact:true}).click();
-await page.getByText("Реестр всех 50 этапов, источники и ограничения",{exact:true}).click();
-await page.getByRole("combobox",{name:"Научное направление E2"}).selectOption("A3");
-if(await page.locator(".e2-research-table tbody tr").count()!==9)throw Error("R3 historical ownership filter");
+await assertNoE2Services(page);
 await selectE2Mode(page,"Монте-Карло");
 await page.getByRole("spinbutton",{name:"N — число имитаций"}).fill("3000");
 await page.getByRole("spinbutton",{name:"M — объём калибровки"}).fill("500");
@@ -1030,6 +1349,11 @@ await page.getByRole("img",{name:"Граф условных информацио
 extensionEvidence["Группировка"]={groups:groupingE2.dataResult.grouping.groups.length,discovery:300,calibration:300,test:400};
 
 await selectE2Mode(page,"Оптимизация");
+const pointwiseHelp=page.locator(".sidebar .field-term[data-e2-help]").filter({hasText:"Требовать поточечную гарантию предпочтения и риска"});
+await pointwiseHelp.waitFor({state:"attached"});
+if(await pointwiseHelp.evaluate(term=>getComputedStyle(term,"::after").display)!=="inline-block"){
+ throw Error("E2 optimization: expected an inline tooltip icon on the term");
+}
 await page.getByRole("combobox",{name:"Вид оптимизации / расширения"}).selectOption("heterogeneous");
 await page.getByRole("spinbutton",{name:"Независимых калибровок",exact:true}).fill("1");
 await page.getByRole("spinbutton",{name:"Независимый синтетический тест",exact:true}).fill("100");
@@ -1257,25 +1581,9 @@ if(interE2.records.length!==9||interE2.tables.rows.length!==9||interE2.tables.au
 await page.getByRole("heading",{name:"Карта локального взаимодействия",exact:true}).waitFor();
 extensionEvidence["Взаимодействие факторов"]={points:9,pairedCells:4};
 
-const configureBatch = async () => {
-  await selectE2Mode(page,"Серии экспериментов");
-  await page.getByRole("combobox",{name:"План конфигураций"}).selectOption("lhs");
-  await page.getByRole("spinbutton",{name:"Число различных конфигураций"}).fill("4");
-  await page.getByRole("spinbutton",{name:"Параллельных потоков"}).fill("2");
-  await page.getByRole("textbox",{name:"Размеры групп (через запятую)"}).fill("2,2,2");
-  await page.getByRole("spinbutton",{name:"M — объём калибровки на закон"}).fill("100");
-  await page.getByRole("spinbutton",{name:"R — калибровок на точку"}).fill("2");
-};
-await configureBatch();
-await runE2();
-const batchE2=await downloadE2();
-if(batchE2.mode!=="batch"||batchE2.records.length!==8||batchE2.tables.aux.length!==4||new Set(batchE2.records.map(r=>r.unit.seed)).size!==8)throw Error("E2.31 batch incomplete");
-await runE2();
-const restoredBatchE2=await downloadE2();
-if(JSON.stringify(restoredBatchE2.records)!==JSON.stringify(batchE2.records))throw Error("E2.31 checkpoint not restored identically");
-extensionEvidence["Серии экспериментов"]={configurations:4,runs:8,workers:2,restored:true};
-await page.getByRole("button",{name:"Перейти к анализу закономерностей",exact:true}).click();
-await page.locator('[data-e2-active="A2.4"]').waitFor();
+await seedHistoricalBatch(page,{batchN:4,reps:2});
+await selectE2Route(page,"A2.4");
+await page.getByRole("combobox",{name:"Внутренняя завершённая серия"}).locator("option").filter({hasText:"8 ед."}).waitFor({state:"attached"});
 await page.getByRole("button",{name:"Открыть внутреннюю серию",exact:true}).click();
 await page.getByRole("heading",{name:"Выявление закономерностей и контрпримеров",exact:true}).waitFor();
 await page.getByRole("spinbutton",{name:"Минимум конфигураций в правиле"}).fill("2");
@@ -1288,59 +1596,8 @@ const patternFile=await patternDownload;
 if(patternFile.suggestedFilename()!=="imas_e2_patterns.json")throw Error("E2.32 analysis export absent");
 extensionEvidence["Анализ закономерностей"]={discovery:2,confirmation:2,export:true};
 
-// E2.33: actual application checkpoint, legacy migration and integrity failure.
-await configureBatch();
-const checkpointKey=await page.evaluate(async({version,mode,config})=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify([version,mode,config])))),v=>v.toString(16).padStart(2,"0")).join(""),batchE2);
-const checkpointProbe=async(action,key,payload=null)=>page.evaluate(async({action,key,payload})=>{
- const db=await new Promise((ok,no)=>{const r=indexedDB.open("imas-e2-research-v1");r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});
- try{
-  const hash=payload===null?null:Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(payload))),v=>v.toString(16).padStart(2,"0")).join("");
-  return await new Promise((ok,no)=>{
-   const t=db.transaction(["series","records-v2"],action==="inspect"?"readonly":"readwrite"),s=t.objectStore("series"),r=t.objectStore("records-v2"),range=IDBKeyRange.bound([key,0],[key,Number.MAX_SAFE_INTEGER]);let result;
-   if(action==="inspect"){const m=s.get(key),v=r.getAll(range);t.oncomplete=()=>ok({meta:m.result,records:v.result.length,bytes:v.result.reduce((a,b)=>a+b.bytes,0)});}
-   else if(action==="legacy"){r.delete(range);s.put({payload,hash},key);t.oncomplete=()=>ok(true);}
-   else if(action==="corrupt"){const a=r.get([key,0]);a.onsuccess=()=>{r.put({...a.result,payload:a.result.payload+" "},[key,0]);};t.oncomplete=()=>ok(true);}
-   else if(action==="repair"){const a=r.get([key,0]);a.onsuccess=()=>{r.put({...a.result,payload:a.result.payload.slice(0,-1)},[key,0]);};t.oncomplete=()=>ok(true);}
-   t.onerror=()=>no(t.error);t.onabort=()=>no(t.error);
-  });
- }finally{db.close();}
-},{action,key,payload});
-let stored=await checkpointProbe("inspect",checkpointKey);
-if(stored.meta.format!=="append-v2"||stored.records!==8||stored.meta.payloadBytes!==stored.bytes)throw Error("E2.33 append manifest");
-await checkpointProbe("legacy",checkpointKey,JSON.stringify(batchE2.records));
-await runE2();
-const migratedBatchE2=await downloadE2();
-if(JSON.stringify(migratedBatchE2.records)!==JSON.stringify(batchE2.records)||(await checkpointProbe("inspect",checkpointKey)).meta.format!=="append-v2")throw Error("E2.33 legacy migration");
-await checkpointProbe("corrupt",checkpointKey);
-await runE2();
-await page.locator(".error-banner").filter({hasText:"Нарушена целостность контрольной точки"}).waitFor();
-await checkpointProbe("repair",checkpointKey);
-await runE2();
-const recoveredBatchE2=await downloadE2();
-if(JSON.stringify(recoveredBatchE2.records)!==JSON.stringify(batchE2.records))throw Error("E2.33 recovered records differ");
-extensionEvidence["Дозапись и целостность"]={records:8,migration:true,corruptionRejected:true,recovered:true};
-
-// Actual 128-configuration browser run. Main-renderer heap snapshots only;
-// not worker memory or peak physical RSS. JSON bytes exclude IDB metadata.
-await page.getByRole("spinbutton",{name:"Число различных конфигураций"}).fill("128");
-await page.getByRole("spinbutton",{name:"R — калибровок на точку"}).fill("1");
-await page.getByRole("spinbutton",{name:"Параллельных потоков"}).fill("4");
-const e2cdp=await page.context().newCDPSession(page);
-const heapBefore=await e2cdp.send("Runtime.getHeapUsage"),profileStart=performance.now();
-await runE2();
-const profileBatchE2=await downloadE2();
-const profileMs=performance.now()-profileStart,heapAfter=await e2cdp.send("Runtime.getHeapUsage");await e2cdp.detach();
-if(profileBatchE2.records.length!==128||profileBatchE2.tables.aux.length!==128)throw Error("E2.33 128-case profiling incomplete");
-const sizes=profileBatchE2.records.map(r=>Buffer.byteLength(JSON.stringify(r))),newBytes=sizes.reduce((a,b)=>a+b,0);
-let oldBytes=0,prefix=0;for(let i=0;i<sizes.length;i++){prefix+=sizes[i];if((i+1)%4===0||i===sizes.length-1)oldBytes+=prefix+i+2;}
-const profileKey=await page.evaluate(async({version,mode,config})=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify([version,mode,config])))),v=>v.toString(16).padStart(2,"0")).join(""),profileBatchE2);
-const profileStored=await checkpointProbe("inspect",profileKey);
-if(profileStored.records!==128||profileStored.bytes!==newBytes)throw Error("E2.33 actual stored bytes differ");
-const scalingEvidence={configurations:128,workers:4,wave:4,newBytes,oldBytes,ratio:oldBytes/newBytes,wallMs:profileMs,heapBefore:heapBefore.usedSize,heapAfter:heapAfter.usedSize,heapScope:"main renderer snapshots; no peak or worker heap"};
-extensionEvidence["Масштабирование хранения"]=scalingEvidence;
-console.log("E2_STORAGE_PROFILE "+JSON.stringify(scalingEvidence));
-
-
+// Retired batch launch is covered by native archive/backend tests.
+await assertNoE2Services(page);
 
 await selectE2Mode(page,"Робастность");
 await page.getByRole("combobox",{name:"Тип нарушения"}).selectOption("dependenceRobust");
@@ -1599,19 +1856,34 @@ console.log("E2_EXTERNAL_EXAMPLE "+JSON.stringify({split:ext.split,summary:ext.s
 await selectE2Mode(page,"Общее");
 await page.getByRole("combobox",{name:"Режим исследования"}).waitFor();
 
-await page.locator(".r27-experiment-navigation").getByRole("button", { name: "Справка", exact: true }).click();
-await page.getByRole("heading", { name: "Единая справка по экспериментальному комплексу IMAS-lab" }).waitFor();
-if((await page.locator(".r27-module-article").count())!==6)throw Error("Missing exactly six experiment manual articles");
-if((await page.locator(".r27-manual-equation").count())<25)throw Error("Missing mathematical equations");
-if((await page.locator(".r27-doc-simple").count())!==6)throw Error("UI-help: all six plain-language guides must appear");
+await page.getByRole("button", { name: "Справка", exact: true }).click();
+await page.getByRole("heading", { name: "Справка IMAS" }).waitFor();
+if((await page.locator(".r27-module-article").count())!==7)throw Error("Missing exactly seven experiment manual articles");
+const manualAudit=await page.locator(".r27-manual-layout").evaluate(root=>{
+  const chapters=[...root.querySelectorAll(".r27-manual-chapter")];
+  const topics=[...root.querySelectorAll(".r27-help-tree a")];
+  const formulas=[...root.querySelectorAll(".r27-manual-equation")];
+  return {
+    chapters:chapters.map(h=>h.querySelector("h2").textContent.split(" ")[0]),
+    broken:topics.filter(a=>!root.querySelector(a.hash)).map(a=>a.hash),
+    invalid:formulas.filter(e=>!e.querySelector("math")||e.querySelector(".katex-error")).length,
+    formulas:formulas.length,
+    routes:root.querySelectorAll(".manual-routes li").length,
+    internal:/\b(?:gui|tests|research)\/|[\w-]+\.(?:jsx?|mjs|py|md)\b/i.test(root.innerText)
+  };
+});
+if(manualAudit.chapters.join()!=="E1,E2,E3,E4,E5,E6,E7" || manualAudit.broken.length ||
+   manualAudit.internal || manualAudit.invalid || manualAudit.routes!==26 || manualAudit.formulas<210)
+ throw Error("Manual coverage or rendering error: "+JSON.stringify(manualAudit));
+if((await page.locator(".r27-doc-simple").count())!==7)throw Error("UI-help: all seven plain-language guides must appear");
 if((await page.locator(".r27-experiment-navigation .r27-manual-return").count())!==1 ||
    (await page.locator(".r27-manual-body .r27-manual-return").count())!==0)
  throw Error("UI-help: return button must be inside navigation, not help body");
 await page.getByRole("button",{name:"Вернуться к экспериментам"}).click();
 if((await page.getByRole("combobox",{name:"Выбор эксперимента"}).inputValue())!=="study-uncertainty")
  throw Error("UI-help: return did not restore the last experiment");
-await page.locator(".r27-experiment-navigation").getByRole("button",{name:"Справка",exact:true}).click();
-await page.getByRole("heading",{name:"Единая справка по экспериментальному комплексу IMAS-lab"}).waitFor();
+await page.getByRole("button", { name: "Справка",exact:true}).click();
+await page.getByRole("heading",{name:"Справка IMAS"}).waitFor();
 
 
 const report = {
@@ -1710,7 +1982,7 @@ await page.locator(".topbar").getByRole("button",{name:"Запустить",exac
 await page.locator(".progress-strip").getByText("Результат восстановлен из IndexedDB",{exact:false}).waitFor({timeout:30000});
 report.researchCacheAfterNavigation=true;
 await page.reload({waitUntil:"domcontentloaded"});
-await page.getByRole("heading",{name:"Лабораторно-исследовательский стенд интеллектуальной мультиагентной системы поддержки принятия решений по обеспечению кибербезопасности"}).waitFor();
+await page.getByRole("heading",{name:standardHeading,level:1,exact:true}).waitFor();
 await page.getByRole("combobox",{name:"Выбор эксперимента"}).selectOption("study-uncertainty");
 await page.getByRole("combobox",{name:"Режим исследования"}).selectOption("custom");
 await page.getByRole("spinbutton",{name:"R — число калибровок"}).fill("2");
@@ -1837,7 +2109,7 @@ if(!report.ablationCacheHit)throw Error("UP-35: repeated ablation was not cached
 // Reload discards the JS in-memory Map. A cache hit after reconstructing the
 // identical configuration confirms that the result survived in IndexedDB.
 await page.reload({waitUntil:"domcontentloaded"});
-await page.getByRole("heading",{name:"Лабораторно-исследовательский стенд интеллектуальной мультиагентной системы поддержки принятия решений по обеспечению кибербезопасности"}).waitFor();
+await page.getByRole("heading",{name:standardHeading,level:1,exact:true}).waitFor();
 await page.locator("aside.sidebar summary").filter({hasText:"Дополнительно"}).click();
 await field("Усечение с каждой стороны",2);
 await field("f — число византийских агентов",2);
@@ -2000,7 +2272,7 @@ if(!lockedInFirstTab)throw Error("UP-35: real Chromium Web Locks API unavailable
 // Web Locks are shared within the same browser storage partition.
 const secondTab=await context.newPage();
 try{
- await secondTab.goto("http://127.0.0.1:4173",{waitUntil:"domcontentloaded",timeout:30000});
+ await secondTab.goto("http://127.0.0.1:4173/?workspace=1",{waitUntil:"domcontentloaded",timeout:30000});
  await secondTab.getByRole("button",{name:"Запустить эксперимент",exact:true}).click();
  await secondTab.locator(".error-banner").filter({hasText:"Другое вычисление или очистка данных выполняется в другой вкладке."}).waitFor({timeout:15000});
  report.crossTabExclusiveLock=true;
@@ -2009,7 +2281,7 @@ try{
  await secondTab.close();
 }
 // P2: actual T2 run through the UI and worker, plus trace export.
-await page.getByRole("group",{name:"Режим эксперимента"}).getByRole("button",{name:"Один прогон"}).click();
+await page.getByRole("group",{name:"Режим эксперимента"}).getByRole("button",{name:"Динамика доверия и выявление нарушителей"}).click();
 await page.getByLabel("Профиль доверия E1",{exact:true}).selectOption("T2");
 await page.getByRole("button",{name:"Запустить эксперимент",exact:true}).click();
 await page.getByText("Накопительный критерий и пороговый допуск T2",{exact:true}).waitFor({timeout:60000});
@@ -2040,13 +2312,13 @@ const e1MC=JSON.parse(fs.readFileSync(await e1MCFile.path(),"utf8"));
 if(e1MC.completed_runs!==3||e1MC.analytical_panel.primary_archive.runs.length!==3||e1MC.analytical_panel.ticks.length!==20)throw Error("E1 MC P1: incomplete primary data");
 const [e1MCcsv]=await Promise.all([page.waitForEvent("download",{timeout:15000}),page.getByRole("button",{name:"Траектория прогона CSV",exact:true}).click()]);
 if(fs.readFileSync(await e1MCcsv.path(),"utf8").trim().split(/\r?\n/).length!==21)throw Error("E1 MC P1: invalid per-run export");
-// Actual browser geometry: equal columns and 10px section spacing, including P2.
+// Actual browser geometry: equal columns and 10px section spacing.
 const verifyE1MCLayout=()=>page.locator(".e1mc-workspace").evaluate(root=>{
  const near=(a,b)=>Math.abs(a-b)<.75;
  const require=(ok,label)=>{if(!ok)throw Error("E1 MC layout: "+label);};
  const rect=e=>e.getBoundingClientRect();
  const title=e=>e.querySelector(".panel-header h2")?.textContent;
- const pairs=[["trust-forest","Ансамблевая динамика доверия","Forest plot парных эффектов"],["convergence-phases","Сходимость статистических оценок Монте-Карло","Сравнение фактических фаз воздействия"]];
+ const pairs=[["passport-hypothesis","Паспорт экспериментального исследования E1","Основная научная гипотеза: M3 против M4"],["trust-forest","Ансамблевая динамика доверия","Forest plot парных эффектов"],["convergence-phases","Сходимость статистических оценок Монте-Карло","Сравнение фактических фаз воздействия"]];
  for(const [id,left,right] of pairs){
   const grid=root.querySelector('[data-layout="'+id+'"]');
   require(grid&&grid.children.length===2,id+" children");
@@ -2054,6 +2326,10 @@ const verifyE1MCLayout=()=>page.locator(".e1mc-workspace").evaluate(root=>{
   require(title(a)===left&&title(b)===right,id+" titles/order");
   require(near(ar.width,br.width)&&near(ar.top,br.top),id+" equal columns");
   require(near(br.left-ar.right,10),id+" horizontal spacing");
+  if(id==="passport-hypothesis"){
+   const first=rect(a.querySelector(".e1mc-svg")),second=rect(b.querySelector(".e1mc-svg"));
+   require(near(first.top,second.top)&&near(first.height,second.height),"passport/hypothesis chart alignment");
+  }
  }
  const groups=[root,...root.querySelectorAll(".e1mc-dashboard,.e1mc-grid,.kpi-grid")];
  for(const group of groups){
@@ -2068,29 +2344,13 @@ const verifyE1MCLayout=()=>page.locator(".e1mc-workspace").evaluate(root=>{
  }
  const content=getComputedStyle(root.closest("main"));
  require(near(parseFloat(content.paddingLeft),10)&&near(parseFloat(content.paddingRight),10)&&near(parseFloat(content.paddingBottom),10),"outer padding");
- return {pairs:2,groups:groups.length,gap:10};
+ return {pairs:pairs.length,groups:groups.length,gap:10};
 });
 const e1MCLayout=await verifyE1MCLayout();
 report.e1MCPanel={runs:e1MC.completed_runs,ticks:e1MC.analytical_panel.ticks.length,primaryArchive:true,sharedRange:true,layout:e1MCLayout};
-await page.getByRole("spinbutton",{name:"Пилотных прогонов E1 P2",exact:true}).fill("2");
-await page.getByRole("button",{name:"Выполнить пилотную серию E1 P2",exact:true}).click();
-await page.getByRole("button",{name:"Сохранить пилот E1 P2 JSON",exact:true}).waitFor({timeout:60000});
-await page.getByRole("spinbutton",{name:"Контрольных прогонов на ветвь E1 P2",exact:true}).fill("2");
-await page.getByRole("spinbutton",{name:"Контрольный seed E1 P2",exact:true}).fill("771122");
-await page.getByRole("spinbutton",{name:"Практический порог RMSE E1 P2",exact:true}).fill("0.01");
-await page.getByRole("spinbutton",{name:"Минимальное покрытие E1 P2",exact:true}).fill("0.9");
-await page.getByRole("button",{name:"Выполнить научную кампанию E1 P2",exact:true}).click();
-await page.getByRole("heading",{name:"Научная приёмка: основной критерий",exact:true}).waitFor({timeout:90000});
-await page.getByRole("img",{name:"Кривые Kaplan–Meier E1 P2",exact:true}).waitFor();
-await page.getByRole("heading",{name:"Полнофакторная абляция агрегатора E1 P2",exact:true}).waitFor();
-const [e1P2File]=await Promise.all([page.waitForEvent("download",{timeout:15000}),page.getByRole("button",{name:"Полный протокол E1 P2 JSON",exact:true}).click()]);
-const e1P2=JSON.parse(fs.readFileSync(await e1P2File.path(),"utf8"));
-if(e1P2.completed_tasks!==18||e1P2.arms.length!==8||e1P2.operators.length!==64||!e1P2.integrity.valid||e1P2.primary.status!=="inconclusive")throw Error("E1 P2 incomplete scientific campaign");
-const mainEffect=await page.getByRole("img",{name:"Контрольный эффект и практические границы",exact:true}).locator("circle[data-effect]").first().getAttribute("data-effect");
-if(Number(mainEffect)!==e1P2.primary.mean)throw Error("E1 P2 effect graph/export mismatch");
-const survivalNodes=await page.getByRole("img",{name:"Кривые Kaplan–Meier E1 P2",exact:true}).locator("path[data-arm]").evaluateAll(nodes=>nodes.map(n=>({...n.dataset})));
-for(const v of survivalNodes){const a=e1P2.arms.find(a=>a.id===v.arm);if(!a||Number(v.atRisk)!==a.survival.n||Number(v.events)!==a.survival.events||Number(v.censored)!==a.survival.censored||Number(v.finalSurvival)!==a.survival.curve.at(-1).survival)throw Error("E1 P2 survival graph/export mismatch");}
-report.e1P2={tasks:e1P2.completed_tasks,arms:e1P2.arms.length,operators:e1P2.operators.length,integrity:e1P2.integrity.valid,graphParity:true,layout:await verifyE1MCLayout()};
+for(const name of ["Научные выводы и ограничения","Научная кампания E1 — расширение и приёмка"]){
+ if(await page.getByRole("heading",{name,exact:true}).count())throw Error("E1 MC: removed panel is still rendered: "+name);
+}
 
 report.unifiedFourMethods={oneRun:trustNames.length,stability:lyapunovVerification.methods,
  ablation:report.ablationRows,dataRegistry:true,monteCarloVerifiedByNodeTests:true};
@@ -2101,7 +2361,7 @@ await browser.close();
 
 const controlsPresent = Object.values(report.requiredControls).every((count) => count > 0);
 if (
-  report.title !== "Лабораторно-исследовательский стенд интеллектуальной мультиагентной системы поддержки принятия решений по обеспечению кибербезопасности" ||
+  report.title !== "IMAS" ||
   report.bodyLength < 2000 ||
   report.helpSections < 18 ||
   !controlsPresent ||

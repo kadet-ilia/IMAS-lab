@@ -84,7 +84,7 @@ const run=async()=>{
  return JSON.parse(fs.readFileSync(await file.path(),"utf8"));
 };
 try{
- await page.goto("http://127.0.0.1:4173",{waitUntil:"domcontentloaded"});
+ await page.goto("http://127.0.0.1:4173/?workspace=1",{waitUntil:"domcontentloaded"});
  await combo("Выбор эксперимента").selectOption("study-uncertainty");
  await selectE2Mode(page,"Робастность");
  await combo("Тип нарушения").selectOption("dependenceRobust");

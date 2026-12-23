@@ -46,19 +46,16 @@ export const E2_AREAS=Object.freeze([
   route("A6.4","Совместное управление ИМАС и СМО","queue",{queueExperiment:"joint"})
  ])
 ]);
-export const E2_SERVICES=Object.freeze([route("batch","Серии экспериментов","batch"),route("verification","Верификация и исторические свидетельства","verification")]);
 export const DEFAULT_AREA="A1";
 export const areaById=id=>E2_AREAS.find(a=>a.id===id);
 export const routeById=(areaId,id)=>areaById(areaId)?.routes.find(r=>r.id===id);
-export const serviceById=id=>E2_SERVICES.find(r=>r.id===id);
-export function resolveNavigation(areaId,routeId,serviceId=""){
+export function resolveNavigation(areaId,routeId){
+ if(arguments.length!==2)throw Error("Служебные маршруты E2 удалены");
  const a=areaById(areaId);
  if(!a)throw Error("Неизвестное научное направление E2");
  const selected=routeById(areaId,routeId);
  if(!selected)throw Error("Исследование не относится к выбранному направлению");
- const active=serviceId?serviceById(serviceId):selected;
- if(!active)throw Error("Неизвестная служебная операция E2");
- return {area:a,selected,active,service:!!serviceId};
+ return {area:a,selected,active:selected};
 }
 // Ownership of historical studies, not new experiment IDs or acceptance claims.
 export const E2_STAGE_AREAS=Object.freeze({

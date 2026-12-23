@@ -1,0 +1,50 @@
+name: Windows GUI launcher
+on:
+  push:
+    branches: [IMAS_Lab_test_AI]
+    paths:
+      - 'start_gui.bat'
+      - 'gui/package.json'
+      - 'gui/package-lock.json'
+      - 'gui/vite.config.js'
+      - '.github/workflows/windows-launcher.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  launcher:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        node: ['22', '24']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: gui/package-lock.json
+      - name: Recover an existing but empty node_modules directory
+        shell: cmd
+        run: |
+          if not exist gui\node_modules mkdir gui\node_modules
+          set NODE_ENV=production
+          set npm_config_omit=dev
+          call start_gui.bat --check
+          if errorlevel 1 exit /b 1
+          if not exist gui\node_modules\.bin\vite.cmd exit /b 1
+      - name: Healthy dependency check without reinstall
+        shell: cmd
+        run: |
+          echo keep>gui\node_modules\.launcher-ci-sentinel
+          call start_gui.bat --check
+          if errorlevel 1 exit /b 1
+          if not exist gui\node_modules\.launcher-ci-sentinel exit /b 1
+      - name: Recover missing Vite React plugin
+        shell: cmd
+        run: |
+          rmdir /s /q gui\node_modules\@vitejs\plugin-react
+          call start_gui.bat --check
+          if errorlevel 1 exit /b 1
+          if not exist gui\node_modules\@vitejs\plugin-react\package.json exit /b 1

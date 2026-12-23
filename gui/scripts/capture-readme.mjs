@@ -18,7 +18,7 @@ const candidates = [
     .filter(Boolean).map(p => join(p, "Google", "Chrome", "Application", "chrome.exe")),
 ].filter(Boolean);
 const executablePath = candidates.find(p => existsSync(p));
-const url = "http://127.0.0.1:4173";
+const url = "http://127.0.0.1:4173/?workspace=1";
 const sourceCommit = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
 const shots = [
   { file: "e1-trust.png", title: "E1 — Расчёт доверия: рабочая область и результаты одного прогона" },
@@ -66,7 +66,7 @@ try {
   if ([...readme.matchAll(marker)].length !== 1) throw Error("README screenshot marker missing or duplicated");
   const lines = ["<!-- screenshots:start -->", "Снимки реального интерфейса Chromium, полученные из ревизии " + sourceCommit.slice(0, 12) + ". E2 использует демонстрационную серию, а не научный результат.", ""];
   for (const s of shots) lines.push("**" + s.title + "**", "", "![" + s.title + "](docs/screenshots/" + s.file + ")", "");
-  lines.push("[Протокол и контрольные суммы](docs/screenshots/README.md)", "<!-- screenshots:end -->");
+  lines.push("[Протокол и контрольные суммы](docs/screenshots/SCREENSHOTS.md)", "<!-- screenshots:end -->");
   mkdirSync(output, { recursive: true });
   for (const s of shots) copyFileSync(join(temp, s.file), join(output, s.file));
   writeFileSync(join(output, "manifest.json"), JSON.stringify(metadata, null, 2) + "\n");

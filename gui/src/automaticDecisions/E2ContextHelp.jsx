@@ -30,7 +30,9 @@ export function useE2ContextHelp(mainRef,studyId){
    for(const root of roots){
     for(const label of root.querySelectorAll("label")){
      const control=label.control||label.querySelector("input,select,textarea");if(!control||control.type==="hidden")continue;
-     const target=label.querySelector(".field-label")||label.querySelector(":scope > span:not(:has(input,select,textarea))")||label;
+     const target=label.querySelector(".field-term")||label.querySelector(".field-label")||
+      label.querySelector(":scope > span:not(:has(input,select,textarea))")||
+      label.querySelector(":scope > span:has(> input[type=checkbox], > input[type=radio])")||label;
      const note=label.querySelector(".parameter-tooltip [role=tooltip]")?.textContent??"";
      const name=control.getAttribute("aria-label")||clean(target)||clean(label);
      annotate(target,name,"parameter",note,control);

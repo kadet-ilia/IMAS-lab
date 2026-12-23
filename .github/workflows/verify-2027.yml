@@ -4,8 +4,12 @@ on:
     branches:
       - 'IMAS_Lab'
       - 'IMAS_Lab_test'
+      - 'IMAS_Lab_test_AI'
+      - 'feature/ui-redesign-2026'
     paths:
       - 'gui/**'
+      - 'ai-gateway/**'
+      - 'docs/ai-gateway/**'
       - 'research/automatic-decisions/**'
       - 'README.md'
       - 'experiment.py'
@@ -18,6 +22,8 @@ on:
   pull_request:
     paths:
       - 'gui/**'
+      - 'ai-gateway/**'
+      - 'docs/ai-gateway/**'
       - 'research/automatic-decisions/**'
       - 'README.md'
       - 'experiment.py'
@@ -64,6 +70,9 @@ jobs:
           npm run preview > /tmp/imas-preview.log 2>&1 &
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173 >/dev/null && break || sleep 1; done
           npm run verify
+      - name: AI operator UI smoke (local fixture, no real LLM calls)
+        working-directory: gui
+        run: node ../tests/browser/aiOperator.mjs
       - name: Upload browser verification evidence
         if: always()
         uses: actions/upload-artifact@v4

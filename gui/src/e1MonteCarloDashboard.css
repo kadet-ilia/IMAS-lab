@@ -8,6 +8,7 @@
 .e1mc-grid{
  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--e1mc-section-gap,10px);align-items:stretch;min-width:0;margin:0;
 }
+.e1mc-grid[data-layout="passport-hypothesis"]{align-items:start}
 .e1mc-dashboard>.e1mc-grid,.e1mc-dashboard>.panel,.e1mc-dashboard>.tab-action,.e1mc-dashboard>.partial-banner,.e1mc-dashboard>.empty,.e1mc-grid>.panel{min-width:0;margin:0}
 .e1mc-dashboard .kpi-grid{gap:var(--e1mc-section-gap,10px);margin:0;min-width:0}
 .e1mc-dashboard .kpi-grid>.kpi{min-width:0;margin:0}

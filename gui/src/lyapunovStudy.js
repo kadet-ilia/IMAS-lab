@@ -34,18 +34,18 @@ export function validateLyapunovOptions(config,options={}){
  return {config:c,options:opts};
 }
 
-export function feedbackTrajectory(trajectory,config,options){
+export function feedbackTrajectory(trajectory,config,options,methods=STABILITY_METHODS,observedAttack=false){
  const {config:c,options:o}=validateLyapunovOptions(config,options);
  if(!Array.isArray(trajectory)||trajectory.length!==c.n_steps)throw Error("Неверная длина траектории доверия");
  const rho=Math.abs(1-o.gain);
  const result={};
- for(const method of STABILITY_METHODS){
+ for(const method of methods){
   let e=o.initialError,bound=Math.abs(e),valid=0,deltaVPositive=0;
   const points=[{step:0,e,V:e*e,deltaV:null,iss_bound:bound,decision_error:null,attack_intensity:0,decision_available:false}];
   const decisionErrors=[],stateErrors=[],correctOn=[],correctOff=[];
   let maxDelta=-Infinity,maxD=0;
   for(let i=0;i<trajectory.length;i++){
-   const row=trajectory[i],intensity=attackIntensityAt(i+1,o.phases,c.n_steps);
+   const row=trajectory[i],intensity=observedAttack?row.attack_active:attackIntensityAt(i+1,o.phases,c.n_steps);
    if(row.step!==i+1)throw Error("Нарушена последовательность тактов при оценке устойчивости");
    const decision=row[method],accepted=finite(decision),d=accepted?decision-c.desired_action:null;
    const eNext=accepted?(1-o.gain)*e-o.gain*d:e;

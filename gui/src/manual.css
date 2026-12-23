@@ -1,0 +1,59 @@
+.r27-manual-layout .r27-manual-body {min-width:0; color:var(--wb-text)}
+.r27-manual-layout .r27-manual-body :is(.r27-manual-title,.r27-manual-chapter h2) {color:var(--wb-text)}
+.r27-manual-layout .r27-manual-chapter {border-inline-start:4px solid var(--wb-accent);background:var(--wb-surface);border-radius:8px}
+.r27-manual-layout .r27-manual-chapter p {font-size:14px;color:var(--wb-secondary)}
+.r27-manual-layout .help-article {min-width:0;overflow-wrap:anywhere}
+.r27-manual-layout .help-article :is(p,li,dt,dd) {font-size:14px;line-height:1.65}
+.r27-manual-layout .manual-index {display:grid;list-style:none;padding:0;gap:0;margin:16px 0}
+.r27-manual-layout .manual-index li {display:grid;grid-template-columns:minmax(155px,32%) 1fr;gap:16px;padding:12px 0;margin:0;border-top:1px solid var(--wb-border)}
+.manual-index a {font-weight:650;text-decoration:none}
+.manual-index a:hover {text-decoration:underline}
+.r27-manual-layout .manual-routes {border-inline-start:2px solid var(--wb-accent);padding:8px 26px;background:var(--wb-elevated)}
+.r27-manual-layout .r27-help-tree summary {cursor:pointer}
+.r27-manual-layout .r27-help-tree a {display:block;font-size:12px;line-height:1.45}
+.r27-manual-layout .r27-help-tree .r27-help-branch>summary {font-size:13px;color:var(--wb-text);background:var(--wb-elevated)}
+.r27-manual-layout .r27-help-tree .r27-help-subbranch>summary {font-size:12px;color:var(--wb-secondary)}
+.r27-manual-layout .r27-manual-equation {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;
+  border:1px solid var(--wb-border);border-radius:8px;background:var(--wb-elevated);
+  color:var(--wb-text);padding:6px 12px;gap:12px;white-space:normal;
+  font:normal 16px/1.35 serif;overflow-wrap:normal;min-width:0;
+}
+.manual-scroll {overflow-x:auto;min-width:0;overscroll-behavior-inline:contain}
+.manual-scroll .manual-typeset {display:block;width:max-content;min-width:100%;padding:10px 4px;box-sizing:border-box}
+.manual-typeset .katex {font-size:inherit;color:inherit;text-transform:none;letter-spacing:normal}
+.r27-manual-equation .r27-eq-num {font:12px/1.4 system-ui;color:var(--wb-secondary)}
+.r27-manual-layout .help-article section {scroll-margin-top:14px}
+.r27-manual-layout :is(section,header,aside):focus {outline:none}
+.manual-top {display:none}
+@media(max-width:760px){
+ .app-shell .r27-manual-layout {display:flex;flex-direction:column;align-items:stretch;padding:8px;gap:8px;overflow:auto}
+ .app-shell .r27-manual-layout .r27-help-tree {flex:none;position:static;max-height:36vh}
+ .app-shell .r27-manual-layout .r27-manual-body {flex:none;width:100%;padding-bottom:32px}
+ .app-shell .r27-manual-layout .help-article {padding:14px}
+ .r27-manual-layout .manual-index li {grid-template-columns:1fr;gap:3px}
+ .r27-manual-layout .r27-manual-equation {font-size:14px;padding:4px 8px;gap:6px}
+ .manual-top {display:block;position:sticky;bottom:4px;align-self:flex-end;background:var(--wb-surface);color:var(--wb-accent);padding:6px 12px;border:1px solid var(--wb-border);border-radius:8px;z-index:2}
+}
+.manual-typeset math {font-family:"Cambria Math", math; font-size:1.13em; color:inherit}
+
+.r27-manual-layout .glossary dd {min-width:0}
+.r27-manual-layout .help-article .manual-example {
+  padding:12px 16px;border-inline-start:3px solid var(--wb-accent);background:var(--wb-elevated);
+  text-align:left
+}
+@media(max-width:760px){
+ .r27-manual-layout .help-article :is(p,li,dd){text-align:left}
+ .r27-manual-layout .glossary {display:block}
+ .r27-manual-layout .manual-scroll {scrollbar-width:thin}
+ .r27-manual-layout .r27-manual-equation {grid-template-columns: minmax(0,1fr);gap:0;position:relative;padding-top:12px}
+ .r27-manual-layout .r27-eq-num {position:absolute;top:3px;right:6px;font-size:10px}
+}
+.r27-manual-body .r27-doc-simple h3 {color:var(--wb-text);font-size:15px;margin-top:18px}
+.r27-manual-layout .r27-doc-simple ol {padding-left:8px}
+.r27-manual-body .manual-typeset math {text-align:initial}
+.r27-manual-body .manual-typeset math[display="block"] {text-align:center}
+@media(max-width:760px){
+ .r27-manual-body .help-table {display:block;max-width:100%;overflow-x:auto}
+ .r27-manual-body .help-table td {min-width:80px}
+}
