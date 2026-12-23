@@ -2,6 +2,7 @@
 // embedded macros, raw HTML or additional dependencies.
 import {verifyArchiveRecord} from "./reportArchive.mjs";
 import {reportBlocks} from "./reportBlocks.mjs";
+import {articleLines} from "../../../ai-gateway/analysis/article.mjs";
 const enc=new TextEncoder(),u16=(v,o,n)=>v.setUint16(o,n,true),u32=(v,o,n)=>v.setUint32(o,n>>>0,true);
 function crc32(bytes){let c=0xffffffff;for(const b of bytes){c^=b;for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0);}return (c^0xffffffff)>>>0;}
 function zip(entries){
@@ -22,7 +23,11 @@ const header='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
 const details=r=>r.report.presentation==="reader_report"?r.report.text:[r.report.text,"## Сведения о формировании отчёта","Модель: "+r.providerId+" / "+r.modelId,
  "Подключение: "+r.connectionId+"; класс данных: "+r.dataClass+(r.transportSecurity==="plaintext"?"; транспорт: HTTP без шифрования":""),"Дата: "+r.createdAt,
  ...(r.sourceCommit?["Исходная ревизия: "+r.sourceCommit]:[]),"Хеш записи: "+r.recordSha256].join("\n\n");
-export function makeDocx(text){
+export function makeDocx(text,experiment){
+ // Preserve the original attribution in archived reports. Older records lack it.
+ if(experiment&&!/^Авторы статьи — /m.test(text)){
+  text+="\n\n## Сведения о статье на дату экспорта\n\n"+articleLines(experiment).join("\n\n");
+ }
  const p=(line,level=0,bold=false)=>{
   const title=level===1,heading=level>0;
   const paragraph=heading?'<w:pPr><w:keepNext/><w:spacing w:before="240" w:after="120"/><w:outlineLvl w:val="'+(title?0:1)+'"/></w:pPr>':"";
@@ -49,7 +54,7 @@ export async function exportReport(record,format){
  await verifyArchiveRecord(record);
  if(format==="json")return {data:JSON.stringify(record,null,2),mime:"application/json;charset=utf-8",ext:"json"};
  if(format==="md")return {data:details(record)+"\n",mime:"text/markdown;charset=utf-8",ext:"md"};
- if(format==="docx")return {data:makeDocx(details(record)),mime:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",ext:"docx"};
+ if(format==="docx")return {data:makeDocx(details(record),record.experiment),mime:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",ext:"docx"};
  throw Error("BAD_EXPORT_FORMAT");
 }
 export async function downloadReport(record,format){

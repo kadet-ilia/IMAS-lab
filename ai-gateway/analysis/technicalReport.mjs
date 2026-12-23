@@ -1,5 +1,6 @@
 import {isolationAudit,traceMetric} from "../../gui/src/trustTraceDiagnostics.js";
 import {TRUST_METHOD_IDS} from "../../gui/src/trustMethods.js";
+import {articleContext,researchIntroduction} from "./article.mjs";
 
 const number=new Intl.NumberFormat("ru-RU",{maximumFractionDigits:5,useGrouping:false});
 const pct=new Intl.NumberFormat("ru-RU",{style:"percent",maximumFractionDigits:2});
@@ -50,8 +51,7 @@ export function e1TraceReport(result,analysis=[],isapConclusions){
   initial.rmse>0&&Number.isFinite(affected.rmse)?[methodLabels[index]+" — "+fmt(affected.rmse/initial.rmse)]:[]);
  return [
   "# Отчёт по результатам экспериментального исследования механизма расчёта доверия в интеллектуальной мультиагентной системе",
-  "## 1. Цель экспериментального исследования",
-  "Оценить механизм динамического расчёта доверия, точность коллективных оценок и вклад доверительного взвешивания после робастного усечения.",
+  ...researchIntroduction("E1","оценить механизм динамического расчёта доверия, точность коллективных оценок и вклад доверительного взвешивания после робастного усечения."),
   "## 2. Условия проведения экспериментального исследования",
   "Исследован один прогон E1 на стенде IMAS-Lab. Сценарий — "+({collusion:"согласованное воздействие нарушителей"}[result.scenario]??result.scenario)+".",
   reportTable(["Параметр","Значение"],settings),
@@ -238,8 +238,8 @@ function templateFor({experiment,mode}){
 }
 
 export function researchBrief(identity){
- const [subject,objective,primary,secondary,,,methodology]=templateFor(identity);
- return {topic:"Достоверность и устойчивость коллективных решений в многоагентных системах",subject,objective,primary,secondary,methodology};
+ const [subject,experimentObjective,primary,secondary,,,methodology]=templateFor(identity);
+ return {...articleContext(identity.experiment),topic:"Достоверность и устойчивость коллективных решений в многоагентных системах",subject,experimentObjective,primary,secondary,methodology};
 }
 
 export function experimentReport(identity,{configuration,facts,limitations=[],analysis=[],conclusions=[],describe=f=>f.metric,unit=f=>f.unit,context=[]}){
@@ -257,7 +257,7 @@ export function experimentReport(identity,{configuration,facts,limitations=[],an
  ])):"В выбранной области отсутствуют показатели для этой таблицы.";
  return [
   "# Отчёт по результатам экспериментального исследования "+subject+" ("+experiment+")",
-  "## 1. Цель экспериментального исследования",objective,
+  ...researchIntroduction(experiment,objective),
   "## 2. Условия проведения экспериментального исследования",
   "Режим — "+(mode??"—")+". Версия модели — "+(modelVersion??"—")+".",configurationTable(configuration??{}),
   "## 3. Результаты эксперимента. "+primaryTitle,table(overview),
@@ -440,7 +440,7 @@ export function readerReport(identity,{configuration,facts,highlights=[]}){
  };
  return [
   "# Отчёт по результатам экспериментального исследования "+subject+" ("+experiment+")",
-  "## 1. Цель экспериментального исследования",objective,
+  ...researchIntroduction(experiment,objective),
   "## 2. Условия проведения экспериментального исследования",
   "Расчёт выполнен на вычислительном ядре стенда IMAS-Lab. В таблице приведены параметры, необходимые для чтения результатов.",
   reportTable(["Параметр","Значение"],parameters),

@@ -49,8 +49,7 @@ function pack(entries,limit){
  return pages;
 }
 export const sourceJournalLimit=128*1024;
-function* dataRows(packet,result,raw,limit){
- for(const f of packet.facts)yield {...f,label:reportFactLabel(f),unitLabel:reportFactUnit(f),interpretation:interpretationFor(f,packet.experiment)};
+function* dataRows(result,raw,limit){
  if(raw)for(const key of Object.keys(result)){
   if(key==="configuration"||key==="config"&&result.configuration===undefined)continue;
   for(const fragment of fragments([key],result[key],limit))yield fragment;
@@ -68,10 +67,12 @@ export async function generateScientificReport(gateway,packet,request,{sourceRes
  const trace=packet.experiment==="E1"&&packet.mode==="trace";
  const data=raw?sourceResult:privateSource&&trace?{scenario:sourceResult.scenario,agents:sourceResult.agents,
   metrics:sourceResult.metrics,summary:sourceResult.summary,views:e1ScientificViews(sourceResult)}:{};
- const large=bytes(packet.facts)+bytes(data)>96000&&maxBytes>16384;
+ // Size the actual annotated rows, including metric labels and interpretation rules.
+ const research=researchContext(packet);
+ const annotatedFacts=packet.facts.map(f=>({...f,label:reportFactLabel(f),unitLabel:reportFactUnit(f),interpretation:interpretationFor(f,packet.experiment)}));
+ const large=maxBytes>16384&&bytes(data)+bytes(research)+bytes(annotatedFacts)>96000;
  const contextTokens=local?(large&&(!contextWindow||contextWindow>=32768)?32768:contextWindow&&contextWindow<16384?8192:16384):undefined;
  const budget=Math.min(maxBytes,(contextTokens??contextWindow??32768)-request.maxOutputTokens-1536);
- const research=researchContext(packet);
  const formal=packet.experiment==="E4"?{verdict:packet.facts.find(f=>f.metric==="verdict")?.value,
   policy:packet.configuration.isolationPolicy===0?"Изоляция необязательная, недетерминированная. Она возможна, но не гарантирована.":"Изоляция обязательная, идеальная, приоритетная.",
   ...(privateSource?{witness:sourceResult.witness??[]}:{}),
@@ -86,7 +87,8 @@ export async function generateScientificReport(gateway,packet,request,{sourceRes
  if(limit<512)fail("CONTEXT_BUDGET_EXCEEDED");
  let index=0;
  function* entries(){
-  for(const row of dataRows(packet,data,privateSource,Math.floor(limit/2)))yield row.id?row:{id:"R"+(++index),...row};
+  yield* annotatedFacts;
+  for(const row of dataRows(data,privateSource,Math.floor(limit/2)))yield {id:"R"+(++index),...row};
  }
  let pages=pack(entries(),limit);
  if(pages.length+(pages.length>1?1:0)>maxCalls||pages.length>1&&request.dataClass==="PUBLIC")fail("CONTEXT_BUDGET_EXCEEDED");

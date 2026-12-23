@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="ru" data-sketch="obsidian" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>IMAS</title>
+    <link rel="icon" type="image/svg+xml" href="/imas.svg" />
+    <script src="/imas-theme.js"></script>
+    <script defer src="/topbar-motion.js"></script>
+<link rel="stylesheet" href="/topbar-motion.css" />
+    <script>
+      IMASTheme.apply(IMASTheme.read());
+    </script>
+    <link rel="stylesheet" href="/architecture.css" />
+    <link rel="stylesheet" href="/imas-palette.css" />
+  </head>
+  <body>
+    <main id="architecture-app" class="paused">
+      <header data-interactive-header>
+        <canvas class="topbar-dot-matrix" aria-hidden="true"></canvas>
+        <div>
+          <h1>Архитектура и функционирование ИМАС</h1>
+          <p class="muted">
+            Информационные потоки · согласование · доверие · ресурсная
+            устойчивость · адаптация
+          </p>
+        </div>
+        <button id="returnToStand" type="button">← К экспериментам</button>
+        <div class="theme-switch" id="themes" aria-label="Цветовая тема"></div>
+      </header>
+      <div class="toolbar">
+        <label for="scenario">Сценарий</label
+        ><select id="scenario">
+          <option value="incident">Инцидент в ИТС</option>
+          <option value="sensor">Ложные данные · С2</option>
+          <option value="cognitive">Ложное решение · Кг3</option>
+          <option value="overload">Перегрузка · А3</option>
+          <option value="failure">Отказ и восстановление · А3</option>
+          <option value="verification">Ошибка доверенного агента</option>
+          <option value="learning">Адаптация и федеративное обучение</option>
+          <option value="normal">Штатное функционирование</option></select
+        ><button id="play" class="primary">▶ Запустить</button
+        ><button id="next">Следующий этап →</button
+        ><button id="reset">↻ Сброс</button><label for="speed">Скорость</label
+        ><select id="speed">
+          <option value="0.5">0,5×</option>
+          <option value="1" selected>1×</option>
+          <option value="2">2×</option>
+          <option value="4">4×</option></select
+        ><label><input type="checkbox" id="loop" checked /> Зацикливание</label>
+        <div class="motion-controls">
+          <button
+            type="button"
+            id="phaseReplay"
+            title="Повторить анимацию этапа без нового расчёта"
+          >
+            ↺ Повтор</button
+          ><label for="phaseSeek">Цикл</label
+          ><input
+            id="phaseSeek"
+            type="range"
+            min="0"
+            max="1000"
+            value="0"
+            aria-label="Выполнение полного цикла сценария"
+            title="Позиция в полном цикле сценария"
+          /><output id="phaseReadout" title="Выполнение полного цикла"
+            >0%</output
+          >
+        </div>
+        <span class="pill" id="clock">ЦИКЛ 01 · ЭТАП 01</span>
+      </div>
+      <div class="kpis" id="kpis"></div>
+      <div class="timeline" id="timeline" aria-label="Этапы сценария"></div>
+      <div class="progress"><span id="progress"></span></div>
+      <section class="card" id="topologyCard">
+        <div class="section-title">
+          <h2>Оперативная топология · 23 агента / 8 классов</h2>
+          <div class="layerbar">
+            <div class="layerbar" id="layers"></div>
+            <div class="zoom-controls">
+              <button id="zoom-minus" aria-label="Уменьшить схему">−</button
+              ><output id="zoom-value">100%</output
+              ><button id="zoom-plus" aria-label="Увеличить схему">+</button
+              ><button id="zoom-fit" title="Исходный масштаб">1:1</button>
+            </div>
+            <button
+              id="expandGraph"
+              type="button"
+              title="Развернуть архитектуру на весь экран"
+            >
+              ⛶ Развернуть
+            </button>
+          </div>
+        </div>
+        <div id="callout" class="callout">
+          <div>
+            <b id="phaseTitle"></b>
+            <p id="phaseDesc"></p>
+          </div>
+          <button class="primary approve" id="approve" hidden>
+            Утвердить изоляцию
+            <svg class="fakecursor" width="26" height="32" viewBox="0 0 26 32">
+              <path
+                d="M3 2L22 20L13 19L10 29L3 2Z"
+                fill="white"
+                stroke="#172332"
+                stroke-width="2"
+              />
+            </svg>
+          </button>
+        </div>
+        <section
+          class="immersive"
+          id="immersion"
+          aria-label="Детализация текущей операции"
+        >
+          <div class="immersive-head">
+            <div>
+              <div class="imm-eyebrow" id="imm-eyebrow">ПРОЦЕСС / 01</div>
+              <h3 class="imm-headline" id="imm-title">
+                Микроархитектура операции
+              </h3>
+            </div>
+            <div class="imm-head-tools">
+              <button
+                type="button"
+                id="imm-follow"
+                class="active"
+                aria-pressed="true"
+              >
+                Следовать сценарию</button
+              ><button type="button" id="imm-toggle" aria-expanded="true">
+                Свернуть детали
+              </button>
+            </div>
+          </div>
+          <div class="imm-body">
+            <div class="imm-port">
+              <div class="imm-label">
+                <span>01 / Вход</span><span id="imm-in-port">RX</span>
+              </div>
+              <strong id="imm-input"></strong>
+              <div class="imm-message" id="imm-in-msg"></div>
+              <p class="imm-caption" id="imm-in-note"></p>
+            </div>
+            <div class="imm-center">
+              <svg
+                id="imm-svg"
+                viewBox="0 0 560 186"
+                role="img"
+                aria-label="Внутренняя операция выбранного компонента"
+              ></svg>
+              <div class="imm-op" id="imm-op"></div>
+            </div>
+            <div class="imm-port">
+              <div class="imm-label">
+                <span>03 / Выход</span><span id="imm-out-port">TX</span>
+              </div>
+              <strong id="imm-output"></strong>
+              <div class="imm-message" id="imm-out-msg"></div>
+              <p class="imm-caption" id="imm-out-note"></p>
+            </div>
+          </div>
+          <div class="imm-status" id="imm-status"></div>
+          <div class="imm-routes" id="imm-routes"></div>
+          <div class="imm-route-desc" id="imm-route-desc">
+            <i class="signal"></i><span>Выберите канал для детализации.</span>
+          </div>
+          <div class="imm-progress"><i id="imm-progress"></i></div>
+        </section>
+        <div class="route-display" aria-label="Состояния каналов">
+          <span class="route-key idle"><i></i>Неактивный канал</span
+          ><span class="route-key active"><i></i>Активный канал</span
+          ><span class="route-key blocked"><i></i>Заблокированный канал</span
+          ><span class="route-note"
+            >Все связи отображаются постоянно · переключатели слоёв управляют
+            выделением и анимацией</span
+          >
+        </div>
+        <div class="graphscroll">
+          <svg
+            id="graph"
+            preserveAspectRatio="xMidYMid meet"
+            viewBox="-12 0 2084 1060"
+            role="group"
+            aria-label="Интерактивная архитектура ИМАС"
+          ></svg>
+        </div>
+        <div class="legend">
+          <span
+            ><i class="legend-data" style="--legend: var(--flow-data)"></i
+            >Рабочие данные и решения</span
+          ><span><i style="--legend: var(--accent)"></i>Телеметрия</span
+          ><span><i style="--legend: var(--amber)"></i>Управление, допуск</span
+          ><span><i style="--legend: var(--violet)"></i>Знания, модели</span
+          ><span
+            ><i style="--legend: var(--coral)"></i>Атака / ложное сообщение /
+            блокирование</span
+          ><span
+            ><i
+              class="legend-response"
+              style="--legend: var(--flow-response)"
+            ></i
+            >Подтверждённое реагирование</span
+          ><span>Выберите узел для детализации.</span>
+        </div>
+      </section>
+      <div class="dashboard">
+        <section class="card">
+          <div class="section-title">
+            <h2 id="agentTitle">Агент</h2>
+            <span class="pill" id="agentRole"></span>
+          </div>
+          <div id="agentDetail"></div>
+        </section>
+        <section class="card">
+          <div class="section-title">
+            <h2>Журнал межагентных событий</h2>
+            <span class="pill" id="eventCount">0</span>
+          </div>
+          <div class="log" id="log" aria-live="off"></div>
+        </section>
+        <section class="card">
+          <div class="section-title">
+            <h2>РД1 · диспетчеризация и приоритеты</h2>
+            <span class="pill" id="queueCount"></span>
+          </div>
+          <div class="queue" id="queue"></div>
+          <p class="muted" id="queueNote"></p>
+          <div class="subhead">РД2 · оценка кандидатов для текущей задачи</div>
+          <div class="formula">
+            Fᵢ = 0,40(1 − Lᵢ) + 0,30Rᵢ + 0,20(1 − Dᵢ) + 0,10Kᵢ<br />Допуск: Aᵢ =
+            1, агент доверенный, Kᵢ = 1, Lᵢ &lt; 0,95.
+          </div>
+          <div class="tablewrap" id="candidates"></div>
+        </section>
+        <section class="card">
+          <div class="section-title">
+            <h2>М1–М3 · внутренняя телеметрия</h2>
+            <span class="pill">Независимо от R</span>
+          </div>
+          <div id="telemetry"></div>
+          <details>
+            <summary
+              style="cursor: pointer; margin: 8px 0; color: var(--ink-soft)"
+            >
+              Состояния всех 23 агентов · R / A / L / D / K
+            </summary>
+            <div id="allTelemetry" class="tablewrap"></div>
+          </details>
+          <div class="subhead">Управление жизненным циклом · А3</div>
+          <div id="lifecycle"></div>
+          <p class="muted">
+            Отказ и перегрузка не являются доказательством недобросовестности.
+            Восстановление работоспособности не отменяет запрет защитного
+            контура.
+          </p>
+        </section>
+        <section class="card">
+          <div class="section-title">
+            <h2>З2 · направленная матрица доверия T(t)</h2>
+            <span class="pill">23 × 23 / 506 оценок</span>
+          </div>
+          <div class="matrixwrap">
+            <table class="matrix" id="matrix"></table>
+          </div>
+          <div id="cellInfo" class="formula"></div>
+          <div class="settings">
+            <label
+              >Скорость адаптации λ: <b id="lambdaVal"></b
+              ><input
+                id="lambda"
+                type="range"
+                min=".15"
+                max=".65"
+                step=".05"
+                value=".35" /></label
+            ><label
+              >Порог изоляции: <b id="outVal"></b
+              ><input
+                id="out"
+                type="range"
+                min=".25"
+                max=".65"
+                step=".05"
+                value=".45" /></label
+            ><label
+              >Порог допуска: <b id="inVal"></b
+              ><input
+                id="in"
+                type="range"
+                min=".5"
+                max=".95"
+                step=".05"
+                value=".7"
+            /></label>
+          </div>
+          <p class="muted">
+            Подтверждённое свидетельство распространяется по шине; оценки не
+            считаются статистически независимыми. Новые пороги применяются при
+            следующем обновлении доверия. Нажмите на ячейку, чтобы увидеть
+            расчёт.
+          </p>
+        </section>
+        <section class="card">
+          <div class="section-title">
+            <h2>Репутация и рабочий допуск</h2>
+            <span class="pill" id="trustCount"></span>
+          </div>
+          <div id="reputations"></div>
+          <div class="subhead">Динамика выбранного агента</div>
+          <svg
+            id="trustChart"
+            class="chart"
+            viewBox="0 0 520 126"
+            role="img"
+            aria-label="Динамика репутации"
+          ></svg>
+        </section>
+        <section class="card">
+          <div class="section-title">
+            <h2>Ко1 / Ко2 · коллективное решение</h2>
+            <span class="pill" id="leadLabel"></span>
+          </div>
+          <div class="formula">
+            P(a) = Σ Rⱼ pⱼ(a) / Σ Rⱼ, j ∈ допустимые авторы<br />Только
+            независимые авторы, кворум ≥ 2; В2 проверяет решение после
+            согласования.
+          </div>
+          <div id="decision"></div>
+          <div class="tablewrap" id="votes"></div>
+        </section>
+        <section class="card">
+          <div class="section-title">
+            <h2>Защитный контур · В1 / В2 — независимая верификация</h2>
+            <span class="pill" id="verifyBadge"></span>
+          </div>
+          <div id="verification"></div>
+          <div class="subhead">
+            Адаптивный контур · управление знаниями и моделями
+          </div>
+          <div id="adaptive"></div>
+        </section>
+      </div>
+    </main>
+    <script src="/architecture.js"></script>
+  </body>
+</html>

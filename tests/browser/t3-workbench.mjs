@@ -1,3 +1,4 @@
+import {experimentById} from "../../gui/src/experimentCatalog.js";
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";
 import {pathToFileURL} from "node:url";
@@ -36,7 +37,8 @@ try{
  await panel.locator("main[data-study=mechanism]").waitFor();
  const about=panel.locator(".imas-experiment-heading");
  await about.locator("summary").click();
- assert.match(await about.innerText(),/004\.056:004\.89/);
+ const {article,objective}=experimentById("E7");
+ assert.deepEqual(await about.locator(":scope > :is(.r27-kicker,.r27-study-title,.r27-study-purpose)").allTextContents(),[article.authors,article.title,objective]);
  await about.locator("summary").click();
  await panel.locator(".t3-comparison .recharts-bar").first().waitFor();
  const summary=panel.locator(".t3-comparison [aria-live=polite]");

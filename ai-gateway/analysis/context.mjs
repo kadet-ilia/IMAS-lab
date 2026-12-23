@@ -1,5 +1,6 @@
 import {GatewayError,LIMITS} from "../core/gateway.mjs";
 import {verifyPacketHash} from "./packet.mjs";
+import {articleContext} from "./article.mjs";
 const fail=code=>{throw new GatewayError(code);};
 const profiles=Object.freeze({
  E1:"Distinguish accepted-decision accuracy from unconditional correctness and coverage; controller metrics are shared. Single trace is descriptive.",
@@ -14,7 +15,7 @@ export async function buildAnalysisContext(packet,{scenarios,maxBytes=48000}={})
  if(!Number.isSafeInteger(maxBytes)||maxBytes<1024||maxBytes>LIMITS.requestBytes-4096)fail("BAD_CONTEXT_BUDGET");
  if(scenarios!==undefined&&(!Array.isArray(scenarios)||!scenarios.length||new Set(scenarios).size!==scenarios.length||scenarios.some(s=>typeof s!=="string"||!packet.facts.some(f=>f.scope.scenario===s))))fail("BAD_CONTEXT_SELECTION");
  const facts=packet.facts.filter(f=>!scenarios||f.scope.scenario===null||scenarios.includes(f.scope.scenario));
- const context={experiment:packet.experiment,mode:packet.mode,packetSha256:packet.packetSha256,sourceSha256:packet.sourceSha256,
+ const context={experiment:packet.experiment,research:articleContext(packet.experiment),mode:packet.mode,packetSha256:packet.packetSha256,sourceSha256:packet.sourceSha256,
   configuration:packet.configuration,sourceAudit:packet.sourceAudit,limitations:packet.limitations,selection:scenarios??null,
   omittedFacts:packet.facts.length-facts.length,facts};
  const user=JSON.stringify(context);

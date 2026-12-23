@@ -1,3 +1,5 @@
+import vm from "node:vm";
+import {EXPERIMENT_CATALOG} from "../../gui/src/experimentCatalog.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync,existsSync,readdirSync} from "node:fs";
@@ -34,7 +36,9 @@ test("Vite build contains the actual application and compiled client workers",()
  assert.match(file("dist/intro.html"),/id="hoPreview"/);
  assert.match(file("dist/experiment-picker.js"),/IMASPicker/);
  assert.match(file("dist/experiment-carousel.js"),/IMASCarousel/);
- assert.match(file("dist/experiment-picker-data.js"),/IMAS_EXPERIMENT_CATALOG/);
+ const picker={};
+ vm.runInNewContext(file("dist/experiment-picker-data.js"),picker);
+ assert.deepEqual(JSON.parse(JSON.stringify(picker.IMAS_EXPERIMENT_CATALOG)),EXPERIMENT_CATALOG);
  assert.match(file("dist/index.html"),/\/intro\.html/);
  assert.match(file("dist/intro.html"),/id="entryBtn"/);
  assert.match(html,/<div id="root"><\/div>/);

@@ -1,3 +1,4 @@
+import {experimentById} from "../../gui/src/experimentCatalog.js";
 import {selectE2Mode,selectE2Route,assertNoE2Services,selectE2Analysis} from "./e2Navigation.mjs";
 import {seedHistoricalBatch} from "./historicalBatchFixture.js";
 import fs, { createReadStream, createWriteStream } from "node:fs";
@@ -697,11 +698,13 @@ if((await page.getByRole("combobox",{name:"Режим исследования"}
 
 
 
-const authorA = "Авторы · ктн Ушаков И.А. · Трофимова Н.А.";
-const authorB = "Авторы · ктн Ушаков И.А. · ктн Харжевская А.В. · Егоров Е.В.";
-if((await page.locator('main[data-study="trust"] > .imas-experiment-heading > .r27-kicker').textContent()).trim()!=="Автор · Ушаков Илья Алексеевич")throw Error("Incorrect authors for trust");
-const trustTitle = "Математическая модель интеллектуальной мультиагентной системы поддержки принятия решений для защищенных информационных систем специального назначения";
-if((await page.locator('main[data-study="trust"] > .imas-experiment-heading > h2.r27-study-title').textContent()).trim()!==trustTitle) throw Error("Trust experiment title is absent or differs from the required wording");
+async function checkArticle(id){
+ const record=experimentById(id);
+ const heading=page.locator("main.r27-experiment-content > details.imas-experiment-heading");
+ const fields=await heading.locator(":scope > :is(.r27-kicker,.r27-study-title,.r27-study-purpose)").allTextContents();
+ if(JSON.stringify(fields)!==JSON.stringify([record.article.authors,record.article.title,record.objective]))throw Error("Article mismatch: "+id);
+}
+await checkArticle("E1");
 
 async function assertNavButtonsEqual(section){
  const help=page.locator(".r27-experiment-navigation .r27-nav-right");
@@ -989,8 +992,7 @@ for (let i=0; i<researchTabs.length; i++) {
   if(currentChrome.kpiCount!==(i===0?6:4))throw Error("Unexpected primary KPI count: "+researchTabs[i]);
 
   await assertNavButtonsEqual(researchTabs[i]);
-  const authors=(await page.locator("main.r27-experiment-content > .imas-experiment-heading > .r27-kicker").textContent()).trim();
-  if(authors!==(i===0?"Автор · ктн Ушаков И.А.":(i===2||i===4)?authorB:authorA))throw Error("Wrong researcher attribution on "+researchTabs[i]+": "+authors);
+  await checkArticle("E"+(i+2));
   if ((await page.locator(".r27-theory-short").count())!==0) throw new Error("Inline mathematical theory must only be in unified help: "+researchTabs[i]);
   if ((await page.locator("main.r27-experiment-content .r27-formula").count())!==0) throw new Error("Unwanted formula on experiment page: "+researchTabs[i]);
   if (!(await page.locator(".r27-unified-settings input[type=number]").count())) throw new Error("Missing parameter inputs: " + researchTabs[i]);

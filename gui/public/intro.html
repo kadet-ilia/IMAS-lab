@@ -10,6 +10,10 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <script src="/imas-theme.js"></script>
+<script defer src="/topbar-motion.js"></script>
+<link rel="stylesheet" href="/topbar-motion.css" />
+<script defer src="/architecture-view.js"></script>
+<link rel="stylesheet" href="/architecture-view.css">
 <script>{const mode=IMASTheme.read();IMASTheme.apply(mode);IMASTheme.save(mode);window.imasCatalogDirect=new URLSearchParams(location.search).get("view")==="experiments";if(window.imasCatalogDirect)document.documentElement.dataset.catalogDirect="true";}</script>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
@@ -471,7 +475,7 @@ body{font-family:'JetBrains Mono',ui-monospace,monospace;color:var(--ink);-webki
 
   <section id="handoff" hidden aria-label="Выбор эксперимента">
     <canvas id="pickerNeurons" aria-hidden="true" hidden></canvas>
-    <header class="hoTop"><div class="hoBrand"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 5l12 4v9c0 8-6 13-12 15-6-2-12-7-12-15V9l12-4Z"/><path d="M14 20l4 4 8-8"/></svg><div><b>IMAS CyberSec</b><small>SoNS / КАТАЛОГ ИССЛЕДОВАНИЙ</small></div></div><div class="pickerTopControls" hidden>
+    <header class="hoTop" data-interactive-header><canvas class="topbar-dot-matrix" aria-hidden="true"></canvas><div class="hoBrand"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 5l12 4v9c0 8-6 13-12 15-6-2-12-7-12-15V9l12-4Z"/><path d="M14 20l4 4 8-8"/></svg><div><b>IMAS CyberSec</b><small>SoNS / КАТАЛОГ ИССЛЕДОВАНИЙ</small></div></div><div class="pickerTopControls" hidden>
       <label for="pickerVariant">ВИД КАРУСЕЛИ</label>
       <select id="pickerVariant" aria-label="Вид карусели">
         <option value="rail">01 · Suspended Rail — кольцо</option>
@@ -480,7 +484,17 @@ body{font-family:'JetBrains Mono',ui-monospace,monospace;color:var(--ink);-webki
         <option value="drum">04 · Instrument Drum — барабан</option>
         <option value="helix">05 · Neural Helix — спираль</option>
       </select>
-    </div><span id="hoNumber">01 / 07</span></header>
+    <button type="button" data-open-architecture aria-haspopup="dialog" title="Анализ архитектуры и этапов функционирования ИМАС">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 8v4M5 16v-4h14v4"/><rect x="9" y="2" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/></svg>
+      <span>Анализ архитектуры и этапов функционирования ИМАС</span>
+    </button>
+    </div>
+    <div class="catalog-preferences"><span id="hoNumber">01 / 07</span><button type="button" id="hoTheme" title="Следующая цветовая тема">Тема</button>
+      <a id="hoHome" href="/intro.html" aria-label="На стартовую страницу" title="На стартовую страницу">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5M5 9.5V21h14V9.5M9 21v-7h6v7"/></svg>
+        <span>Стартовая</span>
+      </a>
+    </div></header>
     <div class="hoMain">
       <div id="hoPreview" inert>
         <div class="previewHead"><div><div class="previewK">ИМАС-LAB / КАТАЛОГ ИССЛЕДОВАНИЙ</div><h2 id="hoPickerHeading" tabindex="-1">Выбор эксперимента</h2></div><span class="previewTag" id="hoPickerTag">E1–E7 · ВЫБОР</span></div>
@@ -492,7 +506,7 @@ body{font-family:'JetBrains Mono',ui-monospace,monospace;color:var(--ink);-webki
           <div class="previewTile" data-experiment="E5"><a class="previewOpen" href="/workspace.html?experiment=E5" aria-label="Открыть E5 — Каскадные последствия"><small>05 / CASCADE</small><strong>Каскадные последствия</strong><span>Распространение нарушений</span></a><button type="button" class="previewInfo" aria-controls="hoArticle" aria-expanded="false" aria-label="О статье E5">О статье <span aria-hidden="true">→</span></button></div>
           <div class="previewTile" data-experiment="E6"><a class="previewOpen" href="/workspace.html?experiment=E6" aria-label="Открыть E6 — Нарушение коллективного решения"><small>06 / INFORMATION</small><strong>Нарушение коллективного решения</strong><span>Недостоверная информация и риски</span></a><button type="button" class="previewInfo" aria-controls="hoArticle" aria-expanded="false" aria-label="О статье E6">О статье <span aria-hidden="true">→</span></button></div>
           <div class="previewTile" data-experiment="E7"><a class="previewOpen" href="/workspace.html?experiment=E7" aria-label="Открыть E7 — Механизм доверия"><small>07 / EVIDENCE</small><strong>Механизм доверия</strong><span>T1, T2 и T3 при неполных наблюдениях</span></a><button type="button" class="previewInfo" aria-controls="hoArticle" aria-expanded="false" aria-label="О статье E7">О статье <span aria-hidden="true">→</span></button></div>
-        </div><div class="pickerNav" hidden><button type="button" id="pickerPrev" aria-label="Предыдущий эксперимент">←</button><div id="pickerDots" role="group" aria-label="Выбор эксперимента"></div><button type="button" id="pickerNext" aria-label="Следующий эксперимент">→</button><button type="button" id="pickerTilt" aria-label="Изменить наклон карусели" aria-pressed="false">Наклон</button></div><div class="previewFoot"><span id="hoNote">Колесо / перетаскивание · щелчок по центральной карточке — вход</span><div class="pickerActions"><button type="button" id="hoTheme" title="Следующая цветовая тема">Тема</button><a id="hoHome" href="/intro.html" aria-label="На стартовую страницу">← Стартовая</a></div></div>
+        </div><div class="pickerNav" hidden><button type="button" id="pickerPrev" aria-label="Предыдущий эксперимент">←</button><div id="pickerDots" role="group" aria-label="Выбор эксперимента"></div><button type="button" id="pickerNext" aria-label="Следующий эксперимент">→</button><button type="button" id="pickerTilt" aria-label="Изменить наклон карусели" aria-pressed="false">Наклон</button></div><div class="previewFoot"><span id="hoNote">Колесо / перетаскивание · щелчок по центральной карточке — вход</span></div>
       </div>
       <aside id="hoArticle" hidden aria-label="Данные научной статьи">
         <div class="paperHead"><span>НАУЧНОЕ ОСНОВАНИЕ</span><span id="pickerPaperId" class="pickerPaperId">E1 / 07</span></div>
@@ -524,6 +538,7 @@ body{font-family:'JetBrains Mono',ui-monospace,monospace;color:var(--ink);-webki
   }
   button.addEventListener("click",()=>{const id=theme.resolve(mode);mode=theme.ids[(theme.ids.indexOf(id)+1)%theme.ids.length];update(true);});
   media.addEventListener("change",()=>{if(mode==="system")update();});
+  window.addEventListener("imas:architecture-theme",event=>{mode=theme.normalize(event.detail)||mode;update(true);});
   update();
   // The actual handoff uses the current theme, including when storage is disabled.
   window.imasCatalogURL=()=>theme.catalogURL(mode);

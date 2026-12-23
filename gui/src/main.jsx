@@ -982,8 +982,6 @@ function App() {
               aiRunning={visibleRunning}
               aiSectionVisible={activeTab!=="data"}
               aiTitle={{trace:"Динамика доверия и выявление нарушителей",mc:"Монте-Карло",sensitivity:"Чувствительность",stability:"Устойчивость и точность"}[activeTab]}
-              title="Математическая модель интеллектуальной мультиагентной системы поддержки принятия решений для защищенных информационных систем специального назначения"
-              description="Моделирование динамики доверия, репутации и устойчивости коллективного решения при кибервоздействиях."
               progress={activeTab==="stability"?<ProgressStrip running={visibleRunning} progress={{
                  message:lyapunovRuntime?.cacheHit?"Результаты загружены из локального кэша":lyapunovRuntime?.running?"Исследование устойчивости: вычисление траекторий":lyapunovRuntime?.hasResult?"Исследование устойчивости завершено":"Готов к исследованию устойчивости",
                  completed:lyapunovRuntime?.completed??0,total:lyapunovRuntime?.total||1,

@@ -1,19 +1,24 @@
+import { experimentById } from "./experimentCatalog.js";
 import {wilson95,mean95,pairedDifference95,bootstrap95,pairedSignFlipP,holmAdjusted,STATISTICS_VERSION} from "./statistics2027.js";
 import {METRIC_PASSPORT_VERSION,passportForStudy,auditResultMetrics} from "./metricPassport.js";
 import {auditResearchInference} from "./researchStatisticalAudit.js";
 /* IMAS-lab 2027: independent, seeded, synthetic research kernels.
    The formulations are explicit experimental hypotheses, not field-calibrated evidence. */
+function studyArticle(id) {
+  const {title, authors, origin} = experimentById(id).article;
+  return {title, authors, origin};
+}
 export const STUDY_DEFS = [
-  { id:"uncertainty", short:"Автоматические решения", authors:"Автор · ктн Ушаков И.А.", title:"Модель распределённой поддержки принятия решений интеллектуальными агентами по обеспечению кибербезопасности в условиях неопределённости и информационной зависимости агентов",
-    origin:"Статья 1 2027", defaults:{agents:21,runs:500,seed:20270101,signalNoise:0.30,loss:0.12,corruption:0.12,threshold:0.22,record_source_runs:0,source_run_limit:100} },
-  { id:"probgraph", short:"Граф угроз", title:"Графо-вероятностное моделирование сценариев реализации угроз безопасности информации в интеллектуальной мультиагентной системе поддержки принятия решений с учётом межагентных взаимодействий",
-    origin:"Статья 2 2027", defaults:{agents:30,runs:2500,seed:20270201,edgeProbability:0.16,spread:0.24,steps:6,criticalFraction:0.33,record_source_runs:0,source_run_limit:100,source_event_limit:250000} },
-  { id:"petri", short:"Сети Петри", title:"Формальное моделирование сценариев реализации угроз безопасности информации и верификация достижимости опасных состояний интеллектуальной мультиагентной системы на основе временных раскрашенных сетей Петри",
-    origin:"Статья 2 2027", defaults:{agents:7,runs:1,seed:20270202,steps:6,detectionDelay:3,isolationPolicy:0,criticalCount:3,stateLimit:30000,record_marking_log:0,marking_log_limit:50000} },
-  { id:"cascade", short:"Каскадные риски", title:"Метод оценки рисков нарушения функционирования интеллектуальной мультиагентной системы поддержки принятия решений на основе сценарного моделирования каскадных последствий кибератак",
-    origin:"Статья 3 2027", defaults:{agents:8,runs:3000,seed:20270301,spread:0.34,lossScale:1,defenseFactor:0.45,record_source_runs:0,source_run_limit:100,source_event_limit:250000} },
-  { id:"misinformation", short:"Коллективное решение", title:"Метод оценки рисков нарушения процессов коллективного принятия решений в интеллектуальной мультиагентной системе при компрометации агентов и распространении недостоверной информации",
-    origin:"Статья 3 2027", defaults:{agents:7,runs:3000,seed:20270302,spread:0.40,noise:0.24,attackBias:2.5,threshold:0.16,costWrong:1,costRefuse:0.2,record_source_runs:0,source_run_limit:100} }
+  { id:"uncertainty", short:"Автоматические решения", ...studyArticle("E2"),
+    defaults:{agents:21,runs:500,seed:20270101,signalNoise:0.30,loss:0.12,corruption:0.12,threshold:0.22,record_source_runs:0,source_run_limit:100} },
+  { id:"probgraph", short:"Граф угроз", ...studyArticle("E3"),
+    defaults:{agents:30,runs:2500,seed:20270201,edgeProbability:0.16,spread:0.24,steps:6,criticalFraction:0.33,record_source_runs:0,source_run_limit:100,source_event_limit:250000} },
+  { id:"petri", short:"Сети Петри", ...studyArticle("E4"),
+    defaults:{agents:7,runs:1,seed:20270202,steps:6,detectionDelay:3,isolationPolicy:0,criticalCount:3,stateLimit:30000,record_marking_log:0,marking_log_limit:50000} },
+  { id:"cascade", short:"Каскадные риски", ...studyArticle("E5"),
+    defaults:{agents:8,runs:3000,seed:20270301,spread:0.34,lossScale:1,defenseFactor:0.45,record_source_runs:0,source_run_limit:100,source_event_limit:250000} },
+  { id:"misinformation", short:"Коллективное решение", ...studyArticle("E6"),
+    defaults:{agents:7,runs:3000,seed:20270302,spread:0.40,noise:0.24,attackBias:2.5,threshold:0.16,costWrong:1,costRefuse:0.2,record_source_runs:0,source_run_limit:100} }
 ];
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const avg=x=>x.length?x.reduce((a,b)=>a+b,0)/x.length:0;

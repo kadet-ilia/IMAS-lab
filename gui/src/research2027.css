@@ -510,18 +510,30 @@
   margin:0 -15px 10px;
 }
 .imas-experiment-heading {
-  display:grid;
-  grid-template-rows:auto minmax(50px,auto) minmax(34px,auto);
+  display:block;
   min-width:0;
   margin:0 0 10px;
   padding:7px 12px 0;
   background:transparent;
   border:0;
 }
+.imas-experiment-heading > .article-field-label {
+  font-size:12px;
+  line-height:1.4;
+  font-weight:600;
+  color:var(--ink-muted);
+  margin:12px 0 3px;
+}
+.imas-experiment-heading > :is(.r27-kicker,.article-field-label,.r27-study-title,.r27-study-purpose) {
+  width:100%;
+  max-width:none;
+  text-wrap:wrap;
+  overflow-wrap:anywhere;
+}
 .imas-experiment-heading > .r27-kicker {
-  color:#426584;
-  font-size:11px;
-  font-weight:700;
+  color:var(--ink);
+  font-size:14px;
+  font-weight:500;
   letter-spacing:0;
   text-transform:none;
   line-height:1.35;
@@ -531,18 +543,16 @@
   display:block;
   font-size:19px;
   font-weight:700;
-  color:#133a60;
+  color:var(--ink);
   line-height:1.35;
   padding:0;
-  max-width:1200px;
   margin:0;
 }
 .imas-experiment-heading > .r27-study-purpose {
-  max-width:1100px;
   margin:0;
   padding:2px 0 6px;
-  color:var(--muted);
-  font-size:12px;
+  color:var(--ink-soft);
+  font-size:14px;
   line-height:1.5;
 }
 .workspace > .r27-unified-settings.sidebar {
@@ -587,7 +597,6 @@
   align-items:center;
 }
 @media(max-width:1100px){
- .imas-experiment-heading {grid-template-rows:auto minmax(52px,auto) minmax(34px,auto)}
  .imas-experiment-heading > h2.r27-study-title{font-size:17px}
 }
 

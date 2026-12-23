@@ -115,18 +115,24 @@ test("all seven catalog entries resolve to the actual workspace tabs",()=>{
     assert.equal(experimentTabFromSearch(target.search),item.tab);
     if(item.tab.startsWith("study-"))assert.equal(item.article.title,STUDY_DEFS.find(d=>"study-"+d.id===item.tab).title);
   }
-  assert.equal(EXPERIMENT_CATALOG[0].article.authors,"Ушаков Илья Алексеевич");
-  assert.match(EXPERIMENT_CATALOG[6].article.publication,/004\.056:004\.89/);
+  assert.deepEqual(EXPERIMENT_CATALOG.map(x=>x.article.authors.split("; ").map(a=>a.replace(/^ктн /,"").split(" ")[0])),[
+    ["Ушаков","Трофимова"],["Ушаков","Подшибякин"],["Ушаков"],
+    ["Ушаков","Харжевская","Егоров"],["Ушаков"],["Ушаков","Харжевская","Егоров"],["Ушаков"]
+  ]);
+  assert.match(EXPERIMENT_CATALOG[6].article.source,/004\.056:004\.89/);
   assert.match(EXPERIMENT_CATALOG[6].article.title,/^Метод статистически обоснованного управления доверием/);
   assert.match(EXPERIMENT_CATALOG[0].article.source,/ИМАС_2_2026/);
   for(const query of ["","?experiment=E8","?experiment=study-petri","?experiment=E2&experiment=E3","?experiment=https://example.com"])assert.equal(experimentTabFromSearch(query),"trace");
   assert.equal(new URL(api.workspaceURL("light","https://example.com")).searchParams.has("experiment"),false);
 });
 
-test("public picker metadata exactly matches the scientific catalog",()=>{
-  const dataSource=readFileSync(new URL("../../gui/public/experiment-picker-data.js",import.meta.url),"utf8");
-  const ctx={};vm.runInNewContext(dataSource,ctx);
-  assert.deepEqual(JSON.parse(JSON.stringify(ctx.IMAS_EXPERIMENT_CATALOG)),JSON.parse(JSON.stringify(EXPERIMENT_CATALOG)));
+test("study metadata comes from the same article as the experiment picker",()=>{
+  for(const study of STUDY_DEFS){
+    const {article}=EXPERIMENT_CATALOG.find(x=>x.tab==="study-"+study.id);
+    for(const field of ["title","authors","origin"])assert.equal(study[field],article[field],study.id);
+  }
+  assert.ok(intro.indexOf("/experiment-picker-data.js")>=0);
+  assert.ok(intro.indexOf("/experiment-picker-data.js")<intro.indexOf("/experiment-picker.js"));
 });
 test("the actual animation overlay has seven navigable experiment tiles",()=>{
   const matches=[...intro.matchAll(/class="previewTile" data-experiment="(E[1-7])"/g)];

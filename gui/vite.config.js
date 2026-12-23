@@ -2,6 +2,25 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import {fileURLToPath} from "node:url";
 import {isAiPath} from "../ai-gateway/core/http.mjs";
+import {EXPERIMENT_CATALOG} from "./src/experimentCatalog.js";
+
+// The static intro loads a classic script before the carousel is initialized.
+function pickerData() {
+  const fileName = "experiment-picker-data.js";
+  const source = `globalThis.IMAS_EXPERIMENT_CATALOG = ${JSON.stringify(EXPERIMENT_CATALOG)};\n`;
+  return {
+    name: "imas-experiment-catalog",
+    configureServer(server) {
+      server.middlewares.use("/" + fileName, (_req, res) => {
+        res.writeHead(200, {"Content-Type":"text/javascript; charset=utf-8", "Cache-Control":"no-store"});
+        res.end(source);
+      });
+    },
+    generateBundle() {
+      this.emitFile({type:"asset", fileName, source});
+    },
+  };
+}
 
 function localAiGateway(){
   return {
@@ -31,7 +50,7 @@ function localAiGateway(){
   };
 }
 export default defineConfig({
-  plugins:[react(),localAiGateway()],
+  plugins:[react(),pickerData(),localAiGateway()],
   base:"/",
   build:{outDir:"dist",rollupOptions:{
     input:{

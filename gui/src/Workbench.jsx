@@ -15,6 +15,14 @@ export function ThemeToggle() {
   const [systemDark, setSystemDark] = useState(media.matches);
   const sketch = theme.resolve(mode, systemDark);
   useLayoutEffect(() => {
+    const sync = event => {
+      const next = theme.normalize(event.detail);
+      if (next) setMode(next);
+    };
+    window.addEventListener("imas:architecture-theme", sync);
+    return () => window.removeEventListener("imas:architecture-theme", sync);
+  }, []);
+  useLayoutEffect(() => {
     const sync = () => setSystemDark(media.matches);
     media.addEventListener("change", sync);
     sync();

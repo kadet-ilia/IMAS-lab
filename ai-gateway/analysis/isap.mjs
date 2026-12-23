@@ -9,6 +9,7 @@ import {reconcileE1,reviewE1} from "./isapReview.mjs";
 import {configurationTable,e1TraceReport,experimentReport,readerReport,reportTable} from "./technicalReport.mjs";
 import {reportFactLabel,reportFactUnit} from "./narrative.mjs";
 import {researchContext as brief,usageTotals} from "./scientificReport.mjs";
+import {articleContext} from "./article.mjs";
 import {roleRequests,roleRequest,reconcileRoleEvidence} from "./isapRoles.mjs";
 import {peerRequest,peerStages,peerVersion,reviewer,verifyPair,verdicts} from "./isapPeer.mjs";
 const fail=code=>{throw new GatewayError(code);};
@@ -54,7 +55,7 @@ export async function prepareIsap(source,{maxBytes=24000}={}){
  const blocks=e1ScientificViews(r),configuration=r.configuration;
  const identity={experiment:"E1",profileId:"e1.trace",runId:packet.runId,sourceCommit:packet.sourceCommit,modelVersion:packet.modelVersion,sourceSha256:packet.sourceSha256,packetSha256:packet.packetSha256,scenario:r.scenario,runIndex:r.run_index};
  const quality={sourceAudit:packet.sourceAudit,limitations:packet.limitations,completeSourceCoverage:false,scientificAcceptance:false,viewScope:"deterministic summaries and explicitly selected raw rows; not independent replay"};
- const researchContext={...commonModel,trustModel:trustModel(configuration)};
+ const researchContext={...commonModel,...articleContext(identity.experiment),trustModel:trustModel(configuration)};
  const experimentInput=Object.fromEntries(configKeys.filter(k=>Object.hasOwn(configuration,k)).map(k=>[k,configuration[k]]));
  const requests=[];
  // A final synthesis is based on compact deterministic evidence, never on unreviewed prior prose.

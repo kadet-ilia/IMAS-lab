@@ -9,6 +9,16 @@ import {buildExperimentPacket} from "../../ai-gateway/analysis/packet.mjs";
 import {buildChecks,checkedText,inspectClaims,claimRequest} from "../../ai-gateway/analysis/scientificChecks.mjs";
 import {prepareIsap} from "../../ai-gateway/analysis/isap.mjs";
 
+import {experimentById} from "../../gui/src/experimentCatalog.js";
+import {researchContext} from "../../ai-gateway/analysis/scientificReport.mjs";
+import {makeDocx} from "../../gui/src/ai/reportExport.mjs";
+
+test("Word export adds catalog information to legacy reports without changing their text",()=>{
+ const original="Сохранённое заключение";
+ const xml=new TextDecoder().decode(makeDocx(original,"E1"));
+ assert.ok(xml.includes(original)&&xml.includes(experimentById("E1").article.title));
+});
+
 const seed=20260716;
 const packet=(experiment,result)=>buildExperimentPacket({experiment,runId:"checked",result});
 async function inspect(experiment,result,claims){
@@ -16,6 +26,17 @@ async function inspect(experiment,result,claims){
  const v=inspectClaims(profile,{claims});
  assert.equal(v.corrected,Object.keys(claims).length);
  const text=checkedText(profile,v);
+ const {article,objective}=experimentById(experiment);
+ const research=researchContext(p);
+ const review=JSON.parse(claimRequest(profile,{}).messages[1].content).research;
+ const docx=new TextDecoder().decode(makeDocx(text,experiment));
+ for(const [key,value] of Object.entries({articleAuthors:article.authors,articleTitle:article.title,objective})){
+  assert.ok(value);
+  assert.equal(research[key],value);
+  assert.equal(review[key],value);
+  assert.ok(text.includes(value),experiment+" "+key);
+  assert.equal(docx.split(value).length,2,experiment+" DOCX "+key);
+ }
  assert.equal(text.match(/^## /gm).length,7);
  assert.doesNotMatch(text,/\b[FR]\d+\b|_pHolm|undefined|NaN/);
  assert.equal(JSON.stringify(claimRequest(profile,{}).messages).includes('"truth"'),false);

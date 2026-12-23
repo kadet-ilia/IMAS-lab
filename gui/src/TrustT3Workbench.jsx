@@ -559,7 +559,6 @@ export default function TrustT3Workbench({ navigation, model, profileSelector, p
         navigation={navigation}
         sidebar={<T3Sidebar model={model} profileSelector={profileSelector} playIcon={playIcon} />}
         title={modeLabels[model.mode]}
-        description="Последовательная квалификация агентов и робастное коллективное решение. Расчёт выполняется независимо от T1 и T2."
         aiSectionVisible={model.section==="comparison"}
         aiResult={result}
         aiRunning={running}

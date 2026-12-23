@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {experimentById} from "../../gui/src/experimentCatalog.js";
 import {executeStudy} from "../../gui/src/research2027.js";
 import {buildExperimentPacket} from "../../ai-gateway/analysis/packet.mjs";
 import {generateScientificReport} from "../../ai-gateway/analysis/scientificReport.mjs";
@@ -12,6 +13,10 @@ const mock=fn=>({generate:async({messages},options)=>{
  const c=JSON.parse(messages[1].content);
  assert.deepEqual(messages.map(x=>x.role),["system","user"]);
  if(c.questions)return {text:JSON.stringify({claims:Object.fromEntries(Object.keys(c.questions).map(id=>[id,"да"])),focus:Object.keys(c.questions)[0],next:"first"}),usage:{inputTokens:123,outputTokens:20}};
+ const {article,objective}=experimentById(c.experiment);
+ assert.equal(c.research.articleAuthors,article.authors);
+ assert.equal(c.research.articleTitle,article.title);
+ assert.equal(c.research.objective,objective);
  assert.ok(c.configuration.agents&&c.research.topic&&c.research.objective);
  return {text:JSON.stringify({...prose,references:[c.entries[0].id],...fn(c,options)}),usage:{inputTokens:123,outputTokens:20}};
 }});

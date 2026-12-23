@@ -141,7 +141,7 @@ export function IsapWorkspace({experiment,result,sourceFactory,sourceIdentity,fi
  });
  const command=kind=>action(async()=>{await companionRequest("/jobs/"+job.id+"/"+kind,{...auth,body:{}});await openJob(job.id);});
  const exportDraft=format=>{
-  const data=format==="json"?JSON.stringify(report,null,2):format==="docx"?makeDocx(report.text):report.text;
+  const data=format==="json"?JSON.stringify(report,null,2):format==="docx"?makeDocx(report.text,report.identity.experiment):report.text;
   const mime=format==="json"?jsonMime:format==="docx"?"application/vnd.openxmlformats-officedocument.wordprocessingml.document":"text/markdown;charset=utf-8";
   downloadFile("imas-isap-"+report.identity.experiment+"-"+report.reportSha256.slice(0,12)+"."+format,data,mime);
  };

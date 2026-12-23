@@ -2,6 +2,7 @@ import {GatewayError,LIMITS} from "../core/gateway.mjs";
 import {verifyPacketHash} from "./packet.mjs";
 import {canonicalJSON,hashJSON} from "./canonical.mjs";
 import {e1TraceReport,experimentReport,readerReport} from "./technicalReport.mjs";
+import {articleContext} from "./article.mjs";
 const fail=code=>{throw new GatewayError(code);};
 const finite=Number.isFinite;
 const profiles=Object.freeze({
@@ -87,7 +88,7 @@ export async function planNarrativeContext(packet,{groupIds,maxBytes=48000}={}){
  const ids=new Set(chosen.flatMap(g=>g.factIds)),required=new Set(chosen.flatMap(g=>g.mandatoryIds));
  const facts=packet.facts.filter(f=>ids.has(f.id));
  if(!facts.length)fail("BAD_CONTEXT_SELECTION");
- const context={schemaVersion:"imas-narrative-context-v1",packetSha256:packet.packetSha256,experiment:packet.experiment,mode:packet.mode,...(packet.section?{section:packet.section}:{}),
+ const context={schemaVersion:"imas-narrative-context-v1",packetSha256:packet.packetSha256,experiment:packet.experiment,research:articleContext(packet.experiment),mode:packet.mode,...(packet.section?{section:packet.section}:{}),
   sourceAudit:packet.sourceAudit,configuration:packet.configuration,limitations:packet.limitations,sourceInventory:packet.sourceInventory?{summarySections:packet.sourceInventory.summarySections.length,sectionsWithoutFactReference:packet.sourceInventory.sectionsWithoutFactReference,completeSourceCoverage:false}:null,groupIds:chosen.map(g=>g.id),
   allGroupCount:groups.length,allFactCount:packet.facts.length,omittedFactCount:packet.facts.length-facts.length,
   mandatoryIds:[...required],facts:facts.map(f=>({...f,allowedInterpretation:interpretationFor(f,packet.experiment)}))};
