@@ -81,7 +81,7 @@ const tab=async(name)=>page.getByRole("group",{name:"Аналитические 
 const start=async()=>{await page.locator(".topbar").getByRole("button",{name:"Запустить",exact:true}).click();await page.getByRole("status").filter({hasText:"Экспериментальная серия завершена"}).waitFor({timeout:60000});await page.getByTestId("queue-analytics").waitFor();};
 const exported=async(name)=>{const [f]=await Promise.all([page.waitForEvent("download"),page.locator("main.content").getByRole("button",{name,exact:true}).click()]);return JSON.parse(fs.readFileSync(await f.path(),"utf8"));};
 try{
- await page.goto("http://127.0.0.1:4173",{waitUntil:"domcontentloaded"});
+ await page.goto("http://127.0.0.1:4173/?workspace=1",{waitUntil:"domcontentloaded"});
  await select("Выбор эксперимента","study-uncertainty");
  await selectE2Mode(page,"СМО");
  await select("Источник автоматизации","manual");

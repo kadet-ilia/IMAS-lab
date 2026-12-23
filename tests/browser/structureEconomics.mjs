@@ -76,7 +76,7 @@ import assert from "node:assert/strict";
 const page=await browser.newPage({viewport:{width:1491,height:1023}});
 const errors=[];page.on("pageerror",e=>errors.push(e.message));
 try{
- await page.goto("http://127.0.0.1:4173",{waitUntil:"domcontentloaded"});
+ await page.goto("http://127.0.0.1:4173/?workspace=1",{waitUntil:"domcontentloaded"});
  await page.getByRole("combobox",{name:"Выбор эксперимента"}).selectOption("study-uncertainty");
  await selectE2Mode(page,"Динамика");
  await page.getByRole("combobox",{name:"Вид динамического исследования"}).selectOption("regroup");

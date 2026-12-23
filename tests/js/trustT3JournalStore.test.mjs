@@ -1,0 +1,13 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {mkdtempSync,rmSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {DatabaseSync} from "node:sqlite";
+import {openT3JournalStore} from "../../gui/server/t3JournalStore.mjs";
+function fixture(t){const dir=mkdtempSync(join(tmpdir(),"imas-t3-")),filename=join(dir,"state.sqlite"),key=Buffer.alloc(32,7),revisions=new Map([["r",0]]);const anchor={read:id=>revisions.get(id),compareAndSet(id,a,b){if(revisions.get(id)!==a)return false;revisions.set(id,b);return true;}};t.after(()=>rmSync(dir,{recursive:true,force:true}));return {filename,key,anchor,revisions};}
+function record(j,revision,runId="r"){const payload=JSON.stringify({version:1,runId,revision,frames:[]});return {revision,record:{payload,tag:j.seal(payload)}};}
+test("durable read, authenticated CAS and reopen",t=>{const f=fixture(t),a=openT3JournalStore(f);const next=record(a,1);assert.equal(a.store.read("r").revision,0);assert.equal(a.store.commit("r",0,next),true);assert.equal(a.store.commit("r",0,next),false);a.close();const b=openT3JournalStore(f);assert.deepEqual(b.store.read("r"),next);assert.equal(b.store.commit("r",1,record(b,2)),true);b.close();});
+test("independent anchor detects database rollback or unavailable enrollment",t=>{const f=fixture(t),a=openT3JournalStore(f);assert.throws(()=>a.store.read("unknown"),/anchor/);a.store.commit("r",0,record(a,1));a.close();const raw=new DatabaseSync(f.filename);raw.exec("DELETE FROM t3_journal");raw.close();const b=openT3JournalStore(f);assert.throws(()=>b.store.read("r"),/anchor/);b.close();});
+test("wrong key, altered payload and cross-run commit rejected",t=>{const f=fixture(t),a=openT3JournalStore(f);assert.throws(()=>a.store.commit("r",0,record(a,1,"other")),/identity/);a.store.commit("r",0,record(a,1));a.close();const wrong=openT3JournalStore({...f,key:Buffer.alloc(32,8)});assert.throws(()=>wrong.store.read("r"),/authentication/);wrong.close();const raw=new DatabaseSync(f.filename);raw.exec("UPDATE t3_journal SET payload='tampered'");raw.close();const b=openT3JournalStore(f);assert.throws(()=>b.store.read("r"),/authentication/);b.close();});
+test("anchor rejection rolls back SQL, stale writer cannot overwrite",t=>{const f=fixture(t),a=openT3JournalStore(f),b=openT3JournalStore(f);a.store.commit("r",0,record(a,1));assert.equal(b.store.commit("r",0,record(b,1)),false);const c=openT3JournalStore({...f,anchor:{...f.anchor,compareAndSet:()=>false}});assert.throws(()=>c.store.commit("r",1,record(c,2)),/anchor/);assert.equal(a.store.read("r").revision,1);c.close();b.close();a.close();});

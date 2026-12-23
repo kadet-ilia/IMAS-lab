@@ -1,0 +1,139 @@
+/* Research views share the workbench palette and respond to the content width. */
+#imas-app main:is([data-study=probgraph],[data-study=petri],[data-study=cascade],[data-study=misinformation],[data-study=uncertainty]) {
+  container: study / inline-size;
+}
+#imas-app .study-pair {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:14px;
+  align-items:stretch;
+}
+#imas-app :is(.study-focus,.study-pair .r27-replay,.study-pair>.panel) {
+  min-width:0;
+  background:var(--wb-surface);
+  color:var(--wb-text);
+  border:1px solid var(--wb-border);
+  border-radius:11px;
+  padding:16px 18px;
+}
+#imas-app .study-pair>.study-focus {grid-area:1/1}
+#imas-app .study-pair .r27-replay {height:100%}
+#imas-app .study-pair .r27-replay-heading p {display:none}
+#imas-app .study-pair .r27-playback-grid {display:block}
+#imas-app .study-pair .r27-playback-figure {
+  min-height:0;
+  border:none;
+  background:radial-gradient(var(--wb-border) 1px, transparent 1px) 0 0/19px 19px;
+}
+#imas-app .study-pair .r27-replay-notes {font-size:13px;margin-top:8px}
+#imas-app .study-pair .r27-playback-controls {gap:4px;padding:0;flex-wrap:wrap}
+#imas-app .study-pair .r27-playback-controls button {padding:5px 7px}
+#imas-app .study-pair .r27-node[data-state=normal] circle {fill:#56dfcc}
+#imas-app .study-pair .r27-node[data-state=compromised] circle {fill:#ff866b}
+#imas-app .study-pair .r27-node:focus circle {stroke:var(--wb-focus);stroke-width:4}
+#imas-app .study-pair .r27-summary-panel .study-focus {padding:0 0 8px;border:0}
+#imas-app .study-pair .r27-summary-panel>.panel-header {padding:0;min-height:0;justify-content:flex-end}
+#imas-app .study-pair .r27-summary-panel>.panel-header>div:first-child {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#imas-app .study-pair .r27-summary-panel .panel-body {padding:0}
+#imas-app .study-pair .r27-summary-panel :is(th,td) {padding:5px 9px;font-size:12px;white-space:normal;overflow-wrap:anywhere}
+#imas-app .study-focus {font:14px/1.45 var(--wb-font)}
+#imas-app :is(.study-focus h2,.study-pair h3) {font:600 18px/1.35 var(--wb-font);letter-spacing:-.3px;color:var(--wb-text);margin:0}
+#imas-app .study-focus p {font-size:13px;line-height:1.55;color:var(--wb-secondary);margin:7px 0 14px}
+#imas-app .study-focus select {
+  max-width:100%;
+  border:1px solid var(--wb-control);
+  background:var(--wb-bg);
+  color:var(--wb-text);
+  font:500 14px var(--wb-font);
+  padding:6px 9px;
+  border-radius:7px;
+}
+#imas-app .study-focus>select {width:100%}
+#imas-app .study-focus dl {margin:20px 0}
+#imas-app .study-focus dl div {padding:14px 0;border-bottom:1px solid var(--wb-border)}
+#imas-app .study-focus dd {font-weight:600;color:var(--wb-selection);margin:0}
+.focus-heading,.study-focus dl div,.outcome>div,.focus-legend {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:6px 12px;
+}
+.focus-legend {font-size:13px;font-weight:600}
+.focus-scroll {max-height:150px;overflow:auto;margin-top:10px}
+.focus-bar {
+  display:grid;
+  grid-template-columns:minmax(76px,20%) 1fr minmax(56px,auto);
+  align-items:center;
+  gap:10px;
+  min-width:0;
+  padding:6px 0;
+  font-size:13px;
+}
+.focus-bar b {text-align:right}
+.focus-bar>div,.outcome-strip {height:9px;border-radius:4px;overflow:hidden;background:var(--wb-elevated)}
+.focus-bar i,.outcome-strip i {display:block;height:100%}
+.damage-pair,.decision-head,#imas-app .decision-row {
+  display:grid;
+  grid-template-columns:42px repeat(2,minmax(0,1fr));
+  gap:16px;
+  align-items:center;
+}
+.damage-pair {padding:5px 0;border-bottom:1px solid var(--wb-border)}
+.damage-pair .focus-bar,.decision-row .focus-bar {grid-template-columns:1fr auto}
+.damage-pair .focus-bar>span,.decision-row .focus-bar>span {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+#imas-app .study-focus .outcome {margin-top:13px;padding-top:10px;border-top:1px solid var(--wb-border);font-size:13px}
+#imas-app .outcome .outcome-strip {flex-wrap:nowrap;gap:0;margin:7px 0}
+#imas-app .decision-row,.decision-head {width:100%;padding:4px 10px;grid-template-columns:60px repeat(2,minmax(0,1fr))}
+.decision-head {color:var(--wb-secondary);font-size:13px}
+#imas-app .decision-row {text-align:left;border:1px solid transparent;border-bottom-color:var(--wb-border);border-radius:5px}
+#imas-app .decision-row:is(:hover,[aria-pressed=true]) {border-color:var(--wb-accent);background:var(--wb-elevated)}
+#imas-app .r27-research-kpis .kpi {min-width:0;overflow-wrap:anywhere}
+#imas-app .r27-research-kpis .kpi:first-child {background:linear-gradient(115deg,color-mix(in srgb,var(--wb-accent) 11%,var(--wb-surface)),var(--wb-surface))}
+#imas-app .r27-research-kpis .kpi-value {font-size:clamp(22px,2vw,30px)}
+#imas-app [data-study=uncertainty] .r27-research-kpis {grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+#imas-app [data-study=uncertainty] .r27-research-kpis .kpi {padding:10px 15px}
+#imas-app [data-study=uncertainty] .r27-research-kpis .kpi-label {font-size:14px}
+#imas-app .decision-scope .panel-body {display:grid;gap:8px}
+#imas-app .r27-comparison-panel .r27-comparison-matrix {margin-bottom:14px}
+#imas-app .r27-comparison-panel .r27-table th {white-space:normal;min-width:110px}
+@container study (max-width:890px) {
+  #imas-app .study-pair {grid-template-columns:minmax(0,1fr)}
+  #imas-app :is([data-study=uncertainty],main) .r27-research-kpis {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container study (max-width:540px) {
+  #imas-app .study-focus {padding:12px}
+  #imas-app .study-focus .focus-legend {font-size:12px}
+  #imas-app .decision-row,.decision-head,.damage-pair {grid-template-columns:36px 1fr 1fr;gap:8px;padding-inline:0;font-size:11px}
+  .damage-pair .focus-bar,.decision-row .focus-bar {display:flex;flex-direction:column-reverse;gap:4px;align-items:stretch}
+  .damage-pair .focus-bar b,.decision-row .focus-bar b {text-align:left}
+  #imas-app .r27-research-kpis .kpi-value {font-size:20px}
+}
+
+
+#imas-app .e2-study-navigation {padding:3px 20px}
+#imas-app .study-caption {color:var(--wb-secondary);font-size:13px;margin:6px 0}
+#imas-app .study-pair .r27-node[data-state=affected] circle {fill:#ff866b}
+#imas-app .study-pair .r27-playback-aside {margin-top:8px}
+#imas-app .r27-research-kpis .kpi:not(:first-child) .kpi-value {color:var(--wb-text)}
+#imas-app .study-pair .r27-replay-notes summary {color:var(--wb-selection)}
+#imas-app .r27-comparison-panel .r27-comparison-matrix .r27-table td {font-weight:600}
+#imas-app .r27-research-kpis .kpi:first-child .kpi-value {color:var(--wb-accent)}
+#imas-app .e2-view-toolbar {padding:8px 12px}
+#imas-app .e2-result-layout>.r27-study-summary .panel-header {padding-block:7px}
+#imas-app .e2-result-layout>.r27-study-summary .panel-body {padding-block:6px}
+
+/* Opaque surface behind the sticky mode and study selectors. */
+#imas-app .imas-experiment-content>.r27-experiment-navigation {
+  background:var(--wb-bg);
+  box-shadow:0 1px var(--wb-border);
+}
+#imas-app .study-pair .r27-summary-panel .r27-table {width:100%;min-width:0;table-layout:fixed}
+#imas-app .study-pair .r27-summary-panel .r27-table :is(td,th):first-child {width:61%}
+#imas-app .study-pair .r27-summary-panel .r27-table :is(td,th) {min-width:0}
+#imas-app .study-pair .study-focus .focus-scroll {scrollbar-width:thin}
+#imas-app .study-pair .r27-node[data-state=isolated] circle {fill:#aeb5da}
+#imas-app .study-pair .r27-status-legend div:has(i) {color:var(--wb-text)}
+#imas-app .study-focus .decision-head span:last-child {text-align:left}
+#imas-app .study-focus .decision-row[aria-pressed=true] b:first-child {color:var(--wb-accent)}
+#imas-app .study-focus .decision-row:hover {background:color-mix(in srgb,var(--wb-accent) 8%,var(--wb-surface))}

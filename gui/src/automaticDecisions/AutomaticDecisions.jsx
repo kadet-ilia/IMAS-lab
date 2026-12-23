@@ -1,8 +1,9 @@
+import {experimentById} from "../experimentCatalog.js";
+import {DecisionFocus} from "../StudyFocus.jsx";
 import {ResearchDisclosure} from "./ResearchPresentation.jsx";
 import {coverageEvidence} from "./a1Correctness.js";
 import {METHOD_COLORS} from "./presentationCatalog.js";
 import {StabilityPanel} from "./StabilityPanel.jsx";
-import {VerificationPanel} from "./VerificationPanel.jsx";
 import {ExtendedStudyPanel} from "./ExtendedStudyPanel.jsx";
 import {PatternStudyPanel} from "./PatternStudyPanel.jsx";
 import {MonteCarloPanel} from "./MonteCarloPanel.jsx";
@@ -20,9 +21,10 @@ import A1P2Panel from "./A1P2Panel.jsx";
 import {ObservationControls,ObservationMap,useObservation,AdmissionReasonMass} from "./ObservationPanel.jsx";
 import {keyFor,load,save,remove} from "./storage.js";
 import {loadBundledFixture} from "./autonomousData.js";
-import {E2_AREAS,E2_SERVICES,DEFAULT_AREA,areaById,resolveNavigation} from "./researchNavigation.js";
-export const TITLE="Модель распределённой поддержки принятия решений интеллектуальными агентами по обеспечению кибербезопасности в условиях неопределённости и информационной зависимости агентов";
-const AUTHOR="Автор · ктн Ушаков И.А.";
+import {E2_AREAS,DEFAULT_AREA,areaById,resolveNavigation} from "./researchNavigation.js";
+const article=experimentById("E2").article;
+export const TITLE=article.title;
+const AUTHOR=article.authors;
 const SERIES={fixed:"Основное сравнение",matched:"Равная автоматизация",cost:"Стоимость эскалации",sensitivity:"Объём калибровки",validity:"Статистические гарантии",validation:"Независимая валидация",control:"Контроль реализации",all:"Все серии статьи"};
 const LABEL={escalation:"Передача оператору",correct_auto:"Правильные автоматические решения",error_given_auto:"Ошибка среди автоматических решений",miss_given_threat:"Пропуск при наличии угрозы",false_given_no_threat:"Ложное реагирование при отсутствии угрозы",true_positive:"Правильное защитное реагирование",true_negative:"Правильное продолжение наблюдения",threat_prior:"Вероятность угрозы",assumptionsByDesign:"Предпосылки по конструкции сценария",diagnosticStatus:"Независимая диагностика",certificateApplicable:"Область сертификата",alpha:"Уровень ошибки",scenario:"Сценарий",method:"Метод",coverage:"Автоматизация",loss:"Ожидаемые потери",miss:"Пропуск угрозы",false:"Ложное реагирование",posterior_mass:"Покрытие интервалом",width:"Ширина интервала",nominal:"Номинальная автоматизация",lower:"Исходная граница",lower_tight:"Уточнённая граница",risk_violation_mass:"Нарушение ограничения риска",calibration_included:"Калибровочный закон в множестве",assumptionsValid:"Условия сертификата",n:"Объём M",rep:"Калибровка",reps:"Повторов",cost:"Цена эскалации",crossing_coverage:"Масса допуска пересекающих порог интервалов",baseline:"Базовый метод",difference:"Разность потерь",upper:"Верхняя граница ДИ",family:"Число контрастов",exact_coverage:"Точная автоматизация",mc_coverage:"Монте-Карло",exact_loss:"Точные потери",mc_loss:"Потери Монте-Карло",se:"Стандартная ошибка",size:"Запросов",box_lp_error:"Ошибка LP M9",l1_lp_error:"Ошибка LP L1",sampled_min_coverage:"Минимум по допустимым законам"};
 const COLORS=METHOD_COLORS;
@@ -159,7 +161,7 @@ const GeneralDecisions=forwardRef(function GeneralDecisions({navigation,onRuntim
  const kpiItems=[["Автоматизация",kpi?.coverage,"Все запросы","coverage"],["Передача оператору",kpi?.escalation,"Все запросы","escalation"],["Ожидаемые потери",kpi?.loss,"Условные единицы на запрос","loss"],["Правильные автоматические решения",kpi?.correct_auto,"Все запросы","correct_auto"],["Ошибки при автоматизации",kpi?.error_given_auto,"Среди автоматических решений","error_given_auto"],["Безусловная масса пропусков",kpi?.miss,"P(X=1,A=a0), все запросы","miss"],["Безусловная масса ложных реакций",kpi?.false,"P(X=0,A=a1), все запросы","false"],["Пропуск при наличии угрозы",kpi?.miss_given_threat,"FN = P(A=a0 | X=1)","miss_given_threat"],["Ложное реагирование при отсутствии угрозы",kpi?.false_given_no_threat,"FP = P(A=a1 | X=0)","false_given_no_threat"],["Нижняя граница автоматизации",guarantee,coverageProof.note,"lower_tight"],["Покрытие интервалом",certificate?.posterior_mass,"Масса наблюдений выбранной политики M6","posterior_mass"],["Ширина интервала",certificate?.width,"Средняя по тестовому закону","width"],["Нарушение ограничения риска",certificate?.risk_violation_mass,"Точная синтетическая масса; не верхняя граница совокупного риска","risk_violation_mass"],["Снижение потерь относительно M3",effects?.loss_reduction_vs_m3,"R(M3) − R(метода), одна серия","loss"],["Разность автоматизации относительно M3",effects?.coverage_delta_vs_m3,"γ(метода) − γ(M3), одна серия","pp"],["Разрыв потерь относительно M10",effects?.loss_gap_vs_m10,"R(метода) − R(эталона)","loss"]];
  const primaryLabels=new Set(["Автоматизация","Ожидаемые потери","Пропуск при наличии угрозы","Ложное реагирование при отсутствии угрозы","Нижняя граница автоматизации","Нарушение ограничения риска"]);
  const payload=()=>({id:"uncertainty",resultStatus:evidence.status,complete:evidence.complete,runEvidence:evidence,scientificConclusions:conclusions,selectedScopeEvidence:selectedScope,scientificAcceptance:false,operationalApproval:false,analyticalView:{observation:observationState?.result||null,observationRequest:observation,metric},modelVersion:VERSION,title:TITLE,author:AUTHOR,config:c,fixtureHash:c.mode==="article"?loaded?.hash:null,elapsedMs:elapsed,records,raw:result.raw,tables:result.tables,selectedContext:{series:active.series,scenario:active.scenario,method:active.method,rep:active.rep,point:active.point,pointKey:active.pointKey,effects,certificate,coverageEvidence:coverageProof},metricIntegrity:{valid:evidence.integrity,scope:"durable prefix arithmetic and exact plan identities; independent acceptance separate",checkedUnits:evidence.completed},limits:"Synthetic; stress scenarios S4/S7/S8 do not claim a certificate. See per-record appliedModel."});
- return <ExperimentLayout motionResult={last} motionRunning={running} studyId="uncertainty" navigation={navigation} authors={AUTHOR} title={TITLE} description="Статистически обоснованное формирование коллективных рекомендаций при информационной зависимости и неполноте наблюдений." sidebar={<Settings c={c} update={update} running={running} start={start} stop={stop} reset={reset} clear={clear} fixtureHash={loaded?.hash}/>} progress={<ExperimentProgress running={running} progress={progress} interrupted={phase==="failed"||phase==="stopped"}/>} error={error?<div className="error-banner" role="alert">{error}</div>:null}>
+ return <ExperimentLayout aiSourceFactory={evidence.complete&&result?payload:undefined} aiSourceIdentity={evidence.complete&&result?records:null} aiRunning={running} motionResult={last} motionRunning={running} studyId="uncertainty" navigation={navigation} title={TITLE} sidebar={<Settings c={c} update={update} running={running} start={start} stop={stop} reset={reset} clear={clear} fixtureHash={loaded?.hash}/>} progress={<ExperimentProgress running={running} progress={progress} interrupted={phase==="failed"||phase==="stopped"}/>} error={error?<div className="error-banner" role="alert">{error}</div>:null}>
 
 
  {phase!=="idle"?<EvidenceStatus evidence={evidence}/>:null}
@@ -167,6 +169,11 @@ const GeneralDecisions=forwardRef(function GeneralDecisions({navigation,onRuntim
  <details className="e2a-tech"><summary>Паспорт вычислительного эксперимента</summary><div className="r27-meta"><span>{evidence.completed} / {evidence.total} расчётных единиц</span><span>{VERSION}</span><span>{c.mode==="article"?"Первичные частоты NumPy":"Пользовательский Xorshift32"}</span><span>{fmt(elapsed/1000,2)} с</span><span>seed: {c.seed}</span></div></details>
   <div className="r27-buttons"><Choice label="Таблица результатов" value={shown} onChange={v=>{setShown(v);setRep(null);setPoint(null);}} choices={Object.keys(tables).map(k=>[k,SERIES[k]||({paired:"Парные контрасты",monte_carlo:"Контроль Монте-Карло",certificate_checks:"Контроль сертификатов"})[k]||k])}/>{active.scenarios.length?<Choice label="Сценарий KPI" value={active.scenario} onChange={v=>{setScenario(+v);setRep(null);setPoint(null);}} choices={active.scenarios.map(s=>[s,"S"+s+" — "+SCENARIOS[s-1]])}/>:null}{active.methods.length?<Choice label="Метод KPI" value={active.method} onChange={v=>{setMethod(+v);setRep(null);setPoint(null);}} choices={active.methods.map(m=>[m,methodLabel(m)])}/>:null}{active.points.length?<Choice label={active.pointKey==="cost"?"Цена эскалации KPI":"Объём калибровки KPI"} value={active.point} onChange={v=>{setPoint(+v);setRep(null);}} choices={active.points.map(v=>[v,fmt(v)])}/>:null}{active.reps.length?<Choice label="Калибровка KPI" value={active.rep===null?"all":active.rep} onChange={v=>setRep(v==="all"?null:+v)} choices={[["all","Среднее по калибровкам"],...active.reps.map(v=>[v,String(v+1)])]}/>:null}</div>
   <Choice label="Показатель сравнительных графиков" value={metric} onChange={setMetric} choices={Object.entries(COMPARISON_METRICS).map(([k,m])=>[k,m.label])}/>
+ </div></section>:null}
+ <ResearchDisclosure title="Структура ИМАС и матрица сценариев"><div className="r27-study-topline"><div className="r27-topology-full"><Topology groups={c.groups} sample={shownSample} onExportSvg={onExportSvg}/></div><Matrix rows={comparison} metric={metric}/></div></ResearchDisclosure>
+ <div className="kpi-grid r27-research-kpis">{kpiItems.filter(([label])=>primaryLabels.has(label)).map(([label,value,note,k])=><ExperimentKpi key={label} label={label} value={format(k,value)} note={!evidence.complete&&result?"Предварительно · "+note:note} tone="blue"/>)}</div>
+ <DecisionFocus active={active} config={c} result={result} complete={evidence.complete} onMethod={setMethod}/>
+ {result?<section className="panel decision-scope"><div className="panel-body">
   <div className="e2-comparison-explanation" data-testid="e2-comparison-explanation" data-metric={metric} aria-live="polite"><strong>{COMPARISON_METRICS[metric]?.label}</strong><p>{metricExplanation(metric)}</p><p><strong>Меняются (при наличии сопоставимых данных):</strong> матрица сценариев, сравнение сценариев и методов, разброс по калибровкам. <strong>Не меняются:</strong> расчёт, карточки KPI, сводная таблица и выводы.</p></div>
   {selectedScope?<p className="r27-note" data-testid="e2-scope-completion">Выбранный контекст: {selectedScope.completed} / {selectedScope.total} единиц. Итоговые статистические выводы — только после полного плана.</p>:null}
   {shown!==requestedSeries?<p className="r27-note">Запрошенная серия пока не рассчитана. Показана доступная серия {SERIES[shown]||shown}.</p>:null}
@@ -174,8 +181,6 @@ const GeneralDecisions=forwardRef(function GeneralDecisions({navigation,onRuntim
   <p className="r27-note" data-testid="a1-coverage-evidence" data-status={coverageProof.status}>{coverageProof.note}. Значение в карточке относится только к условной границе одной политики; средние и номинальные границы остаются диагностическими.</p>
   {certificate?<p className="r27-note"><strong>{!evidence.complete?"Предварительная диагностика завершённых калибровок, не итоговый вывод.":certificate.status==="conditional_on_calibration_event"?"Условный сертификат: номинальные предпосылки по конструкции сценария.":"Сертификат для тестового закона не заявлен."}</strong> Независимая диагностика не проводилась. Номинальная автоматизация: {format("nominal",certificate.nominal)}; исходная и уточнённая нижние границы: {format("lower",certificate.lower)} / {format("lower_tight",certificate.lower_tight)}. Событие включения известного синтетического закона: {certificate.calibrationIncluded??"—"} / {certificate.count}. {certificate.targetCount===null?"Достижение цели по сертификату не подтверждается.":"Нижняя граница достигает цели "+fmt(c.target*100,2)+"% в "+certificate.targetCount+" / "+certificate.count+" калибровках (условно на событии калибровки, уровень 1−α="+fmt((1-c.alpha)*100,2)+"%)."} {certificate.verifiedTargetCount===null?"":" Совместное выполнение события включения и границы цели на синтетическом законе: "+certificate.verifiedTargetCount+" / "+certificate.count+"."} {active.rep===null?"Средняя граница не является сертификатом каждой калибровки.":""} Эксплуатационная валидация не подтверждена.</p>:<p className="r27-note">Для выбранного метода/серии отдельный сертификат не представлен; отсутствие сертификата не доказывает невыполнимость требований.</p>}
  </div></section>:null}
- <ResearchDisclosure title="Структура ИМАС и матрица сценариев"><div className="r27-study-topline"><div className="r27-topology-full"><Topology groups={c.groups} sample={shownSample} onExportSvg={onExportSvg}/></div><Matrix rows={comparison} metric={metric}/></div></ResearchDisclosure>
- <div className="kpi-grid r27-research-kpis">{kpiItems.filter(([label])=>primaryLabels.has(label)).map(([label,value,note,k])=><ExperimentKpi key={label} label={label} value={format(k,value)} note={!evidence.complete&&result?"Предварительно · "+note:note} tone="blue"/>)}</div>
  {result?<KpiDetails items={kpiItems.filter(([label])=>!primaryLabels.has(label))}/>:null}
  {result?<AnalysisPanels result={result} active={active} config={c} metric={metric} complete={evidence.complete}/>:null}
  {result?<AdmissionReasonMass state={observationState} active={active} complete={evidence.complete}/>:null}
@@ -199,33 +204,28 @@ const GeneralDecisions=forwardRef(function GeneralDecisions({navigation,onRuntim
 });
 
 export const AutomaticDecisions=forwardRef(function AutomaticDecisions(props,ref){
- const [areaId,setArea]=useState(DEFAULT_AREA),[routeId,setRoute]=useState("A1.1"),[serviceId,setService]=useState(""),[patternKey,setPatternKey]=useState(null),[mcExtended,setMcExtended]=useState(false),[busy,setBusy]=useState(false),actions=useRef(null);
- const {area,selected,active,service}=resolveNavigation(areaId,routeId,serviceId);
+ const [areaId,setArea]=useState(DEFAULT_AREA),[routeId,setRoute]=useState("A1.1"),[mcExtended,setMcExtended]=useState(false),[busy,setBusy]=useState(false),actions=useRef(null);
+ const {area,selected,active}=resolveNavigation(areaId,routeId);
  const onRuntime=React.useCallback(value=>{setBusy(Boolean(value.running));props.onRuntimeChange?.(value);},[props.onRuntimeChange]);
  useImperativeHandle(ref,()=>({start:()=>actions.current?.start(),stop:()=>actions.current?.stop(),reset:()=>actions.current?.reset(),newSeed:()=>actions.current?.newSeed()}),[]);
- const chooseArea=id=>{if(busy)return;setPatternKey(null);setArea(id);setRoute(areaById(id).routes[0].id);setService("");setMcExtended(false);};
- const chooseRoute=id=>{if(busy)return;setPatternKey(null);setRoute(id);setService("");setMcExtended(false);};
- const chooseService=id=>{if(busy)return;setService(id);setMcExtended(false);};
- const openPatterns=key=>{if(busy||!key)return;setPatternKey(key);setArea("A2");setRoute("A2.4");setService("");setMcExtended(false);};
+ const chooseArea=id=>{if(busy)return;setArea(id);setRoute(areaById(id).routes[0].id);setMcExtended(false);};
+ const chooseRoute=id=>{if(busy)return;setRoute(id);setMcExtended(false);};
  const navigation=React.isValidElement(props.navigation)?React.cloneElement(props.navigation,{},React.Children.map(props.navigation.props.children,child=>{
   if(!React.isValidElement(child)||child.props.className!=="r27-mode-tabs")return child;
   return <React.Fragment key="e2-research-navigation">
    {React.cloneElement(child,{"data-e2-primary":"true"},E2_AREAS.map(a=><button type="button" key={a.id} data-e2-area={a.id} className={"r27-mode-tab"+(a.id===areaId?" active":"")} aria-pressed={a.id===areaId} disabled={busy} title={a.id+" — "+a.title} onClick={()=>chooseArea(a.id)}>{a.title}</button>))}
-   <div className="e2-study-navigation" role="group" aria-label="Исследования и общие службы E2" data-e2-route={selected.id} data-e2-active={active.id} data-e2-runner={modeFor(active,mcExtended)}>
-    <label>Исследование <select aria-label="Исследование E2" value={selected.id} disabled={busy||service} onChange={e=>chooseRoute(e.target.value)}>{area.routes.map(r=><option key={r.id} value={r.id}>{r.id} — {r.title}</option>)}</select></label>
-    <label>Общие службы <select aria-label="Общие службы E2" value={serviceId} disabled={busy} onChange={e=>chooseService(e.target.value)}><option value="">Не выбраны</option>{E2_SERVICES.map(r=><option key={r.id} value={r.id}>{r.title}</option>)}</select></label>
-    {service?<button type="button" disabled={busy} onClick={()=>chooseService("")}>К исследованию</button>:null}
+   <div className="e2-study-navigation" role="group" aria-label="Исследования E2" data-e2-route={selected.id} data-e2-active={active.id} data-e2-runner={modeFor(active,mcExtended)}>
+    <label>Исследование <select aria-label="Исследование E2" value={selected.id} disabled={busy} onChange={e=>chooseRoute(e.target.value)}>{area.routes.map(r=><option key={r.id} value={r.id}>{r.id} — {r.title}</option>)}</select></label>
    </div>
   </React.Fragment>;
  })):props.navigation;
- const shared={...props,navigation,onRuntimeChange:onRuntime,title:TITLE,author:AUTHOR},mode=active.runner,key=active.id;
+ const shared={...props,navigation,onRuntimeChange:onRuntime,title:TITLE},mode=active.runner,key=active.id;
  // Each selected preset remounts its native runner; hashed checkpoint identities remain native.
  if(mode==="general")return <GeneralDecisions key={key} {...shared} preset={active.preset} ref={actions}/>;
  if(mode==="stability")return <StabilityPanel key={key} {...shared} ref={actions}/>;
- if(mode==="patterns")return <PatternStudyPanel key={key} {...shared} preferredKey={patternKey} ref={actions}/>;
- if(mode==="verification")return <VerificationPanel key={key} {...shared} ref={actions}/>;
+ if(mode==="patterns")return <PatternStudyPanel key={key} {...shared} ref={actions}/>;
  if(mode==="mc"&&!mcExtended)return <MonteCarloPanel key={key} {...shared} onSwitchMC={()=>{if(!busy)setMcExtended(true);}} ref={actions}/>;
  if(mode==="mc")return <ExtendedStudyPanel key={key+"-extended"} {...shared} mode="mcExtended" onSwitchMC={()=>{if(!busy)setMcExtended(false);}} ref={actions}/>;
- return <ExtendedStudyPanel key={key} {...shared} mode={mode} preset={active.preset} allowedExperiments={active.allowedExperiments} dataRole={active.dataRole} onOpenPatterns={openPatterns} onSwitchMC={mode==="mcExtended"?()=>chooseRoute("A1.3"):undefined} ref={actions}/>;
+ return <ExtendedStudyPanel key={key} {...shared} mode={mode} preset={active.preset} allowedExperiments={active.allowedExperiments} dataRole={active.dataRole} onSwitchMC={mode==="mcExtended"?()=>chooseRoute("A1.3"):undefined} ref={actions}/>;
 });
 function modeFor(active,mcExtended){return active.runner==="mc"&&mcExtended?"mcExtended":active.runner;}

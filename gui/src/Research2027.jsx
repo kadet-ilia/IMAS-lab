@@ -1,3 +1,4 @@
+import {StudyFocus} from "./StudyFocus.jsx";
 import {AutomaticDecisions} from "./automaticDecisions/AutomaticDecisions.jsx";
 import React, {forwardRef,useEffect,useImperativeHandle,useMemo,useRef,useState} from "react";
 import {Bar,BarChart,CartesianGrid,Legend,ResponsiveContainer,Tooltip,XAxis,YAxis} from "recharts";
@@ -6,7 +7,7 @@ import {runResearchBrowser,stopResearchBrowser} from "./researchBrowserClient.js
 import {TopologyPlayback,StudyVisualization,ScenarioComparisonMatrix} from "./ExperimentVisuals.jsx";
 import {ResearchSettings} from "./ResearchSettings.jsx";
 import {ExperimentLayout,ExperimentPanel,ExperimentKpi,ExperimentProgress} from "./ExperimentLayout.jsx";
-import {UnifiedHelp} from "./UnifiedHelp.jsx";
+const UnifiedHelp = React.lazy(() => import("./UnifiedHelp.jsx"));
 import {FRACTION_METRICS,formatStudyValue} from "./metricFormatting.js";
 import "./research2027.css";
 
@@ -33,37 +34,7 @@ const FIELD={
  costRefuse:["Cотк — цена отказа","Условная стоимость отказа и эскалации оператору.",.1]
 };
 const METHOD_COLORS=["#2164ba","#0a947b","#db6b38","#7955a8"];
-const THEORY={
- uncertainty:{goal:"Обосновать автоматические рекомендации при информационной зависимости и неполноте наблюдений с ограничением условных потерь.",model:"Совместные условные законы групп, интервальное байесовское оценивание и статистические сертификаты.",formulas:[],procedure:[],glossary:[]},
- probgraph:{
- goal:"Оценить вероятность достижения опасного состояния при распространении последствий реализации киберугроз через ориентированные межагентные взаимодействия.",
- model:"Информационная инфраструктура представлена ориентированным случайным графом. Вершины обозначают агентов, рёбра — каналы передачи потенциально недостоверной информации. На каждом такте осуществляется вероятностный переход нарушения по рёбрам от уже затронутых агентов к незатронутым. Выделены четыре условных сценария и три режима защиты.",
- formulas:["G = (V,E),  |V| = N,  P[(i,j)∈E] = pₑ","P(Xⱼ(t+1)=1 | Xᵢ(t)=1, (i,j)∈E) = pₛ(1−η)","H(t) = 1{ |{i:Xᵢ(t)=1}| / N ≥ q }","P̂опасн = (1/R) Σᵣ Hᵣ(T)"],
- procedure:["Сгенерировать ориентированный граф межагентных зависимостей для каждого прогона.","Задать первоначально скомпрометированные вершины и интенсивность передачи воздействия.","На каждом такте воспроизвести распространение и ограничения, обусловленные выбранным режимом защиты.","Сравнить три режима по вероятности критического состояния, масштабу поражения и верхним квантилям."],
- glossary:["Ориентированное ребро — направленная информационная зависимость между агентами.","Вероятность реализации угрозы — частота определённого события в заданной синтетической модели.","Опасное состояние — превышение установленного порога числа поражённых агентов."]
- },
- petri:{
- goal:"Выполнить ограниченную формальную проверку достижимости опасного состояния при развитии угрозы с учётом задержек переходов и возможной изоляции.",
- model:"Исследуется конечная временная раскрашенная сеть Петри в форме её эквивалентного графа маркировок. Цвет соответствует идентификатору агента. Маркировка фиксирует набор затронутых и изолированных агентов, а также дискретное время. Сопоставляются две политики: необязательная недетерминированная изоляция и приоритетная принудительная изоляция всех обнаруженных агентов. Вторая политика идеализирована и предполагает безошибочное мгновенное выявление компрометации, подавляя передачу начиная с такта τ.",
- formulas:["M = (C, I, t), C⊆V — скомпрометированные, I⊆V — изолированные","M —[передача i→j, +1]→ M' : i∈C\\I, j∉C∪I, (i,j)∈E","M —[изоляция i, +1]→ M' : i∈C\\I, t+1≥τ","Unsafe(M) ⇔ |C| ≥ K","EF≤T Unsafe — существует допустимая траектория длиной не более T до опасной маркировки"],
- procedure:["Построить исходную маркировку с одним скомпрометированным агентом.","Перебрать доступные переходы поиском в ширину с фиксацией уже посещённых маркировок.","При обнаружении маркировки с K затронутыми агентами сохранить трассу-контрпример.","При отсутствии контрпримера проверить полноту обхода и отсутствие превышения заданного предела состояний."],
- glossary:["Маркировка — полное состояние сети Петри: размещение токенов по позициям.","Цвет токена — типизированный атрибут; здесь — идентификатор агента.","Достижимость — наличие последовательности разрешённых переходов от начальной маркировки.","Контрпример — последовательность переходов, нарушающая условие безопасности.","EF — оператор существования пути с достижением заданного состояния."]
- },
- cascade:{
- goal:"Оценить ожидаемый ущерб и верхнехвостовой риск распространения последствий компрометации через функциональные зависимости агентов.",
- model:"Рассматривается фиксированный ориентированный граф из восьми агентов и одиннадцати зависимостей. Для каждой из восьми возможных начальных компрометаций воспроизводятся каскадные переходы. Условная критичность агента задаёт потери при отказе его функции. Сопоставляются режимы без защитных мер и с вероятностным подавлением распространения.",
- formulas:["L(ω) = Σᵢ cᵢ · 1{i поражён в ω}","E[L] ≈ (1/R) Σᵣ Lᵣ","ΔL = E[L] − cₛ, cₛ — прямой ущерб от начального агента s","VaR₀.₉₅ = Q₀.₉₅(L)","ES₀.₉₅ = (сумма худших 5% массы потерь)/(0,05R)"],
- procedure:["Задать ориентированный граф зависимостей и условные коэффициенты критичности.","Последовательно инициировать компрометацию каждого из восьми агентов.","Для каждого источника провести парные прогоны Монте-Карло с общими случайными событиями для режимов без сдерживания и с коэффициентом снижения передачи.","Рассчитать прямой, каскадный, средний и верхнехвостовой ущерб; сравнить режимы защиты."],
- glossary:["Каскад — распространение функционального нарушения за пределы исходного компонента.","Математическое ожидание ущерба — средняя модельная потеря.","VaR — квантиль распределения потерь.","ES95 — средняя потеря худших 5% вероятностной массы; граница учитывается дробно."]
- },
- misinformation:{
- goal:"Установить зависимость риска неправильного коллективного решения от числа скомпрометированных участников и передачи недостоверной информации через граф межагентных зависимостей.",
- model:"Семь агентов образуют ориентированный граф с девятью зависимостями. Компрометированные агенты формируют смещённые оценки; их информация с заданной вероятностью воздействует на связанных участников. Сопоставляются обычное среднее, взвешивание по наблюдаемому отклонению от медианы и усечение трёх максимальных и трёх минимальных оценок (N=7). Знание истинных меток компрометации в агрегаторах не используется.",
- formulas:["zᵢ = θ + εᵢ − θ·bᵢ,  εᵢ ~ N(0,σ²)","x̄ = N⁻¹ Σᵢ zᵢ","x̂w = Σᵢ wᵢ zᵢ / Σᵢ wᵢ","x̂trim = TrimMean(z₁,…,zN;3), N=7","Risk = Cwrong·P(неверно) + Crefuse·P(отказ)"],
- procedure:["Задать число первоначально скомпрометированных агентов от 0 до 3.","Смоделировать три шага распространения недостоверной информации по девяти связям.","Вычислить коллективные оценки тремя методами и применить критерий отказа.","По независимым прогонам определить вероятность ошибочного решения и отказа с 95%-ми интервалами Wilson, среднее смещение и риск с независимыми ценами ошибки и отказа. Охват недостоверной информацией относить к сценарию."],
- glossary:["Компрометация агента — потеря гарантии корректности формируемых им сообщений.","Недостоверная информация — сообщение, искажающее представление о моделируемом состоянии.","Ошибка коллективного решения — выбор противоположного эталонному состояния.","Усечённое среднее — агрегатор с исключением крайних оценок."]
- }
-};
+
 const glossary=[
  ["ИМАС","Интеллектуальная мультиагентная система поддержки принятия решений."],
  ["Агент","Автономный программный компонент с локальным состоянием, знаниями и функцией взаимодействия."],
@@ -101,25 +72,25 @@ function PetriGraph({result}) {
   {coords.map(({x,y},i)=><g key={i}><circle cx={x} cy={y} r="22" fill={i===0?"#f2c1b6":"#d8e8fa"} stroke={i===0?"#c34d39":"#346caa"} strokeWidth="2"/><text x={x} y={y+5} textAnchor="middle" fontSize="13" fontWeight="600" fill="#1d3c5b">A{i+1}</text></g>)}
  </svg>;
 }
-function ResultTable({rows}){if(!rows?.length)return null;const cols=Object.keys(rows[0]);return <div className="r27-table-scroll"><table className="r27-table"><thead><tr>{cols.map(col=><th key={col}>{metricNames[col]||col}</th>)}</tr></thead><tbody>{rows.map((row,i)=><tr key={i}>{cols.map(col=><td key={col}>{formatStudyValue(col,row[col])}</td>)}</tr>)}</tbody></table></div>;}
+function ResultTable({rows}){if(!rows?.length)return null;const cols=Object.keys(rows[0]);return <div className="r27-table-scroll"><table className="r27-table"><thead><tr>{cols.map(col=><th key={col}>{{criterion:"Критерий",value:"Значение",scenario:"Сценарий",method:"Метод",runs:"Прогоны",initialCount:"Начальное число",defense:"Снижение передачи",directDamage:"Прямой ущерб",compromised:"Скомпрометировано"}[col]||metricNames[col]||col}</th>)}</tr></thead><tbody>{rows.map((row,i)=><tr key={i}>{cols.map(col=><td key={col}>{formatStudyValue(col,row[col])}</td>)}</tr>)}</tbody></table></div>;}
 const KEY_STATS={
  uncertainty:[["correctUnconditional","Правильных решений"],["coverage","Покрытие"],["errorRate","Ошибочных решений"]],
  probgraph:[["dangerProbability","Опасных состояний"],["expectedFraction","Доля поражённых"],["p95Fraction","95-й процентиль"]],
  cascade:[["expectedDamage","Ожидаемый ущерб"],["dangerProbability","Опасных состояний"],["es95","ES95 худших потерь"]],
  misinformation:[["wrongProbability","Ошибочных решений"],["abstentionProbability","Отказов"],["meanExposedFraction","Информационный охват"]]
 };
-function ResearchKpis({studyId,result}){
+function ResearchKpis({studyId,result,config:settings}){
  const rows=result?.rows||[], keys=KEY_STATS[studyId]||[];
- const config=result?.config||{};
+ const config=result?.config||settings;
  const items=studyId==="petri"
-  ? [["Достижимость",rows[0]?.value??"—"],["Исследовано маркировок",rows[1]?.value??"—"],["Горизонт, тактов",result?config.steps:"—"],["Порог поражения",result?config.criticalCount:"—"]]
-  : [["Число агентов",result?config.agents:"—"],["Прогонов/сценарий",result?config.runs:"—"],...keys.slice(0,2).map(([key,label])=>{
+  ? [["Достижимость",rows[0]?.value??"—"],["Исследовано маркировок",rows[1]?.value??"—"],["Горизонт, тактов",config.steps],["Порог поражения",config.criticalCount]]
+  : [["Число агентов",config.agents],["Прогонов/сценарий",config.runs],...keys.slice(0,2).map(([key,label])=>{
     const values=rows.map(row=>row[key]).filter(Number.isFinite);
     const average=values.length?values.reduce((a,b)=>a+b,0)/values.length:NaN;
-    return [label,Number.isFinite(average)?(pctFields.has(key)?(100*average).toFixed(1)+"%":average.toFixed(3)):"—"];
+    return [label,Number.isFinite(average)?(pctFields.has(key)?average.toLocaleString("ru-RU",{style:"percent",minimumFractionDigits:1,maximumFractionDigits:1}):average.toLocaleString("ru-RU",{minimumFractionDigits:3,maximumFractionDigits:3})):"—"];
   })];
  return <div className="kpi-grid r27-research-kpis">{items.map(([label,value],i)=>
-  <ExperimentKpi key={label} label={label} value={value} note={result?(i>1&&studyId!=="petri"?"Среднее по строкам сравнения":"Воспроизводимый расчёт"):"После запуска эксперимента"} tone={i===3?"teal":"blue"}/>
+  <ExperimentKpi key={label} label={label} value={value} note={result?(i>1&&studyId!=="petri"?"Среднее по строкам сравнения":"Воспроизводимый расчёт"):((studyId==="petri"?i>1:i<2)?"Параметр модели":"После расчёта")} tone={i===3?"teal":"blue"}/>
  )}</div>;
 }
 const LegacyResearchStudy=forwardRef(function LegacyResearchStudy({studyId,navigation,onRuntimeChange,onExportSvg},actionsRef){
@@ -173,29 +144,34 @@ const LegacyResearchStudy=forwardRef(function LegacyResearchStudy({studyId,navig
  useEffect(()=>{onRuntimeChange?.({studyId,running,seed:config.seed,lastCompletedAt,hasResult:Boolean(result),
   steps:result?.config?.steps??config.steps??null,elapsedMs:result?.elapsedMs??null,
   rows:result?.rows?.length??0});},[studyId,running,config.seed,lastCompletedAt,Boolean(result),onRuntimeChange]);
- const opts=result?.rows?.length?Object.keys(result.rows[0]).filter(x=>x in metricNames):[];
- const theory=THEORY[studyId];
- const author=studyId==="petri"||studyId==="misinformation"?"Авторы · ктн Ушаков И.А. · ктн Харжевская А.В. · Егоров Е.В.":"Авторы · ктн Ушаков И.А. · Трофимова Н.А.";
+ const opts=result?.rows?.length?Object.keys(result.rows[0]).filter(x=>x in metricNames && result.rows.some(r=>Number.isFinite(r[x]))):[];
+ const focus=<StudyFocus studyId={studyId} config={config} result={result}/>;
  const summaryPanel=<ExperimentPanel chartFrame title="Сводная таблица результатов" subtitle="Показатели расчётов по сценариям и методам" className="r27-summary-panel">
-  {result?<ResultTable rows={result.rows}/>:<div className="r27-summary-empty">Таблица формируется после запуска вычислительного эксперимента.</div>}
+  {studyId==="petri"?focus:null}
+  {result?<ResultTable rows={result.rows}/>:studyId!=="petri"?<p className="r27-note">Запустите расчёт для сравнения сценариев и методов.</p>:null}
  </ExperimentPanel>;
- return <ExperimentLayout motionResult={running?null:result} motionRunning={running}
+ return <ExperimentLayout aiResult={running?null:result} aiRunning={running} motionResult={running?null:result} motionRunning={running}
   sidebar={<ResearchSettings studyId={studyId} config={config} onChange={update} onStart={start} onStop={stop} onReset={resetStudy} running={running}/>}
   navigation={navigation}
   studyId={studyId}
-  authors={author}
   title={def.title}
-  description={theory.goal}
   progress={<ExperimentProgress running={running} interrupted={Boolean(error)} cacheHit={cacheHit} progress={studyProgress||(result?{message:"Расчёт завершён · "+def.short,completed:1,total:1,percent:100,eta_seconds:0}:{message:"Готов к запуску",completed:0,total:1,percent:0})}/>}
   error={error?<div className="error-banner" role="alert">{error}</div>:null}
  >
-   <div className={"r27-study-topline"+(studyId==="petri"?" r27-study-topline-formal":"")}>
+   <ResearchKpis studyId={studyId} result={result} config={config}/>
+   <div className={"r27-study-topline study-pair"+(studyId==="petri"?" r27-study-topline-formal":"")}>
      <div className="r27-topology-full">
-       <TopologyPlayback replay={result?.replay||previewReplay} compact onExportSvg={onExportSvg}/>
+       <TopologyPlayback replay={result?.replay||previewReplay} compact overview={studyId}
+         caption={!result?"Предпросмотр модели · До расчёта":({
+           probgraph:"Один прогон · Компрометация источника без защиты",
+           cascade:"Один прогон · Источник A1 без сдерживания",
+           misinformation:"Иллюстрация · Два скомпрометированных агента",
+           petri:result.verdict==="reachable"?"Трасса-контрпример":"Отдельная траектория · В пределах модели"
+         })[studyId]} onExportSvg={onExportSvg}/>
      </div>
-     {studyId==="petri"?summaryPanel:<ScenarioComparisonMatrix result={result} metric={metric}/>}
+     {studyId==="petri"?summaryPanel:focus}
    </div>
-   <ResearchKpis studyId={studyId} result={result}/>
+
    {result?<>
      <section className="panel r27-study-summary">
        <header className="panel-header"><div><h2>Основные результаты исследования</h2><p>Сводные оценки и исходные параметры расчёта</p></div></header>
@@ -219,7 +195,7 @@ const LegacyResearchStudy=forwardRef(function LegacyResearchStudy({studyId,navig
          <header className="panel-header"><div><h2>Сравнение сценариев и методов</h2><p>Групповые показатели вычислительного эксперимента</p></div>
            <label className="r27-metric">Показатель <select value={metric} onChange={e=>setMetric(e.target.value)}>{opts.map(x=><option value={x} key={x}>{metricNames[x]}</option>)}</select></label>
          </header>
-         <div className="panel-body"><ScientificGraph result={result} metric={metric}/></div>
+         <div className="panel-body"><ScenarioComparisonMatrix result={result} metric={metric}/><ScientificGraph result={result} metric={metric}/></div>
        </section>}
      <StudyVisualization result={result} metric={metric}/>
    </>:studyId==="petri"?null:summaryPanel}
@@ -267,5 +243,5 @@ const LegacyResearchStudy=forwardRef(function LegacyResearchStudy({studyId,navig
 });
 export const ResearchStudy=forwardRef(function ResearchStudy(props,ref){return props.studyId==="uncertainty"?<AutomaticDecisions {...props} ref={ref}/>:<LegacyResearchStudy {...props} ref={ref}/>;});
 export function ResearchHelp({baselineArticle,baselineSections}){
- return <UnifiedHelp baselineArticle={baselineArticle} baselineSections={baselineSections} researchTheory={THEORY}/>;
+ return <React.Suspense fallback={<p role="status">Загрузка справки…</p>}><UnifiedHelp baselineArticle={baselineArticle} baselineSections={baselineSections}/></React.Suspense>;
 }

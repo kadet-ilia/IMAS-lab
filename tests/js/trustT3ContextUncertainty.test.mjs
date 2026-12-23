@@ -1,0 +1,6 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {boundedMeanProfilesT3} from "../../gui/src/trustT3/boundedMean.js";
+import {runT3Workbench} from "../../gui/src/trustT3/workbench.js";
+test("authorized uncertainty profile uses minimum predeclared baseline",()=>{const p=boundedMeanProfilesT3({nominal:.9,degraded:.23},{groups:20,badBound:4},{uncertain:["nominal","degraded"]});assert.equal(p.uncertain,p.degraded);assert.throws(()=>boundedMeanProfilesT3({nominal:.9},{groups:20,badBound:4},{uncertain:["unknown"]}));assert.throws(()=>boundedMeanProfilesT3({nominal:.9},{groups:20,badBound:4},{nominal:["nominal"]}));});
+test("workbench uncertainty schedule uses verified set label and retains absolute admission",()=>{const r=runT3Workbench({n:7,actualFaults:1,badBound:1,horizon:140,detector:"eprocess",contextStatistic:"boundedMean",contextStress:true,contextUncertain:true,restartUnqualified:true});assert.equal(r.passport.contextSchedule[1].profile,"uncertain");assert.equal(r.passport.policy.fastFloor,.5);assert.equal(r.passport.qualification.restartUnqualified,true);assert.equal(r.assumptions.conditionalCalibration,false);assert.throws(()=>runT3Workbench({contextStatistic:"boundedMean",detector:"fixed"}));});

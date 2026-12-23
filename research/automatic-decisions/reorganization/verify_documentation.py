@@ -16,6 +16,12 @@ MANIFEST = PREFIX + "documentation-review.json"
 NAV = "gui/src/automaticDecisions/researchNavigation.js"
 CATALOG = "gui/src/automaticDecisions/researchCatalog.js"
 GUARD = PREFIX + "reorganization/verify_documentation.py"
+# Two independent references gained additional checks after the migration.
+# Preserve the original inventory and pin the exact reviewed replacements.
+REVISED_REFERENCES = {
+    "reference/dynamics_p2_reference.py": "6dcd4d705fe5d84791a3eb6ed3f0557cda18119a",
+    "reference/queue_full_p2_reference.py": "c446e1f5e5e511bf2e5ea7513d99bb29433ef888",
+}
 ROOT = Path(__file__).resolve().parents[3]
 SHA = re.compile(r"[0-9a-f]{40}\Z")
 LINK = re.compile(r"!?\[[^\]\n]*\]\(\s*<?([^()\s<>]+)>?(?:\s+\"[^\"]*\")?\s*\)")
@@ -92,7 +98,10 @@ def check():
                 errors.append("Unpinned archive URL: " + name)
         elif action in ("preserve_blob", "preserve_document"):
             protected.add(path)
-            if actual != before.get(path):
+            expected_blob = before.get(path)
+            if name in REVISED_REFERENCES:
+                expected_blob = tree(REVISED_REFERENCES[name]).get(path)
+            if expected_blob is None or actual != expected_blob:
                 errors.append("Protected file changed: " + name)
         elif action in ("update", "update_context"):
             changed.add(path)

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/imas.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#090d1a" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;650&family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+    <script src="/imas-theme.js"></script>
+    <script src="/topbar-motion.js"></script>
+    <script defer src="/architecture-view.js"></script>
+    <link rel="stylesheet" href="/architecture-view.css" />
+    <script>{const mode=IMASTheme.read();IMASTheme.apply(mode);IMASTheme.save(mode);}</script>
+    <link rel="stylesheet" href="/imas-palette.css" />
+    <style>html{background:var(--bg-deep,#f1fbfa)}</style>
+    <title>IMAS</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/entry.js"></script>
+  </body>
+</html>

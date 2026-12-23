@@ -1,9 +1,31 @@
-# IMAS_LaB_test: assets-only Cloudflare Worker.
-# This serves the compiled Vite React application without executing Python or Node.js.
+# Static Vite assets plus isolated AI Gateway API (disabled by default).
 name = "imas-lab"
+main = "./server/worker.mjs"
 compatibility_date = "2026-11-02"
 workers_dev = true
 
+[build]
+command = "npm run build:public"
+
 [assets]
-directory = "./dist"
+directory = "./dist-public"
+binding = "ASSETS"
 not_found_handling = "single-page-application"
+run_worker_first = ["/api/ai", "/api/ai/*"]
+
+[vars]
+AI_GATEWAY_ENABLED = "false"
+
+AI_GATEWAY_OPENROUTER_ENABLED = "false"
+AI_GATEWAY_OLLAMA_LOCAL_ENABLED = "false"
+AI_GATEWAY_OLLAMA_CLOUD_ENABLED = "false"
+AI_GATEWAY_OLLAMA_PROXY_ENABLED = "false"
+AI_GATEWAY_OPENWEBUI_ENABLED = "false"
+
+[[durable_objects.bindings]]
+name = "AI_QUOTA"
+class_name = "AiQuotaObject"
+
+[[migrations]]
+tag = "ai-quota-v1"
+new_sqlite_classes = ["AiQuotaObject"]

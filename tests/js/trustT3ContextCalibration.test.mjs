@@ -1,0 +1,8 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {calibrateContextProfiles,eventRateUpper} from "../../gui/src/trustT3/contextCalibration.js";
+const data=(prefix,q=.9)=>Array.from({length:500},(_,i)=>({unitId:prefix+i,profile:"nominal",quality:q}));
+test("holdout never alters frozen training candidate",()=>{const a=calibrateContextProfiles({training:data("a"),holdout:data("b",.95),profiles:["nominal"]}),b=calibrateContextProfiles({training:data("a"),holdout:data("b",.4),profiles:["nominal"]});assert.equal(a.candidateProfiles.nominal,b.candidateProfiles.nominal);assert.equal(a.rows[0].holdoutSupported,true);assert.equal(b.rows[0].holdoutSupported,false);assert.equal(a.readyForDeployment,false);});
+test("reject reused units, missing profiles and malformed quality",()=>{assert.throws(()=>calibrateContextProfiles({training:data("a"),holdout:data("a"),profiles:["nominal"]}));assert.throws(()=>calibrateContextProfiles({training:data("a"),holdout:data("b"),profiles:["nominal","degraded"]}));assert.throws(()=>calibrateContextProfiles({training:data("a",2),holdout:data("b"),profiles:["nominal"]}));});
+test("marginal lower bound below detector margin is not usable",()=>{const r=calibrateContextProfiles({training:data("a",.1),holdout:data("b",.1),profiles:["nominal"]});assert.equal(r.rows[0].usable,false);assert.equal(Object.keys(r.candidateProfiles).length,0);});
+test("exact upper endpoint for zero events and known binomial case",()=>{assert.ok(Math.abs(eventRateUpper(0,100)-.029513049607)<1e-10);assert.ok(Math.abs(eventRateUpper(1,10)-.3941633024365)<1e-10);assert.equal(eventRateUpper(10,10),1);assert.throws(()=>eventRateUpper(11,10));});

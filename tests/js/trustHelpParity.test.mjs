@@ -42,7 +42,7 @@ test("E1 trust help distinguishes four estimators and missing-decision semantics
 
 test("E1 help distinguishes evidence discount, phases, transport and inference limits",()=>{
  assert.equal(DEFAULTS.forgetting_factor,0.95);
- assert.match(article,/φ=1−λ/);
+ assert.match(article,/\\varphi=1-\\lambda/);
  assert.match(article,/минимальное число свидетельств на агента/);
  assert.match(article,/без отдельной очереди/);
  assert.match(article,/глобальный EigenTrust/);

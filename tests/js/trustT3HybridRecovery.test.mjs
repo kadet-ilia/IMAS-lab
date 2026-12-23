@@ -1,0 +1,7 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {plannedRosterT3} from "../../gui/src/trustT3/localRoster.js";
+import {createSequential,stepSequential} from "../../gui/src/trustT3/sequential.js";
+test("hybrid plan fills local observers first without consulting observations",()=>{const a=["a","b","c","d","e","f"],g=[0,0,0,1,1,1];assert.deepEqual(plannedRosterT3(a,g,4,1,"hybrid").a,["b","c","d","e"]);assert.throws(()=>plannedRosterT3(a,g,4,1,"local"));assert.throws(()=>plannedRosterT3(a,g,4,1,"adaptive"));});
+test("longer missing patience suspends without granting eligibility or spending episode",()=>{const c={horizon:100,agents:5,maxEpisodes:2,revocationPatience:3,missingRevocationPatience:6,minSamples:5,restartAfterGood:true};let s=createSequential(c);for(let t=0;t<45;t++)s=stepSequential(s,1,c);assert.ok(s.certificate);for(let t=0;t<4;t++){s=stepSequential(s,null,c);assert.equal(s.suspended,true);assert.equal(s.episode,1);}s=stepSequential(s,1,c);assert.ok(s.certificate);assert.equal(s.suspended,false);assert.equal(s.episode,1);});
+test("quality failure retains original patience and cannot bypass lower bound",()=>{const c={horizon:100,agents:5,maxEpisodes:2,revocationPatience:3,missingRevocationPatience:10,minSamples:5};let s=createSequential(c);for(let t=0;t<45;t++)s=stepSequential(s,1,c);for(let t=0;t<3;t++)s=stepSequential(s,0,c);assert.equal(s.certificate,null);assert.equal(s.pendingRestart,true);assert.throws(()=>createSequential({...c,missingRevocationPatience:2}));});

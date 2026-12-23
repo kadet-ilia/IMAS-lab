@@ -1,4 +1,5 @@
-import {selectE2Mode} from "./e2Navigation.mjs";
+import {assertNoE2Services} from "./e2Navigation.mjs";
+import {historicalBatchConfig} from "./historicalBatchFixture.js";
 import fs, { createReadStream, createWriteStream } from "node:fs";
 import { mkdir, chmod, rm } from "node:fs/promises";
 import path from "node:path";
@@ -80,28 +81,13 @@ const dir=fs.mkdtempSync(path.join(os.tmpdir(),"e2-local-browser-")),page=await 
 const errors=[];page.on("pageerror",e=>errors.push(e.message));
 const button=name=>page.getByRole("button",{name,exact:true});
 try{
- await page.goto("http://127.0.0.1:4173",{waitUntil:"domcontentloaded"});
+ await page.goto("http://127.0.0.1:4173/?workspace=1",{waitUntil:"domcontentloaded"});
  await page.getByRole("combobox",{name:"Выбор эксперимента"}).selectOption("study-uncertainty");
- await selectE2Mode(page,"Серии экспериментов");
- await page.getByRole("combobox",{name:"План конфигураций"}).selectOption("lhs");
- for(const [name,value] of [["Число различных конфигураций","104"],["M — объём калибровки на закон","100"],["R — калибровок на точку","1"]])await page.getByRole("spinbutton",{name,exact:true}).fill(value);
- await page.getByRole("textbox",{name:"Размеры групп (через запятую)"}).fill("2,2,2");
- const [file]=await Promise.all([page.waitForEvent("download"),button("Скачать настройки локального backend").click()]);
- const config=JSON.parse(fs.readFileSync(await file.path(),"utf8"));
+ await assertNoE2Services(page);
+ const config={config:historicalBatchConfig({batchN:104,reps:1})};
  const a=await runLocal(config,dir,{workers:2});assert.equal(a.total,104);
  const archive=path.join(dir,"archive.json");exportArchive(dir,archive);
  const checked=await openBatchArchive(fs.readFileSync(archive,"utf8"));assert.equal(checked.records.length,104);assert.equal(checked.complete,true);
  assert.equal(await page.locator('input[type="file"]').count(),0);
- await page.locator(".topbar").getByRole("button",{name:"Запустить",exact:true}).click();
- await page.getByRole("status").filter({hasText:"Экспериментальная серия завершена"}).waitFor({timeout:180000});
- const panel=page.locator(".r27-summary-panel");
- await panel.getByRole("group",{name:"Страницы таблицы"}).waitFor();
- assert.equal(await panel.locator("tbody tr").count(),100);
- await panel.getByRole("button",{name:"Далее",exact:true}).click();
- assert.equal(await panel.locator("tbody tr").count(),4);
- await panel.getByRole("button",{name:"В начало",exact:true}).click();
- assert.equal(await panel.locator("tbody tr").count(),100);
- const [download]=await Promise.all([page.waitForEvent("download"),button("Скачать JSON").click()]);
- assert.equal(JSON.parse(fs.readFileSync(await download.path(),"utf8")).records.length,104);
- assert.deepEqual(errors,[]);console.log("E2.33_BROWSER_ACCEPTANCE "+JSON.stringify({records:104,pagination:true,localArchiveVerified:true,internalBrowserSeries:true}));
+ assert.deepEqual(errors,[]);console.log("E2.33_BROWSER_ACCEPTANCE "+JSON.stringify({records:104,localArchiveVerified:true,serviceRouteRemoved:true}));
 }finally{await browser.close();fs.rmSync(dir,{recursive:true,force:true});}

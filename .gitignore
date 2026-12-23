@@ -1,6 +1,7 @@
 # Dependencies and local build output
 node_modules/
 **/dist/
+gui/dist-public/
 .vite/
 gui/.verify-runtime/
 .npm/
@@ -42,6 +43,9 @@ htmlcov/
 *.checkpoint.json
 *.stop
 gui/verification.json
+/gui/npm-audit-report.json
+/gui/npm-audit-production.json
+/gui/npm-audit-full.json
 gui/*.png
 gui/*.webp
 gui/*.svg
@@ -77,3 +81,26 @@ Desktop.ini
 /research/automatic-decisions/reference/*.csv
 /research/automatic-decisions/reference/checks.txt
 /docs/ui-redesign/
+
+# Cloudflare local secret bindings
+.dev.vars
+.dev.vars.*
+
+# AI Gateway local SQLite quota state
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite-journal
+.wrangler/
+
+.ai-operator-quota.sqlite*
+
+# Private AI operator configuration (never commit, including backups)
+ai-secrets.local.json
+ai-secrets.local.json.*
+ai-secrets.local.*
+
+# Operator local benchmark and smoke evidence
+/openwebui-smoke-results.json
+/ai-benchmark-*.json
+/ai-benchmark-*.jsonl

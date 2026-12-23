@@ -1,0 +1,66 @@
+{
+  "rows": [
+    {
+      "n": 21,
+      "f": 4,
+      "horizon": 10,
+      "orderedPairs": 420,
+      "processedEvidence": 4200,
+      "initMs": 4,
+      "meanTickMs": 18.5,
+      "p95TickMs": 25,
+      "maxTickMs": 25,
+      "firstDecision": null,
+      "coverage": 0,
+      "finalAdmitted": 0,
+      "finalQuarantined": 0
+    },
+    {
+      "n": 50,
+      "f": 10,
+      "horizon": 10,
+      "orderedPairs": 2450,
+      "processedEvidence": 24500,
+      "initMs": 20,
+      "meanTickMs": 88.5,
+      "p95TickMs": 107,
+      "maxTickMs": 107,
+      "firstDecision": null,
+      "coverage": 0,
+      "finalAdmitted": 0,
+      "finalQuarantined": 0
+    },
+    {
+      "n": 100,
+      "f": 20,
+      "horizon": 10,
+      "orderedPairs": 9900,
+      "processedEvidence": 99000,
+      "initMs": 63,
+      "meanTickMs": 337.8,
+      "p95TickMs": 361,
+      "maxTickMs": 361,
+      "firstDecision": null,
+      "coverage": 0,
+      "finalAdmitted": 0,
+      "finalQuarantined": 0
+    },
+    {
+      "n": 160,
+      "f": 32,
+      "horizon": 10,
+      "orderedPairs": 25440,
+      "processedEvidence": 254400,
+      "initMs": 132,
+      "meanTickMs": 883.1,
+      "p95TickMs": 959,
+      "maxTickMs": 959,
+      "firstDecision": null,
+      "coverage": 0,
+      "finalAdmitted": 0,
+      "finalQuarantined": 0
+    }
+  ],
+  "scope": "dense deterministic nominal workload, fixed synthetic evidence; timing depends on runtime and hardware",
+  "runtime": "adapted V8 isolate, Date.now, single run; short smoke only"
+}
