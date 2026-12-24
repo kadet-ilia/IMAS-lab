@@ -70,7 +70,8 @@ export async function generateScientificReport(gateway,packet,request,{sourceRes
  // Size the actual annotated rows, including metric labels and interpretation rules.
  const research=researchContext(packet);
  const annotatedFacts=packet.facts.map(f=>({...f,label:reportFactLabel(f),unitLabel:reportFactUnit(f),interpretation:interpretationFor(f,packet.experiment)}));
- const large=maxBytes>16384&&bytes(data)+bytes(research)+bytes(annotatedFacts)>96000;
+ // Projected traces can have many fragments even when the projection is small.
+ const large=maxBytes>16384&&((privateSource&&trace&&!raw)||bytes(data)+bytes(research)+bytes(annotatedFacts)>96000);
  const contextTokens=local?(large&&(!contextWindow||contextWindow>=32768)?32768:contextWindow&&contextWindow<16384?8192:16384):undefined;
  const budget=Math.min(maxBytes,(contextTokens??contextWindow??32768)-request.maxOutputTokens-1536);
  const formal=packet.experiment==="E4"?{verdict:packet.facts.find(f=>f.metric==="verdict")?.value,

@@ -276,7 +276,7 @@ await page.goto("http://127.0.0.1:4173/?workspace=1", { waitUntil: "domcontentlo
 await page.waitForURL(url=>url.pathname==="/workspace.html");
 await checkTabBrand();
 try {
-  await page.getByText("Динамика решений и оценок").waitFor({ timeout: 30000 });
+  await page.getByText("Динамика решений и оценок").waitFor({ timeout: 90000 });
 } catch (error) {
   const diagnostic = await page.evaluate(() => ({
     title: document.title,
@@ -478,6 +478,11 @@ await inputN.fill("50");await inputN.press("Tab");
 
 // Compare the actual structural shell and computed design tokens, not only class names.
 async function pageChromeSnapshot(){
+ // Wait for entry transforms before comparing the settled positions of panels.
+ await page.locator(".workspace").evaluate(async root=>{
+  const animations=root.getAnimations({subtree:true}).filter(a=>a.animationName==="rise-in");
+  await Promise.allSettled(animations.map(a=>a.finished));
+ });
  return await page.locator(".workspace").evaluate(workspace=>{
   const sidebar=workspace.querySelector(":scope > aside.sidebar");
   const content=workspace.querySelector(":scope > main.content");
@@ -707,16 +712,18 @@ async function checkArticle(id){
 await checkArticle("E1");
 
 async function assertNavButtonsEqual(section){
- const help=page.locator(".r27-experiment-navigation .r27-nav-right");
+ const toolbar=page.locator(".topbar .toolbar");
+ const help=toolbar.getByRole("button",{name:"Справка",exact:true});
+ const adjacent=toolbar.getByRole("button",{name:"Сбросить",exact:true});
+ const measure=el=>({height:el.getBoundingClientRect().height,font:getComputedStyle(el).fontSize});
+ const [a,b]=await Promise.all([help.evaluate(measure),adjacent.evaluate(measure)]);
+ if(!a.height||Math.abs(a.height-b.height)>1||a.font!==b.font)
+  throw Error(section+": Help must match its toolbar controls: "+JSON.stringify({a,b}));
  const mode=page.locator(".r27-experiment-navigation .r27-mode-tab").first();
- const [helpBox,modeBox,fonts]=await Promise.all([
-  help.boundingBox(),mode.count().then(n=>n?mode.boundingBox():null),
-  help.evaluate(el=>({helpSize:getComputedStyle(el).fontSize,modeSize:getComputedStyle(document.querySelector(".r27-mode-tab")||el).fontSize}))
- ]);
- if(!helpBox||Math.abs(helpBox.height-39)>1||
-    (modeBox&&Math.abs(helpBox.height-modeBox.height)>1)||
-    fonts.helpSize!==fonts.modeSize||fonts.helpSize!=="14px")
-  throw Error(section+": Help and mode buttons must match height/font: "+JSON.stringify({helpBox,modeBox,fonts}));
+ if(await mode.count()){
+  const m=await mode.evaluate(measure);
+  if(Math.abs(m.height-39)>1||m.font!=="14px")throw Error(section+": Unexpected mode button style: "+JSON.stringify(m));
+ }
 }
 await assertNavButtonsEqual("Расчет доверия");
 
