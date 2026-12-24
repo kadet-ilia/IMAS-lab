@@ -3,10 +3,10 @@ on:
   push:
     branches: [IMAS_Lab_test]
     paths:
-      - 'gui/scripts/e2-paired-interaction-pilot.mjs'
+      - 'research/E2/e2-paired-interaction-pilot.mjs'
       - 'gui/src/automaticDecisions/interactionPaired.js'
       - 'gui/src/automaticDecisions/interactionExact.js'
-      - 'research/automatic-decisions/reference/paired_interaction_reference.py'
+      - 'tests/automatic-decisions/reference/paired_interaction_reference.py'
       - '.github/workflows/e2-paired-interaction.yml'
   workflow_dispatch:
 jobs:
@@ -23,11 +23,11 @@ jobs:
           python-version: '3.13'
       - name: Run paired configurations
         working-directory: gui
-        run: node scripts/e2-paired-interaction-pilot.mjs paired-interaction-results
+        run: node ../research/E2/e2-paired-interaction-pilot.mjs paired-interaction-results
       - name: Independent rational reference and nested frequency checks
         run: |
           set -o pipefail
-          python research/automatic-decisions/reference/paired_interaction_reference.py gui/paired-interaction-results/primary.json | tee gui/paired-interaction-results/reference.json
+          python tests/automatic-decisions/reference/paired_interaction_reference.py gui/paired-interaction-results/primary.json | tee gui/paired-interaction-results/reference.json
         shell: bash
       - uses: actions/upload-artifact@v4
         if: always()

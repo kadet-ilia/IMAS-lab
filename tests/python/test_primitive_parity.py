@@ -10,7 +10,7 @@ from collections import deque
 from pathlib import Path
 
 import numpy as np
-from experiment import (
+from research.E1.experiment import (
     ExperimentConfig,
     direct_trust_from_history,
     regularized_eigentrust,

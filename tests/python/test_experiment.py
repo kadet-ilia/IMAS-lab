@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 
-from experiment import (
+from research.E1.experiment import (
     ExperimentConfig,
     paired_bootstrap_differences,
     plot_sensitivity,

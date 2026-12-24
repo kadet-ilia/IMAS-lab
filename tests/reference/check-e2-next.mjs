@@ -28,6 +28,6 @@ for(const experiment of ["sobol","morris"]){
  const values=records.map(r=>[r.coverage,r.loss,r.tight]),rows=summarizeStudy("sensitivity",c,records).rows;
  data.sensitivity.push({experiment,units,values,rows});
 }
-const child=spawnSync(process.env.PYTHON||"python",["../research/automatic-decisions/reference/next_reference.py"],{input:JSON.stringify(data),encoding:"utf8",maxBuffer:16*1024*1024});
+const child=spawnSync(process.env.PYTHON||"python",["../tests/automatic-decisions/reference/next_reference.py"],{input:JSON.stringify(data),encoding:"utf8",maxBuffer:16*1024*1024});
 if(child.error)throw child.error;if(child.status!==0)throw Error(child.stderr+"\n"+child.stdout);
 console.log(child.stdout);if(process.argv[2])fs.writeFileSync(process.argv[2],child.stdout);

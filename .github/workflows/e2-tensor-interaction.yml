@@ -3,10 +3,10 @@ on:
   push:
     branches: [IMAS_Lab_test]
     paths:
-      - 'gui/scripts/e2-tensor-pilot.mjs'
+      - 'research/E2/e2-tensor-pilot.mjs'
       - 'gui/src/automaticDecisions/interactionTensor.js'
       - 'gui/src/automaticDecisions/interactionExact.js'
-      - 'research/automatic-decisions/reference/tensor_interaction_reference.py'
+      - 'tests/automatic-decisions/reference/tensor_interaction_reference.py'
       - '.github/workflows/e2-tensor-interaction.yml'
   workflow_dispatch:
 jobs:
@@ -24,13 +24,13 @@ jobs:
       - name: Run matched tensor pilot
         working-directory: gui
         run: |
-          node scripts/e2-tensor-pilot.mjs tensor-results 5
-          node scripts/e2-tensor-pilot.mjs tensor-results-refined 7
+          node ../research/E2/e2-tensor-pilot.mjs tensor-results 5
+          node ../research/E2/e2-tensor-pilot.mjs tensor-results-refined 7
       - name: Independent rational monomial reference
         run: |
           set -o pipefail
-          python research/automatic-decisions/reference/tensor_interaction_reference.py gui/tensor-results/primary.json | tee gui/tensor-results/reference.json
-          python research/automatic-decisions/reference/tensor_interaction_reference.py gui/tensor-results-refined/primary.json | tee gui/tensor-results-refined/reference.json
+          python tests/automatic-decisions/reference/tensor_interaction_reference.py gui/tensor-results/primary.json | tee gui/tensor-results/reference.json
+          python tests/automatic-decisions/reference/tensor_interaction_reference.py gui/tensor-results-refined/primary.json | tee gui/tensor-results-refined/reference.json
         shell: bash
       - uses: actions/upload-artifact@v4
         if: always()

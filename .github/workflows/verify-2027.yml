@@ -10,11 +10,8 @@ on:
       - 'gui/**'
       - 'ai-gateway/**'
       - 'docs/ai-gateway/**'
-      - 'research/automatic-decisions/**'
+      - 'research/**'
       - 'README.md'
-      - 'experiment.py'
-      - 'validate_external_calibration.py'
-      - 'scientific_release_gate.py'
       - 'tests/**'
       - 'requirements.txt'
       - '.github/workflows/verify-2027.yml'
@@ -24,16 +21,12 @@ on:
       - 'gui/**'
       - 'ai-gateway/**'
       - 'docs/ai-gateway/**'
-      - 'research/automatic-decisions/**'
+      - 'research/**'
       - 'README.md'
-      - 'experiment.py'
-      - 'validate_external_calibration.py'
-      - 'scientific_release_gate.py'
       - 'tests/**'
       - 'requirements.txt'
       - 'audit/scientific-integrity/**'
       - '.gitignore'
-      - 'encoding_audit.py'
       - '.github/workflows/verify-2027.yml'
   workflow_dispatch:
 jobs:
@@ -49,7 +42,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
-      - run: python -m pip install -r research/automatic-decisions/reference/requirements.txt -r gui/scripts/e2-local-requirements.txt
+      - run: python -m pip install -r tests/automatic-decisions/reference/requirements.txt -r research/E2/e2-local-requirements.txt
       - run: npm ci
         working-directory: gui
       - run: npm run test
@@ -97,11 +90,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: python -m pip install -r research/automatic-decisions/reference/requirements.txt
-      - run: python research/automatic-decisions/reference/experiment.py
+      - run: python -m pip install -r tests/automatic-decisions/reference/requirements.txt
+      - run: python tests/automatic-decisions/reference/experiment.py
         env:
           OPENBLAS_NUM_THREADS: '1'
-      - run: python research/automatic-decisions/reference/extra_checks.py
+      - run: python tests/automatic-decisions/reference/extra_checks.py
         env:
           OPENBLAS_NUM_THREADS: '1'
       - run: npm run e2:fixtures
@@ -114,11 +107,11 @@ jobs:
         working-directory: gui
         run: node ../tests/reference/check-e2-extended.mjs
       - name: Independent dynamics P0 arithmetic
-        run: python research/automatic-decisions/reference/dynamics_reference.py
+        run: python tests/automatic-decisions/reference/dynamics_reference.py
       - name: Independent robustness TV inequalities
-        run: python research/automatic-decisions/reference/robustness_p0_reference.py
+        run: python tests/automatic-decisions/reference/robustness_p0_reference.py
       - name: Exact rational interaction reference
-        run: python research/automatic-decisions/reference/interaction_reference.py
+        run: python tests/automatic-decisions/reference/interaction_reference.py
       - name: Independent E2 dynamic, Bayesian and partial-data reference
         working-directory: gui
         run: node ../tests/reference/check-e2-next.mjs e2-next-verification.json
@@ -138,8 +131,8 @@ jobs:
           name: imas-e2-reproducibility
           path: |
             gui/public/e2-fixtures.json
-            research/automatic-decisions/reference/*.csv
-            research/automatic-decisions/reference/checks.txt
+            tests/automatic-decisions/reference/*.csv
+            tests/automatic-decisions/reference/checks.txt
             gui/e2-next-verification.json
             gui/e2-late-verification.json
             gui/e2-audited-verification.json
@@ -159,7 +152,7 @@ jobs:
       - name: Cross-language independent reference and legacy Python regressions
         run: python -m unittest discover -s tests/python -t . -v
       - name: UP-36 evidence-readiness report (not scientific acceptance)
-        run: python scientific_release_gate.py --output acceptance-readiness.json
+        run: python tests/python/scientific_release_gate.py --output acceptance-readiness.json
       - name: Upload fail-closed scientific acceptance blockers
         if: always()
         uses: actions/upload-artifact@v4

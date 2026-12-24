@@ -130,7 +130,7 @@ const article=page.locator("#hoArticle");
 const definitions=[
   ["E1","trace","Математическая модель интеллектуальной мультиагентной системы"],
   ["E2","study-uncertainty","Модель распределённой поддержки принятия решений"],
-  ["E3","study-probgraph","Графо-вероятностное моделирование"],
+  ["E3","study-probgraph","Графо-вероятностная модель реализации угроз"],
   ["E4","study-petri","Формальное моделирование"],
   ["E5","study-cascade","Метод оценки рисков нарушения функционирования"],
   ["E7","t3","Метод статистически обоснованного управления доверием"],
@@ -936,7 +936,7 @@ await page.screenshot({ path: helpScreenshot, fullPage: false });
 
 const legacyHelpSections = await page.locator(".help-toc a").count();
 
-const researchTabs = ["Автоматические решения", "Коллективное решение", "Опасные состояния", "Каскадные последствия", "Нарушение коллективного решения"];
+const researchTabs = ["Автоматические решения", "Реализация угроз", "Опасные состояния", "Каскадные последствия", "Нарушение коллективного решения"];
 const researchValues = ["study-uncertainty","study-probgraph","study-petri","study-cascade","study-misinformation"];
 for (let i=0; i<researchTabs.length; i++) {
   await page.getByRole("combobox", { name: "Выбор эксперимента" }).selectOption(researchValues[i]);
@@ -1937,7 +1937,27 @@ for(const [studyId,name] of [
   throw Error("NZ-11: graph replay does not reproduce baseline paired outcome");
  if(name==="cascade"&&result.replay.frames.at(-1).value!==result.pairedRuns[0].methods[0].loss)
   throw Error("NZ-11: cascade replay does not reproduce baseline paired loss");
- if(name!=="petri"){
+ if(name==="probgraph"){
+  const valid=await page.locator(".study-pair").evaluate(grid=>{
+   const left=grid.querySelector(".e3-overview-results");
+   const summary=left?.querySelector(":scope > .r27-study-summary");
+   const chart=summary?.nextElementSibling;
+   const graph=grid.querySelector(".r27-replay");
+   if(!chart?.matches(".study-focus")||!graph)return false;
+   const a=summary.getBoundingClientRect(),b=chart.getBoundingClientRect(),g=graph.getBoundingClientRect();
+   const gap=parseFloat(getComputedStyle(grid).columnGap);
+   const stacked=getComputedStyle(grid).gridTemplateColumns.split(" ").length===1;
+   const width=(grid.clientWidth-(stacked?0:gap))*(stacked ? .75 : .375);
+   const headers=[summary,chart,graph].map(panel=>panel.querySelector("h2,h3"));
+   const consistent=headers.every(h=>h?.querySelector(".block-info")&&getComputedStyle(h).font===getComputedStyle(headers[0]).font);
+   const aligned=stacked||(Math.abs(a.top-g.top)<2&&Math.abs(b.bottom-g.bottom)<2);
+   return consistent&&aligned&&chart.querySelectorAll(".spread-legend > div").length===4&&
+    a.bottom<=b.top+1&&Math.abs(g.width-width)<2&&
+    (stacked?b.bottom<=g.top+1:Math.max(a.right,b.right)<=g.left+1)&&
+    chart.querySelector("h2")?.textContent==="Доля поражённых агентов";
+  });
+  if(!valid)throw Error("E3: expected results and affected share beside the reduced replay");
+ }else if(name!=="petri"){
   const widths=await page.locator(".r27-study-topline").evaluate(grid=>[...grid.children].map(x=>x.getBoundingClientRect().width));
   if(widths.length!==2||Math.abs(widths[0]-widths[1])>3)
    throw Error("UI: unequal graph and matrix widths for "+name+": "+JSON.stringify(widths));

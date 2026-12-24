@@ -4,7 +4,7 @@ import {makeQueueTelemetry,delayGrid,survival} from "../../../gui/src/automaticD
 import {analyticProfile,outcomeCounts,aggregateTelemetry,designFront,selectQueue,queueCsv,buildQueueAnalytics,selectionExport,queueRunDistribution,QUEUE_ANALYTICS_SCHEMA} from "../../../gui/src/automaticDecisions/queueAnalytics.js";
 import {buildQueueResults} from "../../../gui/src/automaticDecisions/queueResults.js";
 import {EXTRA_DEFAULTS,studyPlan,evaluateUnit,summarizeStudy} from "../../../gui/src/automaticDecisions/extendedStudies.js";
-import {config as robustConfig} from "../../../gui/scripts/e2-robust-joint-campaign.mjs";
+import {config as robustConfig} from "../../../research/E2/e2-robust-joint-campaign.mjs";
 const near=(a,b,t=1e-8)=>assert.ok(Number.isFinite(a)&&Math.abs(a-b)<=t,JSON.stringify([a,b]));
 test("fixed-window exact integration, reserve phases, event boundaries",()=>{
  const z=makeQueueTelemetry(1,3,["A"],2);

@@ -30,7 +30,7 @@ if errorlevel 1 exit /b 1
 if errorlevel 1 exit /b 1
 "%VENV_PYTHON%" -X utf8 "%ROOT_DIR%\check_environment.py"
 if errorlevel 1 exit /b 1
-"%VENV_PYTHON%" -X utf8 "%ROOT_DIR%\encoding_audit.py"
+"%VENV_PYTHON%" -X utf8 "%ROOT_DIR%\tests\python\encoding_audit.py"
 if errorlevel 1 exit /b 1
 
 echo Python dependencies were installed in: %VENV_DIR%

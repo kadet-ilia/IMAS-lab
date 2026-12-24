@@ -26,7 +26,7 @@ for(const [id,config] of Object.entries(configs)){
    assert.ok(entry.edges.every(e=>e.length===2));
    assert.ok(entry.eventTape.every(t=>t.length===entry.edges.length));
    assert.ok(entry.eventTape.every(t=>t.every(v=>v>=0&&v<1)));
-   assert.equal(entry.methodDefenses.length,id==="probgraph"?3:2);
+   assert.equal(entry.methodDefenses.length,id==="probgraph"?21:2);
    eventCount+=entry.edges.length*entry.eventTape.length;
   }
   assert.equal(eventCount,journal.edgeEventCount);

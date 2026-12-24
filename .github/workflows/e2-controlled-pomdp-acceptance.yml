@@ -19,8 +19,8 @@ jobs:
       - name: Final targeted controlled POMDP acceptance
         run: |
           node --test tests/js/automaticDecisions/controlledPomdp.test.mjs tests/js/automaticDecisions/dynamicPomdp.test.mjs
-          node gui/scripts/e2-controlled-pomdp-campaign.mjs controlled-reference.jsonl 0 8 controls
-          python research/automatic-decisions/reference/controlled_pomdp.py controlled-reference.jsonl
+          node research/E2/e2-controlled-pomdp-campaign.mjs controlled-reference.jsonl 0 8 controls
+          python tests/automatic-decisions/reference/controlled_pomdp.py controlled-reference.jsonl
       - name: Build and verify controlled POMDP interface
         working-directory: gui
         run: |
@@ -31,8 +31,8 @@ jobs:
           node ../tests/browser/controlledPomdp.mjs
       - name: Frozen 128-case pilot with paired intervention ablation
         run: |
-          node gui/scripts/e2-controlled-pomdp-campaign.mjs controlled-pilot.jsonl 0 128 pilot
-          python research/automatic-decisions/reference/controlled_pomdp.py controlled-pilot.jsonl
+          node research/E2/e2-controlled-pomdp-campaign.mjs controlled-pilot.jsonl 0 128 pilot
+          python tests/automatic-decisions/reference/controlled_pomdp.py controlled-pilot.jsonl
       - uses: actions/upload-artifact@v4
         if: always()
         with:

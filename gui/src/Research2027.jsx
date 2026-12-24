@@ -1,7 +1,9 @@
+import {BlockHelp} from "./BlockHelp.jsx";
+import {TemporalE3} from "./TemporalE3.jsx";
 import {StudyFocus} from "./StudyFocus.jsx";
 import {AutomaticDecisions} from "./automaticDecisions/AutomaticDecisions.jsx";
 import React, {forwardRef,useEffect,useImperativeHandle,useMemo,useRef,useState} from "react";
-import {Bar,BarChart,CartesianGrid,Legend,ResponsiveContainer,Tooltip,XAxis,YAxis} from "recharts";
+import {Line,LineChart,ReferenceLine,Bar,BarChart,CartesianGrid,Legend,ResponsiveContainer,Tooltip,XAxis,YAxis} from "recharts";
 import {STUDY_DEFS,toCsv,validateStudy,buildResearchReplay} from "./research2027.js";
 import {runResearchBrowser,stopResearchBrowser} from "./researchBrowserClient.js";
 import {TopologyPlayback,StudyVisualization,ScenarioComparisonMatrix} from "./ExperimentVisuals.jsx";
@@ -22,6 +24,7 @@ const FIELD={
  edgeProbability:["pₑ — вероятность ребра","Вероятность ориентированной связи от агента к агенту.",.01],
  spread:["pₛ — распространение","Условная вероятность передачи воздействия по доступному ориентированному ребру за такт.",.01],
  steps:["T — горизонт моделирования","Максимальное число дискретных временных тактов.",1],
+ riskLimit:["τ – порог риска","Верхняя граница риска должна быть строго ниже τ.",.01],
  criticalFraction:["q — опасная доля","Порог доли скомпрометированных агентов, задающий опасное состояние.",.01],
  detectionDelay:["τ — задержка обнаружения","Первый такт, начиная с которого разрешается переход изоляции.",1],
  criticalCount:["K — опасное число","Достижимость опасного состояния проверяется по числу скомпрометированных агентов.",1],
@@ -47,12 +50,23 @@ const glossary=[
 ];
 const fmt=(x)=>x===null||x===undefined?"—":typeof x==="number"?(Number.isInteger(x)?String(x):x.toLocaleString("ru-RU",{maximumFractionDigits:4})):String(x);
 const pctFields=FRACTION_METRICS;
-const metricNames={correctUnconditional:"Правильные решения / все опыты",accuracy:"Точность среди выданных решений",coverage:"Доля выданных решений",errorRate:"Доля неправильных решений",dangerProbability:"Вероятность опасного состояния",expectedFraction:"Средняя доля поражённых",p95Fraction:"95-й процентиль поражения",expectedDamage:"Средний ущерб",excessDamage:"Каскадный ущерб",es95:"ES95",es95CI95Low:"ES95 нижняя граница",es95CI95High:"ES95 верхняя граница",tailSamples:"Эквивалентный объём хвоста",tailWarning:"Предупреждение о хвостовой оценке",wrongProbability:"Вероятность неверного решения",meanDeviation:"Среднее смещение",abstentionProbability:"Доля отказов",risk:"Нормированный риск",costWrong:"Цена неправильного решения",costRefuse:"Цена отказа",meanObservationAge:"Возраст наблюдения, такт (не задержка решения)",dangerCI95Low:"P опасности: нижняя 95%",dangerCI95High:"P опасности: верхняя 95%",dangerEvents:"Число опасных исходов",reductionDanger:"Снижение вероятности опасности",reductionDamage:"Снижение ожидаемого ущерба",pRaw:"p (исходное)",pHolm:"p (Холм)",holmReject05:"Значимо при FWER 5%",pRawDamage:"p ущерба (исходное)",pRawDanger:"p опасности (исходное)",pHolmDamage:"p ущерба (Холм)",pHolmDanger:"p опасности (Холм)",holmRejectDamage05:"Ущерб: FWER 5%",holmRejectDanger05:"Опасность: FWER 5%"};
+const metricNames={riskUpper:"Верхняя граница риска",correctUnconditional:"Правильные решения / все опыты",accuracy:"Точность среди выданных решений",coverage:"Доля выданных решений",errorRate:"Доля неправильных решений",dangerProbability:"Вероятность опасного состояния",expectedFraction:"Средняя доля поражённых",p95Fraction:"95-й процентиль поражения",expectedDamage:"Средний ущерб",excessDamage:"Каскадный ущерб",es95:"ES95",es95CI95Low:"ES95 нижняя граница",es95CI95High:"ES95 верхняя граница",tailSamples:"Эквивалентный объём хвоста",tailWarning:"Предупреждение о хвостовой оценке",wrongProbability:"Вероятность неверного решения",meanDeviation:"Среднее смещение",abstentionProbability:"Доля отказов",risk:"Нормированный риск",costWrong:"Цена неправильного решения",costRefuse:"Цена отказа",meanObservationAge:"Возраст наблюдения, такт (не задержка решения)",dangerCI95Low:"P опасности: нижняя 95%",dangerCI95High:"P опасности: верхняя 95%",dangerEvents:"Число опасных исходов",reductionDanger:"Снижение вероятности опасности",reductionDamage:"Снижение ожидаемого ущерба",pRaw:"p (исходное)",pHolm:"p (Холм)",holmReject05:"Значимо при FWER 5%",pRawDamage:"p ущерба (исходное)",pRawDanger:"p опасности (исходное)",pHolmDamage:"p ущерба (Холм)",pHolmDanger:"p опасности (Холм)",holmRejectDamage05:"Ущерб: FWER 5%",holmRejectDanger05:"Опасность: FWER 5%"};
 function download(name,text,type){const blob=new Blob([text],{type}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);}
 function ScientificGraph({result,metric}) {
  const rows=result.rows||[];const methods=[...new Set(rows.map(x=>x.method).filter(Boolean))],scenarios=[...new Set(rows.map(x=>x.scenario))];
  const chart=scenarios.map(s=>{const item={scenario:s};rows.filter(r=>r.scenario===s).forEach(x=>item[x.method]=x[metric]);return item;});
  if(!metric||!methods.length)return null;
+ if(result.requirements){
+  const grid=methods.map(method=>Object.fromEntries(rows.filter(r=>r.method===method).flatMap(r=>[["eta",Math.round(r.defense*100)],[r.scenario,r[metric]]])))
+  return <div className="r27-chart" role="img" aria-label="Зависимость показателя от снижения вероятности передачи">
+   <ResponsiveContainer width="100%" height={380}><LineChart data={grid} margin={{top:8,right:24,left:6,bottom:8}}>
+    <CartesianGrid vertical={false} stroke="var(--wb-border)"/><XAxis dataKey="eta" tickFormatter={v=>v+" %"}/>
+    <YAxis tickFormatter={v=>formatStudyValue(metric,v)} width={78} domain={pctFields.has(metric)?[0,1]:[0,"auto"]}/>
+    <Tooltip labelFormatter={v=>"η = "+v+" %"} formatter={v=>formatStudyValue(metric,v)}/><Legend/>
+    {["dangerProbability","riskUpper"].includes(metric)&&<ReferenceLine y={result.config.riskLimit} stroke="var(--wb-secondary)" strokeDasharray="4 4" label="τ"/>}
+    {scenarios.map((name,i)=><Line key={name} dataKey={name} stroke={METHOD_COLORS[i]} dot={{r:2}} strokeWidth={2} isAnimationActive={false}/>)}
+   </LineChart></ResponsiveContainer></div>
+ }
  const isProbability=pctFields.has(metric);
  return <div className="r27-chart" role="img" aria-label={"Сравнение по показателю "+(metricNames[metric]||metric)}>
   <ResponsiveContainer width="100%" height={Math.max(310,scenarios.length*66+120)}>
@@ -72,7 +86,7 @@ function PetriGraph({result}) {
   {coords.map(({x,y},i)=><g key={i}><circle cx={x} cy={y} r="22" fill={i===0?"#f2c1b6":"#d8e8fa"} stroke={i===0?"#c34d39":"#346caa"} strokeWidth="2"/><text x={x} y={y+5} textAnchor="middle" fontSize="13" fontWeight="600" fill="#1d3c5b">A{i+1}</text></g>)}
  </svg>;
 }
-function ResultTable({rows}){if(!rows?.length)return null;const cols=Object.keys(rows[0]);return <div className="r27-table-scroll"><table className="r27-table"><thead><tr>{cols.map(col=><th key={col}>{{criterion:"Критерий",value:"Значение",scenario:"Сценарий",method:"Метод",runs:"Прогоны",initialCount:"Начальное число",defense:"Снижение передачи",directDamage:"Прямой ущерб",compromised:"Скомпрометировано"}[col]||metricNames[col]||col}</th>)}</tr></thead><tbody>{rows.map((row,i)=><tr key={i}>{cols.map(col=><td key={col}>{formatStudyValue(col,row[col])}</td>)}</tr>)}</tbody></table></div>;}
+function ResultTable({rows}){if(!rows?.length)return null;const cols=Object.keys(rows[0]);return <div className="r27-table-scroll"><table className="r27-table"><thead><tr>{cols.map(col=><th key={col}>{{criterion:"Критерий",value:"Значение",scenario:"Сценарий",method:"Метод",runs:"Прогоны",initialCount:"Начальное число",riskUpper:"Верхняя граница риска",belowLimit:"Ниже порога",defense:"Снижение вероятности передачи",directDamage:"Прямой ущерб",compromised:"Скомпрометировано"}[col]||metricNames[col]||col}</th>)}</tr></thead><tbody>{rows.map((row,i)=><tr key={i}>{cols.map(col=><td key={col}>{formatStudyValue(col,row[col])}</td>)}</tr>)}</tbody></table></div>;}
 const KEY_STATS={
  uncertainty:[["correctUnconditional","Правильных решений"],["coverage","Покрытие"],["errorRate","Ошибочных решений"]],
  probgraph:[["dangerProbability","Опасных состояний"],["expectedFraction","Доля поражённых"],["p95Fraction","95-й процентиль"]],
@@ -145,6 +159,14 @@ const LegacyResearchStudy=forwardRef(function LegacyResearchStudy({studyId,navig
   steps:result?.config?.steps??config.steps??null,elapsedMs:result?.elapsedMs??null,
   rows:result?.rows?.length??0});},[studyId,running,config.seed,lastCompletedAt,Boolean(result),onRuntimeChange]);
  const opts=result?.rows?.length?Object.keys(result.rows[0]).filter(x=>x in metricNames && result.rows.some(r=>Number.isFinite(r[x]))):[];
+ const isE3=studyId==="probgraph";
+ const studySummary=result?<section className="panel r27-study-summary">
+       <header className="panel-header"><div><h2>Основные результаты исследования<BlockHelp title="Основные результаты исследования"/></h2><p>Сводные оценки и исходные параметры расчёта</p></div></header>
+       <div className="panel-body">
+         <p>{result.summary}</p>
+         <div className="r27-meta"><span>Зерно: {result.config.seed}</span><span>Прогонов: {result.config.runs}</span><span>Расчёт: {fmt(result.elapsedMs)} мс</span><span>Модель: синтетическая</span></div>
+       </div>
+     </section>:null;
  const focus=<StudyFocus studyId={studyId} config={config} result={result}/>;
  const summaryPanel=<ExperimentPanel chartFrame title="Сводная таблица результатов" subtitle="Показатели расчётов по сценариям и методам" className="r27-summary-panel">
   {studyId==="petri"?focus:null}
@@ -158,28 +180,35 @@ const LegacyResearchStudy=forwardRef(function LegacyResearchStudy({studyId,navig
   progress={<ExperimentProgress running={running} interrupted={Boolean(error)} cacheHit={cacheHit} progress={studyProgress||(result?{message:"Расчёт завершён · "+def.short,completed:1,total:1,percent:100,eta_seconds:0}:{message:"Готов к запуску",completed:0,total:1,percent:0})}/>}
   error={error?<div className="error-banner" role="alert">{error}</div>:null}
  >
+   {studyId==="probgraph"&&<TemporalE3 download={download}/> }
    <ResearchKpis studyId={studyId} result={result} config={config}/>
    <div className={"r27-study-topline study-pair"+(studyId==="petri"?" r27-study-topline-formal":"")}>
+     {isE3&&<div className="e3-overview-results">
+       {studySummary??<ExperimentPanel title="Основные результаты исследования">
+         <p className="r27-note">Запустите эксперимент, чтобы сравнить сценарии распространения угроз.</p>
+       </ExperimentPanel>}
+       {focus}
+     </div>}
      <div className="r27-topology-full">
        <TopologyPlayback replay={result?.replay||previewReplay} compact overview={studyId}
          caption={!result?"Предпросмотр модели · До расчёта":({
-           probgraph:"Один прогон · Компрометация источника без защиты",
+           probgraph:"Один прогон · Компрометация источника · Базовый режим",
            cascade:"Один прогон · Источник A1 без сдерживания",
            misinformation:"Иллюстрация · Два скомпрометированных агента",
            petri:result.verdict==="reachable"?"Трасса-контрпример":"Отдельная траектория · В пределах модели"
          })[studyId]} onExportSvg={onExportSvg}/>
      </div>
-     {studyId==="petri"?summaryPanel:focus}
+     {!isE3&&(studyId==="petri"?summaryPanel:focus)}
    </div>
 
    {result?<>
-     <section className="panel r27-study-summary">
-       <header className="panel-header"><div><h2>Основные результаты исследования</h2><p>Сводные оценки и исходные параметры расчёта</p></div></header>
-       <div className="panel-body">
-         <p>{result.summary}</p>
-         <div className="r27-meta"><span>Зерно: {result.config.seed}</span><span>Прогонов: {result.config.runs}</span><span>Расчёт: {fmt(result.elapsedMs)} мс</span><span>Модель: синтетическая</span></div>
-       </div>
-     </section>
+     {isE3&&result.requirements&&<ExperimentPanel title="Требуемое снижение вероятности передачи нарушения">
+       <p>Опасным считается прогон, в котором поражено не менее {Math.round(result.config.criticalFraction*10000)/100} % агентов. Риск – вероятность такого прогона. Ищем первое значение η от 0 до 100 % с шагом 5 п.п., при котором верхняя граница риска строго ниже {Math.round(result.config.riskLimit*10000)/100} %.</p>
+       <div className="r27-table-scroll"><table className="r27-table"><thead><tr><th>Сценарий</th><th>Минимальное η на сетке</th><th>Частота опасных прогонов</th><th>Верхняя граница риска</th></tr></thead>
+       <tbody>{result.requirements.map(r=><tr key={r.scenario}><td>{r.scenario}</td>{[r.minimum,r.risk,r.upper].map((v,i)=><td key={i}>{v==null?(i===0?"Нет решения":"–"):v.toLocaleString("ru-RU",{style:"percent",maximumFractionDigits:3})}</td>)}</tr>)}</tbody></table></div>
+       <p>Для всех 84 оценок вместе использована односторонняя граница Хёффдинга с доверительной вероятностью не менее 95 %. Если исход известен заранее, указана точная вероятность. Значение η относится к отдельной попытке передачи и задаёт требование к защите.</p>
+     </ExperimentPanel>}
+     {!isE3&&studySummary}
      {studyId!=="petri"?summaryPanel:null}
      {studyId==="petri"?
        <section className="panel r27-petri-report">
@@ -192,7 +221,7 @@ const LegacyResearchStudy=forwardRef(function LegacyResearchStudy({studyId,navig
          </div>
        </section>:
        <section className="panel r27-comparison-panel">
-         <header className="panel-header"><div><h2>Сравнение сценариев и методов</h2><p>Групповые показатели вычислительного эксперимента</p></div>
+         <header className="panel-header"><div><h2>Сравнение сценариев и методов<BlockHelp title="Сравнение сценариев и методов"/></h2><p>Групповые показатели вычислительного эксперимента</p></div>
            <label className="r27-metric">Показатель <select value={metric} onChange={e=>setMetric(e.target.value)}>{opts.map(x=><option value={x} key={x}>{metricNames[x]}</option>)}</select></label>
          </header>
          <div className="panel-body"><ScenarioComparisonMatrix result={result} metric={metric}/><ScientificGraph result={result} metric={metric}/></div>
@@ -227,7 +256,7 @@ const LegacyResearchStudy=forwardRef(function LegacyResearchStudy({studyId,navig
    {result?<>
 
      <section className="panel r27-study-limits">
-       <header className="panel-header"><div><h2>Интерпретация и экспорт</h2><p>Границы применимости и результаты воспроизводимых расчётов</p></div>
+       <header className="panel-header"><div><h2>Интерпретация и экспорт<BlockHelp title="Интерпретация и экспорт"/></h2><p>Границы применимости и результаты воспроизводимых расчётов</p></div>
          <div className="r27-result-tools"><button type="button" onClick={()=>download("imas_"+studyId+"_"+result.config.seed+".csv",toCsv(result.rows),"text/csv;charset=utf-8")}>Скачать CSV</button><button type="button" onClick={()=>download("imas_"+studyId+"_"+result.config.seed+".json",JSON.stringify(result,null,2),"application/json;charset=utf-8")}>Скачать JSON</button>{result.sourceRunJournal?.complete?<button type="button" onClick={()=>download("imas_"+studyId+"_raw_"+result.config.seed+".json",JSON.stringify({modelVersion:result.modelVersion,config:result.config,journal:result.sourceRunJournal,
   rows:result.rows,pairedRuns:result.pairedRuns||null,pairedEffects:result.pairedEffects||null,
   statisticsAudit:result.statisticsAudit,metricIntegrity:result.metricIntegrity},null,2),"application/json;charset=utf-8")}>Скачать исходные прогоны</button>:null}{result.markingJournal?.complete?<button type="button" onClick={()=>download("imas_petri_markings_"+result.config.seed+".json",JSON.stringify({modelVersion:result.modelVersion,config:result.config,journal:result.markingJournal,

@@ -13,7 +13,7 @@ on:
       - 'gui/src/research2027.css'
       - 'tests/js/automaticDecisions/reorganizationR3.test.mjs'
       - 'tests/browser/**'
-      - 'research/automatic-decisions/reorganization/R3*'
+      - 'tests/automatic-decisions/reorganization/R3*'
   workflow_dispatch:
 permissions:
   contents: read

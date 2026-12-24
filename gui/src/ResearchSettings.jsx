@@ -1,3 +1,4 @@
+import {BlockHelp} from "./BlockHelp.jsx";
 import React from "react";
 import {STUDY_DEFS} from "./research2027.js";
 import {ExperimentParameterTooltip} from "./ExperimentLayout.jsx";
@@ -14,6 +15,7 @@ const PARAMETERS={
  edgeProbability:["pₑ — вероятность связи","Вероятность появления ориентированного ребра.",0,1,.01],
  spread:["pₛ — вероятность распространения","Вероятность передачи нарушения по ребру на одном такте.",0,1,.01],
  steps:["T — горизонт, тактов","Число модельных временных тактов.",1,20,1],
+ riskLimit:["τ – порог риска","Требуется, чтобы верхняя граница вероятности опасного состояния была строго ниже τ. Например, 0,10 означает 10 %.",0,1,.01],
  criticalFraction:["q — опасная доля","Минимальная доля поражённых агентов, соответствующая опасному состоянию.",0,1,.01],
  detectionDelay:["τ — начало возможности изоляции","В необязательной модели разрешает, но не требует переход изоляции. В приоритетной идеализированной модели принудительная одновременная изоляция всех обнаруженных агентов начинается с этого такта.",0,20,1],
  isolationPolicy:["Политика изоляции","Необязательная — проверка EF при недетерминированных переходах. Приоритетная — идеальный контроллер: обнаруживает всех заражённых и принудительно изолирует их до любой передачи, начиная с такта τ.",0,1,1],
@@ -41,7 +43,7 @@ const GROUPS={
  probgraph:[
   ["Основные параметры",["agents","runs"]],
   ["Граф взаимодействий",["edgeProbability","steps"]],
-  ["Сценарий распространения",["spread","criticalFraction"]],
+  ["Сценарий распространения",["spread","criticalFraction","riskLimit"]],
  ],
  petri:[
   ["Основные параметры",["agents","runs"]],
@@ -83,9 +85,9 @@ export function ResearchSettings({studyId,config,onChange,onStart,onStop,onReset
  const entries=(fields)=><>{fields.map((key)=><ResearchField key={key} name={key} value={config[key]} disabled={((fixed||studyId==="petri")&&key==="agents")||(studyId==="petri"&&key==="runs")} onChange={onChange}/>)}</>;
  return <aside className="sidebar r27-unified-settings">
   <div className="sidebar-scroll">
-   <h2>Параметры эксперимента</h2>
+   <h2>Параметры эксперимента<BlockHelp title="Параметры эксперимента"/></h2>
    {groups.map(([title,fields],index)=><div key={title} className={index===0?"r27-first-settings":"sidebar-section"}>
-    {index!==0?<h3>{title}</h3>:null}{entries(fields)}
+    {index!==0?<h3>{title}<BlockHelp title={title}/></h3>:null}{entries(fields)}
    </div>)}
    <details className="advanced"><summary>Статистика и вычисления</summary><div className="advanced-body">
      <ResearchField name="seed" value={config.seed} onChange={onChange}/>

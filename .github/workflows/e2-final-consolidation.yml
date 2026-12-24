@@ -37,7 +37,7 @@ jobs:
           done
           test "$(jq -r .status source.json)" = completed
           gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN/jobs?per_page=100" | jq -s '[.[].jobs[]]' > jobs.json
-          python research/automatic-decisions/reference/final_plan_audit.py matrix > matrix.json
+          python tests/automatic-decisions/reference/final_plan_audit.py matrix > matrix.json
       - id: plan
         run: |
           set -euo pipefail
@@ -85,7 +85,7 @@ jobs:
           set -euo pipefail
           test -s evidence/manifest.json
           test -s evidence/units.jsonl
-          python research/automatic-decisions/reference/final_plan_audit.py audit evidence > corrected-audit.json
+          python tests/automatic-decisions/reference/final_plan_audit.py audit evidence > corrected-audit.json
       - uses: actions/upload-artifact@v4
         with:
           name: corrected-e250-original-${{ matrix.block }}-${{ matrix.first }}
@@ -123,11 +123,11 @@ jobs:
               assert target.parent.is_dir()
               shutil.copyfile(p,target)
           PY
-          python research/automatic-decisions/reference/final_plan_audit.py aggregate evidence > original-summary.json
+          python tests/automatic-decisions/reference/final_plan_audit.py aggregate evidence > original-summary.json
           python - <<'PY' | tee final-status.json
           import json
           a=json.load(open("original-summary.json"))
-          b=json.load(open("research/automatic-decisions/E2_50_FIRST_CAMPAIGN_REPLAY.json"))
+          b=json.load(open("research/E2/results/E2_50_FIRST_CAMPAIGN_REPLAY.json"))
           assert a["computationalAudit"] and a["baseConfigurations"]==5120 and a["calculationUnits"]==112640 and a["shards"]==80
           assert b["baseConfigurations"]==5120 and b["calculationUnits"]==112640 and b["shards"]==80
           print(json.dumps({"schema":"imas-e250-closure-v1","originalPlanAudit":True,"firstCampaignReplay":True,"originalPlan":a,"firstCampaignRun":b["sourceRun"],"fieldValidation":"blocked_missing_independent_native_evidence","scientificAcceptance":False,"operationalApproval":False},ensure_ascii=False,indent=2))

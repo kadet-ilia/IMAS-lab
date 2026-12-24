@@ -4,9 +4,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync,existsSync,readdirSync} from "node:fs";
 import {fileURLToPath} from "node:url";
-import {dirname,resolve} from "node:path";
+import {resolve} from "node:path";
 
-const here=dirname(fileURLToPath(new URL("../../gui/src/cloudflareHosting.test.mjs",import.meta.url).href));
+const here=fileURLToPath(new URL("../../gui/src/",import.meta.url));
 const gui=resolve(here,"..");
 const file=path=>readFileSync(resolve(gui,path),"utf8");
 

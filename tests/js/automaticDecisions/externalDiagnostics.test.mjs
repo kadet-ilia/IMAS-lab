@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {EXTRA_DEFAULTS} from "../../../gui/src/automaticDecisions/extendedStudies.js";
 import {externalExample,evaluateExternal} from "../../../gui/src/automaticDecisions/externalValidation.js";
 import {conditionalError,forecastScores} from "../../../gui/src/automaticDecisions/externalDiagnostics.js";
-import {freezeExternal,runExternal} from "../../../gui/scripts/e2-external.mjs";
+import {freezeExternal,runExternal} from "../../../research/E2/e2-external.mjs";
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-10,JSON.stringify([a,b]));
 const c={...EXTRA_DEFAULTS,calibrationMode:"complete",discoverGroups:false,iidTest:false};
 function completions(rows){

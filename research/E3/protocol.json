@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "developmentSeed": 17391,
+  "developmentN": 12,
+  "seed": 2718281,
+  "N": 128,
+  "bootstrapSeed": 91372,
+  "resamples": 10000,
+  "primary": "100*(W0-W.2), equally weighted families, percentile 95% CI lower > 5 pp",
+  "q": [
+    0,
+    0.2,
+    0.5,
+    0.8,
+    1
+  ],
+  "p": 0.5,
+  "tau": 0.1,
+  "K": 3,
+  "n": 6,
+  "m": 7,
+  "designAlternativePP": 7,
+  "secondary": "descriptive only",
+  "timeout": "no exclusions; reject incomplete campaign"
+}

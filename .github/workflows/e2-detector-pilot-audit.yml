@@ -25,8 +25,8 @@ jobs:
       - name: Audit existing 128 configurations without recomputation
         run: |
           python -m pip install scipy
-          python research/automatic-decisions/reference/detector_comparison.py pilot-data/detector-pilot.jsonl
-          python research/automatic-decisions/reference/detector_pilot_summary.py pilot-data/detector-pilot.jsonl detector-pilot-summary.json
+          python tests/automatic-decisions/reference/detector_comparison.py pilot-data/detector-pilot.jsonl
+          python tests/automatic-decisions/reference/detector_pilot_summary.py pilot-data/detector-pilot.jsonl detector-pilot-summary.json
       - uses: actions/upload-artifact@v4
         with:
           name: e2-25-pilot-audit

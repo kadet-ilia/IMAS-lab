@@ -3,7 +3,7 @@
  * values (probabilities are [0,1]), never the formatted percent strings.
  */
 export const FRACTION_METRICS=new Set([
- "correctUnconditional","accuracy","coverage","errorRate","dangerProbability",
+ "riskUpper","correctUnconditional","accuracy","coverage","errorRate","dangerProbability",
  "expectedFraction","p95Fraction","wrongProbability","correctProbability",
  "abstentionProbability","meanExposedFraction","coverageCI95Low","coverageCI95High",
  "correctCI95Low","correctCI95High","accuracyCI95Low","accuracyCI95High",

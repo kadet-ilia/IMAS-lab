@@ -35,7 +35,7 @@ test("archive detector matrix uses exact source data and leaves undefined delay 
  const {DETECTOR_PILOT_DATA}=await import("../../../gui/src/automaticDecisions/detectorPilotData.js");
  const {detectorPilotMatrix}=await import("../../../gui/src/automaticDecisions/dynamicsTransitionAnalytics.js");
  const fs=await import("node:fs");
- const source=JSON.parse(fs.readFileSync(new URL("../../../research/automatic-decisions/E2_DETECTOR_PILOT_RESULTS.json",import.meta.url),"utf8"));
+ const source=JSON.parse(fs.readFileSync(new URL("../../../research/E2/results/E2_DETECTOR_PILOT_RESULTS.json",import.meta.url),"utf8"));
  assert.deepEqual(DETECTOR_PILOT_DATA,source);
  const a=detectorPilotMatrix(source,"short","delay");assert.equal(a.rows.find(r=>r.method==="BOCPD").cells.find(v=>v.stress==="variance").value,null);
 });

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import {runHeadless} from "../../../gui/scripts/run-e2-headless.mjs";
+import {runHeadless} from "../../../research/E2/run-e2-headless.mjs";
 const c={groups:[1,1],u:[[.1,.2],[.8,.9]],rho:[0,0],m:200,reps:1,seed:123,batchTarget:"exact",factor:"prior",from:.2,to:.6,factor2:"drop",from2:0,to2:.4,levels:2,levels2:2};
 test("Headless resumes, preserves completed files and detects tampering",()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),"e2-headless-"));

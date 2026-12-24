@@ -4,9 +4,9 @@ import {readFileSync} from "node:fs";
 import {TRUST_MODEL_VERSION,DEFAULTS} from "../../gui/src/trustEngine.js";
 import {TRUST_METHOD_DEFINITIONS} from "../../gui/src/trustMethods.js";
 
-const source=readFileSync(new URL("./main.jsx",new URL("../../gui/src/trustHelpParity.test.mjs",import.meta.url).href),"utf8");
-const help=readFileSync(new URL("./UnifiedHelp.jsx",new URL("../../gui/src/trustHelpParity.test.mjs",import.meta.url).href),"utf8");
-const simple=readFileSync(new URL("./SimpleGuides.js",new URL("../../gui/src/trustHelpParity.test.mjs",import.meta.url).href),"utf8");
+const source=readFileSync(new URL("../../gui/src/main.jsx",import.meta.url),"utf8");
+const help=readFileSync(new URL("../../gui/src/UnifiedHelp.jsx",import.meta.url),"utf8");
+const simple=readFileSync(new URL("../../gui/src/SimpleGuides.js",import.meta.url),"utf8");
 const article=source.slice(source.indexOf("function TrustHelpArticle()"),source.indexOf("function App()"));
 const toc=source.slice(source.indexOf("const HELP_SECTIONS"),source.indexOf("function TrustHelpArticle()"));
 

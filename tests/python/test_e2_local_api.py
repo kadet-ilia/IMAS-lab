@@ -7,7 +7,7 @@ import tempfile
 import unittest
 import zipfile
 ROOT=Path(__file__).resolve().parents[2]
-sys.path.insert(0,str(ROOT/"gui"/"scripts"))
+sys.path.insert(0,str(ROOT/"research"/"E2"))
 from e2_local_api import LocalStudy
 
 C=dict(groups=[2,2],u=[[.1,.2],[.9,.8]],rho=[.2,.3],m=500,reps=1,seed=197,

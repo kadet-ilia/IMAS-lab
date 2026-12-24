@@ -10,7 +10,7 @@ on:
       - 'gui/src/automaticDecisions/OptimizationP2Panel.jsx'
       - 'tests/js/automaticDecisions/optimizationResearch.test.mjs'
       - 'tests/reference/*optimization-research*'
-      - 'research/automatic-decisions/optimization-research-*.json'
+      - 'research/E2/results/optimization-research-*.json'
       - '.github/workflows/e2-optimization-research.yml'
   workflow_dispatch:
 permissions:
@@ -20,8 +20,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: python3 tests/reference/check-optimization-research.py research/automatic-decisions/optimization-research-pilot-v8.json
-      - run: python3 tests/reference/check-optimization-research.py research/automatic-decisions/optimization-research-full-v8-0.json research/automatic-decisions/optimization-research-full-v8-4.json research/automatic-decisions/optimization-research-full-v8-8.json research/automatic-decisions/optimization-research-full-v8-12.json
+      - run: python3 tests/reference/check-optimization-research.py research/E2/results/optimization-research-pilot-v8.json
+      - run: python3 tests/reference/check-optimization-research.py research/E2/results/optimization-research-full-v8-0.json research/E2/results/optimization-research-full-v8-4.json research/E2/results/optimization-research-full-v8-8.json research/E2/results/optimization-research-full-v8-12.json
   research:
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -31,7 +31,7 @@ jobs:
         with:
           node-version: '22'
       - run: node --test tests/js/automaticDecisions/optimizationResearch.test.mjs tests/js/automaticDecisions/optimizationP2.test.mjs tests/js/automaticDecisions/optimizationView.test.mjs
-      - run: node tests/reference/run-optimization-research.mjs pilot optimization-research-pilot.json
+      - run: node research/E2/run-optimization-research.mjs pilot optimization-research-pilot.json
       - run: python3 tests/reference/check-optimization-research.py optimization-research-pilot.json
       - uses: actions/upload-artifact@v4
         with:
@@ -46,7 +46,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node tests/reference/run-optimization-research.mjs full optimization-research-full.json
+      - run: node research/E2/run-optimization-research.mjs full optimization-research-full.json
       - run: python3 tests/reference/check-optimization-research.py optimization-research-full.json
       - uses: actions/upload-artifact@v4
         with:

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {config,runConfig} from "../../../gui/scripts/e2-long-pomdp-campaign.mjs";
+import {config,runConfig} from "../../../research/E2/e2-long-pomdp-campaign.mjs";
 import {longPomdp,longModels,oracleGrid,validateLongPomdp} from "../../../gui/src/automaticDecisions/longPomdp.js";
 const near=(a,b,tol=1e-7)=>assert.ok(Math.abs(a-b)<=tol,a+" != "+b);
 test("Fixed models normalize; common initial mixture is reconstructed",()=>{

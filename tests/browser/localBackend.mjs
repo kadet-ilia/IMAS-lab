@@ -75,7 +75,7 @@ const launchEnv = usingSystemBrowser
 const browser = await playwright.launch({ executablePath, args: launchArgs, headless: true, env: launchEnv });
 import assert from "node:assert/strict";
 import os from "node:os";
-import {runLocal,exportArchive} from "../../gui/scripts/e2-local.mjs";
+import {runLocal,exportArchive} from "../../research/E2/e2-local.mjs";
 import {openBatchArchive} from "../../gui/src/automaticDecisions/batchArchive.js";
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),"e2-local-browser-")),page=await browser.newPage({viewport:{width:1491,height:1023}});
 const errors=[];page.on("pageerror",e=>errors.push(e.message));

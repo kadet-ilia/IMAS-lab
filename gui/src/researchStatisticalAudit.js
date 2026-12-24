@@ -68,3 +68,13 @@ export function auditResearchInference(id,c,result){
   illustrativeWilsonRunRequirement:limited?worstCaseWilsonPrecision(.05).requiredIndependentRuns:null,
   warnings,issues,valid:issues.length===0};
 }
+
+export function auditTemporal(x) {
+ const valid=Number.isInteger(x.total)&&x.total>0&&Number.isInteger(x.yes)&&x.yes>=0&&x.yes<=x.total&&
+  x.L>=0&&x.L<=x.H&&x.H<=1&&x.W===x.H-x.L&&
+  x.status===(x.yes===0?"below":x.yes===x.total?"above":"unknown")&&
+  (x.status==="unknown")===(Object.keys(x.witnesses).length>0)&&
+  Object.keys(x.witnesses).every(k=>x.C.includes(k))&&x.C.every(k=>x.U.includes(k))
+ if(!valid)throw Error("Нарушена согласованность границ или сравнений E3")
+ return {valid,mode:"exact-enumeration"}
+}

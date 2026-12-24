@@ -3,8 +3,8 @@ on:
   push:
     branches: [IMAS_Lab_test]
     paths:
-      - 'gui/scripts/verify-r5-local.ps1'
-      - 'gui/scripts/r5-local-helpers.ps1'
+      - 'tests/windows/verify-r5-local.ps1'
+      - 'tests/windows/r5-local-helpers.ps1'
       - 'tests/windows/r5-local-smoke.ps1'
       - '.github/workflows/r5-windows-smoke.yml'
   workflow_dispatch:

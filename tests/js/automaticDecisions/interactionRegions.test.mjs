@@ -7,7 +7,7 @@ import {conditionalRisk,bernsteinValue,classifyBernstein} from "../../../gui/src
 import {interactionPoint,symmetricThreeRisk} from "../../../gui/src/automaticDecisions/interactionStudy.js";
 const c={...EXTRA_DEFAULTS,experiment:"interactionRegions",interactionRegionMode:"fixed",interactionDepth:5,interactionCross:0,interactionCases:16,groups:[3],u:[[.2],[.8]],rho:[.4],prior:.5,b:1,f:1,d:0,c:.5,m:200,reps:1,interactionLaw:"shock",interactionLevels:2,rhoFrom:.1,rhoTo:.8,dropFrom:.1,dropTo:.8};
 const close=(a,b,t=1e-9)=>assert.ok(Math.abs(a-b)<=t,JSON.stringify([a,b,t]));
-const refpath=fileURLToPath(new URL("../../../research/automatic-decisions/interaction_exact.py",import.meta.url));
+const refpath=fileURLToPath(new URL("../../../tests/automatic-decisions/interaction_exact.py",import.meta.url));
 function reference(points){
  const v=spawnSync("python",[refpath,"--points"],{input:JSON.stringify(points),encoding:"utf8",maxBuffer:10e6});
  assert.equal(v.status,0,v.stderr);return JSON.parse(v.stdout);

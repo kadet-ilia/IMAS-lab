@@ -68,7 +68,7 @@ test("interactive article preset reproduces the adaptive arm under 10% loss", ()
   assert.equal(a.rows[1].mean_detection_delay_steps, b.delay);
 });
 test("archived paper runs reproduce tables 3–5 and the negative gate result", () => {
-  const a = JSON.parse(readFileSync(new URL("../../gui/src/trustT3/paperResults.json", import.meta.url)));
+  const a = JSON.parse(readFileSync(new URL("../../research/E7/results/paperResults.json", import.meta.url)));
   assert.equal(a.count, 4000);
   assert.equal(
     a.groups.reduce((s, x) => s + x.n, 0),

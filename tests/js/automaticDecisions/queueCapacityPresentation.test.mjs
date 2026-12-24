@@ -1,5 +1,5 @@
 import test from "node:test";import assert from "node:assert/strict";
-import {CAPACITY_ARCHIVE} from "../../../gui/src/automaticDecisions/queueCapacityArchive.js";
+import {CAPACITY_ARCHIVE} from "../../../research/E2/results/queueCapacityArchive.mjs";
 import {capacityDomainGrid,capacityEnvelope,capacitySelection} from "../../../gui/src/automaticDecisions/queueCapacityPresentation.js";
 import {EXTRA_DEFAULTS,studyPlan,evaluateUnit,summarizeStudy} from "../../../gui/src/automaticDecisions/extendedStudies.js";
 test("archived grid, discrete envelope, minimum staffing and pilot selection",()=>{const a=capacityDomainGrid(CAPACITY_ARCHIVE);assert.equal(a.length,9);assert.equal(a.reduce((s,v)=>s+v.eligible,0),37);assert.equal(a.filter(v=>v.sla===.1).every(v=>v.minimumConfigured===null),true);assert.ok(a.every(v=>v.minimumCertified===null));assert.ok(a.filter(v=>v.eligible>0).every(v=>Number.isInteger(v.minimumConfigured)&&v.minimumConfigured>=1&&v.minimumConfigured<=3));assert.equal(capacityEnvelope(CAPACITY_ARCHIVE)[0].largestTestedAdmissible,null);assert.ok(capacitySelection(CAPACITY_ARCHIVE,1,.6).lossReduction>.4);});

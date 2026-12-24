@@ -1,0 +1,37 @@
+{
+  "0": {
+    "exact": 56,
+    "thresholdOnly": 274,
+    "unknown": 182,
+    "required": 903,
+    "ambiguousPairs": 314
+  },
+  "4": {
+    "exact": 100,
+    "thresholdOnly": 276,
+    "unknown": 136,
+    "required": 678,
+    "ambiguousPairs": 207
+  },
+  "10": {
+    "exact": 288,
+    "thresholdOnly": 161,
+    "unknown": 63,
+    "required": 293,
+    "ambiguousPairs": 82
+  },
+  "16": {
+    "exact": 433,
+    "thresholdOnly": 60,
+    "unknown": 19,
+    "required": 87,
+    "ambiguousPairs": 20
+  },
+  "21": {
+    "exact": 512,
+    "thresholdOnly": 0,
+    "unknown": 0,
+    "required": 0,
+    "ambiguousPairs": 0
+  }
+}

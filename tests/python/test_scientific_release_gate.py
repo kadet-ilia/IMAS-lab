@@ -7,8 +7,8 @@ import sys
 import tempfile
 import unittest
 
-from scientific_release_gate import evaluate, main, sha256
-from validate_external_calibration import analyze_file
+from tests.python.scientific_release_gate import evaluate, main, sha256
+from tests.python.validate_external_calibration import analyze_file
 
 
 class ScientificReleaseGateTests(unittest.TestCase):

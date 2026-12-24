@@ -8,7 +8,7 @@ import unittest
 
 import numpy as np
 
-from experiment import ExperimentConfig, build_adjacency, aggregate_actions, verification_matrix
+from research.E1.experiment import ExperimentConfig, build_adjacency, aggregate_actions, verification_matrix
 
 
 class KnownLegacyDivergences(unittest.TestCase):

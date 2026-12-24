@@ -27,7 +27,7 @@ for(let i=0;i<128;i++){
  const N=n(5,1000),k=n(0,N),p=u(.01,.99),ps=seq(n(1,12)).map(()=>u(0,1));
  cases.push({kind:"statistics",id:i,input:{N,k,p,ps},actual:[binomialTail(N,k,p),...holm(ps)]});
 }
-const p=spawnSync("python",["../research/automatic-decisions/reference/late_reference.py"],{input:JSON.stringify(cases),encoding:"utf8",maxBuffer:16*1024*1024});
+const p=spawnSync("python",["../tests/automatic-decisions/reference/late_reference.py"],{input:JSON.stringify(cases),encoding:"utf8",maxBuffer:16*1024*1024});
 if(p.status!==0)throw Error(p.stderr||p.error||"Independent reference failed");
 const result=JSON.parse(p.stdout);
 if(result.cases!==cases.length||result.failures.length)throw Error(JSON.stringify(result));

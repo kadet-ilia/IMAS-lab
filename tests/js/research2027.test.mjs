@@ -126,7 +126,7 @@ test("UP-18/19 each paired graph run keeps unique initial agents and common cond
  for(const trial of run.pairedRuns){
   assert.equal(new Set(trial.initialNodes).size,trial.initialCount);
   assert.ok(trial.initialCount>=1&&trial.initialCount<=3);
-  assert.equal(trial.methods.length,3);
+  assert.equal(trial.methods.length,21);
   assert.ok(trial.methods.every(x=>x.finalFraction===trial.initialCount/3));
   assert.ok(trial.methods.every(x=>x.danger===(trial.initialCount===3?1:0)));
  }
@@ -187,7 +187,7 @@ test("UP-30 Monte-Carlo research probabilities carry Wilson intervals and event 
   assert.equal(row.dangerCI95Low,0);
   assert.ok(row.expectedFractionCI95Low<=row.expectedFraction&&row.expectedFractionCI95High>=row.expectedFraction);
  }
- assert.equal(p.pairedEffects.length,8);
+ assert.equal(p.pairedEffects.length,80);
  for(const effect of p.pairedEffects){
   assert.equal(effect.reductionDanger,0);
   assert.equal(effect.reductionCI95Low,0);
@@ -303,11 +303,11 @@ test("UP-22/31 mandatory Petri policy is faithfully shown by the replay, not arb
 });
 
 
-test("UP-30 E3 controls familywise error across eight paired protection contrasts",()=>{
+test("UP-30 E3 controls familywise error across eighty paired protection contrasts",()=>{
  const a=executeStudy("probgraph",{runs:40,seed:99,spread:.52});
- assert.equal(a.multipleTesting.planned,8);
- assert.equal(a.multipleTesting.tested,8);
- assert.equal(a.pairedEffects.length,8);
+ assert.equal(a.multipleTesting.planned,80);
+ assert.equal(a.multipleTesting.tested,80);
+ assert.equal(a.pairedEffects.length,80);
  for(const effect of a.pairedEffects){
   assert.ok(effect.pRaw>=0&&effect.pRaw<=1);
   assert.ok(effect.pHolm>=effect.pRaw&&effect.pHolm<=1);

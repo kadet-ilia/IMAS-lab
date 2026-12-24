@@ -2,7 +2,7 @@
 // reconstruct fitted policies, replay experiments or validate primary histograms.
 import fs from "node:fs";
 import path from "node:path";
-const dir=process.argv[2]??"research/automatic-decisions";
+const dir=process.argv[2]??"research/E2/results";
 const read=name=>JSON.parse(fs.readFileSync(path.join(dir,name),"utf8"));
 const inputs=[0,8,16,20,24,28,32,40,48,56].map(i=>read("optimization-p2-full-"+i+".json"));
 const expected=read("optimization-p2-full-summary.json");

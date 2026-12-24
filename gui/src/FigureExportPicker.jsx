@@ -25,7 +25,7 @@ export default function FigureExportPicker({activeTab}){
    <div className="figure-export-heading">Экспорт отдельного объекта</div>
    {items.length?items.map(item=><div key={item.index} className="figure-export-row">
     <span title={item.title}>{item.index}. {item.title} — {item.kind}</span>
-    <div>{item.formats.map(format=><button key={format} type="button"
+    <div>{item.formats.map(format=><button key={format} className={format==="SVG"?"svg-action":undefined} type="button"
      aria-label={"Сохранить "+item.index+" в "+format}
      onClick={()=>save(item,format)}>{format}</button>)}</div>
    </div>):<p>На текущей вкладке нет отображаемых графиков или таблиц.</p>}

@@ -227,7 +227,7 @@ function ArchivedPaper({ section }) {
   const [snapshot, setSnapshot] = useState(null);
   const [error, setError] = useState(false);
   React.useEffect(() => {
-    import("./trustT3/paperResults.json").then(
+    import("../../research/E7/results/paperResults.json").then(
       (m) => setSnapshot(m.default),
       () => setError(true),
     );

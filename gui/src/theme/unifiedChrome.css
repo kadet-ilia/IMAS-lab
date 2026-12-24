@@ -41,3 +41,17 @@
 #imas-app .e1mc-svg > rect:first-of-type:is([fill="#fff"],[fill="#ffffff"]) {fill:var(--wb-surface)}
 #imas-app :is(.e1mc-svg,.e1s-svg,.e2a-chart) text:not([fill="#fff"],[fill="#ffffff"]) {fill:var(--wb-plot-label)}
 #imas-app .topbar .theme-switch button[aria-checked=true] {outline-color:var(--wb-accent)}
+
+/* Common treatment for direct SVG downloads and SVG format choices. */
+#imas-app button.svg-action, button.svg-action.svg-action {
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  font:600 13px/1.2 var(--wb-font,system-ui);letter-spacing:normal;text-transform:none;
+  box-sizing:border-box;height:32px;min-height:32px;padding:0 10px;
+  border:1px solid var(--wb-border);border-radius:7px;
+  background:var(--wb-surface);color:var(--wb-text);
+}
+button.svg-action::before {
+  content:"";width:15px;height:15px;flex:none;background:currentColor;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 3v11m0 0 4-4m-4 4-4-4M5 18v2h14v-2' stroke='black' fill='none' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;
+}
+button.svg-action:enabled:hover {color:var(--wb-accent);border-color:var(--wb-accent);background:var(--accent-soft)}

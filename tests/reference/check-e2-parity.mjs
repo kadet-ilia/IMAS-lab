@@ -4,7 +4,7 @@ import {resolve,dirname} from "node:path";
 import {fileURLToPath} from "node:url";
 import {DEFAULTS,units,compute,geometry,laws,joint} from "../../gui/src/automaticDecisions/kernel.js";
 import {summarize} from "../../gui/src/automaticDecisions/statistics.js";
-const gui=fileURLToPath(new URL("../../gui/",import.meta.url)),ref=resolve(gui,"../research/automatic-decisions/reference");
+const gui=fileURLToPath(new URL("../../gui/",import.meta.url)),ref=resolve(gui,"../tests/automatic-decisions/reference");
 const fixture=JSON.parse(readFileSync(resolve(gui,"public/e2-fixtures.json"),"utf8")),config={...DEFAULTS,series:"all"},G=geometry(config),cache=new Map(),records=[];
 for(const unit of units(config)){if(!cache.has(unit.s))cache.set(unit.s,joint(config,G,laws(config,unit.s).test,unit.s));records.push(compute(config,unit,fixture,{G,P:cache.get(unit.s)}));if(records.length%30===0)console.log("E2",records.length,"/",390);}
 const {raw,tables}=summarize(records,config.alpha);

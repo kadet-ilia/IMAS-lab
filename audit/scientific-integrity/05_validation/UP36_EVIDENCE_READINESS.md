@@ -1,11 +1,11 @@
 # UP-36: машиночитаемая проверка готовности доказательной базы
 
-Этот этап **не является подписанной научной приёмкой**. Назначение `scientific_release_gate.py` — обнаруживать отсутствующие, неидентифицированные, изменённые либо несогласованные документы и исключать присвоение статуса «научно принято» на основании одних автоматических тестов.
+Этот этап **не является подписанной научной приёмкой**. Назначение `tests/python/scientific_release_gate.py` — обнаруживать отсутствующие, неидентифицированные, изменённые либо несогласованные документы и исключать присвоение статуса «научно принято» на основании одних автоматических тестов.
 
 ## Состав обязательных доказательств
 
 1. Полный оригинальный реестр 55 замечаний (`originalDefectRegister`) — JSON с массивом `defects`, 55 **уникальных** исходных ID и их неизменёнными формулировками `verbatim`. Каждой позиции соответствует `status` (`resolved` либо `not_applicable`), `evidenceReference`, `reviewerReference` и, при `not_applicable`, обоснование `justification`. **Нельзя** заполнять недостающие 39 ID предположениями.
-2. Независимые измерения (`externalCalibrationDataset`) и пересчитанный отчёт `validate_external_calibration.py` (`externalCalibrationReport`) с хешем исходных данных. Проверяются данные **пяти** вероятностных исследований E1/E2/E3/E5/E6. Пункты V5 и V8 остаются заблокированными до получения оригиналов.
+2. Независимые измерения (`externalCalibrationDataset`) и пересчитанный отчёт `tests/python/validate_external_calibration.py` (`externalCalibrationReport`) с хешем исходных данных. Проверяются данные **пяти** вероятностных исследований E1/E2/E3/E5/E6. Пункты V5 и V8 остаются заблокированными до получения оригиналов.
 3. Отдельный формальный эталон E4 (`independentFormalE4`), проверяющий описанный ограниченный класс сетей Петри.
 4. Протоколы эксплуатационных испытаний (`operationalStress`): аварийное прекращение питания, исчерпание IndexedDB-квоты, целевое оборудование, конкуренция вкладок и длительные вычисления. Для каждой записи нужен протокол с SHA-256 и `passed: true`. Отчёт о штатном Chromium CI **не заменяет** испытания на реальном оборудовании.
 5. Повторно сформированные публикационные результаты всех шести экспериментов (`publicationRecalculations`); для каждого файла указываются `studyId`, `candidateCommit` и SHA-256.
@@ -18,21 +18,21 @@
 Протокол без внешних файлов создаётся с отметкой `blocked_missing_independent_evidence`:
 
 ```bash
-python scientific_release_gate.py --output acceptance-readiness.json
+python tests/python/scientific_release_gate.py --output acceptance-readiness.json
 ```
 
 После получения реальных доказательств:
 
 ```bash
-python validate_external_calibration.py /absolute/evidence/data.json /absolute/evidence/calibration_report.json
-python scientific_release_gate.py --manifest /absolute/evidence/acceptance_manifest.json --evidence-root /absolute/evidence --output acceptance-readiness.json --strict-evidence
+python tests/python/validate_external_calibration.py /absolute/evidence/data.json /absolute/evidence/calibration_report.json
+python tests/python/scientific_release_gate.py --manifest /absolute/evidence/acceptance_manifest.json --evidence-root /absolute/evidence --output acceptance-readiness.json --strict-evidence
 ```
 
 `--strict-evidence` возвращает ненулевой код, если отсутствует хотя бы один из перечисленных файлов/метаданных. **Даже если все файлы формально присутствуют**, отчёт содержит `scientificAcceptance:false`, `externalSourceAndLabelsAuthenticated:false`, `independentSignaturesCryptographicallyAuthenticated:false` и статус `evidence_present_needs_independent_authentication`. После проверки подлинности данных и подписей внешняя организация оформляет самостоятельный акт. Этот акт нельзя заменить записью `passed:true` в JSON.
 
 ## Интеграция с CI
 
-CI выполняет `test_scientific_release_gate.py` на **заведомо синтетических** векторах, затем формирует артефакт `imas-up36-acceptance-readiness`. Зелёный CI означает, что механизм выявления отсутствующих доказательств работает, **но не означает готовность V5–V8**.
+CI выполняет `test_tests/python/scientific_release_gate.py` на **заведомо синтетических** векторах, затем формирует артефакт `imas-up36-acceptance-readiness`. Зелёный CI означает, что механизм выявления отсутствующих доказательств работает, **но не означает готовность V5–V8**.
 
 ### Отдельный контроль целостности IndexedDB
 

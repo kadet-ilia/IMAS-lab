@@ -124,7 +124,7 @@ function legacy(id,r,out,limitations){
   return "bounded_reachability";
  }
  if(!Number.isSafeInteger(r.config.runs)||r.config.runs<1||r.rows.some(row=>row.runs!==r.config.runs||!text(row.scenario)||!text(row.method)))fail("INCOMPLETE_SOURCE");
- const expected={probgraph:[4,3,8],cascade:[8,2,8],misinformation:[4,3,8]}[id];
+ const expected={probgraph:r.config.riskLimit===undefined?[4,3,8]:[4,21,80],cascade:[8,2,8],misinformation:[4,3,8]}[id];
  const groups=new Map();for(const row of r.rows)groups.set(row.scenario,(groups.get(row.scenario)??0)+1);
  if(groups.size!==expected[0]||[...groups.values()].some(n=>n!==expected[1])||!Array.isArray(r.pairedEffects)||r.pairedEffects.length!==expected[2])fail("INCOMPLETE_SOURCE");
  const rowKey=(s,m)=>JSON.stringify([s,m]);

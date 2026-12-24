@@ -2,7 +2,7 @@ name: E2.47 long horizon minimax
 on:
   push:
     branches: [IMAS_Lab_test]
-    paths: ['.github/workflows/e2-long-pomdp-acceptance.yml','gui/src/automaticDecisions/longPomdp.js','gui/src/automaticDecisions/ExtendedStudyPanel.jsx','gui/scripts/e2-long-pomdp-campaign.mjs','research/automatic-decisions/reference/long_pomdp_reference.py','tests/js/automaticDecisions/e2LongPomdp.test.mjs','tests/browser/longPomdp.mjs']
+    paths: ['.github/workflows/e2-long-pomdp-acceptance.yml','gui/src/automaticDecisions/longPomdp.js','gui/src/automaticDecisions/ExtendedStudyPanel.jsx','research/E2/e2-long-pomdp-campaign.mjs','tests/automatic-decisions/reference/long_pomdp_reference.py','tests/js/automaticDecisions/e2LongPomdp.test.mjs','tests/browser/longPomdp.mjs']
   workflow_dispatch:
 jobs:
   controls:
@@ -18,10 +18,10 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install numpy
       - run: node --test tests/js/automaticDecisions/e2LongPomdp.test.mjs tests/js/automaticDecisions/resourcePomdp.test.mjs tests/js/automaticDecisions/controlledPomdp.test.mjs
-      - run: node gui/scripts/e2-long-pomdp-campaign.mjs e247-controls 0 8 controls
+      - run: node research/E2/e2-long-pomdp-campaign.mjs e247-controls 0 8 controls
       - run: |
           set -o pipefail
-          python research/automatic-decisions/reference/long_pomdp_reference.py e247-controls | tee e247-controls/reference.json
+          python tests/automatic-decisions/reference/long_pomdp_reference.py e247-controls | tee e247-controls/reference.json
       - name: Build frontend
         working-directory: gui
         run: npm ci && npm run build
@@ -60,10 +60,10 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install numpy
-      - run: node gui/scripts/e2-long-pomdp-campaign.mjs e247-campaign "$FIRST" "$LAST" campaign
+      - run: node research/E2/e2-long-pomdp-campaign.mjs e247-campaign "$FIRST" "$LAST" campaign
       - run: |
           set -o pipefail
-          python research/automatic-decisions/reference/long_pomdp_reference.py e247-campaign | tee e247-campaign/reference.json
+          python tests/automatic-decisions/reference/long_pomdp_reference.py e247-campaign | tee e247-campaign/reference.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:

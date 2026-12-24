@@ -3,9 +3,9 @@ on:
   push:
     branches: [IMAS_Lab_test]
     paths:
-      - 'gui/scripts/e2-admission-pilot.mjs'
+      - 'research/E2/e2-admission-pilot.mjs'
       - 'gui/src/automaticDecisions/sequentialAdmission.js'
-      - 'research/automatic-decisions/reference/sequential_admission_reference.py'
+      - 'tests/automatic-decisions/reference/sequential_admission_reference.py'
       - '.github/workflows/e2-admission-pilot.yml'
   workflow_dispatch:
 jobs:
@@ -20,15 +20,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
-      - run: python -m pip install -r research/automatic-decisions/reference/requirements.txt
+      - run: python -m pip install -r tests/automatic-decisions/reference/requirements.txt
       - name: Run matched null and shift trajectories plus return control
         working-directory: gui
-        run: node scripts/e2-admission-pilot.mjs admission-results
+        run: node ../research/E2/e2-admission-pilot.mjs admission-results
       - name: Independent statistical reference and sequential replay
         shell: bash
         run: |
           set -o pipefail
-          python research/automatic-decisions/reference/sequential_admission_reference.py gui/admission-results/primary.json | tee gui/admission-results/reference.json
+          python tests/automatic-decisions/reference/sequential_admission_reference.py gui/admission-results/primary.json | tee gui/admission-results/reference.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:

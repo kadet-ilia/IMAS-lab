@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {createHash} from "node:crypto";
-import {runLocal,localStatus,exportArchive,makeLocalConfig} from "../../../gui/scripts/e2-local.mjs";
+import {runLocal,localStatus,exportArchive,makeLocalConfig} from "../../../research/E2/e2-local.mjs";
 import {batchEvaluate} from "../../../gui/src/automaticDecisions/batchStudy.js";
 import {openBatchArchive} from "../../../gui/src/automaticDecisions/batchArchive.js";
 const c={groups:[2,2],u:[[.15,.2],[.85,.8]],rho:[.2,.3],m:1000,reps:1,seed:197,batchTarget:"exact",factor:"prior",from:.1,to:.4,factor2:"drop",from2:0,to2:.4,levels:2,levels2:2};

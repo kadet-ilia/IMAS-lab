@@ -3,7 +3,7 @@ on:
   push:
     branches: [IMAS_Lab_test]
     paths:
-      - 'gui/scripts/e2-pattern-campaign.mjs'
+      - 'research/E2/e2-pattern-campaign.mjs'
       - 'gui/src/automaticDecisions/patternAnalysis.js'
       - '.github/workflows/e2-pattern-campaign.yml'
   workflow_dispatch:
@@ -18,7 +18,7 @@ jobs:
           node-version: '22'
       - name: Run discovery then prospective confirmation
         working-directory: gui
-        run: node scripts/e2-pattern-campaign.mjs pattern-campaign
+        run: node ../research/E2/e2-pattern-campaign.mjs pattern-campaign
       - uses: actions/upload-artifact@v4
         if: always()
         with:

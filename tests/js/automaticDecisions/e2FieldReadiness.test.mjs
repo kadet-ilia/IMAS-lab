@@ -4,9 +4,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {createHash} from "node:crypto";
-import {readiness} from "../../../gui/scripts/e2-field-readiness.mjs";
+import {readiness} from "../../../tests/reference/e2-field-readiness.mjs";
 import {externalExample} from "../../../gui/src/automaticDecisions/externalValidation.js";
-import {freezeExternal} from "../../../gui/scripts/e2-external.mjs";
+import {freezeExternal} from "../../../research/E2/e2-external.mjs";
 test("Missing evidence never approves field validation",()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),"e250-"));
  try{const r=readiness(dir,null);assert.equal(r.status,"blocked");assert.equal(r.scientificAcceptance,false);assert.equal(r.operationalApproval,false);assert.ok(r.issues.length>=8);}finally{fs.rmSync(dir,{recursive:true,force:true});}

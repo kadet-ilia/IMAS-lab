@@ -8,8 +8,6 @@ on:
       - 'gui/src/automaticDecisions/QueueResearchArchive.jsx'
       - 'gui/src/automaticDecisions/QueueFullP2Panel.jsx'
       - 'gui/src/automaticDecisions/QueueP2Panel.jsx'
-      - 'research/automatic-decisions/E2_JOINT_DEADLINE_ACCEPTANCE.md'
-      - 'research/automatic-decisions/E2_QUEUE_P2_HYSTERESIS.md'
       - 'gui/src/automaticDecisions/queueAnalytics.css'
       - 'gui/src/automaticDecisions/extendedStudies.js'
       - 'gui/src/automaticDecisions/closedLoopQueue.js'

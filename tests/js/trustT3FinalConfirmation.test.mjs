@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {runFinalConfirmationT3,auditFinalStudyT3} from "../../scripts/t3-final-confirmation.mjs";
+import {runFinalConfirmationT3,auditFinalStudyT3} from "../../research/E7/t3-final-confirmation.mjs";
 test("final archive reconciles qualified and advisory outcomes, paired topology and risk; cannot certify small pilot",()=>{
  const r=runFinalConfirmationT3({runs:1,cases:["correlated"]});
  assert.equal(r.rows.length,2);assert.equal(r.audit.scientificAcceptance,false);assert.equal(r.audit.operationalAuthorization,false);

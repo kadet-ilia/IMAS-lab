@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {auditDynamicRosterT3,boundedMeanUpperT3} from "../../gui/src/trustT3/dynamicRosterAudit.js";
-import {runDynamicRosterStudy} from "../../scripts/t3-dynamic-roster.mjs";
+import {runDynamicRosterStudy} from "../../research/E7/t3-dynamic-roster.mjs";
 test("KL bounded-score upper endpoint and finite Bernoulli coverage",()=>{
  assert.ok(Math.abs(boundedMeanUpperT3(0,100,.05)-(1-Math.pow(.05,.01)))<1e-12);
  assert.equal(boundedMeanUpperT3(1,100,.05),1);

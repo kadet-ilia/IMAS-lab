@@ -18,7 +18,7 @@ on:
       - 'gui/src/automaticDecisions/robustnessResearchP2.js'
       - 'tests/reference/*robustness-research-p2*'
       - 'tests/reference/*robustness-external-p2*'
-      - 'tests/reference/run-robustness-power.mjs'
+      - 'research/E2/run-robustness-power.mjs'
       - 'gui/src/automaticDecisions/extendedModel.js'
       - 'tests/js/automaticDecisions/robustnessP*.test.mjs'
       - 'tests/reference/*robustness-p2*'
@@ -36,13 +36,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
-      - run: python -m pip install -r research/automatic-decisions/reference/requirements.txt
+      - run: python -m pip install -r tests/automatic-decisions/reference/requirements.txt
       - run: node --test tests/js/automaticDecisions/robustnessP*.test.mjs
-      - run: node tests/reference/run-robustness-p2.mjs e2-robustness-p2.json
+      - run: node research/E2/run-robustness-p2.mjs e2-robustness-p2.json
       - run: python tests/reference/check-robustness-p2.py e2-robustness-p2.json
-      - run: python research/automatic-decisions/reference/robustness_p0_reference.py
-      - run: node tests/reference/run-robustness-power.mjs e2-robustness-power.json
-      - run: node tests/reference/run-robustness-research-p2.mjs e2-robustness-research-p2.json
+      - run: python tests/automatic-decisions/reference/robustness_p0_reference.py
+      - run: node research/E2/run-robustness-power.mjs e2-robustness-power.json
+      - run: node research/E2/run-robustness-research-p2.mjs e2-robustness-research-p2.json
       - run: python tests/reference/check-robustness-research-p2.py e2-robustness-research-p2.json
       - uses: actions/upload-artifact@v4
         if: always()

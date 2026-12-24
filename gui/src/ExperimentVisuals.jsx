@@ -1,3 +1,4 @@
+import {BlockHelp} from "./BlockHelp.jsx";
 import React, {useEffect,useMemo,useState} from "react";
 import {LineChart,Line,CartesianGrid,XAxis,YAxis,Tooltip,ResponsiveContainer,BarChart,Bar} from "recharts";
 import {FRACTION_METRICS,formatStudyValue} from "./metricFormatting.js";
@@ -57,12 +58,12 @@ export function TopologyPlayback({replay,compact=false,overview=false,caption,on
    </div>;
  return <section className={"r27-replay"+(compact?" r27-replay-compact":"")} aria-label="Пошаговое воспроизведение">
   <div className="r27-replay-heading">
-   <div><h3 title={title}>{overview?({probgraph:"Граф распространения",petri:"Переходы сети Петри",cascade:"Зависимости агентов",misinformation:"Передача информации"}[overview]||"Сеть агентов"):title}</h3><p>Такты и изменение состояния вершин; выделенные рёбра — события текущего шага.</p></div>
+   <div><h3 title={overview==="probgraph"?undefined:title}>{overview?({probgraph:"Граф распространения",petri:"Переходы сети Петри",cascade:"Зависимости агентов",misinformation:"Передача информации"}[overview]||"Сеть агентов"):title}<BlockHelp title="Граф распространения"/></h3><p>Такты и изменение состояния вершин; выделенные рёбра — события текущего шага.</p></div>
    <div className="r27-replay-heading-actions">
     <strong>Такт {frame.step} / {frames.at(-1)?.step}</strong>
-    {compact&&onExportSvg?<button type="button" className="r27-export-control"
+    {compact&&onExportSvg?<button type="button" className="r27-export-control svg-action"
       title="Экспорт графиков в SVG" aria-label="Экспорт графиков в SVG" onClick={onExportSvg}>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 18v2h14v-2" stroke="currentColor" fill="none" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>SVG
+      SVG
      </button>:null}
    </div>
   </div>
@@ -88,7 +89,7 @@ export function ScenarioComparisonMatrix({result,metric}){
  const measured=scenarios.map(s=>methods.map(m=>rows.find(x=>x.scenario===s&&x.method===m)?.[metric]));
  const numbers=measured.flat().filter(Number.isFinite),lo=Math.min(...numbers,0),hi=Math.max(...numbers,0),span=Math.max(hi-lo,1e-9);
  return <section className="panel r27-panel r27-comparison-matrix" aria-label="Сравнительная матрица по сценариям и методам">
-  <header className="panel-header"><div><h2>Сравнительная матрица по сценариям и методам</h2><p>Значения выбранного показателя; цвет соответствует величине.</p></div></header>
+  <header className="panel-header"><div><h2>Сравнительная матрица по сценариям и методам<BlockHelp title="Сравнительная матрица по сценариям и методам"/></h2><p>Значения выбранного показателя; цвет соответствует величине.</p></div></header>
   <div className="panel-body">{metric&&methods.length&&scenarios.length&&numbers.length?
    <div className="r27-table-scroll"><table className="r27-table"><thead><tr><th>Сценарий</th>{methods.map(m=><th key={m}>{m}</th>)}</tr></thead>
    <tbody>{scenarios.map((scenario,i)=><tr key={scenario}><th>{scenario}</th>{methods.map((method,j)=>{
@@ -104,10 +105,10 @@ export function StudyVisualization({result,metric}){
  const petri=result?.id==="petri";
  const byTime=petri?(result.statesByTime||[]).map((value,step)=>({step,value})):timeline;
  return <div className="r27-analytics">
-  <section className="panel r27-panel"><header className="panel-header"><div><h2>{petri?"Исследованные маркировки по тактам":"Динамика показателя в демонстрационной трассе"}</h2><p>{petri?"Число посещённых состояний, сгруппированных по времени.":"Динамика одной фиксированной реализации, а не среднее Монте-Карло."}</p></div></header><div className="panel-body">
+  <section className="panel r27-panel"><header className="panel-header"><div><h2>{petri?"Исследованные маркировки по тактам":"Динамика показателя в демонстрационной трассе"}<BlockHelp title="Динамика показателя в демонстрационной трассе"/></h2><p>{petri?"Число посещённых состояний, сгруппированных по времени.":"Динамика одной фиксированной реализации, а не среднее Монте-Карло."}</p></div></header><div className="panel-body">
    <ResponsiveContainer width="100%" height={255}><LineChart data={byTime}><CartesianGrid strokeDasharray="3 3" stroke="#e0e8f0"/><XAxis dataKey="step" tick={{fontSize:11}}/><YAxis tick={{fontSize:11}} domain={["auto","auto"]}/><Tooltip formatter={v=>round(v)}/><Line name={petri?"Исследовано маркировок":replay?.valueLabel||"Значение"} dataKey="value" stroke="#2068a3" strokeWidth={2.5} dot={{r:3}} isAnimationActive={false}/></LineChart></ResponsiveContainer>
   </div></section>
-  <section className="panel r27-panel"><header className="panel-header"><div><h2>Матрица состояний агентов</h2><p>Строки — агенты; столбцы — такты. Окраска соответствует состоянию модели.</p></div></header><div className="panel-body">
+  <section className="panel r27-panel"><header className="panel-header"><div><h2>Матрица состояний агентов<BlockHelp title="Матрица состояний агентов"/></h2><p>Строки — агенты; столбцы — такты. Окраска соответствует состоянию модели.</p></div></header><div className="panel-body">
    <div className="r27-state-scroll"><div className="r27-state-matrix" style={{gridTemplateColumns:"44px repeat("+frames.length+",minmax(15px,1fr))"}}>
     <span/><>{frames.map((frame,i)=><span className="r27-matrix-tick" key={"t"+i}>{frame.step}</span>)}</>
     {(replay?.vertices||[]).flatMap((v,i)=>[<b key={"a"+i}>А{i+1}</b>,...frames.map((frame,j)=><span key={i+"_"+j} title={"А"+(i+1)+"; t="+frame.step+"; "+(LABELS[frame.status[i]]||frame.status[i])} style={{background:PALETTE[frame.status[i]]||PALETTE.normal}}/>)])}

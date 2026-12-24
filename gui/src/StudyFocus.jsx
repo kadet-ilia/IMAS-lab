@@ -1,3 +1,4 @@
+import {BlockHelp} from "./BlockHelp.jsx";
 import React, {useState} from "react";
 import {CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis} from "recharts";
 
@@ -8,7 +9,7 @@ const unique = values => [...new Set(values)];
 
 function Focus({title, subtitle, children, control}) {
   return <section className="study-focus">
-    <div className="focus-heading"><h2>{title}</h2>{control}</div>
+    <div className="focus-heading"><h2>{title}<BlockHelp title={title}/></h2>{control}</div>
     <p>{subtitle}</p>{children}
   </section>;
 }
@@ -41,13 +42,13 @@ export function DecisionFocus({active, config, result, complete, onMethod}) {
 
 function Setup({id,c}) {
   const plans={
-    probgraph:["E3 · Распространение нарушения","Сравнение четырёх сценариев при трёх уровнях защиты.",
-      [["Вероятность связи",pct(c.edgeProbability)],["Базовая вероятность передачи",pct(c.spread)],["Опасная доля поражённых",pct(c.criticalFraction)],["Снижение передачи","0 / 38 / 68 %"]]],
+    probgraph:["Доля поражённых агентов","Сравнение четырёх сценариев для 21 значения η.",
+      [["Вероятность связи",pct(c.edgeProbability)],["Базовая вероятность передачи",pct(c.spread)],["Опасная доля поражённых",pct(c.criticalFraction)],["Снижение вероятности передачи","0–100 %, шаг 5 п.п."]]],
     petri:["E4 · Проверка достижимости","Поиск пути к опасной маркировке в пределах заданного горизонта.",
       [["Агентов",c.agents],["Задержка обнаружения",c.detectionDelay+" такт."],["Изоляция",+c.isolationPolicy===0?"Необязательная":"Приоритетная"],["Предел состояний",number(c.stateLimit)]]],
     cascade:["E5 · Каскадный ущерб","Восемь источников начальной компрометации. Для каждого сравниваются два режима сдерживания.",
       [["Передача без защиты",pct(c.spread)],["Передача с защитой",pct(c.spread*(1-c.defenseFactor))],["Масштаб ущерба",number(c.lossScale)],["Хвост потерь для ES95","Худшие 5 %"]]],
-    misinformation:["E6 · Коллективное решение","От нуля до трёх скомпрометированных агентов. Сравнение среднего, взвешивания и усечения.",
+    misinformation:["E6 · Нарушение коллективного решения","От нуля до трёх скомпрометированных агентов. Сравнение среднего, взвешивания и усечения.",
       [["Вероятность передачи",pct(c.spread)],["Цена ошибки",number(c.costWrong)],["Цена отказа",number(c.costRefuse)],["Порог решения",number(c.threshold)]]]
   };
   const [title,subtitle,fields]=plans[id];
@@ -60,23 +61,33 @@ function Setup({id,c}) {
 function Spread({rows,config}) {
   const [choice,choose]=useState(0);
   const scenarios=unique(rows.map(r=>r.scenario));
-  const series=rows.filter(r=>r.scenario===scenarios[choice]);
+  const group=rows.filter(r=>r.scenario===scenarios[choice]);
+  const index=group.findIndex(r=>r.belowLimit);
+  const positions=index>1?[0,index-1,index]:[0,index===1?1:10,20];
+  const series=group.length===21?positions.map(i=>group[i]):group;
   const points=Array.from({length:config.steps+1},(_,t)=>({tick:t,...series.map(r=>r["t"+t])}));
-  return <Focus title="E3 · Доля поражённых" subtitle={"По тактам · Пунктир — порог для отдельного прогона "+pct(config.criticalFraction)}>
+  return <Focus title="Доля поражённых агентов" subtitle="Линии показывают среднюю долю поражённых по тактам для трёх значений η. Коэффициент η задаёт снижение вероятности передачи нарушения по связи. В легенде указана итоговая доля поражённых.">
     <select aria-label="Сценарий распространения" value={choice} onChange={e=>choose(+e.target.value)}>
       {scenarios.map((s,i)=><option key={s} value={i}>{s}</option>)}
     </select>
-    <ResponsiveContainer width="100%" height={194}>
+    <div className="spread-chart"><ResponsiveContainer width="100%" height="100%">
       <LineChart data={points} margin={{top:12,right:14,left:-6,bottom:0}}>
         <CartesianGrid vertical={false} stroke="var(--wb-border)"/>
         <XAxis dataKey="tick" stroke="var(--wb-secondary)" fontSize={12}/>
         <YAxis tickFormatter={pct} domain={[0,1]} stroke="var(--wb-secondary)" fontSize={12}/>
         <ReferenceLine y={config.criticalFraction} stroke="var(--wb-secondary)" strokeDasharray="5 5"/>
         <Tooltip formatter={pct} labelFormatter={v=>"Такт "+v} contentStyle={{background:"var(--wb-surface)",borderColor:"var(--wb-border)"}}/>
-        {series.map((r,i)=><Line key={r.method} dataKey={String(i)} name={"Снижение "+pct(r.defense)} stroke={colors[i]} strokeWidth={2.5} dot={false} isAnimationActive={false}/>)}
+        {series.map((r,i)=><Line key={r.method} dataKey={String(i)} name={r.method} stroke={colors[i]} strokeWidth={2.5} dot={false} isAnimationActive={false}/>)}
       </LineChart>
-    </ResponsiveContainer>
-    <div className="focus-legend">{series.map((r,i)=><span key={r.method} style={{color:colors[i]}}>η = {pct(r.defense)} · {pct(r.expectedFraction)}</span>)}</div>
+    </ResponsiveContainer></div>
+    <div className="spread-legend" aria-label="Легенда графика">
+      {series.map((r,i)=><div key={r.method}>
+        <i style={{borderColor:colors[i]}} aria-hidden="true"/>
+        <span>{r.method}</span>
+        <strong>{pct(r.expectedFraction)}</strong>
+      </div>)}
+      <div><i className="spread-threshold" aria-hidden="true"/><span>Пунктир – порог опасного состояния в отдельном прогоне</span><strong>{pct(config.criticalFraction)}</strong></div>
+    </div>
   </Focus>;
 }
 

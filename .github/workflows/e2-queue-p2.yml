@@ -11,15 +11,15 @@ on:
       - 'gui/src/automaticDecisions/heterogeneousQueue.js'
       - 'gui/src/automaticDecisions/jointQueueResources.js'
       - 'gui/src/automaticDecisions/queueAcquisition.js'
-      - 'gui/scripts/e2-queue-full-p2-campaign.mjs'
-      - 'research/automatic-decisions/reference/queue_full_p2_reference.py'
+      - 'research/E2/e2-queue-full-p2-campaign.mjs'
+      - 'tests/automatic-decisions/reference/queue_full_p2_reference.py'
       - 'tests/js/automaticDecisions/queueFullP2.test.mjs'
       - 'gui/src/automaticDecisions/QueueP2Panel.jsx'
       - 'gui/src/automaticDecisions/ExtendedStudyPanel.jsx'
-      - 'gui/scripts/e2-queue-p2-campaign.mjs'
+      - 'research/E2/e2-queue-p2-campaign.mjs'
       - 'tests/js/automaticDecisions/queueP2.test.mjs'
       - 'tests/browser/queueP2.mjs'
-      - 'research/automatic-decisions/reference/queue_p2_reference.py'
+      - 'tests/automatic-decisions/reference/queue_p2_reference.py'
       - '.github/workflows/e2-queue-p2.yml'
   workflow_dispatch:
 permissions:
@@ -37,10 +37,10 @@ jobs:
         with:
           python-version: '3.12'
       - run: node --test tests/js/automaticDecisions/queueResults.test.mjs tests/js/automaticDecisions/queueAnalytics.test.mjs tests/js/automaticDecisions/queueP2.test.mjs tests/js/automaticDecisions/queueFullP2.test.mjs tests/js/automaticDecisions/jointDeadlineQueue.test.mjs tests/js/automaticDecisions/heterogeneousQueue.test.mjs tests/js/automaticDecisions/e2RobustJointQueue.test.mjs
-      - run: node gui/scripts/e2-queue-p2-campaign.mjs e2-queue-p2a 24
-      - run: python research/automatic-decisions/reference/queue_p2_reference.py e2-queue-p2a
-      - run: node gui/scripts/e2-queue-full-p2-campaign.mjs e2-queue-p2bc
-      - run: python research/automatic-decisions/reference/queue_full_p2_reference.py e2-queue-p2a e2-queue-p2bc
+      - run: node research/E2/e2-queue-p2-campaign.mjs e2-queue-p2a 24
+      - run: python tests/automatic-decisions/reference/queue_p2_reference.py e2-queue-p2a
+      - run: node research/E2/e2-queue-full-p2-campaign.mjs e2-queue-p2bc
+      - run: python tests/automatic-decisions/reference/queue_full_p2_reference.py e2-queue-p2a e2-queue-p2bc
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -34,7 +34,7 @@ def replay_graph(data):
     id=data["id"]
     cfg=data["config"]
     scenario_count=4 if id=="probgraph" else 8
-    method_count=3 if id=="probgraph" else 2
+    method_count=21 if id=="probgraph" else 2
     R=cfg["runs"]
     assert journal["complete"] and journal["schemaVersion"]==2
     assert len(journal["entries"])==scenario_count*R
@@ -50,6 +50,9 @@ def replay_graph(data):
         for k,method in enumerate(entry["methodDefenses"]):
             init=entry["initialNodes"] if id=="probgraph" else [entry["initialNode"]]
             p=cfg["spread"]*(entry["scenarioMultiplier"] if id=="probgraph" else 1)
+            if id=="probgraph":
+                assert method["defense"]==k/20
+                p=min(1,p)
             independent=spread_reference({"n":cfg["agents"],"edges":entry["edges"],
                 "initial":init,"tapes":entry["eventTape"],"p":p,
                 "defense":method["defense"]})

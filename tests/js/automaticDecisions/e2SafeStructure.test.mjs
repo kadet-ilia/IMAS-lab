@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {campaignConfig,runConfig} from "../../../gui/scripts/e2-safe-structure-campaign.mjs";
+import {campaignConfig,runConfig} from "../../../research/E2/e2-safe-structure-campaign.mjs";
 import {fitStructurePolicy,validateStructurePolicy,pairedStructureBounds,operatingStructure,safeStructureFront,rawObservationId} from "../../../gui/src/automaticDecisions/safeStructure.js";
 const c=campaignConfig(0,true);
 test("Strict grouped decisions, structural errors, TV widening and technical fail closed",()=>{

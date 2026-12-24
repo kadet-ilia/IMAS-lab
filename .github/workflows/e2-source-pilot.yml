@@ -3,9 +3,9 @@ on:
   push:
     branches: [IMAS_Lab_test]
     paths:
-      - 'gui/scripts/e2-source-pilot.mjs'
+      - 'research/E2/e2-source-pilot.mjs'
       - 'gui/src/automaticDecisions/robustSources.js'
-      - 'research/automatic-decisions/reference/robust_sources_reference.py'
+      - 'tests/automatic-decisions/reference/robust_sources_reference.py'
       - '.github/workflows/e2-source-pilot.yml'
   workflow_dispatch:
 jobs:
@@ -20,14 +20,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
-      - run: python -m pip install -r research/automatic-decisions/reference/requirements.txt
+      - run: python -m pip install -r tests/automatic-decisions/reference/requirements.txt
       - name: Run 128 distinct configurations
         working-directory: gui
-        run: node scripts/e2-source-pilot.mjs source-pilot-results
+        run: node ../research/E2/e2-source-pilot.mjs source-pilot-results
       - name: Independent source envelopes and LP reference
         run: |
           set -o pipefail
-          python research/automatic-decisions/reference/robust_sources_reference.py gui/source-pilot-results/primary.json | tee gui/source-pilot-results/reference.json
+          python tests/automatic-decisions/reference/robust_sources_reference.py gui/source-pilot-results/primary.json | tee gui/source-pilot-results/reference.json
         shell: bash
       - uses: actions/upload-artifact@v4
         if: always()

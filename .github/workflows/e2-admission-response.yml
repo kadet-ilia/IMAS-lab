@@ -3,10 +3,10 @@ on:
   push:
     branches: [IMAS_Lab_test]
     paths:
-      - 'gui/scripts/e2-admission-response-pilot.mjs'
+      - 'research/E2/e2-admission-response-pilot.mjs'
       - 'gui/src/automaticDecisions/jointSwapMonitor.js'
       - 'gui/src/automaticDecisions/sequentialAdmission.js'
-      - 'research/automatic-decisions/reference/admission_response_reference.py'
+      - 'tests/automatic-decisions/reference/admission_response_reference.py'
       - '.github/workflows/e2-admission-response.yml'
   workflow_dispatch:
 jobs:
@@ -23,12 +23,12 @@ jobs:
           python-version: '3.13'
       - name: Execute matched comparison
         working-directory: gui
-        run: node scripts/e2-admission-response-pilot.mjs admission-response-results
+        run: node ../research/E2/e2-admission-response-pilot.mjs admission-response-results
       - name: Independent response and dependence replay
         shell: bash
         run: |
           set -o pipefail
-          python research/automatic-decisions/reference/admission_response_reference.py gui/admission-response-results/primary.json | tee gui/admission-response-results/reference.json
+          python tests/automatic-decisions/reference/admission_response_reference.py gui/admission-response-results/primary.json | tee gui/admission-response-results/reference.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -1,7 +1,7 @@
 import React from "react";
 import {ResponsiveContainer,ScatterChart,Scatter,BarChart,Bar,XAxis,YAxis,CartesianGrid,Tooltip,Legend,ReferenceLine,Cell} from "recharts";
 import {ResearchDisclosure} from "./ResearchPresentation.jsx";
-import {QUEUE_P1_ARCHIVE as archive} from "./queueP1Archive.js";
+import {QUEUE_P1_ARCHIVE as archive} from "../../../research/E2/results/queueP1Archive.mjs";
 import {queueCsv} from "./queueAnalytics.js";
 const fmt=(v,n=4)=>Number.isFinite(v)?v.toLocaleString("ru-RU",{maximumFractionDigits:n}):"—";
 const pct=v=>Number.isFinite(v)?fmt(100*v,2)+"%":"—";

@@ -19,8 +19,8 @@ jobs:
       - name: Final targeted economics acceptance
         run: |
           node --test tests/js/automaticDecisions/structureEconomics.test.mjs tests/js/automaticDecisions/structureOptimization.test.mjs
-          node gui/scripts/e2-structure-economics-campaign.mjs economy-controls.jsonl 0 8 controls
-          python research/automatic-decisions/reference/structure_economics.py economy-controls.jsonl
+          node research/E2/e2-structure-economics-campaign.mjs economy-controls.jsonl 0 8 controls
+          python tests/automatic-decisions/reference/structure_economics.py economy-controls.jsonl
       - name: Build and verify economic interface
         working-directory: gui
         run: |
@@ -31,8 +31,8 @@ jobs:
           node ../tests/browser/structureEconomics.mjs
       - name: Frozen 128-configuration scientific pilot
         run: |
-          node gui/scripts/e2-structure-economics-campaign.mjs economy-pilot.jsonl 0 128 pilot
-          python research/automatic-decisions/reference/structure_economics.py economy-pilot.jsonl
+          node research/E2/e2-structure-economics-campaign.mjs economy-pilot.jsonl 0 128 pilot
+          python tests/automatic-decisions/reference/structure_economics.py economy-pilot.jsonl
       - uses: actions/upload-artifact@v4
         if: always()
         with:

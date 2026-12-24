@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {validateAudit,checkCandidate,productionGraph} from "../../gui/scripts/r5-dependency-security.mjs";
+import {validateAudit,checkCandidate,productionGraph} from "../../tests/reference/r5-dependency-security.mjs";
 const report=(v={})=>({auditReportVersion:2,vulnerabilities:v,metadata:{vulnerabilities:{info:0,low:0,moderate:0,high:Object.keys(v).length,critical:0,total:Object.keys(v).length}}});
 const vulnerability={name:"vite",severity:"high",via:[{source:1}],nodes:["node_modules/vite"]};
 test("dependency audit accepts real zero and preserves advisory counts",()=>{

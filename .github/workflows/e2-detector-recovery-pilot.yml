@@ -21,9 +21,9 @@ jobs:
       - name: Corrected factorial research pilot
         run: |
           python -m pip install scipy
-          node gui/scripts/e2-detector-recovery-campaign.mjs detector-recovery.jsonl 0 64 1 compact
-          python research/automatic-decisions/reference/detector_comparison.py detector-recovery.jsonl
-          python research/automatic-decisions/reference/detector_pilot_summary.py detector-recovery.jsonl detector-recovery-summary.json
+          node research/E2/e2-detector-recovery-campaign.mjs detector-recovery.jsonl 0 64 1 compact
+          python tests/automatic-decisions/reference/detector_comparison.py detector-recovery.jsonl
+          python tests/automatic-decisions/reference/detector_pilot_summary.py detector-recovery.jsonl detector-recovery-summary.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:

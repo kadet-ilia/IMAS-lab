@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {config,runConfig} from "../../../gui/scripts/e2-multi-rare-campaign.mjs";
+import {config,runConfig} from "../../../research/E2/e2-multi-rare-campaign.mjs";
 import {multiRareStudy,validateMultiRare,mixtureGrid} from "../../../gui/src/automaticDecisions/multiRareMC.js";
 test("Eight analytic and fail-closed controls",()=>{for(let i=0;i<8;i++)runConfig(i,true);});
 test("Exact support and mixture grid",()=>{const c=validateMultiRare(config(0,true)),G=mixtureGrid(c);assert.equal(G.length,15);for(const p of G){assert.ok(Math.abs(p.r+p.f+p.p-1)<1e-12);assert.ok(p.r>=c.mrDefensive-1e-12);}});

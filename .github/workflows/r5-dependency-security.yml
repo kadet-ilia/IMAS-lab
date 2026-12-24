@@ -4,7 +4,7 @@ on:
     branches: [IMAS_Lab_test]
     paths:
       - 'gui/package*.json'
-      - 'gui/scripts/r5-dependency-security.mjs'
+      - 'tests/reference/r5-dependency-security.mjs'
       - '.github/workflows/r5-dependency-security.yml'
       - 'tests/js/r5DependencySecurity.test.mjs'
   workflow_dispatch:
@@ -53,16 +53,16 @@ jobs:
           OMP_NUM_THREADS: '1'
         run: |
           set -o pipefail
-          python -m pip install -r research/automatic-decisions/reference/requirements.txt -r gui/scripts/e2-local-requirements.txt
+          python -m pip install -r tests/automatic-decisions/reference/requirements.txt -r research/E2/e2-local-requirements.txt
           npm ci --prefix gui
           npm run build --prefix gui
           npm test --prefix gui
           node --test tests/js/cloudflareHosting.test.mjs
-          python research/automatic-decisions/reference/experiment.py
-          python research/automatic-decisions/reference/extra_checks.py
+          python tests/automatic-decisions/reference/experiment.py
+          python tests/automatic-decisions/reference/extra_checks.py
           npm run e2:fixtures --prefix gui
           npm run e2:parity --prefix gui
-          git diff --exit-code HEAD -- research/automatic-decisions/reference/ gui/public/e2-fixtures.json gui/public/e2-fixtures.sha256
+          git diff --exit-code HEAD -- tests/automatic-decisions/reference/ gui/public/e2-fixtures.json gui/public/e2-fixtures.sha256
           printf 'candidate tested; browser and final acceptance still required\n' > r5-candidate/regression-status.txt
       - uses: actions/upload-artifact@v4
         if: always()

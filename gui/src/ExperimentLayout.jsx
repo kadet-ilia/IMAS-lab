@@ -1,3 +1,4 @@
+import {BlockHelp,BlockHelpContext} from "./BlockHelp.jsx";
 import {experimentById} from "./experimentCatalog.js";
 import {AIAnalysisPanel} from "./ai/AIWorkspace.jsx";
 import {MotionProvider, MotionControl, useFrameAccent, useStudyMotion} from "./E1Motion.jsx";
@@ -26,7 +27,7 @@ export function ExperimentLayout({motionResult, motionRunning, ...props}) {
 function LayoutBody({sidebar,navigation,title,progress=null,error=null,studyId,children,aiResult=null,aiSourceFactory,aiSourceIdentity=aiResult,aiRunning=false,aiTitle=title,aiSectionVisible=true}){
  const paper=experimentById(studyId==="trust"?"E1":studyScopes[studyId]);
  const mainRef=useRef(null);useE2ContextHelp(mainRef,studyId);
- return <>
+ return <BlockHelpContext.Provider value={studyId==="probgraph"}>
   {sidebar}
   <main ref={mainRef} className="content r27-experiment-content imas-experiment-content" data-study={studyId}>
    {navigation}
@@ -43,7 +44,7 @@ function LayoutBody({sidebar,navigation,title,progress=null,error=null,studyId,c
    {studyId==="uncertainty"?<ResearchPresentation>{children}</ResearchPresentation>:children}
    {aiSectionVisible&&(studyId==="trust"||studyScopes[studyId])?<AIAnalysisPanel key={aiTitle} title={aiTitle} experiment={studyId==="trust"?"E1":studyScopes[studyId]} result={aiResult} sourceFactory={aiSourceFactory} sourceIdentity={aiSourceIdentity} running={aiRunning}/>:null}
   </main>
- </>;
+ </BlockHelpContext.Provider>;
 }
 
 /** Common card components: all experiments use the same class names and DOM shape. */
@@ -58,7 +59,7 @@ export function ExperimentPanel({title,subtitle,children,className="",headerAsid
   savePanelAsset(root.current,title,format).catch(e=>setError(e.message||String(e)));
  };
  return <section ref={root} className={["panel",className].filter(Boolean).join(" ")} data-e2-role={role??undefined} data-e2-expanded={view?String(visible):undefined}>
-  <header className="panel-header"><div><h2>{title}</h2>{subtitle?<p>{subtitle}</p>:null}</div>
+  <header className="panel-header"><div><h2>{title}<BlockHelp title={title}/></h2>{subtitle?<p>{subtitle}</p>:null}</div>
    <div className="panel-header-actions">{view&&!view.detailed&&!nested&&role==="diagnostic"?<button type="button" className="e2-panel-toggle" aria-label={(visible?"Свернуть: ":"Раскрыть: ")+title} aria-expanded={visible} aria-controls={bodyId} onClick={()=>{setExpanded(v=>!v);setOpen(false);}}>{visible?"Свернуть":"Раскрыть"}</button>:null}{visible?headerAside:null}
     <div className="panel-export" {...disclosure.containerProps} hidden={!visible}>
      <button type="button" className="panel-export-trigger" {...disclosure.triggerProps}
@@ -66,7 +67,7 @@ export function ExperimentPanel({title,subtitle,children,className="",headerAsid
       aria-expanded={exportAction?undefined:open}
       onClick={exportAction||(()=>setOpen(v=>!v))}>Сохранить</button>
      {open&&!exportAction?<div className="panel-export-menu" id={disclosure.panelId} role="group" aria-label={"Форматы экспорта: "+title}>
-      {formats.length?formats.map(format=><button type="button" key={format} onClick={()=>save(format)}>{format}</button>)
+      {formats.length?formats.map(format=><button type="button" key={format} className={format==="SVG"?"svg-action":undefined} onClick={()=>save(format)}>{format}</button>)
        :<span>Нет графика или таблицы</span>}
      </div>:null}
     </div>
@@ -79,7 +80,7 @@ export function ExperimentPanel({title,subtitle,children,className="",headerAsid
 export function ExperimentKpi({label,value,note,tone="blue"}){
  const card=useRef(null);
  useFrameAccent(card,"metric",value);
- return <div ref={card} className="kpi"><div className="kpi-label">{label}</div><div className={["kpi-value",tone].filter(Boolean).join(" ")}>{value}</div><div className="kpi-note">{note}</div></div>;
+ return <div ref={card} className="kpi"><div className="kpi-label">{label}<BlockHelp title={label}/></div><div className={["kpi-value",tone].filter(Boolean).join(" ")}>{value}</div><div className="kpi-note">{note}</div></div>;
 }
 export function ExperimentParameterTooltip({text}){
  if(!text)return null;

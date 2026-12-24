@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {config,runConfig} from "../../../gui/scripts/e2-joint-safe-campaign.mjs";
+import {config,runConfig} from "../../../research/E2/e2-joint-safe-campaign.mjs";
 import {jointSafeStudy,expandBoxes,validateJointSafe} from "../../../gui/src/automaticDecisions/jointSafeCertificate.js";
 test("Eight finite controls including invalid source and transfer assumptions",()=>{for(let i=0;i<8;i++)runConfig(i,true);});
 test("Deterministic replay, independent budgets and fail-closed technical prohibitions",()=>{

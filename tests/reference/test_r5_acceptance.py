@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "research/automatic-decisions/reorganization"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tests/automatic-decisions/reorganization"))
 from r5_evidence import digest, seal
 from verify_r5 import COUNTS, EXPECTED_REF, evaluate
 from verify_p2_registry import CATALOG, NAVIGATION, PREFIX, registry_inventory

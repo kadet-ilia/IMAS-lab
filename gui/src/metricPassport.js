@@ -117,7 +117,7 @@ function auditGraphSourceRuns(id,result,assert){
    assert(actual?.method===method&&approx(actual?.defense,defense),
     "graph journal: protection arm changed");
    const infection=new Set(initial);
-   const p=Math.min(1,Math.max(0,(id==="probgraph"?journal.config.spread*record.scenarioMultiplier:journal.config.spread)*(1-defense)));
+   const p=Math.min(1,Math.max(0,(id==="probgraph"?Math.min(journal.config.riskLimit===undefined?Infinity:1,journal.config.spread*record.scenarioMultiplier):journal.config.spread)*(1-defense)));
    for(const uniforms of tapes){
     const newNodes=[];
     for(let edge=0;edge<edges.length;edge++){
@@ -296,3 +296,11 @@ export function auditResultMetrics(id,result){
  }
  return {version:METRIC_PASSPORT_VERSION,valid:issues.length===0,checkedRows:rows.length,issues};
 }
+
+export const temporalPassport = Object.freeze({
+ model:"sequential-si-v1", unit:"probability",
+ L:"min R over linear extensions", H:"max R over linear extensions",
+ W:"H − L (order uncertainty)", M:"required event comparisons for R ≥ τ",
+ event:"at least K affected agents including initial sources", time:"sequential contacts",
+ limits:"fixed schedule, independent trials, persistent state, exact enumeration"
+})

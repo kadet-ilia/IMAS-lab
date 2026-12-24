@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {E2_AREAS,DEFAULT_AREA,resolveNavigation,SENSITIVITY_OWNERS,stageArea,E2_STAGE_AREAS} from "../../../gui/src/automaticDecisions/researchNavigation.js";
 import {RESEARCH_AREAS} from "../../../gui/src/automaticDecisions/resultContract.js";
-const baseline=JSON.parse(readFileSync(new URL("../../../research/automatic-decisions/reorganization/baseline.json",import.meta.url),"utf8"));
+const baseline=JSON.parse(readFileSync(new URL("../../../tests/automatic-decisions/reorganization/baseline.json",import.meta.url),"utf8"));
 test("R3 exactly six scientific areas, unique routes, native runner reachability",()=>{
  assert.deepEqual(E2_AREAS.map(a=>a.id),RESEARCH_AREAS);
  assert.deepEqual(E2_AREAS.map(a=>a.title),["Эффективность решений","Чувствительность","Робастность","Динамика и устойчивость","Оптимизация","Оперативность и СМО"]);

@@ -30,7 +30,7 @@ jobs:
         with:
           python-version: '3.13'
       - run: node --test tests/js/automaticDecisions/optimizationP0.test.mjs tests/js/automaticDecisions/designOptimization.test.mjs tests/js/automaticDecisions/structureOptimization.test.mjs tests/js/automaticDecisions/extendedStudies.test.mjs
-      - run: node tests/reference/run-optimization-p0.mjs e2-optimization-p0.json
+      - run: node research/E2/run-optimization-p0.mjs e2-optimization-p0.json
       - run: python tests/reference/check-optimization-p0.py e2-optimization-p0.json
       - uses: actions/upload-artifact@v4
         if: always()

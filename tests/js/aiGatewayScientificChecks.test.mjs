@@ -60,8 +60,8 @@ test("E2 rejects claims of target achievement, no false responses and significan
 });
 test("E3 distinguishes frequency and extent, E5 separates direct and cascading damage, E6 checks trends",async()=>{
  const params={seed,agents:8,runs:20,steps:6};
- const spread=await inspect("E3",executeStudy("probgraph",params),{frequency:"да",extent:"да"});
- assert.match(spread,/71,25 %/);
+ const spread=await inspect("E3",executeStudy("probgraph",params),{frequency:"нет",extent:"да"});
+ assert.match(spread,/37,5 %/);
  const damage=await inspect("E5",executeStudy("cascade",params),{direct:"да",majority:"да",danger:"нет"});
  assert.match(damage,/A1, A2, A3, A4/);
  const risk=await inspect("E6",executeStudy("misinformation",{...params,agents:7}),{majority:"да",trend:"да",risk:"да",significance:"да"});

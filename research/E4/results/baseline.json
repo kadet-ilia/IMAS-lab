@@ -1,0 +1,133 @@
+{
+  "experiment": "E4",
+  "scope": "synthetic-defaults",
+  "id": "petri",
+  "config": {
+    "agents": 7,
+    "runs": 1,
+    "seed": 20270202,
+    "steps": 6,
+    "detectionDelay": 3,
+    "isolationPolicy": 0,
+    "criticalCount": 3,
+    "stateLimit": 30000,
+    "record_marking_log": 0,
+    "marking_log_limit": 50000
+  },
+  "model": "synthetic-experimental",
+  "modelVersion": "research-2027-2.13.0-e3-risk",
+  "statisticsVersion": "statistics-2027-1.1",
+  "statisticsAudit": {
+    "schemaVersion": 1,
+    "scope": "internal-numerical-uncertainty-only",
+    "modelExternallyCalibrated": false,
+    "independentlyScientificallyAccepted": false,
+    "runCount": 1,
+    "holmFamilyChecked": 0,
+    "illustrativeWilsonHalfWidth": 0.05,
+    "illustrativeWilsonRunRequirement": null,
+    "warnings": [
+      "Логический вердикт E4 не является p-значением и не зависит от мощности Монте-Карло"
+    ],
+    "issues": [],
+    "valid": true
+  },
+  "metricPassportVersion": "metric-passport-1.1",
+  "metricIntegrity": {
+    "version": "metric-passport-1.1",
+    "valid": true,
+    "checkedRows": 7,
+    "issues": []
+  },
+  "rows": [
+    {
+      "criterion": "Достижимо опасное состояние",
+      "value": "Да"
+    },
+    {
+      "criterion": "Число исследованных маркировок",
+      "value": 8
+    },
+    {
+      "criterion": "Число зарегистрированных маркировок",
+      "value": 25
+    },
+    {
+      "criterion": "Горизонт, тактов",
+      "value": 6
+    },
+    {
+      "criterion": "Порог компрометации",
+      "value": 3
+    },
+    {
+      "criterion": "Стратегия изоляции",
+      "value": "Необязательная"
+    },
+    {
+      "criterion": "Превышен предел пространства состояний",
+      "value": "Нет"
+    }
+  ],
+  "verdict": "reachable",
+  "processed": 8,
+  "enqueued": 25,
+  "witness": [
+    "t=0: скомпрометирован A1",
+    "t=1: передача A1 → A2",
+    "t=2: передача A1 → A3"
+  ],
+  "statesByTime": [
+    1,
+    3,
+    4,
+    0,
+    0,
+    0,
+    0
+  ],
+  "edges": [
+    [
+      0,
+      1
+    ],
+    [
+      0,
+      2
+    ],
+    [
+      1,
+      3
+    ],
+    [
+      2,
+      3
+    ],
+    [
+      2,
+      4
+    ],
+    [
+      3,
+      5
+    ],
+    [
+      4,
+      5
+    ],
+    [
+      5,
+      6
+    ],
+    [
+      1,
+      6
+    ]
+  ],
+  "isolationPolicy": 0,
+  "policyName": "optional_nondeterministic",
+  "summary": "Ограниченная по времени проверка достижимости в дискретной временной раскрашенной сети Петри: метки окрашены идентификатором агента; переходы заражения, ожидания и изоляции имеют задержку один такт.",
+  "chartKey": "",
+  "chartLabel": "",
+  "limits": "Текущий формализованный подкласс использует единичную задержку переходов и один цвет токена — идентификатор агента. При превышении предела поиска результат НЕ является доказательством недостижимости. Необязательная изоляция не обязана менять EF при варьировании τ. Приоритетная политика предполагает мгновенное безошибочное обнаружение всех ранее компрометированных агентов, одновременно изолирует их и запрещает ожидание и передачу на таком такте. Она является идеализированной верхней границей управляемой защиты, а не реалистичным детектором."
+}

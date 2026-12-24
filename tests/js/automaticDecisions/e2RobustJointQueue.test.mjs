@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {config,runConfig} from "../../../gui/scripts/e2-robust-joint-campaign.mjs";
+import {config,runConfig} from "../../../research/E2/e2-robust-joint-campaign.mjs";
 import {robustJointQueue,validateJointRobust} from "../../../gui/src/automaticDecisions/robustJointQueue.js";
 test("Ten analytic controls: timing, budgets, conflicting laws, staffing, M15",()=>{for(let i=0;i<10;i++)assert.equal(runConfig(i,true).control,true);});
 test("Constraints are not bypassed by queue and failure price",()=>{

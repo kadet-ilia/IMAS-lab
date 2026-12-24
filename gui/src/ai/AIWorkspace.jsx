@@ -1,3 +1,4 @@
+import {BlockHelp} from "../BlockHelp.jsx";
 import {catalogError,providerErrors} from "./providerErrors.mjs";
 import React,{createContext,useContext,useEffect,useId,useRef,useState} from "react";
 import {aiRequest,eligibleLocal,eligibleProxy,eligibleWebHttp,operatorOrigin,snapshotSource,composeZaiKey} from "./client.mjs";
@@ -415,7 +416,7 @@ function ArchiveView(){
 export function AIAnalysisPanel({experiment,result,sourceFactory,sourceIdentity=result,running=false,title}){
  const ai=useAI(),[open,setOpen]=useState(false),bodyId=useId();
  if(!ai)return null;
- return <section className="panel ai-analysis-panel ai-summary-panel" data-testid="ai-analysis-panel"><header className="panel-header"><div><h2>Итоговый интеллектуальный анализ</h2>{title?<p>{title}</p>:null}</div><button type="button" aria-expanded={open} aria-controls={open?bodyId:undefined} onClick={()=>setOpen(x=>!x)}>{open?"Свернуть AI-анализ":"Открыть AI-анализ"}</button></header>
+ return <section className="panel ai-analysis-panel ai-summary-panel" data-testid="ai-analysis-panel"><header className="panel-header"><div><h2>Итоговый интеллектуальный анализ<BlockHelp title="Итоговый интеллектуальный анализ"/></h2>{title?<p>{title}</p>:null}</div><button type="button" aria-expanded={open} aria-controls={open?bodyId:undefined} onClick={()=>setOpen(x=>!x)}>{open?"Свернуть AI-анализ":"Открыть AI-анализ"}</button></header>
  {open?<div id={bodyId}>{ai.isap.enabled?
   <IsapWorkspace experiment={experiment} result={result} sourceFactory={sourceFactory} sourceIdentity={sourceIdentity}
    file={ai.sourceFile} running={running} settings={ai.isap} token={ai.token} maxBytes={ai.maxBytes} maxOutputTokens={ai.maxOutputTokens}/>:

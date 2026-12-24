@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param([string]$Python = "python.exe",[string]$IncompatiblePython = "")
 $ErrorActionPreference = "Stop"
-. (Join-Path $PSScriptRoot "..\..\gui\scripts\r5-local-helpers.ps1")
+. (Join-Path $PSScriptRoot "r5-local-helpers.ps1")
 $report = Join-Path ([System.IO.Path]::GetTempPath()) ("imas-r5-smoke-" + [guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Path $report | Out-Null
 $steps = New-Object 'System.Collections.Generic.List[object]'

@@ -5,7 +5,7 @@ import {resolve,dirname} from "node:path";
 import {fileURLToPath} from "node:url";
 import {spawnSync} from "node:child_process";
 import {createHash} from "node:crypto";
-const root=resolve(dirname(fileURLToPath(import.meta.url)),".."),target=resolve(root,"public/e2-fixtures.json"),manifest=resolve(root,"public/e2-fixtures.sha256"),script=resolve(root,"../research/automatic-decisions/reference/generate_fixtures.py");
+const root=resolve(dirname(fileURLToPath(import.meta.url)),".."),target=resolve(root,"public/e2-fixtures.json"),manifest=resolve(root,"public/e2-fixtures.sha256"),script=resolve(root,"../tests/automatic-decisions/reference/generate_fixtures.py");
 const regenerate=process.argv.includes("--required");
 if(regenerate){
  mkdirSync(dirname(target),{recursive:true});

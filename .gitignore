@@ -77,8 +77,8 @@ Desktop.ini
 *.iml
 
 # E2 generated input/output
-/research/automatic-decisions/reference/*.csv
-/research/automatic-decisions/reference/checks.txt
+/tests/automatic-decisions/reference/*.csv
+/tests/automatic-decisions/reference/checks.txt
 /docs/ui-redesign/
 
 # Cloudflare local secret bindings
@@ -103,3 +103,6 @@ ai-secrets.local.*
 /openwebui-smoke-results.json
 /ai-benchmark-*.json
 /ai-benchmark-*.jsonl
+
+# Local pilot runs. Reference results in research/E*/results are versioned.
+/research/E*/results/local/

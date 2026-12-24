@@ -2,7 +2,7 @@ name: E2.45 safe structural reconfiguration
 on:
   push:
     branches: [IMAS_Lab_test]
-    paths: ['.github/workflows/e2-safe-structure-acceptance.yml','gui/src/automaticDecisions/safeStructure.js','gui/scripts/e2-safe-structure-campaign.mjs','research/automatic-decisions/reference/safe_structure_reference.py','tests/js/automaticDecisions/e2SafeStructure.test.mjs']
+    paths: ['.github/workflows/e2-safe-structure-acceptance.yml','gui/src/automaticDecisions/safeStructure.js','research/E2/e2-safe-structure-campaign.mjs','tests/automatic-decisions/reference/safe_structure_reference.py','tests/js/automaticDecisions/e2SafeStructure.test.mjs']
   workflow_dispatch:
 jobs:
   controls:
@@ -18,10 +18,10 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install numpy scipy
       - run: node --test tests/js/automaticDecisions/e2SafeStructure.test.mjs tests/js/automaticDecisions/structureEconomics.test.mjs tests/js/automaticDecisions/structureOptimization.test.mjs
-      - run: node gui/scripts/e2-safe-structure-campaign.mjs e245-controls 0 3 controls
+      - run: node research/E2/e2-safe-structure-campaign.mjs e245-controls 0 3 controls
       - run: |
           set -o pipefail
-          python research/automatic-decisions/reference/safe_structure_reference.py e245-controls | tee e245-controls/reference.json
+          python tests/automatic-decisions/reference/safe_structure_reference.py e245-controls | tee e245-controls/reference.json
       - name: Build frontend
         working-directory: gui
         run: npm ci && npm run build
@@ -54,10 +54,10 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install numpy scipy
-      - run: node gui/scripts/e2-safe-structure-campaign.mjs e245-campaign "$FIRST" "$LAST" pilot
+      - run: node research/E2/e2-safe-structure-campaign.mjs e245-campaign "$FIRST" "$LAST" pilot
       - run: |
           set -o pipefail
-          python research/automatic-decisions/reference/safe_structure_reference.py e245-campaign | tee e245-campaign/reference.json
+          python tests/automatic-decisions/reference/safe_structure_reference.py e245-campaign | tee e245-campaign/reference.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:

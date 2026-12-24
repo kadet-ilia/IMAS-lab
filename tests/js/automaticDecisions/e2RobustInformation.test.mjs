@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {config,runConfig} from "../../../gui/scripts/e2-robust-voi-campaign.mjs";
+import {config,runConfig} from "../../../research/E2/e2-robust-voi-campaign.mjs";
 import {boxExtreme,tvExtreme,validateVOI,potentialLaw,eventTable,solveVOI,executeVOI,robustVOIStudy} from "../../../gui/src/automaticDecisions/robustInformation.js";
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,a+" != "+b);
 test("Box simplex and fixed TV extrema including structural constant",()=>{

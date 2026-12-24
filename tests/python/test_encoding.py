@@ -11,7 +11,7 @@ class EncodingAuditTest(unittest.TestCase):
     def test_project_encoding_policy(self) -> None:
         root = Path(__file__).resolve().parents[2]
         completed = subprocess.run(
-            [sys.executable, "-X", "utf8", str(root / "encoding_audit.py")],
+            [sys.executable, "-X", "utf8", str(root / "tests/python/encoding_audit.py")],
             cwd=root,
             capture_output=True,
             text=True,

@@ -13,7 +13,7 @@ for(let i=0;i<24;i++){
 }
 for(const s of [1,2,3,10])for(const rho of [0,.1,.5,.95,1,1.2]){const mu=8,lambda=rho*mu*s;queue.push({s,mu,lambda,result:erlang(lambda,mu,s)});}
 for(let i=0;i<64;i++){const lo=Array.from({length:3+i%3},()=>r()*.2),hi=lo.map(v=>v+r()*.2),loss=Array.from({length:3},()=>lo.map(()=>r()*6)),c=1.5;multi.push({lo,hi,loss,c,action:robustMulti(lo,hi,loss,c)});}
-const child=spawnSync(process.env.PYTHON||"python",["../research/automatic-decisions/reference/extended_reference.py"],{input:JSON.stringify({exact,extrema,queue,multi}),encoding:"utf8",maxBuffer:16*1024*1024});
+const child=spawnSync(process.env.PYTHON||"python",["../tests/automatic-decisions/reference/extended_reference.py"],{input:JSON.stringify({exact,extrema,queue,multi}),encoding:"utf8",maxBuffer:16*1024*1024});
 if(child.error)throw child.error;
 if(child.status!==0)throw Error(child.stderr+"\n"+child.stdout);
 console.log(child.stdout);

@@ -17,8 +17,8 @@ jobs:
         run: |
           node --test tests/js/automaticDecisions/adaptiveDetectors.test.mjs tests/js/automaticDecisions/adequacyMonitor.test.mjs tests/js/automaticDecisions/recoveryCalibration.test.mjs
           python -m pip install scipy
-          node gui/scripts/e2-detector-campaign.mjs detector-reference.jsonl 0 8 2 full
-          python research/automatic-decisions/reference/detector_comparison.py detector-reference.jsonl
+          node research/E2/e2-detector-campaign.mjs detector-reference.jsonl 0 8 2 full
+          python tests/automatic-decisions/reference/detector_comparison.py detector-reference.jsonl
       - name: Build and verify detector interface
         working-directory: gui
         run: |
@@ -29,9 +29,9 @@ jobs:
           node ../tests/browser/adaptiveDetectors.mjs
       - name: Frozen pilot campaign of 128 configurations
         run: |
-          node gui/scripts/e2-detector-campaign.mjs detector-pilot.jsonl 0 128 1 compact
-          python research/automatic-decisions/reference/detector_comparison.py detector-pilot.jsonl
-          python research/automatic-decisions/reference/detector_pilot_summary.py detector-pilot.jsonl detector-pilot-summary.json
+          node research/E2/e2-detector-campaign.mjs detector-pilot.jsonl 0 128 1 compact
+          python tests/automatic-decisions/reference/detector_comparison.py detector-pilot.jsonl
+          python tests/automatic-decisions/reference/detector_pilot_summary.py detector-pilot.jsonl detector-pilot-summary.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -11,13 +11,14 @@ class RepositoryHygieneTest(unittest.TestCase):
     def git(self, *args):
         return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, check=False)
 
-    def test_only_one_readme_and_no_artifacts(self):
+    def test_expected_readmes_and_no_artifacts(self):
         result = self.git("ls-files", "-z")
         self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
         tracked = [p for p in result.stdout.decode("utf-8").split("\0") if p]
         allowed_readmes = [
             "README.md",
-            "research/automatic-decisions/README.md",
+            "docs/README.md",
+            "research/README.md",
         ]
 
         self.assertEqual(
@@ -36,14 +37,9 @@ class RepositoryHygieneTest(unittest.TestCase):
         self.assertIn("config.json", tracked)
         suites = [p for p in tracked if p.endswith(".test.mjs") or Path(p).name.startswith("test_") and p.endswith(".py") or Path(p).name == "verify.mjs" or Path(p).name.startswith("check-e2-") and p.endswith(".mjs")]
         self.assertTrue(suites)
-        approved_reference_tests = {
-            "research/automatic-decisions/reference/test_queue_field_validation.py",
-        }
-
         unexpected_tests = [
             p for p in suites
             if not p.startswith("tests/")
-               and p not in approved_reference_tests
         ]
 
         self.assertFalse(

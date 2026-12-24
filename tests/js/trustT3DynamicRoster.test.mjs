@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {runDynamicRosterStudy} from "../../scripts/t3-dynamic-roster.mjs";
+import {runDynamicRosterStudy} from "../../research/E7/t3-dynamic-roster.mjs";
 test("E1 dynamic bank uses shared topology and next-tick selection with distinct risk passports",()=>{
  const a=runDynamicRosterStudy({runs:1,losses:[.1]});assert.equal(a.rows.length,4);
  const global=a.rows[0],bank=a.rows[3];assert.deepEqual(a.rows.map(x=>x.trace.map(t=>t.regime)),Array.from({length:4},()=>global.trace.map(t=>t.regime)));

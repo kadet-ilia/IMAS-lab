@@ -137,3 +137,76 @@
 #imas-app .study-focus .decision-head span:last-child {text-align:left}
 #imas-app .study-focus .decision-row[aria-pressed=true] b:first-child {color:var(--wb-accent)}
 #imas-app .study-focus .decision-row:hover {background:color-mix(in srgb,var(--wb-accent) 8%,var(--wb-surface))}
+
+/* E3 reserves three eighths of the available width for a 75% replay. */
+#imas-app [data-study=probgraph] .study-pair {
+  align-items:stretch;
+  grid-template-columns:minmax(0,5fr) minmax(0,3fr);
+}
+#imas-app .e3-overview-results {
+  display:grid;
+  grid-template-rows:auto 1fr;
+  min-width:0;
+  gap:var(--experiment-gap, 10px);
+}
+#imas-app .e3-overview-results > * {min-width:0;margin:0}
+#imas-app [data-study=probgraph] .study-pair .r27-replay {
+  display:flex;
+  flex-direction:column;
+}
+@container study (max-width:890px) {
+  #imas-app [data-study=probgraph] .study-pair {grid-template-columns:minmax(0,1fr)}
+  #imas-app [data-study=probgraph] .r27-topology-full {width:min(100%,max(300px,75%));justify-self:center}
+}
+
+#imas-app [data-study=probgraph] .study-pair .r27-playback-grid {
+  flex:1;
+  display:grid;
+  align-items:center;
+}
+#imas-app [data-study=probgraph] .r27-replay-heading {align-items:center;flex-wrap:wrap;gap:8px}
+#imas-app [data-study=probgraph] .r27-playback-controls {margin-block:8px;row-gap:8px}
+#imas-app [data-study=probgraph] .r27-playback-controls label {white-space:nowrap}
+#imas-app .e3-overview-results .study-focus {display:flex;flex-direction:column;container:spread / inline-size}
+#imas-app .e3-overview-results .spread-chart {flex:1;min-height:184px;min-width:0;position:relative;overflow:clip}
+#imas-app .spread-chart > .recharts-responsive-container {position:absolute;inset:0}
+#imas-app .spread-legend {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 14px}
+#imas-app .spread-legend > div:nth-child(2) {justify-self:center}
+#imas-app .spread-legend > div:nth-child(3) {justify-self:end}
+#imas-app .spread-legend > div:not(:last-child) span {text-wrap:balance}
+@container spread (max-width:570px) {
+  #imas-app .spread-legend {grid-template-columns:minmax(0,1fr)}
+  #imas-app .spread-legend > div:not(:last-child) {justify-self:stretch;grid-template-columns:22px 1fr auto}
+  #imas-app .spread-legend > div:not(:last-child) strong {grid-column:3}
+}
+#imas-app .spread-legend > div {display:grid;grid-template-columns:22px 1fr;gap:2px 8px;align-items:center;font-size:13px;color:var(--wb-secondary)}
+#imas-app .spread-legend strong {grid-column:2;font:600 16px/1.3 var(--wb-font);color:var(--wb-text)}
+#imas-app .spread-legend i {border-top:3px solid}
+#imas-app .spread-legend .spread-threshold {border-top:2px dashed var(--wb-secondary)}
+#imas-app .spread-legend > div:last-child {grid-column:1/-1;grid-template-columns:22px 1fr auto;border-top:1px solid var(--wb-border);padding-top:8px}
+#imas-app .spread-legend > div:last-child strong {grid-column:3;font-size:14px}
+#imas-app [data-study=probgraph] :is(.panel-header h2,.focus-heading h2,.r27-replay-heading h3),
+#imas-app .r27-unified-settings :is(h2,h3):has(.block-info) {
+  font:600 17px/1.35 var(--wb-font);
+  color:var(--wb-text);
+  letter-spacing:-.25px;
+  text-transform:none;
+  white-space:normal;
+}
+#imas-app button.block-info {
+  background:transparent;
+  border:1.5px solid currentColor;
+  color:var(--wb-secondary);
+  width:18px;height:18px;min-width:18px;min-height:18px;
+  padding:0;margin:0 0 0 7px;border-radius:50%;
+  display:inline-grid;place-items:center;vertical-align:middle;cursor:help;
+  font:700 12px/1 var(--wb-font);
+}
+#imas-app button.block-info::before {content:"i"}
+#imas-app button.block-info:is(:hover,:focus-visible) {color:var(--wb-accent);background:var(--accent-soft)}
+.block-info-tip {
+  position:fixed;z-index:10000;max-width:min(300px,calc(100vw - 16px));
+  padding:10px 12px;box-sizing:border-box;border-radius:8px;
+  background:#132c36;color:white;box-shadow:0 5px 16px #0002;
+  font:400 13px/1.45 var(--wb-font,system-ui);pointer-events:none;
+}

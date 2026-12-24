@@ -3,9 +3,9 @@ on:
   push:
     branches: [IMAS_Lab_test]
     paths:
-      - 'gui/scripts/e2-exact-interaction-pilot.mjs'
+      - 'research/E2/e2-exact-interaction-pilot.mjs'
       - 'gui/src/automaticDecisions/interactionExact.js'
-      - 'research/automatic-decisions/reference/exact_interaction_reference.py'
+      - 'tests/automatic-decisions/reference/exact_interaction_reference.py'
       - '.github/workflows/e2-exact-interaction.yml'
   workflow_dispatch:
 jobs:
@@ -22,11 +22,11 @@ jobs:
           python-version: '3.13'
       - name: Run 128 configurations
         working-directory: gui
-        run: node scripts/e2-exact-interaction-pilot.mjs exact-interaction-results
+        run: node ../research/E2/e2-exact-interaction-pilot.mjs exact-interaction-results
       - name: Independent rational reference
         run: |
           set -o pipefail
-          python research/automatic-decisions/reference/exact_interaction_reference.py gui/exact-interaction-results/primary.json | tee gui/exact-interaction-results/reference.json
+          python tests/automatic-decisions/reference/exact_interaction_reference.py gui/exact-interaction-results/primary.json | tee gui/exact-interaction-results/reference.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:

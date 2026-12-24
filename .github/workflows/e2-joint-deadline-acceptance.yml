@@ -29,8 +29,8 @@ jobs:
           node ../tests/browser/jointDeadlineQueue.mjs
       - name: Frozen 128-case pilot and independent accounting
         run: |
-          node gui/scripts/e2-joint-deadline-campaign.mjs joint-deadline.jsonl 0 128
-          python research/automatic-decisions/reference/joint_deadline_queue.py joint-deadline.jsonl
+          node research/E2/e2-joint-deadline-campaign.mjs joint-deadline.jsonl 0 128
+          python tests/automatic-decisions/reference/joint_deadline_queue.py joint-deadline.jsonl
       - uses: actions/upload-artifact@v4
         if: always()
         with:

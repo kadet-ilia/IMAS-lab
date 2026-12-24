@@ -42,13 +42,13 @@ jobs:
       - name: Freeze plan before downloading data
         run: |
           mkdir -p e2-external-results
-          node gui/scripts/e2-external.mjs freeze research/automatic-decisions/iot23_external_plan.json e2-external-results/protocol.json
+          node research/E2/e2-external.mjs freeze research/E2/results/iot23_external_plan.json e2-external-results/protocol.json
       - name: Obtain official IoT-23 text captures and transform
-        run: python research/automatic-decisions/reference/prepare_iot23.py raw-iot23 derived.jsonl e2-external-results/provenance.json --download
+        run: python tests/automatic-decisions/reference/prepare_iot23.py raw-iot23 derived.jsonl e2-external-results/provenance.json --download
       - name: Execute frozen 128-case benchmark
-        run: node gui/scripts/e2-external.mjs run e2-external-results/protocol.json derived.jsonl e2-external-results/report.json
+        run: node research/E2/e2-external.mjs run e2-external-results/protocol.json derived.jsonl e2-external-results/report.json
       - name: Independent primary model audit
-        run: python research/automatic-decisions/reference/audit_external_report.py derived.jsonl e2-external-results/report.json e2-external-results/provenance.json e2-external-results/summary.json
+        run: python tests/automatic-decisions/reference/audit_external_report.py derived.jsonl e2-external-results/report.json e2-external-results/provenance.json e2-external-results/summary.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:

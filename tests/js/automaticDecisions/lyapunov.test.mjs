@@ -39,7 +39,7 @@ test("closed-form independent reference cases",()=>{
 });
 
 test("independent Python closed-form parity (CI)",{skip:!process.env.E2_PYTHON},()=>{
- const script=fileURLToPath(new URL("../../../research/automatic-decisions/reference/lyapunov_reference.py",import.meta.url));
+ const script=fileURLToPath(new URL("../../../tests/automatic-decisions/reference/lyapunov_reference.py",import.meta.url));
  for(const gain of [0,.001,.35,1,1.5,2,2.2]){
   const data=run({gain,mode:"linear",pulse:{at:3,law:initial}});
   const r=spawnSync(process.env.E2_PYTHON,[script,"-"],{input:JSON.stringify(data),encoding:"utf8"});

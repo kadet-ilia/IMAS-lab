@@ -6,7 +6,7 @@ import sys
 import tempfile
 import unittest
 
-from validate_external_calibration import calibrated_groups,wilson
+from tests.python.validate_external_calibration import calibrated_groups,wilson
 
 
 class ExternalCalibrationContract(unittest.TestCase):
@@ -60,7 +60,7 @@ class ExternalCalibrationContract(unittest.TestCase):
             source=pathlib.Path(temp)/"input.json"
             target=pathlib.Path(temp)/"report.json"
             source.write_text(json.dumps(self.payload),encoding="utf-8")
-            run=subprocess.run([sys.executable,"validate_external_calibration.py",str(source),str(target)],
+            run=subprocess.run([sys.executable,"tests/python/validate_external_calibration.py",str(source),str(target)],
                                capture_output=True,text=True)
             self.assertEqual(run.returncode,0,run.stderr)
             report=json.loads(target.read_text(encoding="utf-8"))

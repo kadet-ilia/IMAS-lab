@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {config,runConfig} from "../../../gui/scripts/e2-joint-interaction-campaign.mjs";
+import {config,runConfig} from "../../../research/E2/e2-joint-interaction-campaign.mjs";
 import {jointInteractionStudy,validateJointInteraction} from "../../../gui/src/automaticDecisions/jointInteraction.js";
 test("Four analytic joint-law controls",()=>{for(let i=0;i<4;i++)runConfig(i,true);});
 test("Exact reproducibility and areas",()=>{const c=config(0);assert.deepEqual(jointInteractionStudy(c),jointInteractionStudy(c));});

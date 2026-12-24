@@ -2,7 +2,7 @@ import io
 import unittest
 from importlib.util import spec_from_file_location, module_from_spec
 from pathlib import Path
-_spec = spec_from_file_location("e2_convert_external_csv", Path(__file__).resolve().parents[2] / "research/automatic-decisions/reference/convert_external_csv.py")
+_spec = spec_from_file_location("e2_convert_external_csv", Path(__file__).resolve().parents[2] / "tests/automatic-decisions/reference/convert_external_csv.py")
 _module = module_from_spec(_spec)
 _spec.loader.exec_module(_module)
 convert = _module.convert

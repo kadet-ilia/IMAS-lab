@@ -1,0 +1,1523 @@
+{
+  "config": {
+    "agents": 30,
+    "runs": 2500,
+    "seed": 20270201,
+    "edgeProbability": 0.16,
+    "spread": 0.24,
+    "steps": 6,
+    "criticalFraction": 0.33,
+    "riskLimit": 0.1,
+    "record_source_runs": 0,
+    "source_run_limit": 100,
+    "source_event_limit": 250000
+  },
+  "violations": 0,
+  "events": [
+    1911,
+    1808,
+    1723,
+    1616,
+    1501,
+    1360,
+    1196,
+    1030,
+    864,
+    695,
+    526,
+    396,
+    259,
+    155,
+    71,
+    30,
+    9,
+    0,
+    0,
+    0,
+    0,
+    2334,
+    2304,
+    2256,
+    2208,
+    2149,
+    2068,
+    1981,
+    1852,
+    1702,
+    1535,
+    1352,
+    1121,
+    889,
+    634,
+    380,
+    191,
+    75,
+    13,
+    1,
+    0,
+    0,
+    2494,
+    2492,
+    2491,
+    2487,
+    2481,
+    2471,
+    2464,
+    2450,
+    2425,
+    2382,
+    2298,
+    2192,
+    2022,
+    1802,
+    1465,
+    1032,
+    591,
+    214,
+    34,
+    1,
+    0,
+    2500,
+    2500,
+    2500,
+    2500,
+    2499,
+    2499,
+    2497,
+    2494,
+    2481,
+    2470,
+    2455,
+    2418,
+    2356,
+    2231,
+    2010,
+    1647,
+    1168,
+    568,
+    133,
+    4,
+    0
+  ],
+  "edges": [
+    [
+      0,
+      1
+    ],
+    [
+      1,
+      2
+    ],
+    [
+      2,
+      3
+    ],
+    [
+      0,
+      2
+    ],
+    [
+      3,
+      4
+    ]
+  ],
+  "denominator": 10000000000,
+  "ranges": [
+    [
+      0,
+      2500000000
+    ],
+    [
+      0,
+      709025800
+    ],
+    [
+      0,
+      1790974200
+    ]
+  ],
+  "partialOrders": [
+    {
+      "before": "01",
+      "range": [
+        0,
+        2500000000
+      ],
+      "risk": {
+        "cut": 1000000000,
+        "positive": 35,
+        "keys": [
+          "12",
+          "23"
+        ],
+        "witnesses": {
+          "12": [
+            "40213",
+            "40123"
+          ],
+          "23": [
+            "43201",
+            "42301"
+          ]
+        },
+        "count": 256
+      }
+    },
+    {
+      "before": "10",
+      "range": [
+        0,
+        1875000000
+      ],
+      "risk": {
+        "cut": 1000000000,
+        "positive": 30,
+        "keys": [
+          "23"
+        ],
+        "witnesses": {
+          "23": [
+            "43210",
+            "42310"
+          ]
+        },
+        "count": 512
+      }
+    },
+    {
+      "before": "02",
+      "range": [
+        0,
+        2500000000
+      ],
+      "risk": {
+        "cut": 1000000000,
+        "positive": 45,
+        "keys": [
+          "01",
+          "12",
+          "23"
+        ],
+        "witnesses": {
+          "12": [
+            "40213",
+            "40123"
+          ],
+          "23": [
+            "41032",
+            "41023"
+          ],
+          "01": [
+            "41023",
+            "40123"
+          ]
+        },
+        "count": 128
+      }
+    },
+    {
+      "before": "20",
+      "range": [
+        0,
+        1875000000
+      ],
+      "risk": {
+        "cut": 1000000000,
+        "positive": 20,
+        "keys": [
+          "23"
+        ],
+        "witnesses": {
+          "23": [
+            "43210",
+            "42310"
+          ]
+        },
+        "count": 512
+      }
+    },
+    {
+      "before": "03",
+      "range": [
+        0,
+        2500000000
+      ],
+      "risk": {
+        "cut": 1000000000,
+        "positive": 25,
+        "keys": [
+          "01",
+          "12",
+          "23"
+        ],
+        "witnesses": {
+          "12": [
+            "40213",
+            "40123"
+          ],
+          "23": [
+            "41032",
+            "41023"
+          ],
+          "01": [
+            "41023",
+            "40123"
+          ]
+        },
+        "count": 128
+      }
+    },
+    {
+      "before": "30",
+      "range": [
+        0,
+        2500000000
+      ],
+      "risk": {
+        "cut": 1000000000,
+        "positive": 40,
+        "keys": [
+          "23"
+        ],
+        "witnesses": {
+          "23": [
+            "43210",
+            "42310"
+          ]
+        },
+        "count": 512
+      }
+    },
+    {
+      "before": "04",
+      "range": [
+        0,
+        2500000000
+      ],
+      "risk": {
+        "cut": 1000000000,
+        "positive": 34,
+        "keys": [
+          "01",
+          "12",
+          "23"
+        ],
+        "witnesses": {
+          "12": [
+            "04213",
+            "04123"
+          ],
+          "23": [
+            "32104",
+            "23104"
+          ],
+          "01": [
+            "10423",
+            "01423"
+          ]
+        },
+        "count": 128
+      }
+    },
+    {
+      "before": "40",
+      "range": [
+        0,
+        1875000000
+      ],
+      "risk": {
+        "cut": 1000000000,
+        "positive": 31,
+        "keys": [
+          "01",
+          "12",
+          "23"
+        ],
+        "witnesses": {
+          "12": [
+            "40213",
+            "40123"
+          ],
+          "23": [
+            "43210",
+            "42310"
+          ],
+          "01": [
+            "41023",
+            "40123"
+          ]
+        },
+        "count": 128
+      }
+    },
+    {
+      "before": "12",
+      "range": [
+        0,
+        2500000000
+      ],
+      "risk": {
+        "cut": 1000000000,
+        "positive": 45,
+        "keys": [
+          "01",
+          "23"
+        ],
+        "witnesses": {
+          "23": [
+            "41320",
+            "41230"
+          ],
+          "01": [
+            "41023",
+            "40123"
+          ]
+        },
+        "count": 256
+      }
+    },
+    {
+      "before": "21",
+      "range": [
+        0,
+        1875000000
+      ],
+      "risk": {
+        "cut": 1000000000,
+        "positive": 20,
+        "keys": [
+          "23"
+        ],
+        "witnesses": {
+          "23": [
+            "43210",
+            "42310"
+          ]
+        },
+        "count": 512
+      }
+    },
+    {
+      "before": "13",
+      "range": [
+        0,
+        2500000000
+      ],
+      "risk": {
+        "cut": 1000000000,
+        "positive": 25,
+        "keys": [
+          "01",
+          "12",
+          "23"
+        ],
+        "witnesses": {
+          "12": [
+            "40213",
+            "40123"
+          ],
+          "23": [
+            "41320",
+            "41230"
+          ],
+          "01": [
+            "41023",
+            "40123"
+          ]
+        },
+        "count": 128
+      }
+    },
+    {
+      "before": "31",
+      "range": [
+        0,
+        2500000000
+      ],
+      "risk": {
+        "cut": 1000000000,
+        "positive": 40,
+        "keys": [
+          "23"
+        ],
+        "witnesses": {
+          "23": [
+            "43210",
+            "42310"
+          ]
+        },
+        "count": 512
+      }
+    },
+    {
+      "before": "14",
+      "range": [
+        0,
+        2500000000
+      ],
+      "risk": {
+        "cut": 1000000000,
+        "positive": 33,
+        "keys": [
+          "01",
+          "12",
+          "23"
+        ],
+        "witnesses": {
+          "12": [
+            "02143",
+            "01243"
+          ],
+          "23": [
+            "32140",
+            "23140"
+          ],
+          "01": [
+            "10423",
+            "01423"
+          ]
+        },
+        "count": 128
+      }
+    },
+    {
+      "before": "41",
+      "range": [
+        0,
+        1875000000
+      ],
+      "risk": {
+        "cut": 1000000000,
+        "positive": 32,
+        "keys": [
+          "01",
+          "12",
+          "23"
+        ],
+        "witnesses": {
+          "12": [
+            "40213",
+            "40123"
+          ],
+          "23": [
+            "43210",
+            "42310"
+          ],
+          "01": [
+            "41023",
+            "40123"
+          ]
+        },
+        "count": 128
+      }
+    },
+    {
+      "before": "23",
+      "range": [
+        0,
+        1250000000
+      ],
+      "risk": {
+        "cut": 1000000000,
+        "positive": 5,
+        "keys": [
+          "01",
+          "12"
+        ],
+        "witnesses": {
+          "12": [
+            "40213",
+            "40123"
+          ],
+          "01": [
+            "41023",
+            "40123"
+          ]
+        },
+        "count": 256
+      }
+    },
+    {
+      "before": "32",
+      "range": [
+        1250000000,
+        2500000000
+      ],
+      "risk": {
+        "cut": 1000000000,
+        "positive": 60,
+        "keys": [],
+        "witnesses": {},
+        "count": 1024
+      }
+    },
+    {
+      "before": "24",
+      "range": [
+        0,
+        2500000000
+      ],
+      "risk": {
+        "cut": 1000000000,
+        "positive": 22,
+        "keys": [
+          "01",
+          "12",
+          "23"
+        ],
+        "witnesses": {
+          "12": [
+            "02143",
+            "01243"
+          ],
+          "23": [
+            "32410",
+            "23410"
+          ],
+          "01": [
+            "10243",
+            "01243"
+          ]
+        },
+        "count": 128
+      }
+    },
+    {
+      "before": "42",
+      "range": [
+        0,
+        1875000000
+      ],
+      "risk": {
+        "cut": 1000000000,
+        "positive": 43,
+        "keys": [
+          "01",
+          "12",
+          "23"
+        ],
+        "witnesses": {
+          "12": [
+            "40213",
+            "40123"
+          ],
+          "23": [
+            "43210",
+            "42310"
+          ],
+          "01": [
+            "41023",
+            "40123"
+          ]
+        },
+        "count": 128
+      }
+    },
+    {
+      "before": "34",
+      "range": [
+        0,
+        2500000000
+      ],
+      "risk": {
+        "cut": 1000000000,
+        "positive": 41,
+        "keys": [
+          "01",
+          "12",
+          "23"
+        ],
+        "witnesses": {
+          "12": [
+            "02134",
+            "01234"
+          ],
+          "23": [
+            "32410",
+            "23410"
+          ],
+          "01": [
+            "10234",
+            "01234"
+          ]
+        },
+        "count": 128
+      }
+    },
+    {
+      "before": "43",
+      "range": [
+        0,
+        1875000000
+      ],
+      "risk": {
+        "cut": 1000000000,
+        "positive": 24,
+        "keys": [
+          "01",
+          "12",
+          "23"
+        ],
+        "witnesses": {
+          "12": [
+            "40213",
+            "40123"
+          ],
+          "23": [
+            "43210",
+            "42310"
+          ],
+          "01": [
+            "41023",
+            "40123"
+          ]
+        },
+        "count": 128
+      }
+    }
+  ],
+  "riskCheck": {
+    "cut": 1000000000,
+    "positive": 65,
+    "keys": [
+      "01",
+      "12",
+      "23"
+    ],
+    "witnesses": {
+      "12": [
+        "40213",
+        "40123"
+      ],
+      "23": [
+        "43210",
+        "42310"
+      ],
+      "01": [
+        "41023",
+        "40123"
+      ]
+    },
+    "count": 128
+  },
+  "checks": [
+    {
+      "cut": 500000000,
+      "positive": 65,
+      "keys": [
+        "01",
+        "12",
+        "23"
+      ],
+      "witnesses": {
+        "12": [
+          "40213",
+          "40123"
+        ],
+        "23": [
+          "43210",
+          "42310"
+        ],
+        "01": [
+          "41023",
+          "40123"
+        ]
+      },
+      "count": 128
+    },
+    {
+      "cut": 1000000000,
+      "positive": 32,
+      "keys": [
+        "01",
+        "12",
+        "23",
+        "24"
+      ],
+      "witnesses": {
+        "12": [
+          "43021",
+          "43012"
+        ],
+        "23": [
+          "40132",
+          "40123"
+        ],
+        "24": [
+          "34210",
+          "32410"
+        ],
+        "01": [
+          "43102",
+          "43012"
+        ]
+      },
+      "count": 64
+    },
+    {
+      "cut": 1500000000,
+      "positive": 3,
+      "keys": [
+        "01",
+        "12",
+        "23",
+        "24"
+      ],
+      "witnesses": {
+        "12": [
+          "30214",
+          "30124"
+        ],
+        "23": [
+          "01324",
+          "01234"
+        ],
+        "24": [
+          "30142",
+          "30124"
+        ],
+        "01": [
+          "31024",
+          "30124"
+        ]
+      },
+      "count": 64
+    },
+    {
+      "cut": 2000000000,
+      "positive": 0,
+      "keys": [],
+      "witnesses": {},
+      "count": 1024
+    },
+    {
+      "cut": 2500000000,
+      "positive": 0,
+      "keys": [],
+      "witnesses": {},
+      "count": 1024
+    }
+  ],
+  "runs": [
+    {
+      "order": "01234",
+      "base": 1250000000,
+      "protectedMass": 297910000,
+      "delta": 952090000
+    },
+    {
+      "order": "01243",
+      "base": 1250000000,
+      "protectedMass": 297910000,
+      "delta": 952090000
+    },
+    {
+      "order": "01324",
+      "base": 2500000000,
+      "protectedMass": 709025800,
+      "delta": 1790974200
+    },
+    {
+      "order": "01342",
+      "base": 1875000000,
+      "protectedMass": 503467900,
+      "delta": 1371532100
+    },
+    {
+      "order": "01423",
+      "base": 1250000000,
+      "protectedMass": 297910000,
+      "delta": 952090000
+    },
+    {
+      "order": "01432",
+      "base": 1875000000,
+      "protectedMass": 503467900,
+      "delta": 1371532100
+    },
+    {
+      "order": "02134",
+      "base": 0,
+      "protectedMass": 0,
+      "delta": 0
+    },
+    {
+      "order": "02143",
+      "base": 0,
+      "protectedMass": 0,
+      "delta": 0
+    },
+    {
+      "order": "02314",
+      "base": 0,
+      "protectedMass": 0,
+      "delta": 0
+    },
+    {
+      "order": "02341",
+      "base": 0,
+      "protectedMass": 0,
+      "delta": 0
+    },
+    {
+      "order": "02413",
+      "base": 0,
+      "protectedMass": 0,
+      "delta": 0
+    },
+    {
+      "order": "02431",
+      "base": 0,
+      "protectedMass": 0,
+      "delta": 0
+    },
+    {
+      "order": "03124",
+      "base": 2500000000,
+      "protectedMass": 709025800,
+      "delta": 1790974200
+    },
+    {
+      "order": "03142",
+      "base": 1875000000,
+      "protectedMass": 503467900,
+      "delta": 1371532100
+    },
+    {
+      "order": "03214",
+      "base": 1875000000,
+      "protectedMass": 503467900,
+      "delta": 1371532100
+    },
+    {
+      "order": "03241",
+      "base": 1875000000,
+      "protectedMass": 503467900,
+      "delta": 1371532100
+    },
+    {
+      "order": "03412",
+      "base": 1875000000,
+      "protectedMass": 503467900,
+      "delta": 1371532100
+    },
+    {
+      "order": "03421",
+      "base": 1250000000,
+      "protectedMass": 297910000,
+      "delta": 952090000
+    },
+    {
+      "order": "04123",
+      "base": 1250000000,
+      "protectedMass": 297910000,
+      "delta": 952090000
+    },
+    {
+      "order": "04132",
+      "base": 1875000000,
+      "protectedMass": 503467900,
+      "delta": 1371532100
+    },
+    {
+      "order": "04213",
+      "base": 0,
+      "protectedMass": 0,
+      "delta": 0
+    },
+    {
+      "order": "04231",
+      "base": 0,
+      "protectedMass": 0,
+      "delta": 0
+    },
+    {
+      "order": "04312",
+      "base": 1875000000,
+      "protectedMass": 503467900,
+      "delta": 1371532100
+    },
+    {
+      "order": "04321",
+      "base": 1250000000,
+      "protectedMass": 297910000,
+      "delta": 952090000
+    },
+    {
+      "order": "10234",
+      "base": 0,
+      "protectedMass": 0,
+      "delta": 0
+    },
+    {
+      "order": "10243",
+      "base": 0,
+      "protectedMass": 0,
+      "delta": 0
+    },
+    {
+      "order": "10324",
+      "base": 1875000000,
+      "protectedMass": 503467900,
+      "delta": 1371532100
+    },
+    {
+      "order": "10342",
+      "base": 1250000000,
+      "protectedMass": 297910000,
+      "delta": 952090000
+    },
+    {
+      "order": "10423",
+      "base": 0,
+      "protectedMass": 0,
+      "delta": 0
+    },
+    {
+      "order": "10432",
+      "base": 1250000000,
+      "protectedMass": 297910000,
+      "delta": 952090000
+    },
+    {
+      "order": "12034",
+      "base": 0,
+      "protectedMass": 0,
+      "delta": 0
+    },
+    {
+      "order": "12043",
+      "base": 0,
+      "protectedMass": 0,
+      "delta": 0
+    },
+    {
+      "order": "12304",
+      "base": 0,
+      "protectedMass": 0,
+      "delta": 0
+    },
+    {
+      "order": "12340",
+      "base": 0,
+      "protectedMass": 0,
+      "delta": 0
+    },
+    {
+      "order": "12403",
+      "base": 0,
+      "protectedMass": 0,
+      "delta": 0
+    },
+    {
+      "order": "12430",
+      "base": 0,
+      "protectedMass": 0,
+      "delta": 0
+    },
+    {
+      "order": "13024",
+      "base": 1875000000,
+      "protectedMass": 503467900,
+      "delta": 1371532100
+    },
+    {
+      "order": "13042",
+      "base": 1250000000,
+      "protectedMass": 297910000,
+      "delta": 952090000
+    },
+    {
+      "order": "13204",
+      "base": 1875000000,
+      "protectedMass": 503467900,
+      "delta": 1371532100
+    },
+    {
+      "order": "13240",
+      "base": 1875000000,
+      "protectedMass": 503467900,
+      "delta": 1371532100
+    },
+    {
+      "order": "13402",
+      "base": 1250000000,
+      "protectedMass": 297910000,
+      "delta": 952090000
+    },
+    {
+      "order": "13420",
+      "base": 1250000000,
+      "protectedMass": 297910000,
+      "delta": 952090000
+    },
+    {
+      "order": "14023",
+      "base": 0,
+      "protectedMass": 0,
+      "delta": 0
+    },
+    {
+      "order": "14032",
+      "base": 1250000000,
+      "protectedMass": 297910000,
+      "delta": 952090000
+    },
+    {
+      "order": "14203",
+      "base": 0,
+      "protectedMass": 0,
+      "delta": 0
+    },
+    {
+      "order": "14230",
+      "base": 0,
+      "protectedMass": 0,
+      "delta": 0
+    },
+    {
+      "order": "14302",
+      "base": 1250000000,
+      "protectedMass": 297910000,
+      "delta": 952090000
+    },
+    {
+      "order": "14320",
+      "base": 1250000000,
+      "protectedMass": 297910000,
+      "delta": 952090000
+    },
+    {
+      "order": "20134",
+      "base": 0,
+      "protectedMass": 0,
+      "delta": 0
+    },
+    {
+      "order": "20143",
+      "base": 0,
+      "protectedMass": 0,
+      "delta": 0
+    },
+    {
+      "order": "20314",
+      "base": 0,
+      "protectedMass": 0,
+      "delta": 0
+    },
+    {
+      "order": "20341",
+      "base": 0,
+      "protectedMass": 0,
+      "delta": 0
+    },
+    {
+      "order": "20413",
+      "base": 0,
+      "protectedMass": 0,
+      "delta": 0
+    },
+    {
+      "order": "20431",
+      "base": 0,
+      "protectedMass": 0,
+      "delta": 0
+    },
+    {
+      "order": "21034",
+      "base": 0,
+      "protectedMass": 0,
+      "delta": 0
+    },
+    {
+      "order": "21043",
+      "base": 0,
+      "protectedMass": 0,
+      "delta": 0
+    },
+    {
+      "order": "21304",
+      "base": 0,
+      "protectedMass": 0,
+      "delta": 0
+    },
+    {
+      "order": "21340",
+      "base": 0,
+      "protectedMass": 0,
+      "delta": 0
+    },
+    {
+      "order": "21403",
+      "base": 0,
+      "protectedMass": 0,
+      "delta": 0
+    },
+    {
+      "order": "21430",
+      "base": 0,
+      "protectedMass": 0,
+      "delta": 0
+    },
+    {
+      "order": "23014",
+      "base": 0,
+      "protectedMass": 0,
+      "delta": 0
+    },
+    {
+      "order": "23041",
+      "base": 0,
+      "protectedMass": 0,
+      "delta": 0
+    },
+    {
+      "order": "23104",
+      "base": 0,
+      "protectedMass": 0,
+      "delta": 0
+    },
+    {
+      "order": "23140",
+      "base": 0,
+      "protectedMass": 0,
+      "delta": 0
+    },
+    {
+      "order": "23401",
+      "base": 0,
+      "protectedMass": 0,
+      "delta": 0
+    },
+    {
+      "order": "23410",
+      "base": 0,
+      "protectedMass": 0,
+      "delta": 0
+    },
+    {
+      "order": "24013",
+      "base": 0,
+      "protectedMass": 0,
+      "delta": 0
+    },
+    {
+      "order": "24031",
+      "base": 0,
+      "protectedMass": 0,
+      "delta": 0
+    },
+    {
+      "order": "24103",
+      "base": 0,
+      "protectedMass": 0,
+      "delta": 0
+    },
+    {
+      "order": "24130",
+      "base": 0,
+      "protectedMass": 0,
+      "delta": 0
+    },
+    {
+      "order": "24301",
+      "base": 0,
+      "protectedMass": 0,
+      "delta": 0
+    },
+    {
+      "order": "24310",
+      "base": 0,
+      "protectedMass": 0,
+      "delta": 0
+    },
+    {
+      "order": "30124",
+      "base": 2500000000,
+      "protectedMass": 709025800,
+      "delta": 1790974200
+    },
+    {
+      "order": "30142",
+      "base": 1875000000,
+      "protectedMass": 503467900,
+      "delta": 1371532100
+    },
+    {
+      "order": "30214",
+      "base": 1875000000,
+      "protectedMass": 503467900,
+      "delta": 1371532100
+    },
+    {
+      "order": "30241",
+      "base": 1875000000,
+      "protectedMass": 503467900,
+      "delta": 1371532100
+    },
+    {
+      "order": "30412",
+      "base": 1875000000,
+      "protectedMass": 503467900,
+      "delta": 1371532100
+    },
+    {
+      "order": "30421",
+      "base": 1250000000,
+      "protectedMass": 297910000,
+      "delta": 952090000
+    },
+    {
+      "order": "31024",
+      "base": 1875000000,
+      "protectedMass": 503467900,
+      "delta": 1371532100
+    },
+    {
+      "order": "31042",
+      "base": 1250000000,
+      "protectedMass": 297910000,
+      "delta": 952090000
+    },
+    {
+      "order": "31204",
+      "base": 1875000000,
+      "protectedMass": 503467900,
+      "delta": 1371532100
+    },
+    {
+      "order": "31240",
+      "base": 1875000000,
+      "protectedMass": 503467900,
+      "delta": 1371532100
+    },
+    {
+      "order": "31402",
+      "base": 1250000000,
+      "protectedMass": 297910000,
+      "delta": 952090000
+    },
+    {
+      "order": "31420",
+      "base": 1250000000,
+      "protectedMass": 297910000,
+      "delta": 952090000
+    },
+    {
+      "order": "32014",
+      "base": 1875000000,
+      "protectedMass": 503467900,
+      "delta": 1371532100
+    },
+    {
+      "order": "32041",
+      "base": 1875000000,
+      "protectedMass": 503467900,
+      "delta": 1371532100
+    },
+    {
+      "order": "32104",
+      "base": 1875000000,
+      "protectedMass": 503467900,
+      "delta": 1371532100
+    },
+    {
+      "order": "32140",
+      "base": 1875000000,
+      "protectedMass": 503467900,
+      "delta": 1371532100
+    },
+    {
+      "order": "32401",
+      "base": 1875000000,
+      "protectedMass": 503467900,
+      "delta": 1371532100
+    },
+    {
+      "order": "32410",
+      "base": 1875000000,
+      "protectedMass": 503467900,
+      "delta": 1371532100
+    },
+    {
+      "order": "34012",
+      "base": 1875000000,
+      "protectedMass": 503467900,
+      "delta": 1371532100
+    },
+    {
+      "order": "34021",
+      "base": 1250000000,
+      "protectedMass": 297910000,
+      "delta": 952090000
+    },
+    {
+      "order": "34102",
+      "base": 1250000000,
+      "protectedMass": 297910000,
+      "delta": 952090000
+    },
+    {
+      "order": "34120",
+      "base": 1250000000,
+      "protectedMass": 297910000,
+      "delta": 952090000
+    },
+    {
+      "order": "34201",
+      "base": 1250000000,
+      "protectedMass": 297910000,
+      "delta": 952090000
+    },
+    {
+      "order": "34210",
+      "base": 1250000000,
+      "protectedMass": 297910000,
+      "delta": 952090000
+    },
+    {
+      "order": "40123",
+      "base": 1250000000,
+      "protectedMass": 297910000,
+      "delta": 952090000
+    },
+    {
+      "order": "40132",
+      "base": 1875000000,
+      "protectedMass": 503467900,
+      "delta": 1371532100
+    },
+    {
+      "order": "40213",
+      "base": 0,
+      "protectedMass": 0,
+      "delta": 0
+    },
+    {
+      "order": "40231",
+      "base": 0,
+      "protectedMass": 0,
+      "delta": 0
+    },
+    {
+      "order": "40312",
+      "base": 1875000000,
+      "protectedMass": 503467900,
+      "delta": 1371532100
+    },
+    {
+      "order": "40321",
+      "base": 1250000000,
+      "protectedMass": 297910000,
+      "delta": 952090000
+    },
+    {
+      "order": "41023",
+      "base": 0,
+      "protectedMass": 0,
+      "delta": 0
+    },
+    {
+      "order": "41032",
+      "base": 1250000000,
+      "protectedMass": 297910000,
+      "delta": 952090000
+    },
+    {
+      "order": "41203",
+      "base": 0,
+      "protectedMass": 0,
+      "delta": 0
+    },
+    {
+      "order": "41230",
+      "base": 0,
+      "protectedMass": 0,
+      "delta": 0
+    },
+    {
+      "order": "41302",
+      "base": 1250000000,
+      "protectedMass": 297910000,
+      "delta": 952090000
+    },
+    {
+      "order": "41320",
+      "base": 1250000000,
+      "protectedMass": 297910000,
+      "delta": 952090000
+    },
+    {
+      "order": "42013",
+      "base": 0,
+      "protectedMass": 0,
+      "delta": 0
+    },
+    {
+      "order": "42031",
+      "base": 0,
+      "protectedMass": 0,
+      "delta": 0
+    },
+    {
+      "order": "42103",
+      "base": 0,
+      "protectedMass": 0,
+      "delta": 0
+    },
+    {
+      "order": "42130",
+      "base": 0,
+      "protectedMass": 0,
+      "delta": 0
+    },
+    {
+      "order": "42301",
+      "base": 0,
+      "protectedMass": 0,
+      "delta": 0
+    },
+    {
+      "order": "42310",
+      "base": 0,
+      "protectedMass": 0,
+      "delta": 0
+    },
+    {
+      "order": "43012",
+      "base": 1875000000,
+      "protectedMass": 503467900,
+      "delta": 1371532100
+    },
+    {
+      "order": "43021",
+      "base": 1250000000,
+      "protectedMass": 297910000,
+      "delta": 952090000
+    },
+    {
+      "order": "43102",
+      "base": 1250000000,
+      "protectedMass": 297910000,
+      "delta": 952090000
+    },
+    {
+      "order": "43120",
+      "base": 1250000000,
+      "protectedMass": 297910000,
+      "delta": 952090000
+    },
+    {
+      "order": "43201",
+      "base": 1250000000,
+      "protectedMass": 297910000,
+      "delta": 952090000
+    },
+    {
+      "order": "43210",
+      "base": 1250000000,
+      "protectedMass": 297910000,
+      "delta": 952090000
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+import {levels,assessRisk} from './e3Risk.mjs'
 import { experimentById } from "./experimentCatalog.js";
 import {wilson95,mean95,pairedDifference95,bootstrap95,pairedSignFlipP,holmAdjusted,STATISTICS_VERSION} from "./statistics2027.js";
 import {METRIC_PASSPORT_VERSION,passportForStudy,auditResultMetrics} from "./metricPassport.js";
@@ -5,19 +6,19 @@ import {auditResearchInference} from "./researchStatisticalAudit.js";
 /* IMAS-lab 2027: independent, seeded, synthetic research kernels.
    The formulations are explicit experimental hypotheses, not field-calibrated evidence. */
 function studyArticle(id) {
-  const {title, authors, origin} = experimentById(id).article;
-  return {title, authors, origin};
+  const {article:{title, authors, origin},label} = experimentById(id);
+  return {title, authors, origin, short:label};
 }
 export const STUDY_DEFS = [
-  { id:"uncertainty", short:"Автоматические решения", ...studyArticle("E2"),
+  { id:"uncertainty", ...studyArticle("E2"),
     defaults:{agents:21,runs:500,seed:20270101,signalNoise:0.30,loss:0.12,corruption:0.12,threshold:0.22,record_source_runs:0,source_run_limit:100} },
-  { id:"probgraph", short:"Граф угроз", ...studyArticle("E3"),
-    defaults:{agents:30,runs:2500,seed:20270201,edgeProbability:0.16,spread:0.24,steps:6,criticalFraction:0.33,record_source_runs:0,source_run_limit:100,source_event_limit:250000} },
-  { id:"petri", short:"Сети Петри", ...studyArticle("E4"),
+  { id:"probgraph", ...studyArticle("E3"),
+    defaults:{agents:30,runs:2500,seed:20270201,edgeProbability:0.16,spread:0.24,steps:6,criticalFraction:0.33,riskLimit:0.10,record_source_runs:0,source_run_limit:100,source_event_limit:250000} },
+  { id:"petri", ...studyArticle("E4"),
     defaults:{agents:7,runs:1,seed:20270202,steps:6,detectionDelay:3,isolationPolicy:0,criticalCount:3,stateLimit:30000,record_marking_log:0,marking_log_limit:50000} },
-  { id:"cascade", short:"Каскадные риски", ...studyArticle("E5"),
+  { id:"cascade", ...studyArticle("E5"),
     defaults:{agents:8,runs:3000,seed:20270301,spread:0.34,lossScale:1,defenseFactor:0.45,record_source_runs:0,source_run_limit:100,source_event_limit:250000} },
-  { id:"misinformation", short:"Коллективное решение", ...studyArticle("E6"),
+  { id:"misinformation", ...studyArticle("E6"),
     defaults:{agents:7,runs:3000,seed:20270302,spread:0.40,noise:0.24,attackBias:2.5,threshold:0.16,costWrong:1,costRefuse:0.2,record_source_runs:0,source_run_limit:100} }
 ];
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -26,7 +27,7 @@ const pct=(x,q)=>{if(!x.length)return 0;const z=[...x].sort((a,b)=>a-b);const h=
 export function rng(seed){let state=(Number(seed)>>>0)||1;const next=()=>{state^=state<<13;state^=state>>>17;state^=state<<5;return(state>>>0)/4294967296;};return {random:next,normal:()=>{const u=Math.max(next(),1e-12),v=next();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);},
  getState:()=>state>>>0,restore:old=>{if(!Number.isInteger(old)||old<1||old>4294967295)throw Error("Некорректная контрольная точка ГПСЧ");state=old>>>0;}};}
 const sample=(rand,n)=>Math.floor(rand.random()*n);
-export const RESEARCH_MODEL_VERSION="research-2027-2.12.0-remediation";
+export const RESEARCH_MODEL_VERSION="research-2027-2.13.0-e3-risk";
 export function chooseUniqueNodes(rand,n,k){
  if(!Number.isInteger(n)||!Number.isInteger(k)||k<0||k>n)throw Error("initialCount: требуется 0≤K≤N");
  const nodes=Array.from({length:n},(_,i)=>i);
@@ -136,7 +137,7 @@ export function propagate(n,edges,initial,r,p,steps,defense=0,tape=null){
  return {infected,history};
 }
 export function runProbGraph(c,checkpoint=null){
- const modes=[["Без дополнительного снижения",0],["Снижение вероятности распространения (η=0,38)",.38],["Снижение вероятности распространения (η=0,68)",.68]];
+ const modes=levels.map((x,i)=>[i?"η = "+(5*i)+" %":"Базовый режим",x]);
  const scenarios=[["Компрометация источника",.8,1],["Подмена межагентных сообщений",1.2,1],["Компрометация координатора",1.35,2],["Согласованная атака",1.25,3]];
  const rows=checkpoint?.rows?[...checkpoint.rows]:[],
  pairedRuns=checkpoint?.pairedRuns?[...checkpoint.pairedRuns]:[],
@@ -167,7 +168,7 @@ export function runProbGraph(c,checkpoint=null){
     scenarioMultiplier:mult,defenseFactor:0};
    const outcome={scenario,run,initialNodes,initialCount:initialNodes.length,eventSeed,edgeCount:edges.length,methods:[]};
    modes.forEach(([method,defense],index)=>{
-    const result=propagate(c.agents,edges,initialNodes,random,c.spread*mult,c.steps,defense,tape);
+    const result=propagate(c.agents,edges,initialNodes,random,Math.min(1,c.spread*mult),c.steps,defense,tape);
     const fraction=result.infected.size/c.agents;
     statistics[index].losses.push(fraction);
     statistics[index].events.push(fraction>=c.criticalFraction?1:0);
@@ -199,14 +200,14 @@ export function runProbGraph(c,checkpoint=null){
  const tested=pairedEffects.filter(row=>row.pRaw!==null);
  const adjusted=holmAdjusted(tested.map(row=>row.pRaw));
  tested.forEach((row,i)=>{row.pHolm=adjusted[i];row.holmReject05=adjusted[i]<.05;});
- return {rows,pairedRuns,pairedEffects,replaySample,
+ return {requirements:assessRisk(rows,c),rows,pairedRuns,pairedEffects,replaySample,
   ...(c.record_source_runs?{sourceRunJournal:{schemaVersion:2,studyId:"probgraph",complete:true,
    runsPerScenario:c.runs,scenarios:4,agents:c.agents,
-   config:{steps:c.steps,spread:c.spread,criticalFraction:c.criticalFraction},edgeEventCount:sourceRuns.reduce((n,item)=>n+item.edges.length*item.eventTape.length,0),
+   config:{steps:c.steps,spread:c.spread,criticalFraction:c.criticalFraction,riskLimit:c.riskLimit},edgeEventCount:sourceRuns.reduce((n,item)=>n+item.edges.length*item.eventTape.length,0),
    eventLimit:c.source_event_limit,entries:sourceRuns}}:{}),
   statisticsVersion:STATISTICS_VERSION,
   multipleTesting:{family:"E3-protection-vs-baseline",tested:tested.length,planned:pairedEffects.length,correction:"Holm-FWER-0.05",unadjustedCI:true},
-  comparisonDesign:"paired-common-random-numbers",summary:"Парный Монте-Карло: внутри каждого прогона все уровни снижения вероятности распространения сравниваются при одинаковом графе, наборе уникальных очагов и потоке случайных событий.",chartKey:"dangerProbability",chartLabel:"P(опасного состояния)",series:"method",limits:"Коэффициенты 0,38 и 0,68 уменьшают вероятность распространения, но сами по себе не моделируют алгоритмы фильтрации сообщений или робастной координации."};
+  comparisonDesign:"paired-common-random-numbers",summary:"В каждом прогоне сравниваем 21 значение η на одном графе с одинаковыми источниками и случайными числами. η = 0 соответствует исходной вероятности передачи искажения, η = 100 % исключает новые поражения.",chartKey:"dangerProbability",chartLabel:"P(опасного состояния)",series:"method",limits:"η задаёт относительное снижение вероятности передачи нарушения по связи. Эффективность конкретных средств защиты требует отдельного измерения."};
 }
 export const PETRI_CHECKPOINT_BATCH=8192;
 export function runPetri(c,checkpoint=null){
@@ -467,7 +468,7 @@ export function validateStudy(id,raw={}){
   }
   if("source_event_limit" in c)integer("source_event_limit",100,250000);
   if("record_marking_log" in c){integer("record_marking_log",0,1);integer("marking_log_limit",100,200000);}
- for(const key of ["loss","corruption","edgeProbability","spread","criticalFraction","defenseFactor"])
+ for(const key of ["loss","corruption","edgeProbability","spread","criticalFraction","riskLimit","defenseFactor"])
   if(key in c)bounded(key,0,1);
  for(const key of ["noise","signalNoise","attackBias","threshold","costWrong","costRefuse"])
   if(key in c)bounded(key,0,100);
@@ -510,7 +511,7 @@ export function validateResearchCheckpoint(id,c,state){
    throw Error("Повреждена очередь контрольной точки BFS");
  }
  const lengths=id==="uncertainty"?{rows:3*n,oracleBenchmark:n,...(c.record_source_runs?{sourceRuns:n*c.runs}:{})}:
-  id==="probgraph"?{rows:3*n,pairedRuns:c.runs*n,pairedEffects:2*n,...(c.record_source_runs?{sourceRuns:n*c.runs}:{})}:
+  id==="probgraph"?{rows:levels.length*n,pairedRuns:c.runs*n,pairedEffects:(levels.length-1)*n,...(c.record_source_runs?{sourceRuns:n*c.runs}:{})}:
   id==="cascade"?{rows:2*n,pairedRuns:c.runs*n,pairedEffects:n,...(c.record_source_runs?{sourceRuns:n*c.runs}:{})}:
   id==="misinformation"?{rows:3*n,scenarioMetrics:n,robustnessSensitivity:4*n,pairedEffects:2*n,
    ...(c.record_source_runs?{sourceRuns:n*c.runs}:{})}:{};
@@ -591,7 +592,7 @@ export function buildResearchReplay(id,c,result={}){
    const status=()=>Array.from({length:n},(_,i)=>infected.has(i)?"compromised":"normal");
    snap(0,status(),[],"Исходная компрометация: "+sample.initialNodes.map(i=>"А"+(i+1)).join(", "),infected.size/n);
    for(let t=1;t<=c.steps;t++){
-    const tick=spreadOneTick(infected,edges,sample.eventTape[t-1],clamp(c.spread*sample.scenarioMultiplier*(1-sample.defenseFactor),0,1));
+    const tick=spreadOneTick(infected,edges,sample.eventTape[t-1],Math.min(1,c.spread*sample.scenarioMultiplier)*(1-sample.defenseFactor));
     infected=tick.next;
     snap(t,status(),tick.activeEdges,"Новые поражённые агенты: "+tick.newly.size+"; всего: "+infected.size+"/"+n,infected.size/n);
    }
@@ -608,7 +609,7 @@ export function buildResearchReplay(id,c,result={}){
      for(const v of newly){infected.add(v);available.add(v);}
      snap(t,status(),active,"Новые поражённые агенты: "+newly.size+"; всего: "+infected.size+"/"+n,infected.size/n);
    }
-   return {title:"Графо-вероятностное распространение нарушения",vertices,edges,frames,notes:"Первая реализация сценария «Компрометация источника» без дополнительной защиты; рёбра случайного графа фиксированы зерном.",valueLabel:"Доля поражённых"};
+   return {title:"Графо-вероятностное распространение нарушения",vertices,edges,frames,notes:"Первая реализация сценария «Компрометация источника» в базовом режиме; рёбра случайного графа фиксированы зерном.",valueLabel:"Доля поражённых"};
  }
  if(id==="petri"){
    const edges=result.edges||fixedEdges7.filter(([a,b])=>a<n&&b<n), compromised=new Set([0]),isolated=new Set(),witness=result.witness||[];

@@ -9,7 +9,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 
 MODULE_PATH = (
     ROOT
-    / "research"
+    / "tests"
     / "automatic-decisions"
     / "reference"
     / "prepare_iot23.py"

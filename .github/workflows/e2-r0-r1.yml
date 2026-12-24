@@ -5,7 +5,7 @@ on:
     paths:
       - 'gui/src/automaticDecisions/**'
       - 'tests/js/automaticDecisions/**'
-      - 'research/automatic-decisions/reorganization/**'
+      - 'tests/automatic-decisions/reorganization/**'
       - '.github/workflows/e2-r0-r1.yml'
   workflow_dispatch:
 permissions:
@@ -27,8 +27,8 @@ jobs:
       - name: Validate frozen tree and index sources
         run: |
           mkdir -p r0-evidence
-          python research/automatic-decisions/reorganization/verify_r0.py --report r0-evidence/integrity.json
-          python research/automatic-decisions/reorganization/index_r0_sources.py --output r0-evidence/source-index.json
+          python tests/automatic-decisions/reorganization/verify_r0.py --report r0-evidence/integrity.json
+          python tests/automatic-decisions/reorganization/index_r0_sources.py --output r0-evidence/source-index.json
           git worktree add --detach "$RUNNER_TEMP/imas-r0" e04e9db7adbaca8a093f1f060e007194ccfe5dc5
           git -C "$RUNNER_TEMP/imas-r0" rev-parse HEAD > r0-evidence/commit.txt
           node --version > r0-evidence/environment.txt
@@ -88,10 +88,10 @@ jobs:
           git rev-parse HEAD > "$evidence/commit.txt"
           node --version > "$evidence/environment.txt"
           python --version >> "$evidence/environment.txt"
-          python -m pip install -r research/automatic-decisions/reference/requirements.txt -r gui/scripts/e2-local-requirements.txt
+          python -m pip install -r tests/automatic-decisions/reference/requirements.txt -r research/E2/e2-local-requirements.txt
           # CSV reference outputs are generated, never checked into Git.
-          python research/automatic-decisions/reference/experiment.py 2>&1 | tee "$evidence/reference.log"
-          python research/automatic-decisions/reference/extra_checks.py 2>&1 | tee "$evidence/reference-extra.log"
+          python tests/automatic-decisions/reference/experiment.py 2>&1 | tee "$evidence/reference.log"
+          python tests/automatic-decisions/reference/extra_checks.py 2>&1 | tee "$evidence/reference-extra.log"
           cd gui
           node scripts/prepare-e2.mjs 2>&1 | tee "$evidence/fixture.log"
           npm ci

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {evidenceStatus,gateDisplay,policyDomainSummary,scenarioGrid,projectEvidence,synchronizedQueueRows,cohortDecisionCurves,classOutcomeBalance,queueConclusion} from "../../../gui/src/automaticDecisions/queueP1Presentation.js";
-import {QUEUE_P1_ARCHIVE} from "../../../gui/src/automaticDecisions/queueP1Archive.js";
+import {QUEUE_P1_ARCHIVE} from "../../../research/E2/results/queueP1Archive.mjs";
 import {outcomeCounts,OUTCOMES} from "../../../gui/src/automaticDecisions/queueAnalytics.js";
 const near=(a,b)=>assert.ok(Number.isFinite(a)&&Math.abs(a-b)<1e-10,JSON.stringify([a,b]));
 const g={phase:"confirm",policy:"P",cell:"0.7|normal|strong|0.25",n:2,complete:true,empiricalStatus:"empirical_pass",certified:false,stats:{coverage:{n:2,mean:.8},slaSuccess:{n:2,mean:.9},timelyCorrect:{n:2,mean:.7},timelyCorrectThreat:{n:1,mean:.9}},gates:[{metric:"coverage",direction:"min",observed:.8,limit:.7,bound:.6,empiricalStatus:"pass"}]};
@@ -39,11 +39,10 @@ test("P1 class-filtered balances use per-run nonempty denominators",()=>{
  assert.equal(a.benign.runs,2);near(a.benign.rows.find(v=>v.kind==="automaticCorrect").share,.5);
  const missing=classOutcomeBalance([[es[0]]],outcomeCounts,OUTCOMES);assert.equal(missing.benign.rows[0].share,null);
 });
-test("P1 archive chart points exactly match committed E2 reports",()=>{
- const root=new URL("../../../",import.meta.url),read=p=>readFileSync(new URL(p,root),"utf8");
- const d=read(QUEUE_P1_ARCHIVE.deadline.source).split("\n").filter(l=>/^\| (0,10|0,25|0,50|1,00) /.test(l)).map(l=>{const [sla,n,better,deltaLoss,deltaFailure,serviceTimeout,queries]=l.split("|").slice(1,-1).map(s=>Number(s.trim().replace("−","-").replace(",",".")));return {sla,n,better,deltaLoss,deltaFailure,serviceTimeout,queries};});
+test("P1 archive chart points match the numerical fixtures extracted from the E2 reports",()=>{
+ const {deadline,Pilot:p,Confirmation:c}=JSON.parse(readFileSync(new URL("../../automatic-decisions/queue-p1-expected.json",import.meta.url),"utf8"));
+ const d=deadline.map(([sla,n,better,deltaLoss,deltaFailure,serviceTimeout,queries])=>({sla,n,better,deltaLoss,deltaFailure,serviceTimeout,queries}));
  assert.deepEqual(QUEUE_P1_ARCHIVE.deadline.rows,d);assert.equal(d.reduce((s,v)=>s+v.n,0),128);
- const h=read(QUEUE_P1_ARCHIVE.reserve.source),p=JSON.parse(h.match(/^Pilot: (\[.*\])\.$/m)[1]),c=JSON.parse(h.match(/^Confirmation: (\[.*\])\.$/m)[1]);
  assert.deepEqual(QUEUE_P1_ARCHIVE.reserve.pilot.map(({on,off,...v})=>v),p);assert.deepEqual(QUEUE_P1_ARCHIVE.reserve.confirm,c);
  assert.equal(p.length,10);assert.equal(c.length,2);assert.ok(QUEUE_P1_ARCHIVE.reserve.pilot.every(v=>v.off<v.on));
 });

@@ -2,7 +2,7 @@ import React,{useState} from "react";
 import {ResponsiveContainer,BarChart,Bar,XAxis,YAxis,Tooltip,CartesianGrid,ReferenceLine,Legend} from "recharts";
 import {ExperimentPanel,ExperimentKpi} from "../ExperimentLayout.jsx";
 import {ResearchDisclosure} from "./ResearchPresentation.jsx";
-import {STRESS_ARCHIVE,INGRESS_ARCHIVE} from "./queueExtensionArchive.js";
+import {STRESS_ARCHIVE,INGRESS_ARCHIVE} from "../../../research/E2/results/queueExtensionArchive.mjs";
 import {queueCsv} from "./queueAnalytics.js";
 import "./queueAnalytics.css";
 const F=Number.isFinite,fmt=v=>F(v)?v.toLocaleString("ru-RU",{maximumFractionDigits:5}):"—";

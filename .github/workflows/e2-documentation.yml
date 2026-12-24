@@ -3,7 +3,7 @@ on:
   push:
     branches: [IMAS_Lab_test]
     paths:
-      - 'research/automatic-decisions/**'
+      - 'tests/automatic-decisions/**'
       - 'README.md'
       - 'gui/src/automaticDecisions/researchNavigation.js'
       - 'gui/src/automaticDecisions/researchCatalog.js'
@@ -21,11 +21,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
-      - name: Verify inventory, preserved blobs and links
+      - name: Verify archived inventory and current navigation
         shell: bash
         run: |
           set -o pipefail
-          python research/automatic-decisions/reorganization/verify_documentation.py | tee e2-documentation-report.json
+          python tests/automatic-decisions/reorganization/verify_documentation.py | tee e2-documentation-report.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
