@@ -64,6 +64,11 @@ jobs:
         working-directory: gui
         env:
           E2_PYTHON: python
+      - name: Use runner Chrome for browser and image export checks
+        run: |
+          chrome="$(command -v google-chrome)"
+          "$chrome" --version
+          echo "IMAS_CHROMIUM_PATH=$chrome" >> "$GITHUB_ENV"
       - name: Browser smoke test
         working-directory: gui
         run: |

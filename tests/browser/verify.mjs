@@ -433,6 +433,9 @@ await page.emulateMedia({reducedMotion:"no-preference"});
 await dispatchInk(page.locator("#ink-disabled"));
 if(await page.locator("#ink-disabled").getAttribute("data-imas-ink-active")!==null)throw Error("Disabled button animated");
 await page.evaluate(()=>document.querySelector("#ink-test-fixture")?.remove());
+// Motion behavior has been checked above. Keep the calculation and export
+// assertions independent of the speed of software rendering on CI.
+await page.emulateMedia({reducedMotion:"reduce"});
 const trustSummary=page.locator(".trust-summary-table tbody tr");
 if((await trustSummary.count())!==4)throw Error("One-run results must contain four shared trust methods");
 const trustNames=await trustSummary.locator("td:first-child").allTextContents();
@@ -639,7 +642,7 @@ const [svgFile]=await Promise.all([page.waitForEvent("download"),chartPanel.getB
 const svgSource=fs.readFileSync(await svgFile.path(),"utf8");
 if(!svgSource.includes("<svg")||!svgSource.includes("xmlns"))throw Error("Individual chart SVG export is invalid");
 await chartPanel.getByRole("button",{name:/Сохранить объект:/}).click();
-const [pngFile]=await Promise.all([page.waitForEvent("download"),chartPanel.getByRole("button",{name:"PNG",exact:true}).click()]);
+const [pngFile]=await Promise.all([page.waitForEvent("download",{timeout:90000}),chartPanel.getByRole("button",{name:"PNG",exact:true}).click()]);
 const pngBytes=fs.readFileSync(await pngFile.path());
 if(pngBytes.subarray(0,8).toString("hex")!=="89504e470d0a1a0a")throw Error("Individual chart PNG export is invalid");
 const tablePanel=page.locator(".lyapunov-study .panel").filter({has:page.getByText("Сравнение показателей достижения цели исследования",{exact:true})}).first();
@@ -649,7 +652,7 @@ const csvSource=fs.readFileSync(await csvFile.path(),"utf8");
 if(!csvSource.includes("Доверительно-усечённое среднее")||!csvSource.includes("Покоординатное усечённое среднее"))
  throw Error("Individual four-method table CSV export is incomplete");
 await tablePanel.getByRole("button",{name:/Сохранить объект:/}).click();
-const [tablePng]=await Promise.all([page.waitForEvent("download"),tablePanel.getByRole("button",{name:"PNG",exact:true}).click()]);
+const [tablePng]=await Promise.all([page.waitForEvent("download",{timeout:90000}),tablePanel.getByRole("button",{name:"PNG",exact:true}).click()]);
 if(fs.readFileSync(await tablePng.path()).subarray(0,8).toString("hex")!=="89504e470d0a1a0a")
  throw Error("Individual table PNG export is invalid");
 // The universal picker also enumerates objects from manually authored panels.
